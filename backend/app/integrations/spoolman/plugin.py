@@ -1,23 +1,36 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Spoolman REST API client — filament-spool lookup by id.
+"""Spoolman REST API client — filament-spool lookup by id, listing and search.
 
 Spoolman is intended for trusted-network deployment and requires no
 authentication. The label title is composed from the spool's filament
 vendor + name; primary_id is prefixed with '#' to read like an entity id
 on the printed label.
+
+The listing (#242, #383) is newest first. A blank query uses Spoolman's own paging; a query is
+matched here over the spools Spoolman lists (at most :data:`SCAN_MAX`), because Spoolman's
+filters match one field each and cannot combine "Bambu" in the vendor with "red" in the name.
 """
 
 from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
+from app.integrations.base import SearchHits
 from app.integrations.live_config import StoreBoundPlugin, read_json_bounded
-from app.integrations.spoolman.swatch import DEFAULT_SWATCH_KEYS, SwatchKeys, build_swatch
+from app.integrations.spoolman.swatch import (
+    DEFAULT_SWATCH_KEYS,
+    SwatchKeys,
+    build_swatch,
+    color_hexes,
+)
 from app.schemas.label_data import LabelData
+from app.schemas.lookup import LookupHit
 from app.schemas.spool_swatch import SpoolSwatch
 from app.services.errors import AppLookupNotFoundError
 from app.settings_store.registry import (
@@ -27,6 +40,108 @@ from app.settings_store.registry import (
 
 # Spool ids are integers. Anything else (dot-segments included) would change the request path.
 _SPOOL_ID = re.compile(r"[0-9]{1,20}")
+
+#: Spools one listing request asks for while a query is matched (~1 KiB each, far below the
+#: response limit of ``read_json_bounded``).
+SCAN_PAGE = 250
+#: Most spools a query is matched over; a larger collection is matched over its newest ones.
+SCAN_MAX = 2000
+
+#: ``41-50``, ``#41-#50``, ``41..50`` or with an en dash, standing alone: the spools with these ids.
+#: Not inside a word, so a lot number such as ``LOT-2024-11`` stays text.
+_RANGE = re.compile(r"(?<!\S)#?([0-9]{1,20})\s*(?:-|\N{EN DASH}|\.\.)\s*#?([0-9]{1,20})(?!\S)")
+_HASH_ID = re.compile(r"#([0-9]{1,20})")
+
+
+@dataclass(frozen=True)
+class _Term:
+    """One word of a query. A spool matches a query when it matches every term."""
+
+    text: str = ""
+    #: The id a number names: matched whole against the spool id (and, without ``#``, as text).
+    spool_id: int | None = None
+    id_only: bool = False
+    low: int | None = None
+    high: int | None = None
+
+    def matches(self, spool_id: int, texts: str) -> bool:
+        if self.low is not None and self.high is not None:
+            return self.low <= spool_id <= self.high
+        if self.spool_id == spool_id:
+            return True
+        return not self.id_only and self.text in texts
+
+
+def _terms(query: str) -> list[_Term]:
+    """The words of ``query``: id ranges, ``#id``, numbers and text, lower-cased."""
+    terms: list[_Term] = []
+
+    def take_range(match: re.Match[str]) -> str:
+        first, last = int(match[1]), int(match[2])
+        terms.append(_Term(low=min(first, last), high=max(first, last)))
+        return " "
+
+    rest = _RANGE.sub(take_range, query)
+    for word in rest.casefold().split():
+        if hashed := _HASH_ID.fullmatch(word):
+            terms.append(_Term(spool_id=int(hashed[1]), id_only=True))
+        elif _SPOOL_ID.fullmatch(word):
+            terms.append(_Term(text=word, spool_id=int(word)))
+        else:
+            terms.append(_Term(text=word))
+    return terms
+
+
+def _obj(value: object) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _spool_id(spool: Mapping[str, Any]) -> int | None:
+    value = spool.get("id")
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _texts(spool: Mapping[str, Any]) -> str:
+    """Where a query word is looked for: vendor, filament, material, location, lot, comment."""
+    filament = _obj(spool.get("filament"))
+    values = (
+        _obj(filament.get("vendor")).get("name"),
+        filament.get("name"),
+        filament.get("material"),
+        spool.get("location"),
+        spool.get("lot_nr"),
+        spool.get("comment"),
+    )
+    return "\n".join(v for v in values if isinstance(v, str)).casefold()
+
+
+def _title(spool: Mapping[str, Any]) -> str:
+    """The label title: the filament's vendor and name."""
+    filament = _obj(spool.get("filament"))
+    vendor_name = str(_obj(filament.get("vendor")).get("name") or "Unknown")
+    return f"{vendor_name} {filament.get('name') or 'Unknown'}"
+
+
+def _grams(remaining: object) -> int | None:
+    """Grams left, rounded half up (``round`` would show 850 for 850.5, wrong for a weight)."""
+    if isinstance(remaining, bool) or not isinstance(remaining, (int, float)):
+        return None
+    if not math.isfinite(remaining):
+        return None
+    return math.floor(float(remaining) + 0.5)
+
+
+def _hit(spool: Mapping[str, Any], spool_id: int) -> LookupHit:
+    filament = _obj(spool.get("filament"))
+    material, location = filament.get("material"), spool.get("location")
+    return LookupHit(
+        id=str(spool_id),
+        name=_title(spool),
+        detail=material if isinstance(material, str) and material.strip() else None,
+        location=location if isinstance(location, str) and location.strip() else None,
+        remaining_g=_grams(spool.get("remaining_weight")),
+        colors=list(color_hexes(filament)),
+    )
 
 
 class SpoolmanNotFoundError(AppLookupNotFoundError):
@@ -77,11 +192,6 @@ class SpoolmanPlugin(StoreBoundPlugin):
         spoolman_id = payload.get("id")
         if spoolman_id is None:
             raise ValueError(f"Spoolman response for {spool_id!r} is missing required field 'id'")
-        filament: dict[str, Any] = payload.get("filament") or {}
-        vendor: dict[str, Any] = filament.get("vendor") or {}
-        vendor_name = str(vendor.get("name") or "Unknown")
-        material = str(filament.get("name") or "Unknown")
-
         secondary_parts: list[str] = []
         remaining = payload.get("remaining_weight")
         if remaining is not None:
@@ -91,13 +201,69 @@ class SpoolmanPlugin(StoreBoundPlugin):
             secondary_parts.append(f"{grams}g remaining")
 
         return LabelData(
-            title=f"{vendor_name} {material}",
+            title=_title(payload),
             primary_id=f"#{spoolman_id}",
             qr_payload=f"{base if base is not None else self._base_url}/spool/show/{spoolman_id}",
             source_app="spoolman",
             secondary=tuple(secondary_parts),
             swatch=self._swatch(payload),
         )
+
+    async def search(self, query: str, *, offset: int, limit: int) -> SearchHits:
+        """Spools matching ``query``, newest first; a blank query lists them all.
+
+        Every word must match: a number the spool id or a text, ``#12`` the id only, ``41-50``
+        an id range, any other word a part of the vendor, filament name, material, location,
+        lot number or comment. Spools whose id is named come first. Archived spools are left
+        out (Spoolman's default).
+        """
+        self._require_configured()
+        terms = _terms(query)
+        if not terms:
+            spools, total = await self._list(offset=offset, limit=limit)
+            hits = tuple(_hit(s, i) for s in spools if (i := _spool_id(s)) is not None)
+            return SearchHits(hits=hits, total=total)
+
+        matched: list[tuple[Mapping[str, Any], int]] = []
+        scanned, truncated = 0, False
+        while True:
+            spools, total = await self._list(offset=scanned, limit=min(SCAN_PAGE, SCAN_MAX))
+            for s in spools:
+                spool_id = _spool_id(s)
+                if spool_id is None:
+                    continue
+                texts = _texts(s)
+                if all(term.matches(spool_id, texts) for term in terms):
+                    matched.append((s, spool_id))
+            scanned += len(spools)
+            if not spools or scanned >= total:
+                break
+            if scanned >= SCAN_MAX:
+                truncated = True
+                break
+
+        named = {t.spool_id for t in terms if t.spool_id is not None}
+        matched.sort(key=lambda found: (found[1] not in named, -found[1]))
+        return SearchHits(
+            hits=tuple(_hit(s, i) for s, i in matched[offset : offset + limit]),
+            total=len(matched),
+            truncated=truncated,
+        )
+
+    async def _list(self, *, offset: int, limit: int) -> tuple[list[Mapping[str, Any]], int]:
+        """One page of Spoolman's spool listing, newest first, and how many spools there are."""
+        response, _base = await self._get(
+            f"/api/v1/spool?sort=id:desc&limit={limit}&offset={offset}",
+            lambda _key: {"Accept": "application/json"},
+        )
+        response.raise_for_status()
+        payload = await read_json_bounded(response)
+        if not isinstance(payload, list):
+            raise ValueError("Spoolman's spool listing is not a list")
+        spools = [s for s in payload if isinstance(s, Mapping)]
+        declared = response.headers.get("x-total-count", "")
+        total = int(declared) if declared.isdigit() else offset + len(payload)
+        return spools, total
 
     def _swatch(self, payload: dict[str, Any]) -> SpoolSwatch | None:
         """The swatch label's data (#346), read with the settings as they are now."""

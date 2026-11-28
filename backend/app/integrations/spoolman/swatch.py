@@ -111,7 +111,8 @@ def _text(value: object) -> str | None:
     return cleaned or None
 
 
-def _hexes(filament: Mapping[str, Any]) -> tuple[str, ...]:
+def color_hexes(filament: Mapping[str, Any]) -> tuple[str, ...]:
+    """The filament's colours as upper-case ``RRGGBB`` codes (several: a multi-colour one)."""
     multi = filament.get("multi_color_hexes")
     raw = multi if isinstance(multi, str) and multi.strip() else filament.get("color_hex")
     if not isinstance(raw, str):
@@ -249,7 +250,7 @@ def _build(
         fields["color_name"] = line
     put("location", lambda: _text(payload.get("location")))
     put("lot", lambda: _text(payload.get("lot_nr")))
-    put("color_hexes", lambda: _hexes(fil) or None)
+    put("color_hexes", lambda: color_hexes(fil) or None)
 
     def nozzle() -> Any:
         if keys.nozzle and keys.nozzle in _obj(fil.get("extra")):

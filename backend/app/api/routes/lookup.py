@@ -5,6 +5,7 @@
 
 Routes
 ------
+GET /api/v1/lookup/{app} — list or search the integration's items, newest first (LookupPage)
 GET /api/v1/lookup/{app}/{id} — resolve an integration entity and return LookupResult
 GET /api/v1/lookup/grocy/batteries/{id} — a few facts about one Grocy battery
 GET /api/v1/lookup/grocy/chores/{id} — a few facts about one Grocy chore
@@ -46,16 +47,26 @@ from __future__ import annotations
 from collections.abc import Awaitable
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 
 from app.auth.dependencies import AuthContext
 from app.auth.scope_deps import require_read
 from app.integrations.links import web_link_for
 from app.schemas.grocy_object import GrocyBatteryResult, GrocyChoreResult
 from app.schemas.label_data import LabelData
-from app.schemas.lookup import LookupResult
+from app.schemas.lookup import (
+    LOOKUP_PAGE_SIZE_MAX,
+    LOOKUP_QUERY_MAX,
+    LookupPage,
+    LookupResult,
+)
 from app.schemas.print_request import LOOKUP_IDENTIFIER_MAX
-from app.services.lookup_service import AppLookupService, LookupFailedError, UnknownAppError
+from app.services.lookup_service import (
+    AppLookupService,
+    LookupFailedError,
+    SearchUnsupportedError,
+    UnknownAppError,
+)
 
 router = APIRouter(prefix="/api/v1/lookup", tags=["lookup"])
 
@@ -132,6 +143,57 @@ def _label_data_to_result(app: AppLiteral, entity_id: str, data: LabelData) -> L
         name=data.title,
         url=None,  # set by the route from the web address (``_public_link``)
         extra=extra,
+    )
+
+
+#: Deepest page the listing serves; with the largest page size that is a million items.
+LOOKUP_PAGE_MAX = 10_000
+
+
+@router.get(
+    "/{app}",
+    response_model=LookupPage,
+    responses={
+        **_ERROR_RESPONSES,
+        404: {"description": "The integration cannot list or search its items."},
+    },
+    summary="List or search an integration's items",
+    description=(
+        "One page of the integration's items, newest first, for picking several to print "
+        "(#242, #383).  A blank ``q`` lists them all.  Spoolman matches every word of ``q`` "
+        "against the spool id (a number, ``#12`` for the id only, ``41-50`` for a range) and "
+        "against vendor, filament name, material, location, lot number and comment.  "
+        "An integration that cannot list its items answers 404 "
+        "``integration_search_unsupported``; errors otherwise map like the item lookup.  "
+        "The hits carry no links: ``GET /api/v1/lookup/{app}/{id}`` has them."
+    ),
+)
+async def search(
+    app: AppLiteral,
+    _auth: ReadAuthDep,
+    q: Annotated[str, Query(max_length=LOOKUP_QUERY_MAX, description="Words to match")] = "",
+    page: Annotated[int, Query(ge=1, le=LOOKUP_PAGE_MAX)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=LOOKUP_PAGE_SIZE_MAX)] = 50,
+) -> LookupPage:
+    try:
+        found = await answered(
+            _lookup_service.search(app, q, offset=(page - 1) * page_size, limit=page_size)
+        )
+    except SearchUnsupportedError as exc:
+        raise HTTPException(
+            404,
+            detail={
+                "error_code": "integration_search_unsupported",
+                "error_message": "This integration cannot list or search its items.",
+            },
+        ) from exc
+    return LookupPage(
+        app=app,
+        items=list(found.hits),
+        page=page,
+        page_size=page_size,
+        total=found.total,
+        truncated=found.truncated,
     )
 
 

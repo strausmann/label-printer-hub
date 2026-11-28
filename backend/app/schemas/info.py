@@ -25,6 +25,8 @@ class InfoIntegration(BaseModel):
 
     name: Literal["snipeit", "grocy", "spoolman"]
     configured: bool
+    #: The integration lists and searches its items (``GET /api/v1/lookup/{app}``, #242).
+    searchable: bool = False
 
 
 class Info(BaseModel):

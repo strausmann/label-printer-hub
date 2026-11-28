@@ -21,6 +21,7 @@ from app.auth.scope_deps import require_admin
 from app.build_info import PROJECT_LICENSE, source_url
 from app.config import get_settings
 from app.db.session import get_session
+from app.integrations.base import SearchablePlugin
 from app.integrations.registry import IntegrationRegistry
 from app.observability.log_buffer import LOG_BUFFER, LOG_BUFFER_CAPACITY
 from app.schemas.info import Info, InfoAuth, InfoIntegration, LogEntry
@@ -51,7 +52,9 @@ def _integration_status() -> list[InfoIntegration]:
     plugins = IntegrationRegistry.all()
     return [
         InfoIntegration(
-            name=name, configured=bool(name in plugins and plugins[name].is_configured())
+            name=name,
+            configured=bool(name in plugins and plugins[name].is_configured()),
+            searchable=name in plugins and isinstance(plugins[name], SearchablePlugin),
         )
         for name in INTEGRATIONS
     ]

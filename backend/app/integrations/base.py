@@ -14,9 +14,11 @@ third-party plugins with a clear log message.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from app.schemas.label_data import LabelData
+from app.schemas.lookup import LookupHit
 
 if TYPE_CHECKING:
     from app.settings_store import SettingsStore
@@ -44,3 +46,29 @@ class IntegrationPlugin(Protocol):
 
     def is_configured(self) -> bool:
         """True when URL (and key, where needed) are set and usable. False before ``bind``."""
+
+
+@dataclass(frozen=True)
+class SearchHits:
+    """What :meth:`SearchablePlugin.search` answers: one slice of the matching items."""
+
+    hits: tuple[LookupHit, ...]
+    #: How many items match in all, not only in this slice.
+    total: int
+    #: Only the newest items were read (a very large collection); older ones can match too.
+    truncated: bool = False
+
+
+@runtime_checkable
+class SearchablePlugin(Protocol):
+    """Optional part of the contract (#242, #383): list and search the integration's items.
+
+    A plugin without it keeps working; the listing endpoint answers 404
+    ``integration_search_unsupported`` for it.
+    """
+
+    async def search(self, query: str, *, offset: int, limit: int) -> SearchHits:
+        """The items matching ``query`` (all of them for a blank one), newest first.
+
+        ``offset`` and ``limit`` select the slice; ``total`` counts every match.
+        """
