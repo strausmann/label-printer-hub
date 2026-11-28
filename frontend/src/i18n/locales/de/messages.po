@@ -105,6 +105,11 @@ msgstr "{0, plural, one {# Bogen} other {# Bögen}}"
 msgid "{0, plural, one {# unconfirmed cell} other {# unconfirmed cells}}"
 msgstr "{0, plural, one {# unbestätigtes Feld} other {# unbestätigte Felder}}"
 
+#. placeholder {0}: added.already
+#: src/features/integrations/ItemList.tsx
+msgid "{0, plural, one {# was already in it.} other {# were already in it.}}"
+msgstr "{0, plural, one {# war schon drin.} other {# waren schon drin.}}"
+
 #. placeholder {0}: type.sheets_total
 #: src/features/archive/TypeDetail.tsx
 msgid "{0, plural, one {Delete is only possible while no sheet uses the type. This type has # sheet: archive it instead, or discard and purge it first.} other {Delete is only possible while no sheet uses the type. This type has # sheets: archive it instead, or discard and purge them first.}}"
@@ -172,6 +177,11 @@ msgstr "{0, plural, one {Markierung von # Zelle aufheben} other {Markierung von 
 #: src/features/archive/MarginPlacement.tsx
 msgid "{0} × {1} mm"
 msgstr "{0} × {1} mm"
+
+#. placeholder {0}: item.remaining_g
+#: src/features/integrations/ItemList.tsx
+msgid "{0} g left"
+msgstr "noch {0} g"
 
 #. placeholder {0}: type.key
 #: src/features/archive/TypeDetail.tsx
@@ -291,6 +301,10 @@ msgstr "{copyNo} von {copyTotal}"
 msgid "{count} of {needed} cells chosen"
 msgstr "{count} von {needed} Zellen gewählt"
 
+#: src/features/integrations/ItemList.tsx
+msgid "{count} selected"
+msgstr "{count} ausgewählt"
+
 #: src/features/settings/IppPrinterFields.tsx
 msgid "{dpi} dpi"
 msgstr "{dpi} dpi"
@@ -380,7 +394,7 @@ msgstr "{job} wartet"
 msgid "{kind} (retry)"
 msgstr "{kind} (erneut gesendet)"
 
-#: src/features/lookup/CartPage.tsx
+#: src/features/lookup/ItemPreview.tsx
 msgid "{kind}, for example {name}."
 msgstr "{kind}, zum Beispiel {name}."
 
@@ -604,6 +618,14 @@ msgstr "{title} wurde abgebrochen"
 #: src/features/about/DependencyLicences.tsx
 msgid "{token}: licence text at SPDX"
 msgstr "{token}: Lizenztext bei SPDX"
+
+#: src/features/integrations/ItemList.tsx
+msgid "{total, plural, one {# match} other {# matches}}"
+msgstr "{total, plural, one {# Treffer} other {# Treffer}}"
+
+#: src/features/integrations/ItemList.tsx
+msgid "{total} in all"
+msgstr "{total} insgesamt"
 
 #: src/features/sheets/print/SheetPreview.tsx
 #: src/features/sheets/SheetsPage.tsx
@@ -912,6 +934,10 @@ msgstr "Neuen Bogen aktivieren"
 msgid "Add"
 msgstr "Hinzufügen"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Add {count} to the cart"
+msgstr "{count} in den Warenkorb"
+
 #: src/features/settings/PrinterForm.tsx
 msgid "Add a printer"
 msgstr "Drucker hinzufügen"
@@ -956,6 +982,7 @@ msgstr "Ergänze den Hostnamen nach https://."
 msgid "Add these lines to Grocy's <0>data/config.php</0> and replace <1><print-key></1> with an API key of this hub."
 msgstr "Füge diese Zeilen in Grocys <0>data/config.php</0> ein und ersetze <1><print-key></1> durch einen API-Schlüssel dieses Hubs."
 
+#: src/features/integrations/ItemList.tsx
 #: src/features/lookup/ItemView.tsx
 #: src/features/sheets/print/SheetSection.tsx
 msgid "Add to cart"
@@ -972,6 +999,11 @@ msgstr "Unter diesem Schlüssel hinzufügen"
 #: src/features/archive/CatalogTab.tsx
 msgid "Add with this prefix"
 msgstr "Mit diesem Präfix hinzufügen"
+
+#. placeholder {0}: added.added
+#: src/features/integrations/ItemList.tsx
+msgid "Added {0} to the cart."
+msgstr "{0} in den Warenkorb gelegt."
 
 #: src/features/archive/CatalogTab.tsx
 msgid "Added as {installedAs}."
@@ -1021,9 +1053,17 @@ msgstr "Nach einem Neustart"
 msgid "All"
 msgstr "Alle"
 
+#: src/features/integrations/ItemList.tsx
+msgid "All items"
+msgstr "Alle Einträge"
+
 #: src/features/calibration/errors.ts
 msgid "All readings lie on one line. Read crossings that are far apart, in both directions."
 msgstr "Alle Messwerte liegen auf einer Linie. Lies Kreuzungen ab, die weit auseinander liegen, in beide Richtungen."
+
+#: src/features/integrations/ItemList.tsx
+msgid "All spools"
+msgstr "Alle Spulen"
 
 #. placeholder {0}: vendors.length
 #: src/features/archive/CatalogTab.tsx
@@ -1720,6 +1760,10 @@ msgstr "Markierungen löschen"
 msgid "Clear queue"
 msgstr "Warteschlange leeren"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Clear selection"
+msgstr "Auswahl aufheben"
+
 #: src/features/sheets/SheetTypeCombobox.tsx
 msgid "Clear the search"
 msgstr "Suche leeren"
@@ -1858,6 +1902,7 @@ msgstr "Endlosband"
 msgid "Copied"
 msgstr "Kopiert"
 
+#: src/features/integrations/ItemList.tsx
 #: src/features/jobs/JobDetail.tsx
 #: src/features/lookup/CartPage.tsx
 #: src/features/lookup/ItemView.tsx
@@ -2253,7 +2298,7 @@ msgstr "Wird heruntergeladen…"
 msgid "Draft areas, saved code position"
 msgstr "Bereiche im Entwurf, Code-Lage gespeichert"
 
-#: src/features/lookup/CartPage.tsx
+#: src/features/lookup/ItemPreview.tsx
 #: src/features/lookup/LabelPreview.tsx
 msgid "Drawing the label…"
 msgstr "Etikett wird gezeichnet …"
@@ -2436,6 +2481,14 @@ msgstr "Alle Bögen sind aufgebraucht."
 msgid "Every tray needs a label."
 msgstr "Jedes Fach braucht eine Bezeichnung."
 
+#: src/features/integrations/ItemList.tsx
+msgid "Every word must match: vendor, filament, material, location, lot or comment. A number is a spool ID, 41-50 a range of IDs."
+msgstr "Jedes Wort muss passen: Hersteller, Filament, Material, Ort, Charge oder Kommentar. Eine Zahl ist eine Spulen-ID, 41-50 ein Bereich von IDs."
+
+#: src/features/integrations/ItemList.tsx
+msgid "Every word must match."
+msgstr "Jedes Wort muss passen."
+
 #: src/features/archive/CatalogTab.tsx
 msgid "Evidence"
 msgstr "Beleg"
@@ -2505,6 +2558,10 @@ msgctxt "field label"
 msgid "Filter packages"
 msgstr "Pakete filtern"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Filter the items"
+msgstr "Einträge filtern"
+
 #: src/features/archive/ArchivePage.tsx
 msgid "Filter the sheet types"
 msgstr "Bogentypen filtern"
@@ -2512,6 +2569,10 @@ msgstr "Bogentypen filtern"
 #: src/features/sheets/SheetsPage.tsx
 msgid "Filter the sheets"
 msgstr "Bögen filtern"
+
+#: src/features/integrations/ItemList.tsx
+msgid "Filter the spools"
+msgstr "Spulen filtern"
 
 #: src/features/archive/ArchivePage.tsx
 #: src/features/sheets/SheetsPage.tsx
@@ -2583,6 +2644,11 @@ msgstr "passt für {needed}"
 #: src/features/settings/SpoolmanLabelFields.tsx
 msgid "Flow ratio field"
 msgstr "Feld Flussrate"
+
+#. placeholder {0}: printer.name
+#: src/features/integrations/ItemList.tsx
+msgid "For {0}, {tapeMm} mm tape."
+msgstr "Für {0}, {tapeMm}-mm-Band."
 
 #: src/features/settings/IppPrinterFields.tsx
 msgid "For example ipp://printer.example.invalid:631/ipp/print"
@@ -3195,11 +3261,17 @@ msgstr "Später"
 msgid "Later check passes on this sheet will print without their run line."
 msgstr "Spätere Kontrolldurchgänge auf diesem Bogen werden ohne ihre Laufzeile gedruckt."
 
+#: src/features/integrations/ItemList.tsx
 #: src/features/jobs/JobDetail.tsx
+#: src/features/lookup/CartPage.tsx
 #: src/features/lookup/ItemView.tsx
 #: src/features/settings/GrocyLabelSettings.tsx
 msgid "Layout"
 msgstr "Layout"
+
+#: src/features/lookup/CartPage.tsx
+msgid "Layout of {itemName}"
+msgstr "Layout von {itemName}"
 
 #: src/features/archive/TypeForm.tsx
 msgid "Leave empty if unknown."
@@ -3392,6 +3464,7 @@ msgstr "Hersteller werden geladen …"
 #: src/features/calibration/CheckPrintDialog.tsx
 #: src/features/calibration/HistoryPanel.tsx
 #: src/features/calibration/RunPicker.tsx
+#: src/features/integrations/ItemList.tsx
 #: src/features/jobs/JobDetail.tsx
 #: src/features/jobs/JobsPage.tsx
 #: src/features/lookup/ItemView.tsx
@@ -3828,7 +3901,7 @@ msgstr "keine Herstellervorgabe"
 msgid "No preset"
 msgstr "Keine Vorgabe"
 
-#: src/features/lookup/CartPage.tsx
+#: src/features/lookup/ItemPreview.tsx
 msgid "No preview available."
 msgstr "Keine Vorschau verfügbar."
 
@@ -3843,6 +3916,10 @@ msgstr "Kein Drucker"
 #: src/features/lookup/PrinterPicker.tsx
 msgid "No printer available"
 msgstr "Kein Drucker verfügbar"
+
+#: src/features/integrations/ItemList.tsx
+msgid "No printer chosen yet: drawn for {tapeMm} mm tape."
+msgstr "Noch kein Drucker gewählt: gezeichnet für {tapeMm}-mm-Band."
 
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrinterGrid.tsx
@@ -4113,6 +4190,10 @@ msgstr "Noch nichts gewählt"
 msgid "Nothing from label {from} on was sent, so none of them printed. {reason}"
 msgstr "Ab Etikett {from} wurde nichts gesendet, keines davon ist gedruckt. {reason}"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Nothing here yet."
+msgstr "Hier ist noch nichts."
+
 #: src/features/sheets/print/PrintResult.tsx
 msgid "Nothing is left to print."
 msgstr "Es ist nichts mehr zu drucken."
@@ -4133,9 +4214,17 @@ msgstr "Es wartet nichts."
 msgid "Nothing marked yet"
 msgstr "Noch nichts markiert"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Nothing matches."
+msgstr "Nichts passt."
+
 #: src/features/overview/OverviewPage.tsx
 msgid "Nothing needs attention."
 msgstr "Nichts braucht Aufmerksamkeit."
+
+#: src/features/integrations/ItemList.tsx
+msgid "Nothing new for the cart."
+msgstr "Nichts Neues für den Warenkorb."
 
 #: src/features/notifications/NotificationCentre.tsx
 msgid "Nothing new."
@@ -4148,6 +4237,10 @@ msgstr "Noch nichts geöffnet."
 #: src/features/calibration/HistoryPanel.tsx
 msgid "Nothing saved for this tray yet."
 msgstr "Für dieses Fach ist noch nichts gespeichert."
+
+#: src/features/integrations/ItemList.tsx
+msgid "Nothing to show yet."
+msgstr "Noch nichts zu zeigen."
 
 #: src/features/archive/TypeForm.tsx
 msgid "Nothing was saved"
@@ -4265,6 +4358,10 @@ msgstr "auf {printerName}"
 msgid "On a calibration page the fit takes all three in. A pitch error only shows on a check print made with the correction of another sheet type; then the readings helper suggests the new pitch or margin."
 msgstr "Auf einer Kalibrierseite nimmt die Berechnung alle drei auf. Ein Fehler im Rastermaß zeigt sich erst auf einem Kontrolldruck mit der Korrektur eines anderen Bogentyps; dann schlägt der Messwert-Helfer das neue Rastermaß oder den neuen Rand vor."
 
+#: src/features/integrations/ItemList.tsx
+msgid "On a page printer the cart places these labels on a sheet and shows the cells there."
+msgstr "Auf einem Seitendrucker legt der Warenkorb diese Etiketten auf einen Bogen und zeigt dort die Felder."
+
 #: src/features/archive/IdPlacementSection.tsx
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "On the back of the liner"
@@ -4331,6 +4428,10 @@ msgstr "Hier stehen nur die ersten 500 Bögen; die Bogenliste zeigt alle."
 msgid "Only the jobs printed with one saved calibration."
 msgstr "Nur die Aufträge, die mit einer gespeicherten Kalibrierung gedruckt wurden."
 
+#: src/features/integrations/ItemList.tsx
+msgid "Only the newest items were searched. Add a word or an ID range to find older ones."
+msgstr "Nur die neuesten Einträge wurden durchsucht. Mit einem weiteren Wort oder einem ID-Bereich findest du ältere."
+
 #: src/features/printers/printErrorText.ts
 msgid "Only the spool label prints on {tapeMm} mm tape. Remove the other labels from the cart or load 62 mm tape."
 msgstr "Auf {tapeMm}-mm-Band druckt nur das Spulenetikett. Nimm die anderen Etiketten aus dem Warenkorb oder leg 62-mm-Band ein."
@@ -4386,6 +4487,10 @@ msgstr "Drucker öffnen"
 #: src/features/scan/GrocycodePage.tsx
 msgid "Open Settings › Integrations"
 msgstr "Einstellungen › Integrationen öffnen"
+
+#: src/features/integrations/ItemList.tsx
+msgid "Open the cart"
+msgstr "Warenkorb öffnen"
 
 #: src/features/archive/ArchivePage.tsx
 msgid "Open the catalog"
@@ -4627,13 +4732,14 @@ msgid "Pressure advance field"
 msgstr "Feld Pressure Advance"
 
 #: src/features/archive/IdPlacementSection.tsx
+#: src/features/integrations/ItemList.tsx
 #: src/features/lookup/CartPage.tsx
 #: src/features/lookup/ItemView.tsx
 #: src/features/sheets/print/SheetSection.tsx
 msgid "Preview"
 msgstr "Vorschau"
 
-#: src/features/lookup/CartPage.tsx
+#: src/features/lookup/ItemPreview.tsx
 msgid "Preview of {name}"
 msgstr "Vorschau von {name}"
 
@@ -5682,6 +5788,17 @@ msgstr "Aufträge ansehen"
 msgid "seed"
 msgstr "mitgeliefert"
 
+#. placeholder {0}: item.name
+#. placeholder {1}: item.id
+#: src/features/integrations/ItemList.tsx
+msgid "Select {0} (#{1})"
+msgstr "{0} (#{1}) auswählen"
+
+#. placeholder {0}: items.length
+#: src/features/integrations/ItemList.tsx
+msgid "Select all shown ({0})"
+msgstr "Alle angezeigten auswählen ({0})"
+
 #: src/features/sheets/SheetDetail.tsx
 msgid "Selected cell"
 msgstr "Gewählte Zelle"
@@ -5965,6 +6082,10 @@ msgstr "In der Bogenliste zeigen"
 msgctxt "action"
 msgid "Show licence text of {0}"
 msgstr "Lizenztext von {0} anzeigen"
+
+#: src/features/integrations/ItemList.tsx
+msgid "Show more"
+msgstr "Mehr anzeigen"
 
 #: src/features/calibration/HistoryPanel.tsx
 msgid "Show older entries"
@@ -6951,6 +7072,10 @@ msgstr "Der Link im QR-Code ist {length} Bytes lang, dieses Layout fasst aber h�
 #: src/features/printers/printErrorText.ts
 msgid "The link in the QR code is too long for this layout."
 msgstr "Der Link im QR-Code ist für dieses Layout zu lang."
+
+#: src/features/integrations/ItemList.tsx
+msgid "The list could not be loaded."
+msgstr "Die Liste konnte nicht geladen werden."
 
 #: src/features/calibration/RunPicker.tsx
 msgid "The list of prints could not be refreshed; it shows the prints known so far."

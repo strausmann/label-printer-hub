@@ -171,3 +171,9 @@ CREATE TABLE cart_sessions (
 ## Amendment — 2026-11-10 (#252)
 
 The cart and bulk print exist and stay as decided. The browse grid was never built (#26 was closed). The direction for finding an item is free-text search (#242), not a browsable grid. Read the browse parts of this ADR as not implemented; the decision text above is left as written.
+
+## Amendment — 2026-11-28 (#242, #383)
+
+The listing endpoint exists, for Spoolman first: `GET /api/v1/lookup/{app}?q=&page=&page_size=` answers `{app, items, page, page_size, total, truncated}`, newest first, with read scope. An integration lists its items when its plugin implements the optional `SearchablePlugin.search` (`app/integrations/base.py`); the others answer 404 `integration_search_unsupported`, and `/api/v1/info` says which integrations can (`searchable`). The hits carry no links (ADR 0033): the item lookup has them.
+
+The integration page shows the items as a list with checkboxes, not as the tile grid above, and without item images (#28). The chosen items go into the cart with the layout and copies picked above the list, while a preview shows the label for the chosen printer's tape; every cart line can change its layout afterwards. The cart stays as decided.

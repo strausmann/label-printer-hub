@@ -33,6 +33,7 @@ import { signInWith } from "./fixtures";
  *   web-address     (desktop only, no website shot) the integrations with the Public web address callout and the Snipe-IT card (#247)
  *   notifications   notifications
  *   spool-label     (desktop only, no website shot) the spool label of a Spoolman item on the QL with 62 mm tape
+ *   spool-list      (desktop only, no website shot) the Spoolman page's spool list with two spools ticked and the preview (#383)
  *   activate-back-side  (desktop only, no website shot) a 3490 sheet's code on the back: the first step
  *
  * Desktop is 1440 x 900 in light and dark for every view; the phone (390 x 844) shows `overview`, `printer-detail`
@@ -423,6 +424,26 @@ const VIEWS: View[] = [
       await page.goto("/spool/12");
       const preview = page.getByRole("img", { name: text.preview });
       await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(696);
+    },
+  },
+  {
+    // #383: the spool list, newest first, two spools ticked, and the preview of the first ticked one for the P-touch.
+    name: "spool-list",
+    phone: false,
+    only: "desktop",
+    site: false,
+    open: async (page, text) => {
+      await page.goto("/");
+      await page.evaluate((p) => localStorage.setItem("lph.printer", p), await id(page, "Workshop PT-P750W"));
+      await page.goto("/integrations/spoolman");
+      const list = page.getByRole("list", { name: "All spools" });
+      await expect(list.getByRole("listitem")).toHaveCount(7);
+      await list.getByRole("checkbox", { name: "Select TecBears PETG Orange (#31)" }).check();
+      await list.getByRole("checkbox", { name: "Select Polar Filament PLA Silk Gold (#33)" }).check();
+      const preview = page.getByRole("complementary", { name: "Preview" }).getByRole("img", { name: text.preview });
+      await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      // Bring the list's heading below the sticky top bar: the toolbar, the rows and the preview fill the view.
+      await page.getByRole("heading", { level: 2, name: "All spools" }).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 88));
     },
   },
 ];

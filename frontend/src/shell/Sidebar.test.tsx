@@ -69,9 +69,9 @@ describe("Sidebar", () => {
 
   describe("integrations group", () => {
     const set = (snipeit: boolean, grocy: boolean, spoolman: boolean) => [
-      { name: "snipeit" as const, configured: snipeit },
-      { name: "grocy" as const, configured: grocy },
-      { name: "spoolman" as const, configured: spoolman },
+      { name: "snipeit" as const, configured: snipeit, searchable: false },
+      { name: "grocy" as const, configured: grocy, searchable: false },
+      { name: "spoolman" as const, configured: spoolman, searchable: false },
     ];
 
     it("lists a link per configured integration under the heading", async () => {

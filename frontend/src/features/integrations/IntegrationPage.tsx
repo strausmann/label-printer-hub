@@ -17,6 +17,7 @@ import { resolveInput } from "../lookup/labelUrl";
 import { useRecent, type RecentItem, type RecentKind } from "../lookup/recent";
 import { PANEL, SECONDARY_BUTTON, SECTION_HEADING } from "../ui";
 import { useIntegrationStates, useIsAdmin } from "./api";
+import { ItemList } from "./ItemList";
 import { useKnownBase } from "./useKnownBase";
 import { linkHost } from "../archive/search";
 
@@ -62,7 +63,8 @@ function Start({ app }: { app: LookupApp }) {
   const { _ } = useLingui();
   const appName = useAppName()(app);
   const admin = useIsAdmin();
-  const configured = useIntegrationStates().find((i) => i.app === app)?.configured ?? false;
+  const state = useIntegrationStates().find((i) => i.app === app);
+  const configured = state?.configured ?? false;
   const base = useKnownBase(app);
 
   return (
@@ -86,10 +88,13 @@ function Start({ app }: { app: LookupApp }) {
       </div>
 
       {configured ? (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <Finder app={app} heading={_(FIND_HEADING[app])} hint={_(HINT[app])} scan={_(SCAN_LABEL[app])} />
-          <Recent app={app} />
-        </div>
+        <>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <Finder app={app} heading={_(FIND_HEADING[app])} hint={_(HINT[app])} scan={_(SCAN_LABEL[app])} />
+            <Recent app={app} />
+          </div>
+          {state?.searchable ? <ItemList key={app} app={app} /> : null}
+        </>
       ) : (
         <section className={`${PANEL} flex max-w-xl flex-col items-start gap-3`}>
           <p>{t`${appName} is not set up yet, so there is nothing to look up.`}</p>

@@ -14,11 +14,10 @@ import { usePrinters, usePrinterStatus, usePrinterStatuses } from "../printers/a
 import { notePrintError } from "../printers/coverRefusals";
 import { HINT } from "../settings/controls";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
-import { useAppName, useContentTypeLabel } from "./apps";
-import { useLookup, usePreviewImage, type LookupResult } from "./api";
+import { contentTypesFor, useAppName, useContentTypeLabel } from "./apps";
 import { BatchStatusError, MAX_COPIES, useCart, type BatchRead, type CartItem, type ContentType } from "./cart";
 import { distinctPreviews, itemKey } from "./cartPreviews";
-import { LabelPreview } from "./LabelPreview";
+import { ItemPreview } from "./ItemPreview";
 import { useCartCheck, type RenderCheckResult } from "./useCartCheck";
 import { usePrintErrorText } from "../printers/printErrorText";
 import { unsupportedRoll } from "../printers/roll";
@@ -26,36 +25,6 @@ import { PrinterPicker, usePrinterChoice } from "./PrinterPicker";
 import { SheetSection } from "../sheets/print/SheetSection";
 
 const cartApi = getRouteApi("/cart");
-
-/** One item of the cart as the layout will print it. The print looks the item up again, so this is a close picture. */
-function CartPreview({ item, tapeMm, layout }: { item: CartItem; tapeMm: number; layout: LayoutOptions | undefined }) {
-  const { t } = useLingui();
-  const contentTypeLabel = useContentTypeLabel();
-  const lookup = useLookup(item.app, item.id);
-  const name = item.name;
-  const kind = contentTypeLabel(item.content_type);
-  return (
-    <section aria-label={t`Preview of ${name}`} className="flex flex-col gap-2">
-      {lookup.data ? (
-        <CartPreviewImage
-          item={lookup.data}
-          contentType={item.content_type}
-          tapeMm={tapeMm}
-          layout={item.content_type === "spool_swatch" ? undefined : layout}
-        />
-      ) : (
-        <p role={lookup.isError ? undefined : "status"} className="text-ink-2">
-          {lookup.isError ? t`No preview available.` : t`Drawing the label…`}
-        </p>
-      )}
-      <p className="text-small text-ink-2">{t`${kind}, for example ${name}.`}</p>
-    </section>
-  );
-}
-
-function CartPreviewImage({ item, contentType, tapeMm, layout }: { item: LookupResult; contentType: ContentType; tapeMm: number; layout: LayoutOptions | undefined }) {
-  return <LabelPreview preview={usePreviewImage(item, contentType, tapeMm, true, layout)} layout={layout} />;
-}
 
 /** One preview per content type: the labels of one type look alike, so the batch is shown by its different layouts. */
 function CartPreviews({ items, tapeMm, layout }: { items: CartItem[]; tapeMm: number; layout: LayoutOptions | undefined }) {
@@ -65,7 +34,7 @@ function CartPreviews({ items, tapeMm, layout }: { items: CartItem[]; tapeMm: nu
     <div className="flex flex-col gap-4">
       <h3 className="font-bold">{t`Preview`}</h3>
       {shown.map((item) => (
-        <CartPreview key={item.content_type} item={item} tapeMm={tapeMm} layout={layout} />
+        <ItemPreview key={item.content_type} item={item} tapeMm={tapeMm} layout={layout} />
       ))}
       {hiddenTypes > 0 && <p className="text-small text-ink-2">{plural(hiddenTypes, { one: "# more layout is not shown.", other: "# more layouts are not shown." })}</p>}
     </div>
@@ -116,6 +85,7 @@ type Outcome = { kind: "sent"; labels: number; printer: string; batch: BatchRead
 export function CartPage() {
   const { t } = useLingui();
   const appName = useAppName();
+  const contentLabel = useContentTypeLabel();
   const errorText = usePrintErrorText();
   // A read key fills the cart but may not print it: say so before the press, not with a 403 after it.
   const readOnly = useSession().scope === "read";
@@ -194,7 +164,7 @@ export function CartPage() {
               const flagged = flag && !flag.ok ? flag : null;
               const flagId = `cart-flag-${item.app}-${item.id}`;
               return (
-              <li key={`${item.app}:${item.id}`} aria-describedby={flagged ? flagId : undefined} className="grid gap-3 rounded-r3 border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+              <li key={`${item.app}:${item.id}`} aria-describedby={flagged ? flagId : undefined} className="grid gap-3 rounded-r3 border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
                 <span className="flex min-w-0 flex-col">
                   <Link
                     to="/lookup/$app/$id"
@@ -208,6 +178,21 @@ export function CartPage() {
                   </span>
                   {flagged && <span id={flagId} className="mt-1 text-small text-bad">{flagText(flagged)}</span>}
                 </span>
+                <label className="flex items-center gap-2 text-small">
+                  <span>{t`Layout`}</span>
+                  <select
+                    value={item.content_type}
+                    aria-label={t`Layout of ${itemName}`}
+                    className={`${FIELD} min-w-0 sm:max-w-56`}
+                    onChange={(e) => cart.setContentType(item, e.target.value as ContentType)}
+                  >
+                    {contentTypesFor(item.app).map((c) => (
+                      <option key={c} value={c}>
+                        {contentLabel(c)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label className="flex items-center gap-2 text-small">
                   <span>{t`Copies`}</span>
                   <input
@@ -232,19 +217,18 @@ export function CartPage() {
           <section aria-labelledby="cart-print-h" className={`${PANEL} flex max-w-md flex-col gap-4`}>
             <h2 id="cart-print-h" className="text-section font-bold">{t`Print`}</h2>
             <PrinterPicker printers={usable} value={selected?.id ?? null} onChange={choose} loading={printers.isPending} statuses={statuses} />
-            {layout.active && (
-              <>
-                {/* A cart of spool labels only has nothing to turn or arrange (#346). */}
-                {!allSwatch && (
-                  <LayoutPicker
-                    orientation={layout.choice.orientation}
-                    preset={layout.choice.preset}
-                    onOrientation={layout.setOrientation}
-                    onPreset={layout.setPreset}
-                  />
-                )}
-                {cart.items.length > 0 && <CartPreviews items={cart.items} tapeMm={tapeMm} layout={layout.options} />}
-              </>
+            {/* A cart of spool labels only has nothing to turn or arrange (#346). */}
+            {layout.active && !allSwatch && (
+              <LayoutPicker
+                orientation={layout.choice.orientation}
+                preset={layout.choice.preset}
+                onOrientation={layout.setOrientation}
+                onPreset={layout.setPreset}
+              />
+            )}
+            {/* Every tape printer shows what its labels will look like, a P-touch too (#383); a page printer has its sheet. */}
+            {selected && !pagePrinter && cart.items.length > 0 && (
+              <CartPreviews items={cart.items} tapeMm={tapeMm} layout={layout.options} />
             )}
             {failing.length > 0 && (
               <p role="status" className="m-0 font-bold text-bad">

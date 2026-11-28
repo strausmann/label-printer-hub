@@ -8,6 +8,8 @@ import type { LookupApp } from "../lookup/cart";
 export interface IntegrationState {
   app: LookupApp;
   configured: boolean;
+  /** It lists and searches its items (`GET /api/v1/lookup/{app}`, #242). */
+  searchable: boolean;
 }
 
 /** Only an admin can change the settings, so only an admin is sent there. */
@@ -19,7 +21,7 @@ export function useIntegrationStates(): IntegrationState[] {
   if (!info) return [];
   return LOOKUP_APPS.flatMap((app) => {
     const found = info.integrations.find((i) => i.name === app);
-    return found ? [{ app, configured: found.configured }] : [];
+    return found ? [{ app, configured: found.configured, searchable: found.searchable }] : [];
   });
 }
 

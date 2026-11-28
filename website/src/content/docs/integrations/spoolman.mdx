@@ -16,6 +16,18 @@ Open **Settings > Integrations > Spoolman**, enter the Spoolman address and test
 
 Scan or type a spool ID on the lookup page, or a label link the hub printed earlier (`/spool/…`). From a script, use `{"lookup": {"app": "spoolman", "identifier": "<spool-id>"}}` with `POST /api/v1/print`.
 
+### Many spools at once
+
+Below the lookup field, **All spools** lists your spools, newest first, with colour, material, remaining weight and location. Archived spools are left out.
+
+1. Type in the filter field to narrow the list. Every word must match: the vendor, the filament name, the material, the location, the lot or the comment. Case does not matter, so `bambu pla red` finds a red Bambu Lab PLA.
+2. A number matches the spool ID (and text that contains it), `#12` only the spool with ID 12, and `41-50` the spools with IDs 41 to 50: handy after adding ten new spools.
+3. Tick the spools you want, or **Select all shown**. The choice stays when you change the filter.
+4. Pick the **Layout** and the **Copies** for these labels, the same choice the item view of one spool offers. The **Preview** beside the list draws the first ticked spool (or the first listed one) in that layout, for the tape of the printer you chose last. Until you pick a layout, it follows that printer like the item view: the spool label on a QL with a DK width it is drawn for, otherwise **QR code, code and title**. Then choose **Add N to the cart**. They go into the cart in ID order; spools already in the cart are not added twice.
+5. Open the cart. Each line has its own **Layout** there, so you can still change single labels and check them in the preview. Print them as one batch.
+
+From a script, `GET /api/v1/lookup/spoolman?q=<words>&page=1&page_size=50` answers the same list (read scope).
+
 ## Spool label
 
 The **Spool label** is the first layout a Spoolman spool offers. It shows what you need at the printer, read off the shelf:

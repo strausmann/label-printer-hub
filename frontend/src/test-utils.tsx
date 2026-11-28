@@ -22,9 +22,9 @@ export const INFO: InfoData = {
   auth: { sso_configured: false, bootstrap_open: false },
   features: { jobs: true, lookup: true, scan: true, sheets: false, calibration: false, asn: false, kept: false },
   integrations: [
-    { name: "snipeit", configured: true },
-    { name: "grocy", configured: true },
-    { name: "spoolman", configured: true },
+    { name: "snipeit", configured: true, searchable: false },
+    { name: "grocy", configured: true, searchable: false },
+    { name: "spoolman", configured: true, searchable: true },
   ],
 };
 
