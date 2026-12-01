@@ -7,9 +7,9 @@ Ein Seitendrucker bedruckt Etikettenbögen: A4- oder Letter-Seiten mit einem Ras
 
 ## Bogentypen
 
-Ein **Bogentyp** beschreibt ein Produkt: Seitengröße, Zahl der Zeilen und Spalten und die Maße eines Felds. Unter **Bögen** legst du einen an oder importierst einen. Bogentypen haben Versionen: Wenn du ein Maß korrigierst, fügst du eine Version hinzu, und Bögen, die schon in Gebrauch sind, behalten die Version, mit der sie gedruckt wurden.
+Ein **Bogentyp** beschreibt ein Produkt: Seitengröße, Zahl der Zeilen und Spalten und die Maße eines Felds. Im **Bogenarchiv** legst du mit **Neuer Typ** einen an oder importierst einen mit **Typ importieren**. Bogentypen haben Versionen: Wenn du ein Maß korrigierst, fügst du eine Version hinzu, und Bögen, die schon in Gebrauch sind, behalten die Version, mit der sie gedruckt wurden.
 
-Bogentypen mit dem Vermerk **geprüft** wurden auf echten Bögen vermessen. Labelyard 1.7.0 bringt Avery Zweckform 6121, 3490 und L4737REV mit (bei 3490 kommt der Bogencode auf die Rückseite des Trägerpapiers, siehe [Wo der Bogencode hinkommt](#wo-der-bogencode-hinkommt)) und korrigiert L4731REV (Bögen, die du schon hast, behalten die alte Messung). Einen Typ, den du unter demselben Schlüssel selbst angelegt oder importiert hast, übernimmt Labelyard mit deinem Präfix und behält die älteren Versionen; die Glocke sagt es dir einmal. Ein übernommener Typ gilt ab dann als mitgeliefert.
+Bogentypen kommen aus dem Katalog im **Bogenarchiv** (siehe unten). Einträge mit dem Vermerk **geprüft** — Avery Zweckform 3490, 6121, L4731REV und L4737REV — wurden auf echten Bögen vermessen; bei 3490 kommt der Bogencode auf die Rückseite des Trägerpapiers, siehe [Wo der Bogencode hinkommt](#wo-der-bogencode-hinkommt). Labelyard fügt beim Start nie einen Typ hinzu und ändert keinen: Eine neuere Katalogversion wird bei Typen, die du nicht geändert hast, als **Aktualisieren** angeboten.
 
 Einen Bogentyp kannst du in eine Datei exportieren und in diesem oder einem anderen Hub importieren, damit ein Produkt nur einmal vermessen werden muss.
 
