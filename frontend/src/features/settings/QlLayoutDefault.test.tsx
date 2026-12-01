@@ -9,12 +9,12 @@ import { ADMIN_PRINTER, mockApi, PRINTER_B, PRINTER_MODELS, type Call } from "..
 
 afterEach(() => vi.unstubAllGlobals());
 
-const QL_PRINTER = (layout_defaults: Record<string, unknown> = {}) => ({
+const QL_PRINTER = (layout_defaults: Record<string, unknown> = {}, model = "QL-820NWB") => ({
   ...ADMIN_PRINTER,
   id: PRINTER_B.id,
   name: PRINTER_B.name,
   slug: "office-ql",
-  model: "QL-820NWB",
+  model,
   backend: "brother_ql",
   layout_defaults,
 });
@@ -84,6 +84,7 @@ describe("QL printer form", () => {
     const stored = { "62": { orientation: "across", preset: "small_qr" }, "12": { orientation: "along", preset: null } };
     const { calls } = mockApi({
       "GET /api/v1/admin/printers": [QL_PRINTER(stored)],
+      "GET /api/v1/printer-models": PRINTER_MODELS,
       "PUT /api/v1/admin/printers/office-ql": QL_PRINTER(stored),
     });
     await renderApp({ path: "/settings/printers" });
@@ -102,6 +103,7 @@ describe("QL printer form", () => {
   it("saves along without a preset", async () => {
     const { calls } = mockApi({
       "GET /api/v1/admin/printers": [QL_PRINTER()],
+      "GET /api/v1/printer-models": PRINTER_MODELS,
       "PUT /api/v1/admin/printers/office-ql": QL_PRINTER(),
     });
     await renderApp({ path: "/settings/printers" });
@@ -115,6 +117,7 @@ describe("QL printer form", () => {
   it("leaves the stored defaults alone when the default was not touched", async () => {
     const { calls } = mockApi({
       "GET /api/v1/admin/printers": [QL_PRINTER({ "62": { orientation: "along" } })],
+      "GET /api/v1/printer-models": PRINTER_MODELS,
       "PUT /api/v1/admin/printers/office-ql": QL_PRINTER(),
     });
     await renderApp({ path: "/settings/printers" });
@@ -122,5 +125,34 @@ describe("QL printer form", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save printer" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(lastPut(calls)).not.toHaveProperty("layout_defaults");
+  });
+
+  it("edits the default of the model's own roll: 102 mm on a QL-1110NWB (#259)", async () => {
+    const stored = { "102": { orientation: "along" } };
+    const printer = { ...QL_PRINTER(stored, "QL-1110NWB"), name: "Office QL-1110NWB" };
+    const { calls } = mockApi({
+      "GET /api/v1/admin/printers": [printer],
+      "GET /api/v1/printer-models": PRINTER_MODELS,
+      "PUT /api/v1/admin/printers/office-ql": printer,
+    });
+    await renderApp({ path: "/settings/printers" });
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Office QL-1110NWB" }));
+    expect(await screen.findByText("Label layout on 102 mm tape")).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Along" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Across" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Standard" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save printer" }));
+    await waitFor(() => expect(lastPut(calls).layout_defaults).toEqual({ "102": { orientation: "across", preset: "standard" } }));
+  });
+
+  it("shows no layout default while the model's roll is unknown", async () => {
+    mockApi({
+      "GET /api/v1/admin/printers": [{ ...QL_PRINTER({}, "QL-1110NWB"), name: "Office QL-1110NWB" }],
+      "GET /api/v1/printer-models": [],
+    });
+    await renderApp({ path: "/settings/printers" });
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Office QL-1110NWB" }));
+    expect(await screen.findByRole("form", { name: /^Edit / })).toBeVisible();
+    expect(screen.queryByText(/Label layout on/)).toBeNull();
   });
 });

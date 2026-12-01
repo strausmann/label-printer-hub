@@ -3263,8 +3263,8 @@ msgid "Label height (mm)"
 msgstr "Etikettenhöhe (mm)"
 
 #: src/features/settings/PrinterForm.tsx
-msgid "Label layout on 62 mm tape"
-msgstr "Etikettenlayout auf 62-mm-Band"
+msgid "Label layout on {layoutWidth} mm tape"
+msgstr "Etikettenlayout auf {layoutWidth}-mm-Band"
 
 #: src/features/lookup/LabelPreview.tsx
 msgid "Label preview"

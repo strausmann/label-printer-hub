@@ -207,6 +207,17 @@ export const PRINTER_MODELS: Schemas["PrinterModelRead"][] = [
   { ...PT_TAPES, model_id: "PT-P750W", untested: false, dpi: { x: 180, y: 180 } },
   { ...PT_TAPES, model_id: "PT-P900W", untested: true, dpi: { x: 360, y: 360 } },
   {
+    model_id: "QL-1110NWB",
+    backend: "brother_ql",
+    family: "ql",
+    tape_widths_mm: [102],
+    max_tape_mm: 102,
+    has_cutter: true,
+    two_color: false,
+    untested: true,
+    dpi: { x: 300, y: 300 },
+  },
+  {
     model_id: "QL-820NWB",
     backend: "brother_ql",
     family: "ql",

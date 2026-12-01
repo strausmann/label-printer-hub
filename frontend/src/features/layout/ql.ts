@@ -10,11 +10,18 @@ export type Orientation = components["schemas"]["LabelOrientation"];
 export type Preset = components["schemas"]["QlLayoutPreset"];
 type StoredDefaults = Record<string, components["schemas"]["LayoutDefault"]> | undefined;
 
-/** The tape the stored layout default of the printer form is for (62 mm). */
-export const QL_WIDE_MM = 62;
 /** The tapes the QL layouts exist for: across and the presets are 62 mm and 102 mm only (#259). */
 export const QL_ACROSS_MM: readonly number[] = [62, 102];
 export const PRESETS: readonly Preset[] = ["compact", "small_qr", "standard"];
+
+/**
+ * The roll a QL model's stored layout default is for (#259): its widest width that has the QL layouts (62 mm or
+ * 102 mm), or `null` when the model's rolls are not known or have none.
+ */
+export function layoutWidthOf(tapeWidthsMm: readonly number[] | undefined): number | null {
+  const widths = (tapeWidthsMm ?? []).filter((w) => QL_ACROSS_MM.includes(w));
+  return widths.length > 0 ? Math.max(...widths) : null;
+}
 
 /** What a 62 mm or 102 mm QL tape prints with when nothing is stored (the backend's tape default). */
 export const TAPE_DEFAULT = { orientation: "across", preset: "compact" } as const satisfies { orientation: Orientation; preset: Preset };

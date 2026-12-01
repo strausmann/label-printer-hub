@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button } from "react-aria-components";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
 import { LayoutPicker } from "../layout/LayoutPicker";
-import { layoutDefaultFor, QL_WIDE_MM, type LayoutChoice } from "../layout/ql";
+import { layoutDefaultFor, layoutWidthOf, type LayoutChoice } from "../layout/ql";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
 import { usePrinterAdmin, usePrinterModels, type AdminPrinter, type PrinterCreate } from "./api";
 import { defaultModel, modelLabel } from "./modelLabel";
@@ -45,8 +45,9 @@ export function PrinterForm({
   const admin = usePrinterAdmin();
   // The model choice comes from the drivers the hub has (#413); the form keeps no list of its own.
   const editing = printer !== null;
-  // Only a new printer chooses its model; editing shows the stored one.
-  const modelsQuery = usePrinterModels(!editing);
+  // Only a new printer chooses its model; editing shows the stored one. A QL printer also needs its model's rolls:
+  // the stored layout default is for the model's own roll (#259: 62 or 102 mm).
+  const modelsQuery = usePrinterModels(!editing || printer?.backend === "brother_ql");
   const models = modelsQuery.data ?? [];
   // A failed list is the reason no model can be chosen: the field says so, and as an invalid field it keeps the form
   // from being sent, so "choose a model" never appears for it.
@@ -64,8 +65,10 @@ export function PrinterForm({
   const [port, setPort] = useState(String(conn.port ?? 9100));
   const [timeout, setTimeoutValue] = useState(String(numberIn(printer?.queue, "timeout_s", 30)));
   const [halfCut, setHalfCut] = useState(Boolean(printer?.cut_defaults?.half_cut));
-  const storedLayout = layoutDefaultFor(printer?.layout_defaults, QL_WIDE_MM);
-  // The 62 mm default is only sent when it was touched: saving the form must not pin the tape default.
+  // The roll the layout default is for; unknown (no control shown) until the model's rolls are loaded.
+  const layoutWidth = layoutWidthOf(models.find((m) => m.model_id === model)?.tape_widths_mm);
+  const storedLayout = layoutDefaultFor(printer?.layout_defaults, layoutWidth ?? 0);
+  // The default is only sent when it was touched: saving the form must not pin the tape default.
   const [layoutDraft, setLayoutDraft] = useState<LayoutChoice | null>(null);
   const layoutShown = layoutDraft ?? storedLayout;
   const stored = storedSnmp(conn);
@@ -138,8 +141,8 @@ export function PrinterForm({
     const cut_defaults = isQl ? undefined : { half_cut: halfCut };
     // PUT replaces the whole map: the other widths stay as they are stored.
     const layout_defaults =
-      isQl && layoutDraft
-        ? { ...(printer?.layout_defaults ?? {}), [String(QL_WIDE_MM)]: layoutDraft.orientation === "across" ? layoutDraft : { orientation: layoutDraft.orientation } }
+      isQl && layoutDraft && layoutWidth !== null
+        ? { ...(printer?.layout_defaults ?? {}), [String(layoutWidth)]: layoutDraft.orientation === "across" ? layoutDraft : { orientation: layoutDraft.orientation } }
         : undefined;
     if (printer) {
       admin.update.mutate({ slug: printer.slug, body: { name: name.trim(), connection, queue, cut_defaults, layout_defaults } }, { onSuccess: () => onDone() });
@@ -266,15 +269,16 @@ export function PrinterForm({
           description={t`Cuts the tape but leaves the backing, so a strip of labels stays together. A print can still override it.`}
         />
       )}
-      {isQl ? (
+      {isQl && layoutWidth !== null ? (
         <fieldset className="flex flex-col gap-3">
-          <legend className="font-bold">{t`Label layout on 62 mm tape`}</legend>
+          <legend className="font-bold">{t`Label layout on ${layoutWidth} mm tape`}</legend>
           <p className="text-small text-ink-2">{t`What a print uses when it names no layout. The print dialog starts from this and can still change it.`}</p>
           <LayoutPicker
             orientation={layoutShown.orientation}
             preset={layoutShown.preset}
             onOrientation={(orientation) => setLayoutDraft({ ...layoutShown, orientation })}
             onPreset={(preset) => setLayoutDraft({ ...layoutShown, preset })}
+            widthMm={layoutWidth}
           />
         </fieldset>
       ) : null}
