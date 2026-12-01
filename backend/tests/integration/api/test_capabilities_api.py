@@ -217,6 +217,10 @@ async def test_ql_printer_resolution(api_client_with_seed):
     pid = await _tape_printer("QL-820NWB", 62)
     body = (await c.get(f"/api/v1/printers/{pid}/capabilities", headers=reader)).json()
     assert body["resolution_dpi"] == {"x": 300, "y": 300}
+    # The QL geometry is drawn at the QL's own 300 dpi, not the P-touch 180 dpi (#413, Codex).
+    px = TAPE_GEOMETRY[62].printable_px
+    assert body["media"]["printable_px"] == px
+    assert body["media"]["printable_mm"] == round(px / 300 * 25.4, 2)
 
 
 async def test_tape_printer_without_tape_or_cache(api_client_with_seed):

@@ -6631,7 +6631,7 @@ export interface components {
         TapeMedia: {
             /**
              * Printable Mm
-             * @description Width of the printed band: printable_px at the 180 dpi tape geometry, in mm, two decimals (a higher-resolution model prints the geometry scaled).
+             * @description Width of the printed band in mm, two decimals: printable_px at the resolution the tape geometry is drawn for (180 dpi on P-touch, which a 360 dpi model prints scaled; the model's dpi on QL).
              */
             printable_mm: number;
             /** Printable Px */

@@ -113,6 +113,17 @@ def _driver_dpi(model: str) -> tuple[int, int]:
     return ModelRegistry.find_by_model_id(model).dpi
 
 
+def _geometry_dpi(model: str, dpi_y: int) -> int:
+    """The resolution the tape geometry of *printer* is drawn for (#413, I1).
+
+    A P-touch label is drawn for ``GEOMETRY_DPI`` and a model with a higher resolution prints it
+    scaled by a whole factor (``PTouchBackend.at_head_resolution``), so its band is the
+    geometry's at any dpi. A QL roll's geometry is drawn at the QL driver's own resolution.
+    """
+    driver = ModelRegistry.find_by_model_id(model)  # found already, by _driver_dpi
+    return GEOMETRY_DPI if getattr(driver, "family", None) == "pt" else dpi_y
+
+
 def _tape(
     printer: Printer,
     parsed: dict[str, Any],
@@ -138,10 +149,9 @@ def _tape(
             width_mm=width,
             type=None,  # the status cache carries no tape type
             printable_px=geometry.printable_px,
-            # The band the hub prints: the geometry is drawn for GEOMETRY_DPI, and a model with a
-            # higher resolution prints it scaled by a whole factor (PTouchBackend.
-            # at_head_resolution), so the width is the geometry's at any dpi (#413, I1).
-            printable_mm=round(geometry.printable_px / GEOMETRY_DPI * 25.4, 2),
+            printable_mm=round(
+                geometry.printable_px / _geometry_dpi(printer.model, dpi_y) * 25.4, 2
+            ),
         )
     return Capabilities(
         kind="tape",
