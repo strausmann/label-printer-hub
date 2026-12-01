@@ -77,6 +77,20 @@ describe("purge discarded sheets (#204)", () => {
     expect(purgeCalls(calls)).toEqual([]);
   });
 
+  it("refuses an exponent as the days value: 1e2 is no number of days typed by a person", async () => {
+    const { calls } = setup(() => ({ codes: [], dry_run: true, more: false }));
+    const dialog = await open();
+    const days = within(dialog).getByLabelText("Discarded more than (days) ago");
+    await userEvent.clear(days);
+    await userEvent.type(days, "1e2");
+    expect(within(dialog).getByRole("button", { name: "Check what would go" })).toBeDisabled();
+    // Counter-check: the same value in digits is accepted.
+    await userEvent.clear(days);
+    await userEvent.type(days, "100");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Check what would go" }));
+    await waitFor(() => expect(purgeCalls(calls)).toEqual([{ older_than_days: 100, dry_run: true, limit: 1000 }]));
+  });
+
   it("says so when nothing matches, and shows a refusal of the server", async () => {
     setup(() => respond(403, apiErrorBody("forbidden", "Not an admin.")));
     const dialog = await open();

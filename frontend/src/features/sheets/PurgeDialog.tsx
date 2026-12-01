@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "react-aria-components";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
 import { ModalDialog, TextInput } from "../settings/controls";
+import { parseDecimal } from "../shared/decimal";
 import { SECONDARY_BUTTON } from "../ui";
 import { usePurgeSheets, type PurgeResult } from "./api";
 import { useSheetErrorText } from "./errors";
@@ -17,9 +18,10 @@ const SHOWN_CODES = 12;
 /** The most sheets one call purges (S5). */
 const PURGE_LIMIT = 1000;
 
+/** Whole days as a person types them: `parseDecimal` refuses "1e2" and "0x10", which `Number()` would read. */
 function parseDays(text: string): number | null {
-  const value = Number(text.trim());
-  return Number.isInteger(value) && value >= 1 && value <= 36500 ? value : null;
+  const value = parseDecimal(text);
+  return value !== null && Number.isInteger(value) && value >= 1 && value <= 36500 ? value : null;
 }
 
 /**
