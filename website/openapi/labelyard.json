@@ -2494,6 +2494,45 @@
         "title": "CellSummary",
         "type": "object"
       },
+      "CellsReleased": {
+        "description": "What ``POST /api/v1/jobs/{id}/release-cells`` changed, in cell numbers (#298).",
+        "properties": {
+          "freed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Freed",
+            "type": "array"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "unconfirmed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unconfirmed",
+            "type": "array"
+          },
+          "used": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Used",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "freed",
+          "unconfirmed",
+          "used"
+        ],
+        "title": "CellsReleased",
+        "type": "object"
+      },
       "CheckReadingsRequest": {
         "properties": {
           "readings": {
@@ -13481,6 +13520,64 @@
           }
         ],
         "summary": "Pause a job (not yet implemented)",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/release-cells": {
+      "post": {
+        "description": "Settles the `reserved` sheet cells of a page job whose outcome never reached them (#298). A cell that may have printed becomes `unconfirmed` (settle it on the sheet); only a cell that certainly did not print is freed; the cells of a completed job become `used`. The state is the queue's in-memory job when it holds one, else the job row: a job the queue would still print, or holds at the printer, answers 409 `job_running`. Cells of a job with no row and no queue entry answer 409 `job_pending` while a print is being submitted: they may be that print's, which saves its job after it reserved them. A `queued` row whose cells are freed ends `cancelled` (error `cells_released`), so it never prints onto them. Recorded on the job as `result.cells_released`; a second call changes nothing. A job with no row, no cells and not in the queue answers 404. Needs admin scope.",
+        "operationId": "release_cells_api_v1_jobs__job_id__release_cells_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CellsReleased"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not an admin key."
+          },
+          "404": {
+            "description": "The job is unknown and holds no cells."
+          },
+          "409": {
+            "description": "`job_running`: the queue still runs the job. `job_pending`: a print is being submitted and may own cells of a job that has no row yet."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Release the cells of a page job that is not running",
         "tags": [
           "jobs"
         ]

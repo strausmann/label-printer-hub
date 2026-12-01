@@ -25,6 +25,7 @@ import { SheetGrid, SheetLegend } from "./SheetGrid";
 import { DiscardDialog, Usage } from "./SheetsPage";
 import { SheetCodePanel } from "./SheetCodePanel";
 import { CellPanel, PrintAgainDialog } from "./CellPanel";
+import { ReleaseCellsOfJob } from "../jobs/ReleaseCells";
 import { cellKind, cellLines, useCellContent } from "./cellRecord";
 import type { PrintLine } from "./print/plan";
 import { typeTitle } from "./typeLabel";
@@ -130,6 +131,7 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
   const handMarked = useMemo(() => new Set(sheet.cells.filter((c) => c.marked_by_hand).map((c) => c.cell)), [sheet.cells]);
   const unconfirmed = sheet.cells.filter((c) => c.state === "unconfirmed");
   const canEdit = canWrite && !discarded;
+  const admin = useSession().scope === "admin";
   // The sheet can be discarded, or taken away from this key, while a choice is open: then it is only viewed.
   const mode: Mode = canEdit ? chosenMode : "view";
 
@@ -238,7 +240,17 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
       onClose={closeCell}
       onPrintAgain={(line) => setAgain({ line, cell: openedCell.cell })}
       headingRef={panelHeading}
-    />
+    >
+      {/* #298: an admin releases the cells a job still holds although its outcome never reached them. A discarded
+          sheet holds no reserved cell (discarding refuses one, `sheet_busy`); the guard only keeps it that way. */}
+      {admin && !discarded && openedCell.state === "reserved" && openedCell.job_id ? (
+        <ReleaseCellsOfJob
+          jobId={openedCell.job_id}
+          sheetCode={code}
+          cells={sheet.cells.filter((c) => c.state === "reserved" && c.job_id === openedCell.job_id).map((c) => c.cell)}
+        />
+      ) : null}
+    </CellPanel>
   ) : null;
 
   const sizeLine = `${formatMm(sheet.label_w, i18n.locale).replace(/ mm$/, "")} × ${formatMm(sheet.label_h, i18n.locale)}`;

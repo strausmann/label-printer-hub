@@ -749,6 +749,62 @@ test.describe("short viewport (on-screen keyboard)", () => {
         await page.keyboard.press("Escape");
       });
 
+      test("release confirmation footer in view", async () => {
+        // #298: a failed page job that still holds the 69 free cells of the 189-cell L4731-0001 (stubbed: the seed has
+        // no such job). The confirmation names them all, so on a short screen the dialog is taller than what is
+        // visible and only the sticky footer keeps Release and Cancel in reach.
+        await prepare(mode);
+        const code = "L4731-0001";
+        const jobId = "e2e00000-0000-4000-8000-000000000298";
+        const held = Array.from({ length: 69 }, (_, i) => i + 121);
+        const printers = (await (await page.request.get("/api/v1/printers")).json()) as Array<{ id: string; backend: string }>;
+        const printerId = printers.find((p) => p.backend === "ipp")!.id;
+        await page.route(`**/api/v1/jobs/${jobId}`, (route) =>
+          route.fulfill({
+            json: {
+              id: jobId,
+              printer_id: printerId,
+              template_key: null,
+              state: "failed",
+              payload: { kind: "sheet_page", detail: { sheet_code: code, cells: held.map((cell) => ({ cell })), job_summary: { sheet_code: code, cell_count: held.length } } },
+              result: { started: true },
+              error: "ipp_aborted: the printer aborted the job",
+              created_at: "2026-11-30T10:00:00Z",
+              updated_at: "2026-11-30T10:05:00Z",
+              started_at: "2026-11-30T10:01:00Z",
+              finished_at: "2026-11-30T10:05:00Z",
+            },
+          }),
+        );
+        await page.route(`**/api/v1/sheets/${code}`, async (route) => {
+          const sheet = (await (await route.fetch()).json()) as { cells: Array<Record<string, unknown>> };
+          const extra = held.map((cell) => ({ cell, state: "reserved", source: "hub", ref: null, purpose: null, marked_by_hand: false, is_id_cell: false, job_id: jobId, updated_at: "2026-11-30T10:00:00Z", printed_at: null, summary: null }));
+          await route.fulfill({ json: { ...sheet, cells: [...sheet.cells, ...extra] } });
+        });
+        try {
+          await page.goto(`/jobs/${jobId}`);
+          await page.getByRole("button", { name: "Release the cells" }).click();
+          const dialog = dialogOf(page);
+          await expect(dialog).toBeVisible();
+          await expect(dialog.getByText(new RegExp(`^Release cells 121, 122, .*, 189 on sheet ${code}\\?$`))).toBeVisible();
+          await keyboard(mode);
+          await expectInSight(page, frameOf(dialog), "the dialog");
+          if (isPhone(mode)) {
+            // The dialog is taller than the visible area: without the sticky footer the buttons would be below it.
+            const frame = frameOf(dialog);
+            expect(await frame.evaluate((el) => el.scrollHeight > el.clientHeight + 40), "the dialog scrolls inside").toBe(true);
+          }
+          // The buttons sit in a sticky footer: in sight without scrolling the list of cells.
+          await expectInSightOnceSettled(page, buttonIn(dialog, "Release"), "the Release button");
+          await expectInSightOnceSettled(page, buttonIn(dialog, "Cancel"), "the Cancel button");
+          await buttonIn(dialog, "Cancel").click();
+          await expect(dialog).toBeHidden();
+        } finally {
+          await page.unroute(`**/api/v1/jobs/${jobId}`);
+          await page.unroute(`**/api/v1/sheets/${code}`);
+        }
+      });
+
       test("Printer form: the community field and the Save button can be brought into sight (inline form, page scrolls)", async () => {
         await prepare(mode);
         await page.goto("/settings/printers");

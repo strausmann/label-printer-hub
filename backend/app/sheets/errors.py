@@ -233,6 +233,34 @@ class SheetBusyError(SheetApiError):
     message = "Sheet is in use by a running job."
 
 
+class JobRunningError(SheetApiError):
+    """The release of a job's cells (#298) while the queue still holds the job as runnable or
+    at the printer: its own outcome settles them."""
+
+    status = 409
+    error_code = "job_running"
+    message = "The job is still running; its cells are settled when it ends."
+
+
+class JobPendingError(SheetApiError):
+    """The release of the cells of a job that has no row and no queue entry while a print is being
+    submitted (#298, C26): the cells may be that print's, which is about to queue its job."""
+
+    status = 409
+    error_code = "job_pending"
+    message = (
+        "A print is being submitted right now; its job may own these cells. Try again shortly."
+    )
+
+
+class JobNotFoundError(SheetApiError):
+    """A release of the cells of a job that has no row, is not in the queue and holds no cells."""
+
+    status = 404
+    error_code = "job_not_found"
+    message = "Job not found."
+
+
 class SheetLimitReachedError(SheetApiError):
     """A new sheet would exceed ``sheets.max_active`` (``hub``) or ``sheets.max_active_per_type``
     (``type``); only active sheets count, so discarding one frees room (#204)."""

@@ -60,6 +60,8 @@ export function useKnownJobErrorText(): (code: string, detail?: Detail) => strin
       case "cancelled":
       case "cancelled_before_print":
         return t`The job was cancelled.`;
+      case "cells_released":
+        return t`An admin released the cells before the job printed.`;
       case "batch_failed":
       case "print_failed":
         return t`The printer or the hub reported an error.`;

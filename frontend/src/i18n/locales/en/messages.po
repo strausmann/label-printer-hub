@@ -312,6 +312,18 @@ msgstr "{complete} readings"
 msgid "{copyNo} of {copyTotal}"
 msgstr "{copyNo} of {copyTotal}"
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "{count, plural, one {Release cell {list} on sheet {sheetCode}?} other {Release cells {list} on sheet {sheetCode}?}}"
+msgstr "{count, plural, one {Release cell {list} on sheet {sheetCode}?} other {Release cells {list} on sheet {sheetCode}?}}"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "{count, plural, one {The job ended without settling cell {list}.} other {The job ended without settling # cells.}}"
+msgstr "{count, plural, one {The job ended without settling cell {list}.} other {The job ended without settling # cells.}}"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "{count, plural, one {The job still says it is running and holds cell {list} on this sheet. Release it only if the job is stuck: the hub refuses while its queue still runs the job.} other {The job still says it is running and holds # cells on this sheet. Release them only if the job is stuck: the hub refuses while its queue still runs the job.}}"
+msgstr "{count, plural, one {The job still says it is running and holds cell {list} on this sheet. Release it only if the job is stuck: the hub refuses while its queue still runs the job.} other {The job still says it is running and holds # cells on this sheet. Release them only if the job is stuck: the hub refuses while its queue still runs the job.}}"
+
 #: src/features/sheets/print/SheetSection.tsx
 msgid "{count} of {needed} cells chosen"
 msgstr "{count} of {needed} cells chosen"
@@ -769,6 +781,10 @@ msgstr "1 Turn"
 msgid "2 Load"
 msgstr "2 Load"
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "A cell that may have printed becomes unconfirmed: look at the sheet and settle it. Only a cell that certainly did not print is freed. The release is recorded on the job."
+msgstr "A cell that may have printed becomes unconfirmed: look at the sheet and settle it. Only a cell that certainly did not print is freed. The release is recorded on the job."
+
 #: src/features/settings/PrinterForm.tsx
 msgid "A community is stored. Leave the field empty to keep it."
 msgstr "A community is stored. Leave the field empty to keep it."
@@ -812,6 +828,10 @@ msgstr "A preprinted area reaches outside the page."
 #: src/features/calibration/CalibrationPage.tsx
 msgid "A print is already on its way."
 msgstr "A print is already on its way."
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "A print is being sent to the printer right now and may own these cells. Try again in a moment."
+msgstr "A print is being sent to the printer right now and may own these cells. Try again in a moment."
 
 #: src/features/printers/PauseReason.tsx
 msgid "A print may not have finished — check the printer"
@@ -1111,6 +1131,10 @@ msgstr "Along"
 #: src/features/archive/TypeDetail.tsx
 msgid "Also updated: {0}"
 msgstr "Also updated: {0}"
+
+#: src/features/jobs/jobErrorText.ts
+msgid "An admin released the cells before the job printed."
+msgstr "An admin released the cells before the job printed."
 
 #: src/features/archive/PreprintZonesEditor.tsx
 msgid "An area is at least 1 mm wide and 1 mm high."
@@ -1521,6 +1545,7 @@ msgstr "Can't be read with the current secret key — enter it again"
 #: src/features/calibration/CheckPrintDialog.tsx
 #: src/features/calibration/RestoreDialog.tsx
 #: src/features/jobs/JobDetail.tsx
+#: src/features/jobs/ReleaseCells.tsx
 #: src/features/printers/IdentityMismatchBanner.tsx
 #: src/features/printers/PrinterDetail.tsx
 #: src/features/printers/RollColourPrompt.tsx
@@ -1647,6 +1672,10 @@ msgstr "Cells already used"
 #: src/features/sheets/SheetDetail.tsx
 msgid "Cells in use"
 msgstr "Cells in use"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Cells released by {by} on {when}."
+msgstr "Cells released by {by} on {when}."
 
 #: src/features/printers/PrinterDetail.tsx
 msgid "Certificate check"
@@ -2757,6 +2786,11 @@ msgstr "Free"
 #: src/features/archive/TypeDetail.tsx
 msgid "Free labels"
 msgstr "Free labels"
+
+#. placeholder {0}: o.freed.join(", ")
+#: src/features/jobs/ReleaseCells.tsx
+msgid "freed {0}"
+msgstr "freed {0}"
 
 #: src/features/calibration/SuggestionCard.tsx
 msgid "From {readings} check readings"
@@ -4394,6 +4428,10 @@ msgstr "Nothing opened yet."
 msgid "Nothing saved for this tray yet."
 msgstr "Nothing saved for this tray yet."
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Nothing was reserved any more."
+msgstr "Nothing was reserved any more."
+
 #: src/features/archive/TypeForm.tsx
 msgid "Nothing was saved"
 msgstr "Nothing was saved"
@@ -4551,6 +4589,10 @@ msgstr "One row per enabled page printer, with the tray its sheets use. Pick ano
 #: src/features/calibration/errors.ts
 msgid "Only a check print's readings are recorded in the log. Choose the check print the readings come from."
 msgstr "Only a check print's readings are recorded in the log. Choose the check print the readings come from."
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Only an admin can release cells."
+msgstr "Only an admin can release cells."
 
 #: src/features/sheets/errors.ts
 msgid "Only cells that were marked by hand can be un-marked."
@@ -5498,6 +5540,14 @@ msgstr "Refused by the server."
 #: src/features/sheets/GeometryDiagram.tsx
 msgid "Refused or does not fit"
 msgstr "Refused or does not fit"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Release"
+msgstr "Release"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Release the cells"
+msgstr "Release the cells"
 
 #: src/shell/PullToRefresh.tsx
 msgid "Release to reload"
@@ -6907,6 +6957,10 @@ msgstr "The cell could not be resolved."
 msgid "The cells could not be marked."
 msgstr "The cells could not be marked."
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "The cells could not be released."
+msgstr "The cells could not be released."
+
 #: src/features/sheets/SheetDetail.tsx
 msgid "The cells could not be resolved."
 msgstr "The cells could not be resolved."
@@ -7186,6 +7240,10 @@ msgstr "The job could not be loaded."
 #: src/features/jobs/RetryError.tsx
 msgid "The job could not be retried."
 msgstr "The job could not be retried."
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "The job is still running. Its cells are settled when it ends."
+msgstr "The job is still running. Its cells are settled when it ends."
 
 #: src/features/jobs/jobErrorText.ts
 msgid "The job was cancelled."
@@ -8156,6 +8214,10 @@ msgstr "This item has no data for this layout."
 msgid "This item no longer exists in its app."
 msgstr "This item no longer exists in its app."
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "This job and its cells are gone already."
+msgstr "This job and its cells are gone already."
+
 #: src/features/jobs/RetryError.tsx
 msgid "This job cannot be retried: its stored page can no longer be drawn."
 msgstr "This job cannot be retried: its stored page can no longer be drawn."
@@ -8590,6 +8652,11 @@ msgctxt "cell content"
 msgid "Unconfirmed"
 msgstr "Unconfirmed"
 
+#. placeholder {0}: o.unconfirmed.join(", ")
+#: src/features/jobs/ReleaseCells.tsx
+msgid "unconfirmed {0}"
+msgstr "unconfirmed {0}"
+
 #: src/features/sheets/SheetDetail.tsx
 msgid "Unconfirmed cells"
 msgstr "Unconfirmed cells"
@@ -8722,6 +8789,11 @@ msgstr "used"
 #: src/features/sheets/SheetsPage.tsx
 msgid "Used"
 msgstr "Used"
+
+#. placeholder {0}: o.used.join(", ")
+#: src/features/jobs/ReleaseCells.tsx
+msgid "used {0}"
+msgstr "used {0}"
 
 #: src/features/archive/ArchivePage.tsx
 msgid "Used before"
