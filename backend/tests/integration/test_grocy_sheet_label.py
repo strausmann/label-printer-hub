@@ -905,3 +905,19 @@ async def test_retry_of_a_sheet_label_on_a_held_printer_is_refused(
         assert resp.status_code == 409, resp.text
         assert "identity" in resp.text
         assert await _job_count() == before
+
+
+async def test_new_sheet_over_the_cap_fails_the_job(_tape_backend: MockPrinterBackend) -> None:
+    """Whole-branch review 1.8.0, M6: a Grocy label that would open a sheet over
+    ``sheets.max_active`` is refused like any other new sheet (#204): no sheet is created, no cell
+    is reserved, nothing prints, and the stored job ends ``failed`` with the cap's error."""
+    seeded = await _seed_base()
+    full = await _sheet(used=48)  # the one active sheet the cap allows, and it is full
+    async with running(_tape_backend, seeded=seeded, settings={"sheets.max_active": 1}) as rig:
+        resp = await rig.post()
+        assert resp.status_code == 202, resp.text
+        row = await _ends(resp.json()["job_id"], "failed")
+        assert rig.print_jobs() == 0
+    assert (row.error or "").startswith("sheet_limit_reached"), row.error
+    assert await _sheet_codes() == [full]
+    assert await _grocy_cells() == []
