@@ -427,3 +427,43 @@ async def test_release_waits_for_a_print_still_being_submitted(
         done = await rig.until_sheet(code, lambda s: s["reserved"] == 0)
         mine = [c for c in done["cells"] if c.get("job_id") == str(job_id)]
         assert mine and {c["state"] for c in mine} == {"used"}  # printed onto its own cells
+
+
+async def test_a_print_in_its_item_lookups_does_not_hold_back_a_release(
+    production_engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whole-branch review 1.8.0, M2: the window in which a release answers ``job_pending``
+    starts at the reservation, not at the lookups before it (which may wait for a slow
+    integration). A row-less orphan is released while another print still looks its items up."""
+    from app.sheets import print_service
+
+    from tests.integration.api.test_sheet_print_api import _body
+
+    looking_up = asyncio.Event()
+    go_on = asyncio.Event()
+    real = print_service.resolve_items
+
+    async def slow_lookup(*args: Any, **kwargs: Any) -> Any:
+        looking_up.set()
+        await go_on.wait()
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(print_service, "resolve_items", slow_lookup)
+    async with running() as rig:
+        _PRINTER["id"] = rig.printer_id
+        admin = await _admin()
+        printing = await _sheet()
+        orphaned = await _sheet()
+        orphan = uuid4()
+        await _reserve(orphaned, orphan, 3)  # the row was purged (T5-1)
+        submitting = asyncio.create_task(rig.print(_body(printing, 2)))
+        async with asyncio.timeout(30):
+            await looking_up.wait()
+
+        resp = await rig.client.post(f"/api/v1/jobs/{orphan}/release-cells", headers=admin)
+
+        go_on.set()
+        answer = await submitting
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["unconfirmed"] == [3]
+        assert answer.status_code in (201, 202), answer.text
