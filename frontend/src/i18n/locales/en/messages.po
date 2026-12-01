@@ -1128,6 +1128,10 @@ msgstr "Along"
 msgid "Also updated: {0}"
 msgstr "Also updated: {0}"
 
+#: src/features/jobs/jobErrorText.ts
+msgid "An admin released the cells before the job printed."
+msgstr "An admin released the cells before the job printed."
+
 #: src/features/archive/PreprintZonesEditor.tsx
 msgid "An area is at least 1 mm wide and 1 mm high."
 msgstr "An area is at least 1 mm wide and 1 mm high."

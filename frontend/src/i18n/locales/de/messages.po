@@ -1128,6 +1128,10 @@ msgstr "Längs"
 msgid "Also updated: {0}"
 msgstr "Ebenfalls aktualisiert: {0}"
 
+#: src/features/jobs/jobErrorText.ts
+msgid "An admin released the cells before the job printed."
+msgstr "Ein Admin hat die Zellen freigegeben, bevor der Auftrag gedruckt wurde."
+
 #: src/features/archive/PreprintZonesEditor.tsx
 msgid "An area is at least 1 mm wide and 1 mm high."
 msgstr "Ein Bereich ist mindestens 1 mm breit und 1 mm hoch."
@@ -2782,7 +2786,7 @@ msgstr "Freie Etiketten"
 #. placeholder {0}: o.freed.join(", ")
 #: src/features/jobs/ReleaseCells.tsx
 msgid "freed {0}"
-msgstr "freigegeben {0}"
+msgstr "frei {0}"
 
 #: src/features/calibration/SuggestionCard.tsx
 msgid "From {readings} check readings"

@@ -22,6 +22,11 @@ describe("job error words", () => {
     expect(await textFor("render_timeout", "de")).toBe("Das Rendern der Seite hat zu lange gedauert.");
   });
 
+  it("#298: a queued page job whose cells an admin released says so, en and de", async () => {
+    expect(await textFor("cells_released", "en")).toBe("An admin released the cells before the job printed.");
+    expect(await textFor("cells_released", "de")).toBe("Ein Admin hat die Zellen freigegeben, bevor der Auftrag gedruckt wurde.");
+  });
+
   it("a page job without a free render slot has its own words (#293), en and de", async () => {
     expect(await textFor("render_unavailable", "en")).toBe(
       "No drawing slot became free in time; the page was not drawn. Try again later.",

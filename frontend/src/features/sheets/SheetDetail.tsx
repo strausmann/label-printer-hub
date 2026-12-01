@@ -241,8 +241,9 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
       onPrintAgain={(line) => setAgain({ line, cell: openedCell.cell })}
       headingRef={panelHeading}
     >
-      {/* #298: an admin releases the cells a job still holds although its outcome never reached them. */}
-      {admin && openedCell.state === "reserved" && openedCell.job_id ? (
+      {/* #298: an admin releases the cells a job still holds although its outcome never reached them. A discarded
+          sheet holds no reserved cell (discarding refuses one, `sheet_busy`); the guard only keeps it that way. */}
+      {admin && !discarded && openedCell.state === "reserved" && openedCell.job_id ? (
         <ReleaseCellsOfJob
           jobId={openedCell.job_id}
           sheetCode={code}

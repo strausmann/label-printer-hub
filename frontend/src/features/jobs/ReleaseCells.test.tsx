@@ -114,6 +114,15 @@ describe("release the cells in the job view", () => {
   });
 });
 
+describe("release record in German", () => {
+  it("names the freed cells „frei“, not with the word of the action", async () => {
+    const record = { by: "alice", at: "2026-11-30T10:00:00+00:00", freed: [4], unconfirmed: [5], used: [] };
+    mockApi(jobRoutes("failed", { [`GET /api/v1/sheets/${CODE}`]: sheetRead(CODE, { unconfirmed: [5] }) }, { started: true, cells_released: record }));
+    await renderApp({ path: `/jobs/${ID}`, session: PRINT, language: "de" });
+    expect(await screen.findByText(/Zellen freigegeben von alice am/)).toHaveTextContent("Frei 4 · unbestätigt 5");
+  });
+});
+
 describe("release the cells in the cell panel", () => {
   const sheetApi = (extra: Record<string, unknown> = {}) =>
     mockApi({ ...sheetRoutes({ sheets: [summary(CODE, 3)] }), [`GET /api/v1/sheets/${CODE}`]: sheetHeld(), ...extra });
@@ -138,6 +147,15 @@ describe("release the cells in the cell panel", () => {
 
     const panel = await screen.findByRole("region", { name: "Cell 6" });
     expect(await within(panel).findByText("The job ended without settling cell 6.")).toBeVisible();
+  });
+
+  it("is not offered on a discarded sheet", async () => {
+    sheetApi({ [`GET /api/v1/sheets/${CODE}`]: { ...sheetHeld(), state: "discarded", discarded_at: "2026-11-30T10:00:00Z" } });
+    await renderApp({ path: `/sheets/${CODE}`, session: ADMIN });
+    await screen.findByRole("heading", { level: 1, name: CODE });
+    await userEvent.click(screen.getByRole("gridcell", { name: /^Cell 4,/ }));
+    await screen.findByRole("region", { name: "Cell 4" });
+    expect(screen.queryByRole("button", { name: "Release the cells" })).toBeNull();
   });
 
   it("is not offered to a print key", async () => {
