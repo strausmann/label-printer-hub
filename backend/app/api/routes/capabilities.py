@@ -38,7 +38,7 @@ from app.schemas.capabilities import (
     TrayLoadingRead,
 )
 from app.schemas.printer import PrintConfirmationRead
-from app.schemas.tape_geometry import TAPE_GEOMETRY
+from app.schemas.tape_geometry import GEOMETRY_DPI, TAPE_GEOMETRY
 from app.services import tray_loading_service
 from app.services.printer_runtime import PrinterRuntime
 from app.services.status_freshness import backoff_of, is_stale
@@ -138,10 +138,10 @@ def _tape(
             width_mm=width,
             type=None,  # the status cache carries no tape type
             printable_px=geometry.printable_px,
-            # The band the hub prints: the layout engine draws printable_px dots and ptouch pads
-            # them unscaled into the model's pins, so they come out at the model's dpi (a
-            # PT-P900 family model prints the 180-dpi geometry at 360 dpi, half the tape's band).
-            printable_mm=round(geometry.printable_px / dpi_y * 25.4, 2),
+            # The band the hub prints: the geometry is drawn for GEOMETRY_DPI, and a model with a
+            # higher resolution prints it scaled by a whole factor (PTouchBackend.
+            # at_head_resolution), so the width is the geometry's at any dpi (#413, I1).
+            printable_mm=round(geometry.printable_px / GEOMETRY_DPI * 25.4, 2),
         )
     return Capabilities(
         kind="tape",

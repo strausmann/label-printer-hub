@@ -190,42 +190,25 @@ async def test_pt_printer_reports_tape_capabilities(api_client_with_seed):
     assert body["captured_at"] is not None
 
 
-def _printed_band_mm(ptouch_cls: type, tape_cls: type, rows_drawn: int) -> float:
-    """How wide the band the hub draws comes out on paper: the print path hands the library an
-    image ``rows_drawn`` dots tall (the layout engine draws ``TAPE_GEOMETRY.printable_px``) and
-    the library pads it, unscaled, into the model's pins at the model's resolution."""
-    import ptouch
-    from app.printer_backends.ptouch_raw import _CaptureConnection
-    from PIL import Image
-
-    printer = ptouch_cls(connection=_CaptureConnection())
-    out = printer._prepare_image(Image.new("1", (8, rows_drawn), 0), printer.PIN_CONFIGS[tape_cls])
-    black = sum(1 for y in range(out.height) if out.getpixel((0, y)) == 0)
-    assert isinstance(printer, ptouch.LabelPrinter)
-    return round(black / ptouch_cls.RESOLUTION_DPI * 25.4, 2)
-
-
 @pytest.mark.parametrize("width", [12, 24])
-async def test_a_360_dpi_printer_reports_the_band_the_print_path_prints(
-    api_client_with_seed, width: int
-) -> None:
-    """#413 (review I1): a PT-P900W row answers 200 now. ``printable_mm`` is the band the hub
-    really prints on it: the 180-dpi geometry drawn at 360 dpi, half the tape's band."""
-    import ptouch
-
+async def test_a_360_dpi_printer_reports_the_full_band(api_client_with_seed, width: int) -> None:
+    """#413 (review I1): a PT-P900W row answers 200 now. It prints the 180 dpi geometry scaled
+    to its 360 dpi head (``PTouchBackend.at_head_resolution``), so ``printable_mm`` is the same
+    band as on the PT-P750W; the printed width is measured in ``test_printed_band_width.py``."""
     c, reader = api_client_with_seed, await _key(["read"])
     await c.get("/healthz")
-    pid = await _tape_printer("PT-P900W", width)
-    resp = await c.get(f"/api/v1/printers/{pid}/capabilities", headers=reader)
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["resolution_dpi"] == {"x": 360, "y": 360}
+    p900 = await _tape_printer("PT-P900W", width)
+    p750 = await _tape_printer("PT-P750W", width)
+    got = {}
+    for pid in (p900, p750):
+        resp = await c.get(f"/api/v1/printers/{pid}/capabilities", headers=reader)
+        assert resp.status_code == 200, resp.text
+        got[pid] = resp.json()
+    assert got[p900]["resolution_dpi"] == {"x": 360, "y": 360}
     px = TAPE_GEOMETRY[width].printable_px
-    tape_cls = {12: ptouch.Tape12mm, 24: ptouch.Tape24mm}[width]
-    assert body["media"]["printable_px"] == px
-    assert body["media"]["printable_mm"] == _printed_band_mm(ptouch.PTP900W, tape_cls, px)
-    # The same geometry on the 180-dpi model fills the tape's band.
-    assert _printed_band_mm(ptouch.PTP750W, tape_cls, px) == round(px / 180 * 25.4, 2)
+    assert got[p900]["media"]["printable_px"] == px
+    assert got[p900]["media"]["printable_mm"] == round(px / 180 * 25.4, 2)
+    assert got[p900]["media"]["printable_mm"] == got[p750]["media"]["printable_mm"]
 
 
 async def test_ql_printer_resolution(api_client_with_seed):

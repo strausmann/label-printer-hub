@@ -30,7 +30,10 @@ class TapeMedia(BaseModel):
         description="Tape type; None while the status cache does not carry it."
     )
     printable_px: int
-    printable_mm: float = Field(description="printable_px / dpi_y * 25.4, two decimals.")
+    printable_mm: float = Field(
+        description="Width of the printed band: printable_px at the 180 dpi tape geometry, in mm, "
+        "two decimals (a higher-resolution model prints the geometry scaled)."
+    )
 
 
 class PageSize(BaseModel):

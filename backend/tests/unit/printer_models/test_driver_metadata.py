@@ -125,11 +125,11 @@ def test_ptouch_class_comes_from_the_driver(monkeypatch: pytest.MonkeyPatch) -> 
     from app.printer_backends.ptouch_backend import PTouchBackend, _ptouch_class
 
     class Fake:
-        RESOLUTION_DPI = 999
+        RESOLUTION_DPI = 540
 
     monkeypatch.setattr(PTP750WDriver, "ptouch_class", Fake)
     assert _ptouch_class("PT-P750W") is Fake
-    assert PTouchBackend(host="192.0.2.1", model_id="PT-P750W").dpi == 999
+    assert PTouchBackend(host="192.0.2.1", model_id="PT-P750W").dpi == 540
 
 
 def test_ptouch_class_of_a_ql_model_is_refused() -> None:
