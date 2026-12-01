@@ -49,6 +49,7 @@ from app.repositories.write_lock import write_transaction
 from app.services.event_bus import EventBus
 from app.services.job_lifecycle import JobState as LiveState
 from app.services.page_jobs import PagePayload
+from app.services.producers.print_queue_producer import publish_job_state_changed
 from app.sheets.errors import JobNotFoundError, JobRunningError
 from app.sheets.events import SheetTouched, publish_touched
 from app.sheets.geometry import cell_count
@@ -379,6 +380,10 @@ class _HeldQueue(Protocol):
 
 _RUNNABLE = frozenset({LiveState.QUEUED, LiveState.PAUSED})
 
+CELLS_RELEASED = "cells_released"
+"""The error code of a ``queued`` job ended because an admin freed its cells (#298)."""
+CELLS_RELEASED_ERROR = f"{CELLS_RELEASED}: An admin released the cells before the job printed."
+
 
 def _release_outcome(
     job: Job | None, *, held_state: LiveState | None, runnable: bool
@@ -418,8 +423,9 @@ async def release_job_cells(
     One write transaction under the sheet write lock, touching only that job's ``reserved``
     rows: a race with the startup recovery or the periodic sweep settles each cell once, and a
     second release changes nothing. The queue is asked after the reads, under the lock. A
-    ``queued`` row whose cells are freed is ended (``cancelled``) in the same transaction, so a
-    queue that takes it up later never prints onto them (``mark_printing`` refuses it). Recorded
+    ``queued`` row whose cells are freed is ended (``cancelled``, error ``cells_released``) in the
+    same transaction, so a queue that takes it up later never prints onto them (``mark_printing``
+    refuses it); its ``job.state_changed`` goes out after the commit. Recorded
     on the job as ``result.cells_released``; ``sheet.updated`` is published after the commit.
 
     Raises ``JobRunningError`` while the queue holds the job as runnable or at the printer, and
@@ -441,9 +447,12 @@ async def release_job_cells(
         cells = sorted(r.cell_no for r in rows)
         getattr(report, _REPORT_FIELD[decided]).extend(cells)
         now = datetime.now(UTC)
+        ended: Job | None = None
         if job is not None and decided == "free" and job.state == JobState.QUEUED.value:
             job.state = JobState.CANCELLED.value
             job.finished_at = now
+            job.error = CELLS_RELEASED_ERROR  # the row says why it ended
+            ended = job
         touched = await _settle_locked(session, [(r, decided) for r in rows], jobs, actor=actor)
         if job is not None:
             job.result = {
@@ -458,6 +467,15 @@ async def release_job_cells(
             }
         await session.commit()
     publish_touched(bus, touched)
+    if ended is not None:  # no worker transition announces it: other job views would keep "queued"
+        publish_job_state_changed(
+            bus,
+            printer_id=ended.printer_id,
+            job_id=ended.id,
+            from_state=JobState.QUEUED.value,
+            to_state=JobState.CANCELLED.value,
+            error_code=CELLS_RELEASED,
+        )
     logger.info(
         "job %s: cells released by %s (%s)",
         log_value(str(job_id)),

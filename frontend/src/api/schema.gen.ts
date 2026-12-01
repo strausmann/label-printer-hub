@@ -482,7 +482,7 @@ export interface paths {
         put?: never;
         /**
          * Release the cells of a page job that is not running
-         * @description Settles the `reserved` sheet cells of a page job whose outcome never reached them (#298). A cell that may have printed becomes `unconfirmed` (settle it on the sheet); only a cell that certainly did not print is freed; the cells of a completed job become `used`. The state is the queue's in-memory job when it holds one, else the job row: a job the queue would still print, or holds at the printer, answers 409 `job_running`. A `queued` row whose cells are freed ends `cancelled`, so it never prints onto them. Recorded on the job as `result.cells_released`; a second call changes nothing. A job with no row, no cells and not in the queue answers 404. Needs admin scope.
+         * @description Settles the `reserved` sheet cells of a page job whose outcome never reached them (#298). A cell that may have printed becomes `unconfirmed` (settle it on the sheet); only a cell that certainly did not print is freed; the cells of a completed job become `used`. The state is the queue's in-memory job when it holds one, else the job row: a job the queue would still print, or holds at the printer, answers 409 `job_running`. A `queued` row whose cells are freed ends `cancelled` (error `cells_released`), so it never prints onto them. Recorded on the job as `result.cells_released`; a second call changes nothing. A job with no row, no cells and not in the queue answers 404. Needs admin scope.
          */
         post: operations["release_cells_api_v1_jobs__job_id__release_cells_post"];
         delete?: never;

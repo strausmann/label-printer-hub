@@ -392,7 +392,8 @@ def _cancel_conflict(job_state: str) -> HTTPException:
         "that certainly did not print is freed; the cells of a completed job become `used`. The "
         "state is the queue's in-memory job when it holds one, else the job row: a job the queue "
         "would still print, or holds at the printer, answers 409 `job_running`. A `queued` row "
-        "whose cells are freed ends `cancelled`, so it never prints onto them. Recorded on the "
+        "whose cells are freed ends `cancelled` (error `cells_released`), so it never prints onto "
+        "them. Recorded on the "
         "job as `result.cells_released`; a second call changes nothing. A job with no row, no "
         "cells and not in the queue answers 404. Needs admin scope."
     ),

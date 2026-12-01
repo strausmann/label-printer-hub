@@ -106,6 +106,40 @@ async def test_freeing_a_queued_row_ends_it(
     assert job.finished_at is not None
 
 
+async def test_ending_a_queued_row_says_why_and_announces_it(
+    session: AsyncSession, async_session_factory: Factory
+) -> None:
+    """Other job views see the change (a job event after the commit), and the row says why."""
+    job_id = await _world(session, async_session_factory, "queued")
+    bus = FakeBus()
+
+    await _release(async_session_factory, job_id, bus=bus)
+
+    job = await _job(async_session_factory, job_id)
+    assert (job.error or "").startswith("cells_released: ")
+    kinds = [e.event_type for e in bus.events]
+    assert sorted(kinds) == ["job.state_changed", "sheet.updated"]
+    (state_event,) = [e for e in bus.events if e.event_type == "job.state_changed"]
+    assert state_event.channel == f"printer:{job.printer_id}:queue"
+    assert state_event.data["job_id"] == str(job_id)
+    assert (state_event.data["from_state"], state_event.data["to_state"]) == ("queued", "cancelled")
+    assert state_event.data["error_code"] == "cells_released"
+
+
+@pytest.mark.parametrize("state", ["failed", "cancelled", "done"])
+async def test_a_release_of_an_ended_job_keeps_its_state_and_error(
+    session: AsyncSession, async_session_factory: Factory, state: str
+) -> None:
+    job_id = await _world(session, async_session_factory, state, error="ipp_busy: x")
+    bus = FakeBus()
+
+    await _release(async_session_factory, job_id, bus=bus)
+
+    job = await _job(async_session_factory, job_id)
+    assert (job.state, job.error) == (state, "ipp_busy: x")
+    assert [e.event_type for e in bus.events] == ["sheet.updated"]
+
+
 async def test_queued_row_the_queue_holds_as_ended_frees(
     session: AsyncSession, async_session_factory: Factory
 ) -> None:
