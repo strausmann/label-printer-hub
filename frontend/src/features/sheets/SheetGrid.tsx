@@ -266,46 +266,37 @@ const TEXT_MIN_PX = { w: 96, h: 44 } as const;
 const ICON_MIN_PX = 26;
 
 /**
- * The cell's content in screen pixels. Inside the foreignObject one CSS pixel is one millimetre of the page, so every
- * size is divided by the scale; no rem-based class may set a size in here.
+ * The cell's content. Inside the foreignObject one CSS pixel is one millimetre of the page; text set at a font size of
+ * a few "millimetre pixels" and scaled up is spaced badly. So the box is laid out at screen pixels (`wPx` × `hPx`) and
+ * scaled down by the grid's scale once: the text is set at its real size.
  */
 function CellText({ x, y, w, h, scale, number, content, round }: { x: number; y: number; w: number; h: number; scale: number; number: number | undefined; content: CellContent; round: boolean }) {
-  const u = 1 / scale;
   const wPx = w * scale;
   const hPx = h * scale;
   const text = !round && wPx >= TEXT_MIN_PX.w && hPx >= TEXT_MIN_PX.h;
   const iconPx = text ? 13 : Math.min(16, Math.max(11, Math.min(wPx, hPx) * 0.32));
   const icon = (
-    <span data-cell-icon={content.iconKey} aria-hidden="true" className="inline-flex shrink-0 [&>svg]:size-full" style={{ width: iconPx * u, height: iconPx * u }}>
+    <span data-cell-icon={content.iconKey} aria-hidden="true" className="inline-flex shrink-0 [&>svg]:size-full" style={{ width: iconPx, height: iconPx }}>
       {content.icon}
     </span>
   );
-  if (!text) {
-    // Icon only, in the middle of the cell: the number stays where the grid draws it.
-    return (
-      <foreignObject x={x} y={y} width={w} height={h} pointerEvents="none">
-        <div className={`flex size-full items-center justify-center ${content.muted ? "text-ink-2" : "text-ink"}`}>{icon}</div>
-      </foreignObject>
-    );
-  }
   const [first, second] = content.lines;
   return (
     <foreignObject x={x} y={y} width={w} height={h} pointerEvents="none">
-      <div className="flex size-full min-w-0 flex-col overflow-hidden" style={{ padding: `${4 * u}px ${6 * u}px`, gap: 2 * u, lineHeight: 1.25 }}>
-        {number !== undefined ? (
-          <span className="text-cell-number tabular-nums" style={{ fontSize: 10 * u }}>
-            {number}
-          </span>
-        ) : null}
-        <span className={`flex min-w-0 items-center ${content.muted ? "text-ink-2" : "text-ink"}`} style={{ gap: 4 * u, fontSize: 12 * u }}>
-          {icon}
-          <span className={`min-w-0 truncate ${content.code ? "font-mono font-bold" : ""}`}>{first}</span>
-        </span>
-        {second ? (
-          <span className="min-w-0 truncate text-ink-2" style={{ fontSize: 11 * u }}>
-            {second}
-          </span>
-        ) : null}
+      <div style={{ width: wPx, height: hPx, transform: `scale(${1 / scale})`, transformOrigin: "0 0" }}>
+        {text ? (
+          <div className="flex size-full min-w-0 flex-col overflow-hidden px-1.5 py-1 leading-tight">
+            {number !== undefined ? <span className="text-[10px] text-cell-number tabular-nums">{number}</span> : null}
+            <span className={`mt-0.5 flex min-w-0 items-center gap-1 text-[12px] ${content.muted ? "text-ink-2" : "text-ink"}`}>
+              {icon}
+              <span className={`min-w-0 truncate ${content.code ? "font-mono font-bold" : ""}`}>{first}</span>
+            </span>
+            {second ? <span className="mt-0.5 min-w-0 truncate text-[11px] text-ink-2">{second}</span> : null}
+          </div>
+        ) : (
+          // Icon only, in the middle of the cell: the number stays where the grid draws it.
+          <div className={`flex size-full items-center justify-center ${content.muted ? "text-ink-2" : "text-ink"}`}>{icon}</div>
+        )}
       </div>
     </foreignObject>
   );

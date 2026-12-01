@@ -139,7 +139,8 @@ function Recorded({
       <Drawing code={code} cell={cell.cell} stamp={cell.printed_at ?? cell.updated_at} aspect={aspect} />
       <dl className="m-0 flex flex-col gap-1.5 text-small">
         <Fact label={t`Item`}>
-          <span className="font-bold">{ref ? `${sourceName} · ${ref}` : sourceName}</span>
+          {/* An integration item by its app and ref (M13); any other label by its ref alone, else by its source. */}
+          <span className="font-bold">{isLookupApp(source) ? (ref ? `${sourceName} · ${ref}` : sourceName) : (ref ?? sourceName)}</span>
         </Fact>
         {purpose ? <Fact label={t`Purpose`}>{purpose}</Fact> : null}
         <Fact label={cell.state === "used" ? t`Printed` : t`State`}>
