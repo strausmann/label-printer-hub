@@ -4542,6 +4542,10 @@ msgstr "Druckereinstellungen öffnen"
 msgid "Open the printer settings, correct the address, then save the printer again."
 msgstr "Öffne die Druckereinstellungen, korrigiere die Adresse, dann speichere den Drucker erneut."
 
+#: src/features/printers/wiring.tsx
+msgid "Open the printer settings, enter the SNMP community again, then save the printer."
+msgstr "Öffne die Druckereinstellungen, gib die SNMP-Community erneut ein, dann speichere den Drucker."
+
 #: src/features/jobs/PageJobInfo.tsx
 msgid "Open the sheet"
 msgstr "Bogen öffnen"
@@ -7715,6 +7719,10 @@ msgstr "Der Name der Quelle"
 #: src/features/archive/errors.ts
 msgid "The split of this print no longer fits. Check the preview and try again."
 msgstr "Die Aufteilung dieses Drucks passt nicht mehr. Prüfe die Vorschau und versuche es erneut."
+
+#: src/features/printers/wiring.tsx
+msgid "the stored SNMP community cannot be read"
+msgstr "die gespeicherte SNMP-Community lässt sich nicht lesen"
 
 #: src/features/calibration/SuggestionCard.tsx
 msgid "The suggested values do not make a valid sheet: the labels would overlap or leave the page. Nothing was changed."

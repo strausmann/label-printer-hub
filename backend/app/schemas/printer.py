@@ -98,7 +98,9 @@ PRINT_CONFIRMATION_DOC = (
 
 WiringState = Literal["wired", "not_wired", "disabled"]
 # Why a stored printer could not be wired (#401, ADR 0024). Fixed codes: never exception text.
-WiringReason = Literal["model_unknown", "discovery_failed", "invalid_config", "unexpected"]
+WiringReason = Literal[
+    "model_unknown", "discovery_failed", "invalid_config", "secret_undecryptable", "unexpected"
+]
 
 WIRING_DOC = (
     "Whether the hub is connected to this printer: wired, not_wired (it could not be wired when it "
@@ -106,7 +108,9 @@ WIRING_DOC = (
 )
 WIRING_REASON_DOC = (
     "Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, "
-    "invalid_config or unexpected. Never the error text; null when wired, disabled or unknown"
+    "invalid_config, secret_undecryptable (the stored SNMP community cannot be read with this "
+    "hub's LABELYARD_SECRET_KEY; enter it again) or unexpected. Never the error text; null "
+    "when wired, disabled or unknown"
 )
 WIRING_AT_DOC = "When the last wiring attempt failed; null unless the printer is not wired"
 

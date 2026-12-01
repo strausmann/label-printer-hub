@@ -7129,9 +7129,9 @@ export interface components {
             wiring_at?: string | null;
             /**
              * Wiring Reason
-             * @description Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config or unexpected. Never the error text; null when wired, disabled or unknown
+             * @description Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config, secret_undecryptable (the stored SNMP community cannot be read with this hub's LABELYARD_SECRET_KEY; enter it again) or unexpected. Never the error text; null when wired, disabled or unknown
              */
-            wiring_reason?: ("model_unknown" | "discovery_failed" | "invalid_config" | "unexpected") | null;
+            wiring_reason?: ("model_unknown" | "discovery_failed" | "invalid_config" | "secret_undecryptable" | "unexpected") | null;
         };
         /**
          * PrinterRead
@@ -7223,9 +7223,9 @@ export interface components {
             wiring_at?: string | null;
             /**
              * Wiring Reason
-             * @description Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config or unexpected. Never the error text; null when wired, disabled or unknown
+             * @description Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config, secret_undecryptable (the stored SNMP community cannot be read with this hub's LABELYARD_SECRET_KEY; enter it again) or unexpected. Never the error text; null when wired, disabled or unknown
              */
-            wiring_reason?: ("model_unknown" | "discovery_failed" | "invalid_config" | "unexpected") | null;
+            wiring_reason?: ("model_unknown" | "discovery_failed" | "invalid_config" | "secret_undecryptable" | "unexpected") | null;
         };
     };
     responses: never;

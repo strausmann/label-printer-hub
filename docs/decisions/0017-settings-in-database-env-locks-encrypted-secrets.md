@@ -11,6 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 - **Decision labels:** D4, D5, D6, D7, D25
 - **Amended by:** [0026](0026-rename-to-labelyard.md) — the environment prefix is `LABELYARD_`; the `PRINTER_HUB_` names below are read as a fallback
 - **Amended:** 2026-11-21 (#296, #412) — the SNMP community of a printer falls under D5 (D25), see "Amendment — 2026-11-21" at the end
+- **Amended:** 2026-12-01 (#412) — the SNMP community is stored sealed under D5, bound to the printer id, with no plaintext fallback (D36), see "Amendment — 2026-12-01" at the end
 
 ## Context
 
@@ -67,3 +68,15 @@ It is not encrypted at rest: it sits in plain text in the printer's `connection`
 
 The environment names in the text above use the old `PRINTER_HUB_` prefix; since ADR 0026 they are `LABELYARD_`, with the old prefix read as a fallback.
 
+## Amendment — 2026-12-01 (#412): the SNMP community is sealed (D36)
+
+From 1.8.0 the SNMP community of a tape printer is stored encrypted, as the 2026-11-21 amendment decided. This closes the gap named there.
+
+- **Sealed with the D5 key.** `connection.snmp` holds `community_sealed`, a `SecretBox` token (AES-256-GCM, `v1.<nonce>.<ciphertext>`, `backend/app/security/secret_box.py`) sealed with `LABELYARD_SECRET_KEY`, in place of `community`. Every value is sealed, the empty string and the default `public` included.
+- **Bound to the printer id.** The associated data is `printers.<printer id>.snmp.community` (`backend/app/services/snmp_secret.py`), so a token copied to another printer's row does not open. The community belongs to one printer, and D5 binds every token to its record.
+- **No plaintext fallback.** Every reader opens the token through `snmp_secret`: the runtime in `tape_config` (when it wires a printer and when it checks whether a wired printer lacks its status producer), the printer responses in `snmp_view` (for `community_set`), and a save in `merge_snmp_community`. A stored empty value asks with `public`, as before; `community: null`, which 1.7.x read as `public`, is no community and stays as it is. A token that does not open (another or a lost key, a damaged value) and a row that still holds a plaintext `community` both leave the printer not wired with `wiring_reason = "secret_undecryptable"` (D29). The log names the printer slug and the error class only.
+- **The way out never needs the old key.** Saving the printer with a community seals the new value fresh when the stored token does not open; a save that keeps the community while the token does not open is refused with `422 snmp_community_required`, so the admin enters it again. A save with the same value keeps the stored token byte for byte, so the wiring key does not change and the printer is not re-wired for nothing.
+- **Responses do not change.** They show `connection.snmp.community_set`; a token that does not open counts as set. `community_sealed` never leaves the hub, and the audit trail redacts it.
+- **Migration.** Revision `20261121e2` seals every stored community in place and its downgrade writes the plaintext back, byte for byte (ADR 0034). It reads only the secret key (`load_secret_key()` in `backend/app/config.py`, the same rule as `Settings`), and both directions check every token before they change a row: a missing or malformed key, or a key that does not open a token already in the table, stops the migration before any change.
+
+Rotating `LABELYARD_SECRET_KEY` is still not part of this decision. After a changed or lost key, every tape printer shows "Not wired — the stored SNMP community cannot be read" until its community is entered again.
