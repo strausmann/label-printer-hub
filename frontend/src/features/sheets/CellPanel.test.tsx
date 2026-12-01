@@ -280,6 +280,23 @@ describe("the cells of a sheet (#248)", () => {
     expect(again).toHaveAccessibleDescription(/only an admin key can print it again/);
   });
 
+  it("a label the sheet type drew without a code is offered to print again", async () => {
+    const mapped = label(2, {
+      label: {
+        ...LABELS[2]!.label!,
+        content_type: "text_two_lines",
+        label_data: { ...LABELS[2]!.label!.label_data, qr_payload: null, items: [] },
+        layout: { requested_content_type: "qr_two_lines", mapped: true },
+      },
+    });
+    await open(PRINT_SESSION, { [`GET ${SHEET}/cells/2`]: mapped });
+    await userEvent.click(gridCell(2));
+    const region = await screen.findByRole("region", { name: "Cell 2" });
+    const again = await within(region).findByRole("button", { name: "Print again" });
+    await waitFor(() => expect(again).toBeEnabled());
+    expect(within(region).queryByText(/only an admin key can print it again/)).toBeNull();
+  });
+
   it("print again of a spool label keeps its swatch", async () => {
     const { calls } = await open();
     await userEvent.click(gridCell(3));

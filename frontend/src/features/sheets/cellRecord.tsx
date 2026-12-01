@@ -102,7 +102,11 @@ export const drawsQr = (contentType: string): boolean => contentType.startsWith(
 
 /**
  * A raw label whose code the hub withholds from this key (19a: for a key that is not an admin, a code naming an
- * internal address is `null`). Printed again without it, a layout with a QR code is refused, so the panel says so
- * instead of offering a print that cannot work. Integration items are looked up again and are never affected.
+ * internal address is `null`). It is told by the label as it was DRAWN: a label the sheet type mapped to a layout
+ * without a code never needed one, and printed again onto the same type it is mapped the same way. A drawn QR code
+ * whose payload came back empty cannot be printed again, so the panel says so instead of offering a print the hub
+ * would refuse. Integration items are looked up again and are never affected.
  */
-export const codeWithheld = (line: PrintLine): boolean => !isCartLine(line) && drawsQr(line.content_type) && !line.raw.qr_payload;
+export function codeWithheld(label: CellLabel, line: PrintLine): boolean {
+  return !isCartLine(line) && drawsQr(label.content_type) && !line.raw.qr_payload;
+}

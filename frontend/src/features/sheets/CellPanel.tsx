@@ -135,7 +135,7 @@ function Recorded({
   const contentType = (label?.content_type ?? cell.summary?.content_type ?? "") as ContentType;
   const printedAt = answer?.printed_at ?? cell.printed_at ?? null;
   const line = label ? printLineOf(label, cell.cell) : null;
-  const withheld = line !== null && codeWithheld(line);
+  const withheld = label !== null && line !== null && codeWithheld(label, line);
   return (
     <>
       <Drawing code={code} cell={cell.cell} stamp={cell.printed_at ?? cell.updated_at} aspect={aspect} />
