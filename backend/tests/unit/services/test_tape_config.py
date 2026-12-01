@@ -74,3 +74,30 @@ def test_tape_config_refuses_a_plaintext_community() -> None:
     )
     with pytest.raises(UndecryptableSecret):
         tape_config(row)
+
+
+def _sealed_row(value: str | None) -> SimpleNamespace:
+    printer_id = uuid4()
+    snmp: dict[str, object] = {"discover": False}
+    if value is None:
+        snmp["community"] = None  # a 1.7.x row that stored null
+    else:
+        snmp["community_sealed"] = seal_community(default_box(), printer_id, value)
+    return SimpleNamespace(
+        id=printer_id,
+        slug="workshop",
+        name="Workshop",
+        backend="ptouch",
+        model="PT-P750W",
+        connection={"host": "192.0.2.10", "snmp": snmp},
+    )
+
+
+def test_a_stored_empty_community_asks_with_public() -> None:
+    """Review I1 (#412): a sealed ``""`` falls back to ``public``, as 1.7.x did."""
+    assert tape_config(_sealed_row("")).snmp.community == "public"
+
+
+def test_a_stored_null_community_asks_with_public() -> None:
+    """``community: null`` (left as it is by E2) is no community, as in 1.7.x."""
+    assert tape_config(_sealed_row(None)).snmp.community == "public"

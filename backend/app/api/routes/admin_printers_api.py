@@ -69,6 +69,7 @@ from app.schemas.printer import (
     WiringState,
 )
 from app.schemas.printer_admin import IppConnection, PrinterCreatePayload, PrinterUpdatePayload
+from app.security.secret_box import SecretBox
 from app.services.event_bus import BusEvent, EventBus
 from app.services.printer_admin_service import (
     ConnectionKindMismatchError,
@@ -87,6 +88,7 @@ from app.services.printer_admin_service import (
     probe_ipp,
     snmp_view,
 )
+from app.services.snmp_secret import default_box
 from app.sheets.errors import SheetApiError
 
 router = APIRouter(prefix="/api/v1/admin/printers", tags=["admin"])
@@ -206,9 +208,11 @@ async def _read(
     printer: Printer,
     request: Request,
     identities: dict[UUID, PrinterIdentity] | None = None,
+    box: SecretBox | None = None,
 ) -> PrinterRead:
-    """The admin view; a list passes ``identities`` (one query) instead of one read per row."""
-    view = _row_to_read(printer)
+    """The admin view; a list passes ``identities`` (one query) instead of one read per row,
+    and one D5 ``box`` for every row's ``community_set`` (#412)."""
+    view = _row_to_read(printer, box)
     runtime = getattr(request.app.state, "printer_runtime", None)
     if runtime is not None:  # #401: whether the running hub could wire it
         view.wiring, view.wiring_reason = runtime.wiring_of(printer.id, enabled=printer.enabled)
@@ -231,7 +235,7 @@ async def _read(
     return view
 
 
-def _row_to_read(printer: Printer) -> PrinterRead:
+def _row_to_read(printer: Printer, box: SecretBox | None = None) -> PrinterRead:
     """Konvertiert eine Printer-DB-Row in das API-Response-Schema."""
     return PrinterRead(
         id=printer.id,
@@ -239,7 +243,7 @@ def _row_to_read(printer: Printer) -> PrinterRead:
         slug=printer.slug,
         model=printer.model,
         backend=printer.backend,
-        connection=snmp_view(printer.connection or {}, printer_id=printer.id),  # #296, D36
+        connection=snmp_view(printer.connection or {}, printer_id=printer.id, box=box),  # D36
         queue={"timeout_s": printer.queue_timeout_s},
         cut_defaults={"half_cut": printer.cut_defaults_half_cut},
         layout_defaults={
@@ -323,7 +327,8 @@ async def list_printers(
     svc = PrinterAdminService(session, audit_user=_audit_user(_auth), history_actor=actor(_auth))
     printers = await svc.list_printers(include_disabled=include_disabled)
     identities = await svc.get_identities([p.id for p in printers])
-    return [await _read(svc, p, request, identities) for p in printers]
+    box = default_box()  # one D5 box for the whole list (#412)
+    return [await _read(svc, p, request, identities, box) for p in printers]
 
 
 @router.post(

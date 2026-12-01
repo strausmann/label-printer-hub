@@ -87,7 +87,7 @@ from app.services.producers.status_probe_producer import StatusProbeProducer
 from app.services.producers.tape_change_producer import TapeChangeProducer
 from app.services.producers.tape_description import TapeDescription
 from app.services.roll_tracker import RollTracker
-from app.services.snmp_secret import snmp_community
+from app.services.snmp_secret import DEFAULT_SNMP_COMMUNITY, snmp_community
 from app.services.tape_registry import TapeRegistry
 
 if TYPE_CHECKING:
@@ -135,7 +135,8 @@ def tape_config(p: Any, *, box: SecretBox | None = None) -> PrinterYAMLConfig:
         port=port,
         snmp=SNMPConfig(
             discover=snmp_raw.get("discover", False),
-            community=snmp_community(p, box=box),
+            # A stored "" asks with ``public``, as 1.7.x did (the SNMP default).
+            community=snmp_community(p, box=box) or DEFAULT_SNMP_COMMUNITY,
         ),
         queue=QueueConfig(timeout_s=getattr(p, "queue_timeout_s", 30)),
         cut_defaults=CutDefaults(
@@ -635,6 +636,9 @@ class PrinterRuntime:
             cfg = tape_config(printer, box=self._secret_box())
             model_id = await _resolve_model_id_from_config(cfg)
             driver_cls: Any = ModelRegistry.find_by_model_id(model_id)
+        except UndecryptableSecret as exc:  # D36: slug and class only, never the token
+            self._record_not_wired(printer.id, printer.slug, exc, "SNMP community unreadable")
+            return None
         except Exception as exc:
             self._record_not_wired(printer.id, printer.slug, exc, "tape model unresolved")
             return None

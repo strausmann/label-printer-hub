@@ -305,3 +305,16 @@ def test_check_secret_key_matches_the_settings_rule(text: str) -> None:
     if rule_error is not None:
         assert settings_error is not None
         assert rule_error in settings_error
+
+
+def test_a_null_community_is_no_community() -> None:
+    """``community: null`` (1.7.x read it as ``public``; E2 leaves it): public, never refused."""
+    pid = uuid4()
+    row = {"host": HOST, "snmp": {"discover": False, "community": None}}
+    assert open_community(BOX, pid, row) == "public"
+    assert snmp_view(row, printer_id=pid, box=BOX)["snmp"] == {
+        "discover": False,
+        "community_set": False,
+    }
+    merged = merge_snmp_community(_request(None), row, printer_id=pid, box=BOX)
+    assert open_community(BOX, pid, merged) == "public"

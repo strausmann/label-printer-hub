@@ -19,6 +19,8 @@ plain text. 1.8.0 stores ``community_sealed`` instead, a ``SecretBox`` token sea
    the migration stops before any change;
 3. replace each string ``community`` by ``community_sealed``, at the same key position (the
    ``snmp`` dict is rebuilt in order), so the downgrade restores the row byte for byte.
+   A ``community: null`` is left as it is: 1.7.x read it as ``public`` and so does 1.8.0
+   (``snmp_secret.open_community``), and the row needs no downgrade.
 
 **Downgrade** (the S11 way back, ADR 0034): load the key, open every token, and only then write
 the plaintext ``community`` back in place. Both directions run in one transaction and change
@@ -92,7 +94,7 @@ def _open_all(box: SecretBox, rows: list[tuple[str, UUID, dict[str, Any]]]) -> d
         snmp = conn["snmp"]
         if _SEALED not in snmp:
             continue
-        if _PLAIN in snmp:
+        if snmp.get(_PLAIN) is not None:
             raise SnmpCommunityMigrationError(
                 f"E2: printer {pid} stores the SNMP community both sealed and in plain text"
             )

@@ -259,6 +259,9 @@ async def test_undecryptable_community_leaves_the_printer_not_wired_with_secret_
     )
     token = printer.connection["snmp"]["community_sealed"]
     assert all(token not in r.getMessage() for r in caplog.records)
+    messages = [r.getMessage() for r in caplog.records if printer.slug in r.getMessage()]
+    assert any("SNMP community unreadable" in m for m in messages)
+    assert all("tape model unresolved" not in m for m in messages)
 
 
 async def test_a_plaintext_community_row_is_not_wired(env: Env) -> None:

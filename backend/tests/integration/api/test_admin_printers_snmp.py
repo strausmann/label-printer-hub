@@ -557,3 +557,26 @@ async def test_patch_keep_after_a_key_change_is_422(live: Live) -> None:
     assert resp.json()["detail"]["error_code"] == "snmp_community_required"
     with pytest.raises(UndecryptableSecret):  # still the old token, sealed under the other key
         await _stored_community(pid)
+
+
+async def test_a_printer_list_builds_one_secret_box(api_client_with_seed, monkeypatch) -> None:
+    """Review minor (#412): ``community_set`` of a list opens every row with one D5 box."""
+    import app.services.snmp_secret as snmp_secret_module
+
+    for _ in range(3):
+        await _insert_printer()
+    headers = await _key(["admin"])
+    built: list[int] = []
+    real = snmp_secret_module.secret_box_from_settings
+
+    def counting(settings: Any) -> SecretBox:
+        built.append(1)
+        return real(settings)
+
+    monkeypatch.setattr(snmp_secret_module, "secret_box_from_settings", counting)
+    for url in (ADMIN, "/api/v1/printers"):
+        built.clear()
+        resp = await api_client_with_seed.get(url, headers=headers)
+        assert resp.status_code == 200, resp.text
+        assert len(resp.json()) >= 3
+        assert len(built) == 1, url

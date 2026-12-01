@@ -109,3 +109,32 @@ async def test_preflight_explicit_community_still_wins(
     assert printer_backend is not None
     await printer_backend.preflight_check(community="other")
     assert seen == [("192.0.2.10", "other")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("backend", "model", "target"), _CASES)
+async def test_preflight_of_a_stored_empty_community_asks_with_public(
+    monkeypatch: pytest.MonkeyPatch, backend: str, model: str, target: str
+) -> None:
+    """Review I1 (#412): a sealed ``""`` reaches the backend as ``public``, as in 1.7.x."""
+    seen: list[tuple[str, str]] = []
+    monkeypatch.setattr(target, _recorder(seen))
+    printer_id = uuid4()
+    row = SimpleNamespace(
+        id=printer_id,
+        slug="workshop",
+        name="workshop",
+        backend=backend,
+        model=model,
+        connection={
+            "host": "192.0.2.10",
+            "port": 9100,
+            "snmp": {"community_sealed": seal_community(default_box(), printer_id, "")},
+        },
+        queue_timeout_s=30,
+        cut_defaults_half_cut=False,
+    )
+    printer_backend = BackendRouter([tape_config(row)]).get("workshop")
+    assert printer_backend is not None
+    await printer_backend.preflight_check()
+    assert seen == [("192.0.2.10", "public")]

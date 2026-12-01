@@ -43,6 +43,7 @@ TAPE_A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 TAPE_B = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 TAPE_EMPTY = "cccccccccccccccccccccccccccccccc"
 TAPE_NO_SNMP = "dddddddddddddddddddddddddddddddd"
+TAPE_NULL = "ffffffffffffffffffffffffffffffff"
 IPP = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 
 CONNECTIONS: dict[str, dict[str, Any]] = {
@@ -54,6 +55,7 @@ CONNECTIONS: dict[str, dict[str, Any]] = {
     },
     TAPE_EMPTY: {"host": "192.0.2.43", "snmp": {"discover": False, "community": ""}, "port": 9100},
     TAPE_NO_SNMP: {"host": "192.0.2.44", "port": 9100},
+    TAPE_NULL: {"host": "192.0.2.45", "port": 9100, "snmp": {"discover": False, "community": None}},
     IPP: {"uri": "ipp://printer.example.invalid/ipp/print", "tls_verify": True},
 }
 PLAINTEXT = {TAPE_A: "fake-a", TAPE_B: "fake-b", TAPE_EMPTY: ""}
@@ -190,8 +192,9 @@ def test_e2_upgrade_seals_every_community_on_a_populated_db(populated: Path) -> 
         if plain:
             assert plain not in after[pid]
     assert after[TAPE_NO_SNMP] == before[TAPE_NO_SNMP]
+    assert after[TAPE_NULL] == before[TAPE_NULL]  # null is no community: left, read as public
     assert after[IPP] == before[IPP]
-    assert all('"community"' not in raw for raw in after.values())
+    assert all('"community"' not in raw for pid, raw in after.items() if pid != TAPE_NULL)
 
 
 def test_e2_upgrade_without_key_changes_nothing(
@@ -254,7 +257,7 @@ def test_e2_downgrade_restores_rows_byte_for_byte(populated: Path) -> None:
     command.downgrade(_cfg(populated), _PREV)
     assert _raw(populated) == before
     command.upgrade(_cfg(populated), _REV)  # and up again
-    assert all('"community"' not in raw for raw in _raw(populated).values())
+    assert all('"community"' not in raw for p, raw in _raw(populated).items() if p != TAPE_NULL)
 
 
 def test_e2_downgrade_with_wrong_key_changes_nothing(

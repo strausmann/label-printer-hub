@@ -48,15 +48,19 @@ def stored_token(connection: Mapping[str, Any] | None) -> str | None:
 
 
 def has_stored_community(connection: Mapping[str, Any] | None) -> bool:
-    """True when the row stores a community in any form (a token, or a refused plaintext)."""
+    """True when the row stores a community in any form (a token, or a refused plaintext).
+
+    ``community: null`` is no community, as in 1.7.x (which read it as ``public``).
+    """
     snmp = _snmp(connection)
-    return SEALED_KEY in snmp or PLAINTEXT_KEY in snmp
+    return SEALED_KEY in snmp or snmp.get(PLAINTEXT_KEY) is not None
 
 
 def open_community(box: SecretBox, printer_id: UUID, connection: Mapping[str, Any] | None) -> str:
     """The plaintext community of a stored connection.
 
-    A token opens with the printer's associated data; no stored community means ``public``.
+    A token opens with the printer's associated data; no stored community (no key, or
+    ``community: null``, which 1.7.x read as ``public`` and E2 leaves as it is) means ``public``.
     Raises ``UndecryptableSecret`` for a token that does not open and for a plaintext
     ``community`` key (no plaintext fallback). The exception never carries the value.
     """
@@ -66,7 +70,7 @@ def open_community(box: SecretBox, printer_id: UUID, connection: Mapping[str, An
         if not isinstance(token, str):
             raise UndecryptableSecret("stored SNMP community token is malformed")
         return box.open(token, aad=community_aad(printer_id))
-    if PLAINTEXT_KEY in snmp:
+    if snmp.get(PLAINTEXT_KEY) is not None:  # ``null`` is no community, as in 1.7.x
         raise UndecryptableSecret("stored SNMP community is not sealed")
     return DEFAULT_SNMP_COMMUNITY
 
