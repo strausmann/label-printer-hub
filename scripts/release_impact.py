@@ -53,7 +53,7 @@ import urllib.request
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RELEASERC = REPO_ROOT / ".releaserc.json"
@@ -288,6 +288,234 @@ def last_release_from_tags(tags: Iterable[str]) -> str | None:
     return "{}.{}.{}".format(*max(versions))
 
 
+# --------------------------------------------------------------------------- release highlights (#408)
+
+# The rules of release-notes/TEMPLATE.md (spec 9.8). A test runs the validator over the template
+# itself (template mode), so the two cannot drift apart.
+HIGHLIGHTS_MIN: Final = 4
+HIGHLIGHTS_MAX: Final = 7
+SECTION_HIGHLIGHTS: Final = "### Highlights"
+OPTIONAL_SECTIONS: Final = ("### Upgrade notes", "### Hardware and compatibility", "### Thanks")
+LICENCE_MARKER: Final = "<!-- labelyard:licence-changes -->"
+ISSUE_REF: Final = re.compile(r"#\d+|https://github\.com/strausmann/labelyard/issues/\d+")
+RELEASE_NOTES_DIR: Final = "release-notes"
+VERSION_NOTES_RE: Final = re.compile(r"^release-notes/\d+\.\d+\.\d+\.md$")
+TEMPLATE_NOTES: Final = "release-notes/TEMPLATE.md"
+
+# A comment that fills its own lines goes with its line breaks; any other comment goes alone.
+_COMMENT_RE = re.compile(r"^[ \t]*<!--.*?-->[ \t]*(?:\n|\Z)|<!--.*?-->", re.DOTALL | re.MULTILINE)
+_LICENCE_HEADING_RE = re.compile(r"^## Licence changes[ \t]*$", re.MULTILINE)
+_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$")
+# CommonMark fences: an opening fence may carry an info string (no backtick in it for a
+# backtick fence); a closing fence uses the same character, is at least as long and has no
+# info string.
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+_FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+_SETEXT_RE = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
+_LIST_LINE_RE = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)")
+_ITEM_RE = re.compile(r"^[-*] ")
+
+
+def strip_comments(text: str) -> str:
+    """The text without its HTML comments, with no run of more than one blank line left behind."""
+    body = _COMMENT_RE.sub("", text)
+    return re.sub(r"\n{3,}", "\n\n", body)
+
+
+def _fenced(lines: list[str]) -> list[bool]:
+    """Per line: True for fence delimiters and the lines inside a fenced code block."""
+    mask: list[bool] = []
+    fence: str | None = None
+    for line in lines:
+        if fence is not None:
+            mask.append(True)
+            closer = _FENCE_CLOSE_RE.match(line)
+            if closer and closer.group(1)[0] == fence[0] and len(closer.group(1)) >= len(fence):
+                fence = None
+            continue
+        opener = _FENCE_OPEN_RE.match(line)
+        if opener:
+            fence = opener.group(1)
+        mask.append(opener is not None)
+    return mask
+
+
+def _is_paragraph_line(line: str) -> bool:
+    """Whether a line can be the text of a setext heading (a paragraph line)."""
+    return bool(
+        line.strip()
+        and not _HEADING_RE.match(line)
+        and not _LIST_LINE_RE.match(line)
+        and not _SETEXT_RE.match(line)
+        and not line.startswith(("    ", "\t"))
+        and not line.lstrip().startswith(">")
+    )
+
+
+def _headings(lines: list[str], fenced: list[bool]) -> list[tuple[int, str]]:
+    """(line index, normalised heading) of every heading outside fenced code blocks.
+
+    ATX headings keep their level; a setext heading (a paragraph line underlined with ``=``
+    or ``-``) is reported in ATX form (``# text`` or ``## text``) at the line of its text. A
+    ``---`` after a blank line, a list item or a heading is a thematic break, not a heading.
+    """
+    found: list[tuple[int, str]] = []
+    for index, line in enumerate(lines):
+        if fenced[index]:
+            continue
+        heading = _HEADING_RE.match(line)
+        if heading:
+            found.append((index, f"{heading.group(1)} {heading.group(2) or ''}".rstrip()))
+            continue
+        underline = _SETEXT_RE.match(line)
+        if (
+            underline
+            and index > 0
+            and not fenced[index - 1]
+            and _is_paragraph_line(lines[index - 1])
+        ):
+            # A paragraph of several lines is one heading; report it at its first line.
+            first = index - 1
+            while first > 0 and not fenced[first - 1] and _is_paragraph_line(lines[first - 1]):
+                first -= 1
+            # Text that continues a list item (indented, or a lazy line right after the item)
+            # belongs to the item, so the underline is a thematic break there.
+            if lines[first][:1] in (" ", "\t") or (
+                first > 0 and _LIST_LINE_RE.match(lines[first - 1])
+            ):
+                continue
+            text = " ".join(part.strip() for part in lines[first:index])
+            level = "#" if underline.group(1)[0] == "=" else "##"
+            found.append((first, f"{level} {text}"))
+    return sorted(found)
+
+
+def _items(lines: list[str], fenced: list[bool]) -> list[str]:
+    """Top-level list items (``- `` or ``* `` at column 0) with their indented continuation lines.
+
+    An item ends at the next item or at the first non-blank line that is not indented, so an
+    image line after the list is not part of the last item. Lines of a fenced code block are
+    never items.
+    """
+    items: list[list[str]] = []
+    open_item = False
+    for line, in_fence in zip(lines, fenced, strict=True):
+        if not in_fence and _ITEM_RE.match(line):
+            items.append([line])
+            open_item = True
+        elif not line.strip():
+            continue
+        elif open_item and line[:1] in (" ", "\t"):
+            items[-1].append(line)
+        else:
+            open_item = False
+    return ["\n".join(item) for item in items]
+
+
+def _dedupe(values: list[str]) -> list[str]:
+    return list(dict.fromkeys(values))
+
+
+def validate_highlights(text: str, *, template: bool = False) -> list[str]:
+    """Every rule of release-notes/TEMPLATE.md that ``text`` violates, in rule order.
+
+    The licence-marker check reads the raw text (the marker is itself a comment); every other
+    rule runs on the text without its HTML comments. ``template=True`` is only for
+    release-notes/TEMPLATE.md: it relaxes the item count to "at least one" and nothing else.
+    The file content is only read, never executed.
+    """
+    if not text.strip():
+        return ["empty"]
+    licence = LICENCE_MARKER in text or _LICENCE_HEADING_RE.search(text) is not None
+    body = strip_comments(text)
+    if not body.strip():
+        return ["empty"]
+    lines = body.split("\n")
+    fenced = _fenced(lines)
+    headings = _headings(lines, fenced)
+    reasons: list[str] = []
+
+    # 1. summary paragraph before the first heading
+    first_line = headings[0][0] if headings else len(lines)
+    if not "".join(lines[:first_line]).strip():
+        reasons.append("no_summary")
+
+    # 2. "### Highlights" present and first
+    names = [name for _, name in headings]
+    if SECTION_HIGHLIGHTS not in names:
+        reasons.append("highlights_missing")
+    else:
+        if names[0] != SECTION_HIGHLIGHTS:
+            reasons.append("highlights_not_first")
+        # 3. and 4. the items of the (first) highlights section
+        start = next(i for i, name in headings if name == SECTION_HIGHLIGHTS)
+        end = next((i for i, _ in headings if i > start), len(lines))
+        items = _items(lines[start + 1 : end], fenced[start + 1 : end])
+        low = 1 if template else HIGHLIGHTS_MIN
+        if not low <= len(items) <= HIGHLIGHTS_MAX:
+            expected = f"at least {low}" if template else f"{HIGHLIGHTS_MIN}–{HIGHLIGHTS_MAX}"
+            reasons.append(f"highlights_count ({len(items)}, expected {expected})")
+        for position, entry in enumerate(items, start=1):
+            if not ISSUE_REF.search(entry):
+                reasons.append(f"highlight_without_issue (item {position})")
+
+    # 5. and 6. only the template's sections, each once, in its order; no other heading
+    order: list[str] = []
+    seen: set[str] = set()
+    last = -1
+    not_allowed: list[str] = []
+    for name in names:
+        if name == SECTION_HIGHLIGHTS:
+            if name in seen:
+                order.append(f"section_repeated ({name})")
+            seen.add(name)
+        elif name in OPTIONAL_SECTIONS:
+            position = OPTIONAL_SECTIONS.index(name)
+            if name in seen:
+                order.append(f"section_repeated ({name})")
+            elif position < last:
+                order.append(f"section_order ({name})")
+            seen.add(name)
+            last = max(last, position)
+        else:
+            not_allowed.append(f"heading_not_allowed ({name})")
+    reasons += order + not_allowed
+
+    # 7. no licence marker (release.yml appends the licence changes behind it)
+    if licence:
+        reasons.append("licence_marker")
+    return _dedupe(reasons)
+
+
+def highlights_path(version: str, root: Path) -> Path:
+    """release-notes/<version>.md under ``root``; ``version`` must be a plain x.y.z."""
+    parse_version(version)
+    return root / RELEASE_NOTES_DIR / f"{version}.md"
+
+
+def run_highlights(args: argparse.Namespace) -> int:
+    """Print release-notes/<next>.md without its comments for the notes plugin.
+
+    Missing file: nothing, exit 0. A file that breaks a rule: the reasons on stderr, exit 1,
+    so the release stops before any notes exist.
+    """
+    try:
+        path = highlights_path(args.next, REPO_ROOT)
+    except ValueError as exc:
+        print(f"highlights: {exc}", file=sys.stderr)
+        return 2
+    if not path.is_file():
+        return 0
+    text = path.read_text(encoding="utf-8")
+    reasons = validate_highlights(text)
+    if reasons:
+        for reason in reasons:
+            print(f"{RELEASE_NOTES_DIR}/{args.next}.md: {reason}", file=sys.stderr)
+        return 1
+    sys.stdout.write(strip_comments(text).strip() + "\n\n")
+    return 0
+
+
 # --------------------------------------------------------------------------- git + API
 
 
@@ -502,6 +730,90 @@ def evaluate_pr(
     return result
 
 
+def release_notes_errors(
+    *,
+    changed: Iterable[str],
+    read: Callable[[str], str | None],
+    milestone_version: str | None,
+    above_patch: bool,
+) -> list[str]:
+    """Release-notes problems of a pull request (#408), with the validator's reasons.
+
+    ``milestone_version`` is the version a milestone PR into main computes: its
+    release-notes/<v>.md must exist when the version is above the next patch and is validated
+    whenever it exists. Every changed version file (release-notes/x.y.z.md) is validated, and
+    release-notes/TEMPLATE.md in template mode; anything else under release-notes/ (README.md)
+    is not release notes and is ignored. ``read`` returns a file of the PR head, or None.
+    """
+    errors: list[str] = []
+    checked: set[str] = set()
+    if milestone_version:
+        path = f"{RELEASE_NOTES_DIR}/{milestone_version}.md"
+        checked.add(path)
+        text = read(path)
+        if text is None:
+            if above_patch:
+                errors.append(f"{path} is missing")
+        else:
+            errors += [f"{path}: {reason}" for reason in validate_highlights(text)]
+    for path in sorted(set(changed)):
+        if path in checked:
+            continue
+        if path == TEMPLATE_NOTES:
+            template = True
+        elif VERSION_NOTES_RE.match(path):
+            template = False
+        else:
+            continue
+        text = read(path)
+        if text is not None:
+            errors += [
+                f"{path}: {reason}" for reason in validate_highlights(text, template=template)
+            ]
+    return errors
+
+
+def _file_at(sha: str, path: str) -> str | None:
+    try:
+        return git("show", f"{sha}:{path}")
+    except subprocess.CalledProcessError:
+        return None
+
+
+def _pr_release_notes_errors(
+    args: argparse.Namespace, last: str | None, computed: str | None
+) -> list[str]:
+    changed = git(
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "--diff-filter=d",
+        f"{args.base_sha}...{args.head_sha}",
+    ).splitlines()
+    above_patch = computed is not None and (not last or computed != bump(last, "patch"))
+    return release_notes_errors(
+        changed=changed,
+        read=lambda path: _file_at(args.head_sha, path),
+        milestone_version=computed,
+        above_patch=above_patch,
+    )
+
+
+def _milestone_pr_into_main(args: argparse.Namespace) -> bool:
+    return (
+        args.base_ref == "main"
+        and args.head_repo == args.base_repo
+        and MILESTONE_BRANCH_RE.match(args.head_ref) is not None
+    )
+
+
+def _write_summary(text: str) -> None:
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(text)
+
+
 def run_check(args: argparse.Namespace) -> int:
     rules = load_release_rules()
     last = git_last_release(args.base_sha)
@@ -512,6 +824,19 @@ def run_check(args: argparse.Namespace) -> int:
         base_impact = max_impact(
             commit_impact(c, rules) for c in filter_reverted(git_commits(base_range))
         )
+    if args.highlights_only:
+        computed = None
+        if _milestone_pr_into_main(args):
+            pr_impact = max_impact(commit_impact(c, rules) for c in filter_reverted(commits))
+            computed = bump(last, max_impact([pr_impact, base_impact]))
+        errors = _pr_release_notes_errors(args, last, computed)
+        lines = ["## Release notes", ""]
+        lines += [f"- {md_cell(e)}" for e in errors] if errors else ["**Passed.**"]
+        _write_summary("\n".join(lines) + "\n")
+        for err in errors:
+            print(annotation("error", err))
+        print(f"  release notes: {'fail' if errors else 'pass'}")
+        return 1 if errors else 0
     result = evaluate_pr(
         title=args.title,
         commits=commits,
@@ -536,11 +861,7 @@ def run_check(args: argparse.Namespace) -> int:
         lines += ["**Failed:**", ""] + [f"- {md_cell(e)}" for e in result.errors]
     else:
         lines.append("**Passed.**")
-    text = "\n".join(lines) + "\n"
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary:
-        with open(summary, "a", encoding="utf-8") as fh:
-            fh.write(text)
+    _write_summary("\n".join(lines) + "\n")
     for row in result.entries:
         print(f"  - {row.label}: {row.impact or 'none'}: {_clean(row.subject)}")
     for err in result.errors:
@@ -593,12 +914,16 @@ def guard_decision(
     merged_titles: Iterable[str],
     milestones: set[str],
     issues: Mapping[str, MilestoneIssues | None],
+    highlights: str | None = None,
 ) -> tuple[bool, list[str], list[str]]:
-    """Version rule and milestone-empty rule: (allowed, errors, warnings).
+    """Version, milestone-empty and highlights rules: (allowed, errors, warnings).
 
     The next patch is always allowed; a minor or major needs an open milestone titled for it.
     Only a release that contains a milestone merge looks at a milestone: the merged title
     must cover ``next_version`` and the milestone may hold no open issue except waived ones.
+    ``highlights`` is the text of release-notes/<next_version>.md, or None when there is no
+    such file: a minor or major needs a valid one, a patch passes without one, and a file
+    that exists is validated in either case (#408).
     """
     if not guard_allows(next_version, last, lambda: milestones):
         return (
@@ -627,6 +952,13 @@ def guard_decision(
             )
         elif found.waived:
             warnings.append(f"release proceeds with waived issues: {_numbers(found.waived)}")
+    notes = f"{RELEASE_NOTES_DIR}/{next_version}.md"
+    is_patch = bool(last) and next_version == bump(last, "patch")
+    if highlights is None:
+        if not is_patch:
+            errors.append(f"release blocked: {notes} is missing")
+    else:
+        errors += [f"release blocked: {notes}: {r}" for r in validate_highlights(highlights)]
     return not errors, errors, warnings
 
 
@@ -725,13 +1057,15 @@ def open_block_issue(
             return
     if milestone_errors:
         body = (
-            f"The release run computed version `{version}` (last release `{last or 'none'}`) and the release "
-            "contains the merge of a milestone, but the milestone is not ready, so the release guard stopped "
+            f"The release run computed version `{version}` (last release `{last or 'none'}`), but the "
+            "milestone or the release notes are not ready, so the release guard stopped "
             "semantic-release before anything was tagged or published.\n\n"
             + "\n".join(f"- {_clean(e)}" for e in milestone_errors)
             + "\n\nClose or move the open issues, or have a maintainer label an issue "
-            f"`{WAIVER_LABEL}` to accept that it stays open in this release, then re-run the release.\n\n"
-            'See CONTRIBUTING.md, section "Milestones, branches and releases".'
+            f"`{WAIVER_LABEL}` to accept that it stays open in this release. A minor or major release "
+            f"also needs `{RELEASE_NOTES_DIR}/{version}.md` following `{TEMPLATE_NOTES}`. Then re-run "
+            "the release.\n\n"
+            'See CONTRIBUTING.md, sections "Milestones, branches and releases" and "Releases".'
         )
         created = request("POST", api_url(f"/repos/{repo}/issues"), {"title": title, "body": body})
         print(f"  opened issue #{(created or {}).get('number')}")
@@ -813,7 +1147,18 @@ def run_guard(args: argparse.Namespace) -> int:
                 )
             )
             return 1
-        ok, errors, warnings = guard_decision(args.next, last, merged, titles, found)
+        try:
+            path = highlights_path(args.next, REPO_ROOT)
+            highlights = path.read_text(encoding="utf-8") if path.is_file() else None
+        except (OSError, ValueError) as exc:
+            print(
+                annotation(
+                    "error",
+                    f"release guard could not read the release notes, refusing to release: {exc}",
+                )
+            )
+            return 1
+        ok, errors, warnings = guard_decision(args.next, last, merged, titles, found, highlights)
         for warning in warnings:
             print(annotation("warning", warning))
         summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -875,6 +1220,12 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--base-repo", required=True)
     check.add_argument("--base-sha", required=True)
     check.add_argument("--head-sha", required=True)
+    check.add_argument("--base-ref", default="main", help="the PR's base branch")
+    check.add_argument(
+        "--highlights-only",
+        action="store_true",
+        help="only check the release-notes files of the PR (#408)",
+    )
     check.set_defaults(func=run_check)
 
     guard = sub.add_parser("guard", help="verify the version semantic-release computed")
@@ -882,6 +1233,12 @@ def main(argv: list[str] | None = None) -> int:
     guard.add_argument("--next", required=True)
     guard.add_argument("--last", default="")
     guard.set_defaults(func=run_guard)
+
+    highlights = sub.add_parser(
+        "highlights", help="print release-notes/<next>.md for the release notes (#408)"
+    )
+    highlights.add_argument("--next", required=True)
+    highlights.set_defaults(func=run_highlights)
 
     classify = sub.add_parser("classify", help="print the impact of each commit in a git range")
     classify.add_argument("range")
