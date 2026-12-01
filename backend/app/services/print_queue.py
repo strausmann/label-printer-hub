@@ -2289,6 +2289,15 @@ class PrintQueue:
         """True if the queue tracks *job_id* in memory (any state)."""
         return str(job_id) in self._jobs
 
+    def held_state(self, job_id: str | UUID) -> JobState | None:
+        """The in-memory state of *job_id*, ``None`` if the queue does not track it.
+
+        Synchronous on purpose: the release of a job's cells (#298) asks it under the write lock,
+        after its reads, so a job the queue takes up meanwhile is still seen.
+        """
+        job = self._jobs.get(str(job_id))
+        return None if job is None else job.state
+
     async def cancel(self, job_id: str) -> bool:
         """Cancel a queued or paused job. Returns False for non-cancellable states.
 

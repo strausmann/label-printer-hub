@@ -18,21 +18,26 @@ transaction that turns the cells into ``used``: a crash can never leave used cel
 label or mark that is "not printed" (or the reverse). A job that fails cleanly leaves them
 false (OC-40, OC-56).
 
+``release_job_cells`` is the admin's way out (#298, spec 8.2): it settles the ``reserved`` cells
+of one job that is not running, by the same rule (``_release_outcome``), recorded on the job.
+
 ``sweep_orphan_reservations`` repairs reservations whose job ended, or vanished, while the hub
 was down. It applies the same rule to what the database holds. A job counts as possibly printed
 if ``result.started`` is true, ``jobs.error`` starts with ``interrupted:`` or the state is
 ``failed_restart``: the queue backstop persists an interrupted job *without* a result (the
 stored one can still say ``started: false``), so ``started`` alone would free the cells of a
-page that may have printed, and a second label would be printed on top of it (C4).
+page that may have printed, and a second label would be printed on top of it (C4). The same
+test holds for a ``cancelled`` job: a page job can be cancelled after it started at the printer
+(spec S4).
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -42,7 +47,9 @@ from app.models.sheet import Sheet, SheetCell, SheetTypeVersion
 from app.repositories import sheets as repo
 from app.repositories.write_lock import write_transaction
 from app.services.event_bus import EventBus
+from app.services.job_lifecycle import JobState as LiveState
 from app.services.page_jobs import PagePayload
+from app.sheets.errors import JobNotFoundError, JobRunningError
 from app.sheets.events import SheetTouched, publish_touched
 from app.sheets.geometry import cell_count
 from app.sheets.sheet_page import SheetPageDetail, printed_margin_rect, printed_mark_rect
@@ -69,8 +76,10 @@ prints): it has to ask the in-memory queue (``queue.has_job``) as well."""
 
 __all__ = [
     "SWEEP_GRACE",
+    "ReleaseReport",
     "SheetCellsOutcome",
     "SweepReport",
+    "release_job_cells",
     "sweep_orphan_reservations",
     "sweep_reservations",
 ]
@@ -93,6 +102,8 @@ async def _settle_locked(
     session: AsyncSession,
     decisions: Sequence[tuple[SheetCell, Outcome]],
     jobs: dict[UUID, Job],
+    *,
+    actor: str = ACTOR,
 ) -> list[SheetTouched]:
     """Apply the decisions. The caller holds the write lock and commits.
 
@@ -114,7 +125,7 @@ async def _settle_locked(
             continue
         row.state = outcome  # D15: reserved -> used | unconfirmed
         row.updated_at = now
-        row.updated_by = ACTOR
+        row.updated_by = actor
         if outcome != "used":
             continue
         job = jobs.get(row.job_id) if row.job_id is not None else None
@@ -252,9 +263,8 @@ def _decide(job: Job) -> Outcome | None:
         return "used"
     if job.state == JobState.FAILED_RESTART.value:
         return "unconfirmed"
-    if job.state == JobState.CANCELLED.value:
-        return "free"
-    if job.state == JobState.FAILED.value:
+    if job.state in (JobState.CANCELLED.value, JobState.FAILED.value):
+        # A page job can be cancelled after it started at the printer (spec S4): the same test.
         return "unconfirmed" if _possibly_printed(job) else "free"
     return None  # queued, printing: the job still decides
 
@@ -337,4 +347,110 @@ async def sweep_reservations(
             report.untouched,
             report.spared,
         )
+    return report
+
+
+# ---------------------------------------------------------------------------- release (#298)
+
+
+@dataclass
+class ReleaseReport:
+    """The cell numbers an admin release changed, by what they became."""
+
+    freed: list[int] = field(default_factory=list)
+    unconfirmed: list[int] = field(default_factory=list)
+    used: list[int] = field(default_factory=list)
+
+
+class _HeldQueue(Protocol):
+    def held_state(self, job_id: str | UUID) -> LiveState | None: ...
+
+
+_RUNNABLE = frozenset({LiveState.QUEUED, LiveState.PAUSED})
+
+
+def _release_outcome(
+    job: Job | None, *, held_state: LiveState | None, runnable: bool
+) -> Outcome | Literal["refuse"]:
+    """The state matrix of spec 8.2: what the ``reserved`` cells of a job become on release.
+
+    ``held_state`` is the queue's in-memory state of the job (``None``: it does not hold it),
+    ``runnable`` whether the queue would still print it. Only a job that certainly did not
+    print frees its cells; every terminal state is decided by ``_decide``, the rule of the
+    outcome handler and both sweeps (spec S4).
+    """
+    if runnable or held_state == LiveState.PRINTING:
+        return "refuse"  # the job still runs: its own outcome settles the cells
+    if job is None:
+        return "unconfirmed"  # no row: retention may have purged it after the page printed (T5-1)
+    if job.state == JobState.QUEUED.value:
+        # Never left ``queued`` (``mark_printing`` comes before the upload): never sent.
+        return "unconfirmed" if _possibly_printed(job) else "free"
+    if job.state == JobState.PRINTING.value:
+        return "unconfirmed"  # the queue lost it at the printer: the outcome is unknown
+    return _decide(job) or "unconfirmed"  # a state the matrix does not name never frees
+
+
+_REPORT_FIELD: dict[Outcome, str] = {"free": "freed", "unconfirmed": "unconfirmed", "used": "used"}
+
+
+async def release_job_cells(
+    session_factory: SessionFactory,
+    queue: _HeldQueue | None,
+    bus: EventBus | None,
+    job_id: UUID,
+    *,
+    actor: str,
+) -> ReleaseReport:
+    """Settle the ``reserved`` cells of a job that is not running (the admin action, #298).
+
+    One write transaction under the sheet write lock, touching only that job's ``reserved``
+    rows: a race with the startup recovery or the periodic sweep settles each cell once, and a
+    second release changes nothing. The queue is asked after the reads, under the lock. A
+    ``queued`` row whose cells are freed is ended (``cancelled``) in the same transaction, so a
+    queue that takes it up later never prints onto them (``mark_printing`` refuses it). Recorded
+    on the job as ``result.cells_released``; ``sheet.updated`` is published after the commit.
+
+    Raises ``JobRunningError`` while the queue holds the job as runnable or at the printer, and
+    ``JobNotFoundError`` for a job with no row, no cells and not in the queue.
+    """
+    report = ReleaseReport()
+    async with session_factory() as session, write_transaction(session):
+        rows = await repo.reserved_cells_of_job(session, job_id)
+        jobs = await repo.jobs_by_id(session, [job_id])
+        job = jobs.get(job_id)
+        held = queue.held_state(job_id) if queue is not None else None  # at decision time
+        decided = _release_outcome(job, held_state=held, runnable=held in _RUNNABLE)
+        if decided == "refuse":
+            raise JobRunningError(detail={"job_id": str(job_id)})
+        if not rows:
+            if job is None and held is None:
+                raise JobNotFoundError(detail={"job_id": str(job_id)})
+            return report  # nothing reserved (any more): nothing changes, nothing is recorded
+        cells = sorted(r.cell_no for r in rows)
+        getattr(report, _REPORT_FIELD[decided]).extend(cells)
+        now = datetime.now(UTC)
+        if job is not None and decided == "free" and job.state == JobState.QUEUED.value:
+            job.state = JobState.CANCELLED.value
+            job.finished_at = now
+        touched = await _settle_locked(session, [(r, decided) for r in rows], jobs, actor=actor)
+        if job is not None:
+            job.result = {
+                **(job.result or {}),
+                "cells_released": {
+                    "by": actor,
+                    "at": now.isoformat(),
+                    "freed": report.freed,
+                    "unconfirmed": report.unconfirmed,
+                    "used": report.used,
+                },
+            }
+        await session.commit()
+    publish_touched(bus, touched)
+    logger.info(
+        "job %s: cells released by %s (%s)",
+        log_value(str(job_id)),
+        log_value(actor),
+        decided,
+    )
     return report

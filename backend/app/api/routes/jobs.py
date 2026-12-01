@@ -11,6 +11,7 @@ POST /api/v1/jobs/{id}/cancel       — cancel a QUEUED job (409 for any other s
 POST /api/v1/jobs/{id}/pause        — 501 placeholder (safe mid-print pause not yet implemented)
 POST /api/v1/jobs/{id}/resume       — 501 placeholder
 POST /api/v1/jobs/{id}/retry        — clone a FAILED job into a fresh QUEUED job
+POST /api/v1/jobs/{id}/release-cells — settle the reserved cells of a job that is not running
 
 Design notes
 ------------
@@ -56,7 +57,7 @@ from app.api.job_views import job_read
 from app.api.routes.sheet_common import actor
 from app.auth.dependencies import AuthContext
 from app.auth.ownership import may_see, owner_only
-from app.auth.scope_deps import require_print, require_read
+from app.auth.scope_deps import require_admin, require_print, require_read
 from app.calibration import history
 from app.db import engine as db_engine
 from app.db.session import get_session
@@ -67,7 +68,7 @@ from app.repositories import printers as printers_repo
 from app.repositories import sheet_types as types_repo
 from app.schemas.content_type import ContentType
 from app.schemas.grocy_label import grocycode_ref, is_grocycode
-from app.schemas.job import JobRead
+from app.schemas.job import CellsReleased, JobRead
 from app.schemas.print_request import RawLabelData
 from app.schemas.problem import ProblemDetail
 from app.services.page_jobs import IDENTITY_HELD_KINDS, PagePayload
@@ -85,6 +86,7 @@ from app.sheets.errors import (
     SheetTypeArchivedError,
 )
 from app.sheets.grocy_sheet import is_deferred_sheet
+from app.sheets.outcome import release_job_cells
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 
@@ -92,6 +94,7 @@ router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 ReadAuthDep = Annotated[AuthContext, Depends(require_read)]
 PrintAuthDep = Annotated[AuthContext, Depends(require_print)]
+AdminAuthDep = Annotated[AuthContext, Depends(require_admin)]
 
 # Query parameter type aliases (Annotated avoids B008 on Query() in arg defaults)
 StateQuery = Annotated[
@@ -371,6 +374,58 @@ def _cancel_conflict(job_state: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
         detail=problem.model_dump(exclude_none=True),
+    )
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/jobs/{id}/release-cells
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/{job_id}/release-cells",
+    response_model=CellsReleased,
+    summary="Release the cells of a page job that is not running",
+    description=(
+        "Settles the `reserved` sheet cells of a page job whose outcome never reached them (#298). "
+        "A cell that may have printed becomes `unconfirmed` (settle it on the sheet); only a cell "
+        "that certainly did not print is freed; the cells of a completed job become `used`. The "
+        "state is the queue's in-memory job when it holds one, else the job row: a job the queue "
+        "would still print, or holds at the printer, answers 409 `job_running`. A `queued` row "
+        "whose cells are freed ends `cancelled`, so it never prints onto them. Recorded on the "
+        "job as `result.cells_released`; a second call changes nothing. A job with no row, no "
+        "cells and not in the queue answers 404. Needs admin scope."
+    ),
+    responses={
+        403: {"description": "Not an admin key."},
+        404: {"description": "The job is unknown and holds no cells."},
+        409: {"description": "`job_running`: the queue still runs the job."},
+    },
+)
+async def release_cells(
+    request: Request,
+    job_id: UUID,
+    session: SessionDep,
+    auth: AdminAuthDep,
+) -> CellsReleased:
+    """Release the reserved cells of a job that is not running (admin)."""
+    # A known job answers 404 like every job route for a printer the key may not use. A job
+    # without a row can still hold cells (retention purged it, T5-1): the service decides.
+    if await jobs_repo.get(session, job_id) is not None:
+        await _get_job_or_404(session, job_id, auth)
+    await session.commit()  # end the read before the service takes the write lock
+    try:
+        report = await release_job_cells(
+            db_engine.async_session,
+            getattr(request.app.state, "print_queue", None),
+            getattr(request.app.state, "event_bus", None),
+            job_id,
+            actor=actor(auth),
+        )
+    except SheetApiError as exc:
+        raise exc.to_http() from None
+    return CellsReleased(
+        job_id=job_id, freed=report.freed, unconfirmed=report.unconfirmed, used=report.used
     )
 
 
