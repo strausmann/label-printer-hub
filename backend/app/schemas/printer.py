@@ -171,7 +171,7 @@ class PrinterRead(BaseModel):
         description=(
             "Stored label layout per tape width in mm (#258), keyed by the width as a string; "
             "the print dialog preselects it. A missing width uses the tape default "
-            "(62 mm across/compact, else along)"
+            "(62 and 102 mm across/compact, else along)"
         ),
     )
     print_confirmation: PrintConfirmationRead | None = Field(

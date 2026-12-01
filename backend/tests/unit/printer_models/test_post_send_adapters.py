@@ -14,9 +14,18 @@ from app.printer_backends.post_send import POST_SEND_SETTLE_S
 from app.printer_backends.snmp_helper import PreflightStatus
 from app.printer_models.pt import PTP750WDriver
 from app.printer_models.ql import QL820NWBDriver
+from app.printer_models.registry import ModelRegistry
 from app.services.tape_registry import TapeRegistry
 
 pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture(autouse=True)
+def _discovered(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The package conftest empties ``_models``; the QL adapter looks its roll up by model id
+    # (#259), so walk the entry points again into that empty list.
+    monkeypatch.setattr(ModelRegistry, "_discovered", False)
+    ModelRegistry.ensure_discovered()
 
 
 @pytest.mark.parametrize("driver", [QL820NWBDriver, PTP750WDriver])

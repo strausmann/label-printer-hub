@@ -11,6 +11,10 @@ Labelyard erreicht jeden Drucker über das Netz. Drucker, die nur USB können, w
 
 Drucker der Brother PT-Serie und QL-Serie im Netz, zum Beispiel der PT-P750W und der QL-820NWB. Der Hub druckt über TCP-Port 9100 und liest den Zustand des Druckers, auch das eingelegte Band oder die Etikettenrolle, über SNMP (UDP-Port 161).
 
+Der Brother QL-1110NWB druckt auf 102-mm-DK-Endlosrollen. Der Hub steuert ihn wie den QL-820NWB. Mit dem Hub hat aber noch niemand auf einem gedruckt, deshalb markiert ihn das Druckerformular als „nicht getestet“ ([#259](https://github.com/strausmann/labelyard/issues/259)). Auf diesem Modell bietet der Hub vorerst nur die 102-mm-Rolle an; die schmaleren Rollen folgen, sobald sie getestet sind. Ein Etikett läuft standardmäßig quer zur Rolle, mit denselben drei Anordnungen wie auf 62 mm, nur größer gezeichnet:
+
+![Ein Etikett auf 102-mm-Band, quer zur Rolle mit der Anordnung Kompakt: links der QR-Code, daneben Inventarnummer, Titel und zwei Detailzeilen (vom Hub gezeichnet, nicht gedruckt)](../../../../assets/printers/ql102-across-compact.png)
+
 Die Adresse eines Druckers findest du in den DHCP-Zuteilungen deines Routers, im Display oder auf der Webseite des Druckers, oder du suchst dein Netz nach den beiden Ports ab:
 
 ```bash

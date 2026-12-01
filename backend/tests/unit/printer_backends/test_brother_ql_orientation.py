@@ -165,7 +165,7 @@ async def test_print_images_forwards_the_orientation(
 
 
 class _Registry:
-    def lookup_ql(self, tape_mm: int, media_type: MediaType) -> Any:
+    def lookup_ql(self, model_id: str, tape_mm: int, media_type: MediaType) -> Any:
         return _TAPES[tape_mm]
 
 

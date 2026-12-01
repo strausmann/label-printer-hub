@@ -31,11 +31,8 @@ from app.schemas.label_data import LabelData
 from app.schemas.label_layout import LabelOrientation, QlLayoutPreset
 from app.schemas.tape_geometry import TAPE_GEOMETRY, TapeGeometry
 from app.services.fonts import load_truetype
-from app.services.ql_layout import render_across, render_along_62, resolve_layout
+from app.services.ql_layout import ALONG_TAPES_MM, render_across, render_along, resolve_layout
 from app.services.spool_swatch import SWATCH_TAPES, render_tape_swatch
-
-QL62_PRINTABLE_MM: Final = 62
-"""The tape whose along layout uses the full-width QR of ``ql_layout`` (#258)."""
 
 REQUIRED_FIELDS: Final[Mapping[ContentType, tuple[str, ...]]] = {
     ContentType.QR_ONLY: ("qr_payload",),
@@ -72,17 +69,17 @@ class LayoutEngine:
     ) -> Image.Image:
         """Render a label for the given tape width + content type + data.
 
-        ``orientation``/``preset`` default to the tape's built-in layout (#258): 62 mm is
-        laid across the tape width with the compact preset (image 696 px wide, length =
-        height), every other width along the tape (landscape band). Callers that apply a
-        stored default resolve it with ``ql_layout.resolve_layout`` first.
+        ``orientation``/``preset`` default to the tape's built-in layout (#258): 62 mm and
+        102 mm (#259) are laid across the tape width with the compact preset (image 696 or
+        1164 px wide, length = height), every other width along the tape (landscape band).
+        Callers that apply a stored default resolve it with ``ql_layout.resolve_layout`` first.
 
         Raises:
             UnsupportedTapeError (409): tape_mm not in TAPE_GEOMETRY, or ``across`` on a
                 tape without an across-width layout, or ``spool_swatch`` on a tape without a
                 spool label (``SWATCH_TAPES``: 29, 38, 50, 54 and 62 mm).
             ContentTypeDataMismatchError (422): data missing required fields.
-            QrPayloadTooLongError (422): the payload does not fit the fixed QR (62 mm).
+            QrPayloadTooLongError (422): the payload does not fit the fixed QR (62, 102 mm).
         """
         if content_type is not ContentType.SPOOL_SWATCH:
             # The spool label has its own DK widths (``SWATCH_TAPES``), checked below.
@@ -99,9 +96,9 @@ class LayoutEngine:
         chosen, chosen_preset = resolve_layout(tape_mm, orientation, preset, None)
         if chosen is LabelOrientation.ACROSS:
             assert chosen_preset is not None  # resolve_layout always sets it for across
-            return render_across(content_type, data, chosen_preset)
-        if tape_mm == QL62_PRINTABLE_MM:
-            return render_along_62(content_type, data)
+            return render_across(content_type, data, chosen_preset, tape_mm)
+        if tape_mm in ALONG_TAPES_MM:  # 62 and 102 mm: the full-width band of ``ql_layout``
+            return render_along(content_type, data, tape_mm)
         geometry = self._lookup_geometry(tape_mm)
 
         match content_type:

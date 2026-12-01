@@ -247,7 +247,7 @@ async def test_a_label_that_finishes_during_the_cancel_counts_as_printed(
 def _spec_29() -> Any:
     from app.services.status_block import MediaType
 
-    return TapeRegistry.lookup_ql(29, MediaType.CONTINUOUS_LENGTH_TAPE)
+    return TapeRegistry.lookup_ql("QL-820NWB", 29, MediaType.CONTINUOUS_LENGTH_TAPE)
 
 
 # ---------------------------------------------------------------------------- edge: printed == N

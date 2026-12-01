@@ -52,6 +52,7 @@ from app.printer_backends.tape_confirmation import (
     TapeSendState,
     check_label_lengths,
 )
+from app.printer_models.registry import ModelRegistry
 from app.schemas.label_layout import LabelOrientation
 from app.services.status_block import StatusBlock
 
@@ -59,7 +60,8 @@ _logger = logging.getLogger(__name__)
 
 # Mapping from tape width (mm) to brother_ql label identifier string.
 # Only endless (continuous-length) DK labels are listed here; die-cut
-# label support can be added in a future phase.
+# label support can be added in a future phase. Which model takes which width is the driver's
+# ``supported_tapes`` (#259), checked in ``_ql_label_of``.
 _TAPE_MM_TO_QL_LABEL: dict[int, str] = {
     12: "12",
     29: "29",
@@ -67,6 +69,7 @@ _TAPE_MM_TO_QL_LABEL: dict[int, str] = {
     50: "50",
     54: "54",
     62: "62",
+    102: "102",
 }
 
 
@@ -183,7 +186,7 @@ def _prepare_label(
     or than the library raster allows for this model at this resolution (#256: 11811 dots, which
     is 1000 mm at 300 dpi and 500 mm at 600 dpi).
     """
-    ql_label = _ql_label_of(tape_spec)
+    ql_label = _ql_label_of(tape_spec, model_id)
     fitted = _fit_to_printable_width(
         image, ql_label, dpi_600=high_resolution, orientation=orientation
     )
@@ -230,18 +233,20 @@ def _ql_dpi(high_resolution: bool) -> int:
     return 600 if high_resolution else 300
 
 
-def _ql_label_of(tape_spec: TapeSpec) -> str:
-    """The brother_ql label identifier of the tape; a width without one is refused before
-    anything is sent (#277)."""
-    try:
-        return _TAPE_MM_TO_QL_LABEL[tape_spec.width_mm]
-    except KeyError as exc:
+def _ql_label_of(tape_spec: TapeSpec, model_id: str) -> str:
+    """The brother_ql label identifier of the tape on *model_id*; a width without one, or one
+    the model's driver does not list (#259: 102 mm on the QL-820NWB), is refused before anything
+    is sent (#277)."""
+    widths = sorted({t.width_mm for t in ModelRegistry.supported_tapes(model_id)})
+    label = _TAPE_MM_TO_QL_LABEL.get(tape_spec.width_mm)
+    if label is None or tape_spec.width_mm not in widths:
         raise refused_before_sending(
             PrintFailedError(
-                f"No QL label mapping for {tape_spec.width_mm}mm — "
-                f"supported widths: {sorted(_TAPE_MM_TO_QL_LABEL)}"
+                f"No QL label mapping for {tape_spec.width_mm}mm on {model_id} — "
+                f"supported widths: {[w for w in widths if w in _TAPE_MM_TO_QL_LABEL]}"
             )
-        ) from exc
+        )
+    return label
 
 
 class BrotherQLBackend:
@@ -343,7 +348,7 @@ class BrotherQLBackend:
 
         if not media_checked:
             self.last_send_status = None
-        ql_label = _ql_label_of(tape_spec)
+        ql_label = _ql_label_of(tape_spec, self._model_id)
         image, length = _prepare_label(
             image,
             tape_spec,
@@ -447,7 +452,7 @@ class BrotherQLBackend:
         """
         # #389: one media check for the whole batch, not one per label (no probe storm).
         self.last_send_status = None
-        ql_label = _ql_label_of(tape_spec)
+        ql_label = _ql_label_of(tape_spec, self._model_id)
         prepared = [
             _prepare_label(
                 image,

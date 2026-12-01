@@ -10,11 +10,20 @@ export type Orientation = components["schemas"]["LabelOrientation"];
 export type Preset = components["schemas"]["QlLayoutPreset"];
 type StoredDefaults = Record<string, components["schemas"]["LayoutDefault"]> | undefined;
 
-/** The tape the QL layouts exist for: across and the presets are 62 mm only. */
-export const QL_WIDE_MM = 62;
+/** The tapes the QL layouts exist for: across and the presets are 62 mm and 102 mm only (#259). */
+export const QL_ACROSS_MM: readonly number[] = [62, 102];
 export const PRESETS: readonly Preset[] = ["compact", "small_qr", "standard"];
 
-/** What a 62 mm QL tape prints with when nothing is stored (the backend's tape default). */
+/**
+ * The roll a QL model's stored layout default is for (#259): its widest width that has the QL layouts (62 mm or
+ * 102 mm), or `null` when the model's rolls are not known or have none.
+ */
+export function layoutWidthOf(tapeWidthsMm: readonly number[] | undefined): number | null {
+  const widths = (tapeWidthsMm ?? []).filter((w) => QL_ACROSS_MM.includes(w));
+  return widths.length > 0 ? Math.max(...widths) : null;
+}
+
+/** What a 62 mm or 102 mm QL tape prints with when nothing is stored (the backend's tape default). */
 export const TAPE_DEFAULT = { orientation: "across", preset: "compact" } as const satisfies { orientation: Orientation; preset: Preset };
 
 export interface LayoutChoice {
@@ -42,15 +51,15 @@ export function layoutDefaultFor(stored: StoredDefaults, widthMm: number): Layou
   };
 }
 
-/** The layout choice exists for a Brother QL with 62 mm tape loaded, and nowhere else. */
+/** The layout choice exists for a Brother QL with 62 mm or 102 mm tape loaded, and nowhere else. */
 export const hasLayoutChoice = (printer: Pick<Printer, "backend"> | null | undefined, widthMm: number): boolean =>
-  printer?.backend === "brother_ql" && widthMm === QL_WIDE_MM;
+  printer?.backend === "brother_ql" && QL_ACROSS_MM.includes(widthMm);
 
 export const toOptions = ({ orientation, preset }: LayoutChoice): LayoutOptions =>
   orientation === "across" ? { orientation, layout_preset: preset } : { orientation };
 
 export interface LabelLayout {
-  /** The choice applies (QL, 62 mm); everything below is meaningless otherwise. */
+  /** The choice applies (QL, 62 or 102 mm); everything below is meaningless otherwise. */
   active: boolean;
   choice: LayoutChoice;
   setOrientation(next: Orientation): void;

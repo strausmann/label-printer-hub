@@ -31,7 +31,7 @@ pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("real_ql_media_check")]
 
 
 def _spec(width_mm: int) -> TapeSpec:
-    return TapeRegistry.lookup_ql(width_mm, MediaType.CONTINUOUS_LENGTH_TAPE)
+    return TapeRegistry.lookup_ql("QL-820NWB", width_mm, MediaType.CONTINUOUS_LENGTH_TAPE)
 
 
 def _image() -> Image.Image:

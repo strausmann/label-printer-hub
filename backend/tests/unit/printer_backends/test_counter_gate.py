@@ -213,7 +213,7 @@ async def test_a_test_print_asks_for_the_counter_in_its_own_read_before_sending(
         backend = BrotherQLBackend(
             host="192.0.2.34", model_id="QL-820NWB", ipp_transport=_refusing_ipp()
         )
-        spec = TapeRegistry.lookup_ql(12, MediaType.CONTINUOUS_LENGTH_TAPE)
+        spec = TapeRegistry.lookup_ql("QL-820NWB", 12, MediaType.CONTINUOUS_LENGTH_TAPE)
         image = Image.new("1", (300, 106), 1)
     await _reads(backend, COUNTER_REFUSALS_TO_STOP)
     assert agent.asked[-1] is True and not backend.send_state.ask_counter()

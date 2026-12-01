@@ -256,7 +256,14 @@ The printer protocols follow the [Brother PT-E550W/P750W/P710BT Raster Command R
 |---|---|---|
 | Brother PT-P750W | Tape printer (TZe) | Printing and status on the device |
 | Brother QL-820NWB | Label printer (DK rolls) | Printing, status and confirmed completion on the device |
+| Brother QL-1110NWB | Label printer (102 mm continuous DK rolls) | Not tested yet: driven like the QL-820NWB, a test on the device is pending ([#259](https://github.com/strausmann/labelyard/issues/259)) |
 | HP LaserJet CP1525N | Page printer (IPP) | Status over IPP, sheet printing onto a started L4736REV sheet and the calibration check print on the device |
+
+On the QL-1110NWB a label on 102 mm continuous tape runs across the roll by default, with the same three arrangements as on 62 mm, drawn larger:
+
+<p align="center">
+  <img src="docs/screenshots/ql102-across-compact.png" width="582" alt="A label on 102 mm tape, laid across the roll with the Compact arrangement: QR code on the left, asset tag, title and two detail lines beside it (rendered by the hub, not printed)">
+</p>
 
 Other Brother PT and QL models that share the command reference will likely work; other IPP printers should, since the hub uses only standard IPP operations. Tested another device, or one of these further? Please tell us with a [printer compatibility report](https://github.com/strausmann/labelyard/issues/new?template=printer-compatibility.yml) — works, partly works or not at all.
 

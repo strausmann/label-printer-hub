@@ -223,6 +223,20 @@ async def test_ql_printer_resolution(api_client_with_seed):
     assert body["media"]["printable_mm"] == round(px / 300 * 25.4, 2)
 
 
+async def test_ql1110nwb_with_102_mm_reports_the_whole_roll(api_client_with_seed):
+    """#259: 1164 printable dots of the 102 mm roll at the QL's 300 dpi, 98.55 mm."""
+    c, reader = api_client_with_seed, await _key(["read"])
+    await c.get("/healthz")
+    pid = await _tape_printer("QL-1110NWB", 102)
+    resp = await c.get(f"/api/v1/printers/{pid}/capabilities", headers=reader)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["resolution_dpi"] == {"x": 300, "y": 300}
+    assert body["media"]["width_mm"] == 102
+    assert body["media"]["printable_px"] == 1164
+    assert body["media"]["printable_mm"] == 98.55
+
+
 async def test_tape_printer_without_tape_or_cache(api_client_with_seed):
     c, reader = api_client_with_seed, await _key(["read"])
     never = await _tape_printer("PT-P750W", None)

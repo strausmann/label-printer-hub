@@ -155,7 +155,8 @@ async def test_a_ql_backend_records_the_length_it_sends(monkeypatch: pytest.Monk
     backend = BrotherQLBackend(host="192.0.2.84", model_id="QL-820NWB", ipp_transport=_refusing())
     # 29 mm along: the 306 px band, 1181 px long at 300 dpi = 100 mm of tape.
     await backend.print_image(
-        Image.new("1", (1181, 306), 1), TapeRegistry.lookup_ql(29, MediaType.CONTINUOUS_LENGTH_TAPE)
+        Image.new("1", (1181, 306), 1),
+        TapeRegistry.lookup_ql("QL-820NWB", 29, MediaType.CONTINUOUS_LENGTH_TAPE),
     )
     assert backend.send_state.length_mm == pytest.approx(100.0, abs=0.5)
 
@@ -224,7 +225,7 @@ async def test_a_ql_label_longer_than_the_tape_allows_is_refused_before_sending(
         lambda *a, **k: sent.append(a) or {"outcome": "sent"},
     )
     spec = dataclasses.replace(
-        TapeRegistry.lookup_ql(29, MediaType.CONTINUOUS_LENGTH_TAPE), max_length_mm=50
+        TapeRegistry.lookup_ql("QL-820NWB", 29, MediaType.CONTINUOUS_LENGTH_TAPE), max_length_mm=50
     )
     backend = BrotherQLBackend(host="192.0.2.87", model_id="QL-820NWB", ipp_transport=_refusing())
     with pytest.raises(TapeLabelTooLongError) as err:

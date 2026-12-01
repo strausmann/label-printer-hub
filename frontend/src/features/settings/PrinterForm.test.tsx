@@ -39,7 +39,10 @@ describe("model choice in the printer form", () => {
     await userEvent.click(await screen.findByRole("option", { name: "Brother QL" }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Model/ })).toHaveTextContent("Brother QL-820NWB (the hub prints rolls up to 62 mm)"));
     await userEvent.click(screen.getByRole("button", { name: /Model/ }));
-    expect(optionNames()).toEqual(["Brother QL-820NWB (the hub prints rolls up to 62 mm)"]);
+    expect(optionNames()).toEqual([
+      "Brother QL-1110NWB (the hub prints rolls up to 102 mm) — not tested",
+      "Brother QL-820NWB (the hub prints rolls up to 62 mm)",
+    ]);
     await userEvent.keyboard("{Escape}");
 
     const form = screen.getByRole("form", { name: "Add a printer" });

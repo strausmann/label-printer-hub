@@ -72,8 +72,9 @@ class TestTapeGeometryModel:
 
 
 class TestTapeGeometryConstants:
-    def test_all_seven_sizes_defined(self) -> None:
-        assert set(TAPE_GEOMETRY.keys()) == {4, 6, 9, 12, 18, 24, 62}
+    def test_all_eight_sizes_defined(self) -> None:
+        # 102: QL 102 mm continuous DK on the QL-1110NWB (#259)
+        assert set(TAPE_GEOMETRY.keys()) == {4, 6, 9, 12, 18, 24, 62, 102}
 
     def test_12mm_v4_winner_values(self) -> None:
         geom = TAPE_GEOMETRY[12]

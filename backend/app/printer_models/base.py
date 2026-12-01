@@ -36,7 +36,9 @@ class PrinterModel(Protocol):
     pjl_signatures: list[str]  # PJL MDL substrings this plugin handles
     snmp_model_oid_value_substr: str  # substring of the SNMP OID 2435.2.3.9.1.1.7.0 value
     dpi: tuple[int, int]  # (width_dpi, height_dpi)
-    print_head_pins: int  # physical pin count
+    # The head width the hub prints with, in dots: for P-touch the ptouch class's TOTAL_PINS, for QL
+    # the printable dots of the widest roll (QL-820NWB 696 of its 720-pin head; QL-1110NWB 1164)
+    print_head_pins: int
     backend: ClassVar[Literal["ptouch", "brother_ql"]]  # the raster backend that drives it
     family: ClassVar[Literal["pt", "ql"]]  # picks the display-name template in the web app
     supported_tapes: ClassVar[tuple[TapeSpec, ...]]  # the tapes or rolls it takes

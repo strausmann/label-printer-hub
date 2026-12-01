@@ -201,6 +201,7 @@ function ItemDetail({ item }: { item: LookupResult }) {
               preset={layout.choice.preset}
               onOrientation={layout.setOrientation}
               onPreset={layout.setPreset}
+              widthMm={tapeMm}
             />
           )}
           <label className="flex flex-col gap-1.5">
