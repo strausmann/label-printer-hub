@@ -306,7 +306,13 @@ TEMPLATE_NOTES: Final = "release-notes/TEMPLATE.md"
 _COMMENT_RE = re.compile(r"^[ \t]*<!--.*?-->[ \t]*(?:\n|\Z)|<!--.*?-->", re.DOTALL | re.MULTILINE)
 _LICENCE_HEADING_RE = re.compile(r"^## Licence changes[ \t]*$", re.MULTILINE)
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$")
-_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# CommonMark fences: an opening fence may carry an info string (no backtick in it for a
+# backtick fence); a closing fence uses the same character, is at least as long and has no
+# info string.
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+_FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+_SETEXT_RE = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
+_LIST_LINE_RE = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)")
 _ITEM_RE = re.compile(r"^[-*] ")
 
 
@@ -316,35 +322,85 @@ def strip_comments(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", body)
 
 
-def _headings(lines: list[str]) -> list[tuple[int, str]]:
-    """(line index, normalised heading) of every ATX heading outside fenced code blocks."""
-    found: list[tuple[int, str]] = []
+def _fenced(lines: list[str]) -> list[bool]:
+    """Per line: True for fence delimiters and the lines inside a fenced code block."""
+    mask: list[bool] = []
     fence: str | None = None
-    for index, line in enumerate(lines):
-        opener = _FENCE_RE.match(line)
+    for line in lines:
         if fence is not None:
-            if opener and opener.group(1)[0] == fence[0] and len(opener.group(1)) >= len(fence):
+            mask.append(True)
+            closer = _FENCE_CLOSE_RE.match(line)
+            if closer and closer.group(1)[0] == fence[0] and len(closer.group(1)) >= len(fence):
                 fence = None
             continue
+        opener = _FENCE_OPEN_RE.match(line)
         if opener:
             fence = opener.group(1)
+        mask.append(opener is not None)
+    return mask
+
+
+def _is_paragraph_line(line: str) -> bool:
+    """Whether a line can be the text of a setext heading (a paragraph line)."""
+    return bool(
+        line.strip()
+        and not _HEADING_RE.match(line)
+        and not _LIST_LINE_RE.match(line)
+        and not _SETEXT_RE.match(line)
+        and not line.startswith(("    ", "\t"))
+        and not line.lstrip().startswith(">")
+    )
+
+
+def _headings(lines: list[str], fenced: list[bool]) -> list[tuple[int, str]]:
+    """(line index, normalised heading) of every heading outside fenced code blocks.
+
+    ATX headings keep their level; a setext heading (a paragraph line underlined with ``=``
+    or ``-``) is reported in ATX form (``# text`` or ``## text``) at the line of its text. A
+    ``---`` after a blank line, a list item or a heading is a thematic break, not a heading.
+    """
+    found: list[tuple[int, str]] = []
+    for index, line in enumerate(lines):
+        if fenced[index]:
             continue
         heading = _HEADING_RE.match(line)
         if heading:
             found.append((index, f"{heading.group(1)} {heading.group(2) or ''}".rstrip()))
-    return found
+            continue
+        underline = _SETEXT_RE.match(line)
+        if (
+            underline
+            and index > 0
+            and not fenced[index - 1]
+            and _is_paragraph_line(lines[index - 1])
+        ):
+            # A paragraph of several lines is one heading; report it at its first line.
+            first = index - 1
+            while first > 0 and not fenced[first - 1] and _is_paragraph_line(lines[first - 1]):
+                first -= 1
+            # Text that continues a list item (indented, or a lazy line right after the item)
+            # belongs to the item, so the underline is a thematic break there.
+            if lines[first][:1] in (" ", "\t") or (
+                first > 0 and _LIST_LINE_RE.match(lines[first - 1])
+            ):
+                continue
+            text = " ".join(part.strip() for part in lines[first:index])
+            level = "#" if underline.group(1)[0] == "=" else "##"
+            found.append((first, f"{level} {text}"))
+    return sorted(found)
 
 
-def _items(lines: list[str]) -> list[str]:
+def _items(lines: list[str], fenced: list[bool]) -> list[str]:
     """Top-level list items (``- `` or ``* `` at column 0) with their indented continuation lines.
 
     An item ends at the next item or at the first non-blank line that is not indented, so an
-    image line after the list is not part of the last item.
+    image line after the list is not part of the last item. Lines of a fenced code block are
+    never items.
     """
     items: list[list[str]] = []
     open_item = False
-    for line in lines:
-        if _ITEM_RE.match(line):
+    for line, in_fence in zip(lines, fenced, strict=True):
+        if not in_fence and _ITEM_RE.match(line):
             items.append([line])
             open_item = True
         elif not line.strip():
@@ -375,7 +431,8 @@ def validate_highlights(text: str, *, template: bool = False) -> list[str]:
     if not body.strip():
         return ["empty"]
     lines = body.split("\n")
-    headings = _headings(lines)
+    fenced = _fenced(lines)
+    headings = _headings(lines, fenced)
     reasons: list[str] = []
 
     # 1. summary paragraph before the first heading
@@ -393,7 +450,7 @@ def validate_highlights(text: str, *, template: bool = False) -> list[str]:
         # 3. and 4. the items of the (first) highlights section
         start = next(i for i, name in headings if name == SECTION_HIGHLIGHTS)
         end = next((i for i, _ in headings if i > start), len(lines))
-        items = _items(lines[start + 1 : end])
+        items = _items(lines[start + 1 : end], fenced[start + 1 : end])
         low = 1 if template else HIGHLIGHTS_MIN
         if not low <= len(items) <= HIGHLIGHTS_MAX:
             expected = f"at least {low}" if template else f"{HIGHLIGHTS_MIN}–{HIGHLIGHTS_MAX}"
@@ -790,12 +847,6 @@ def run_check(args: argparse.Namespace) -> int:
         milestones=lambda: open_milestones(args.repo),
         rules=rules,
     )
-    notes_errors = _pr_release_notes_errors(
-        args, last, result.computed if _milestone_pr_into_main(args) else None
-    )
-    if notes_errors:
-        result.errors.extend(notes_errors)
-        result.ok = False
     lines = [
         "## Release impact",
         "",

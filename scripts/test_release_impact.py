@@ -1104,6 +1104,43 @@ class ValidateHighlightsTest(unittest.TestCase):
         text = notes(after="<!--\n## A heading in a comment\n### Highlights\n-->")
         self.assertEqual(ri.validate_highlights(text), [])
 
+    def test_fenced_list_line_is_not_an_item(self) -> None:
+        text = notes(items=3).replace(item(3), item(3) + "\n\n```text\n- not an item (#9)\n```")
+        self.assertEqual(ri.validate_highlights(text), ["highlights_count (3, expected 4–7)"])
+
+    def test_closing_fence_with_info_string_does_not_close(self) -> None:
+        # CommonMark: a closing fence carries no info string, so "```python" is content.
+        text = notes(after="### Upgrade notes\n\n```bash\n```python\n# y\n```")
+        self.assertEqual(ri.validate_highlights(text), [])
+
+    def test_shorter_fence_does_not_close(self) -> None:
+        text = notes(after="### Upgrade notes\n\n````\n```\n# y\n````")
+        self.assertEqual(ri.validate_highlights(text), [])
+
+    def test_refuses_setext_heading(self) -> None:
+        for underline, heading in (("-----", "## Other"), ("===", "# Other")):
+            text = notes(after=f"Other\n{underline}\n\nText.")
+            self.assertEqual(
+                ri.validate_highlights(text), [f"heading_not_allowed ({heading})"], underline
+            )
+
+    def test_setext_heading_before_highlights_is_not_a_summary(self) -> None:
+        text = "Title\n=====\n\n" + notes(summary="")
+        self.assertEqual(
+            ri.validate_highlights(text),
+            ["no_summary", "highlights_not_first", "heading_not_allowed (# Title)"],
+        )
+
+    def test_thematic_break_is_not_a_heading(self) -> None:
+        for after in (
+            "### Thanks\n\n- @a for b\n\n---\n\nMore text.",
+            "### Thanks\n\n- @a for b\n---",
+            "### Thanks\n\n---",
+            "### Thanks\n\n- @a for b\n  and c\n---",
+            "### Thanks\n\n- @a for b\nand c\n---",
+        ):
+            self.assertEqual(ri.validate_highlights(notes(after=after)), [], after)
+
     def test_refuses_licence_marker_comment(self) -> None:
         text = notes(after=ri.LICENCE_MARKER)
         self.assertEqual(ri.validate_highlights(text), ["licence_marker"])
@@ -1293,6 +1330,34 @@ class HighlightsCheckTest(TempRepoCase):
                 ]
             )
         return code, out.getvalue()
+
+    def test_full_check_leaves_release_notes_to_the_release_notes_job(self) -> None:
+        # Spec 9.8: the version check of PRs into main stays unchanged; only the
+        # release-notes job (--highlights-only) reports a missing or invalid file.
+        head = self.git("rev-parse", "HEAD")
+        out = io.StringIO()
+        with (
+            mock.patch.object(ri, "REPO_ROOT", self.repo),
+            mock.patch.object(ri, "open_milestones", lambda *a, **k: {"1.8.0"}),
+            mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}),
+            redirect_stdout(out),
+        ):
+            code = ri.main(
+                [
+                    "check",
+                    "--repo", "o/r",
+                    "--title", "anything",
+                    "--head-ref", "milestone/1.8.0",
+                    "--head-repo", "o/r",
+                    "--base-repo", "o/r",
+                    "--base-ref", "main",
+                    "--base-sha", self.base,
+                    "--head-sha", head,
+                ]
+            )  # fmt: skip
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertNotIn("release-notes", out.getvalue())
+        self.assertEqual(self.check("milestone/1.8.0")[0], 1)
 
     def test_check_reports_missing_file_on_milestone_pr(self) -> None:
         code, out = self.check("milestone/1.8.0")

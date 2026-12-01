@@ -82,10 +82,11 @@ jobs:
         run: node --test '.github/release-tools/*.test.mjs'
 
       # The maintainer-written highlights (#408) stand right under the version heading and
-      # above ### Features: in the computed release body and in CHANGELOG.md. The dry run's
-      # file:// remote makes the generator write `## 1.1.0 (...)` without brackets, a real
-      # release `## [1.1.0](...)`; list items are indented in the dry-run log, so no
-      # assertion anchors an item at column 0.
+      # above ### Features: in the computed release body and in CHANGELOG.md. The generator
+      # writes `## [1.1.0](...)` in both; the dry-run log shows the notes rendered as terminal
+      # text, so there the brackets of the link are gone (`## 1.1.0 (...)`) and list items are
+      # indented. The heading check accepts both forms, and no assertion anchors an item at
+      # column 0.
       - name: Highlights stand under the version heading
         if: steps.scope.outputs.touched == 'true'
         run: |
