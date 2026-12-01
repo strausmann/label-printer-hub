@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""QL 62 mm label geometry: across-width presets and the full-width along layout (#258).
+"""QL 62 mm and 102 mm label geometry: across-width presets and the full-width along layout (#258,
+#259).
 
-Two orientations exist on 62 mm DK endless tape:
+Two orientations exist on 62 mm DK endless tape (and, the same way, on 102 mm, see below):
 
 - **across** — the image is exactly ``dots_printable[0]`` = 696 px wide (the width
   ``brother_ql.convert`` expects, so it never resizes). A QR code of fixed size sits on the
@@ -24,6 +25,13 @@ quiet zone (4 modules across the width, the preset's count along the feed) insid
 and centred in the box. The reference payload is version 3 at the preset's module size, so
 the golden images are unchanged. Modules never go below ``QR_MIN_MODULE_PX``; a payload that
 needs smaller modules is refused (``QrPayloadTooLongError``).
+
+102 mm (#259, QL-1110NWB): the same three presets and the along layout at the roll's 1164
+printable px. Every pixel value of the 62 mm row is scaled by 1164 / 696 (QR budget share, so the
+module size; fonts; the along module and fonts), the millimetre values (layout margin, gaps, the
+50 mm across cap, the 200 mm along cap) stay. So a 102 mm label is the 62 mm label drawn 1.67
+times as large, and every preset keeps ``QR_MIN_MODULE_PX`` and ``MIN_FONT_PX``. It has not been
+printed on hardware yet; the 62 mm values and goldens are untouched.
 
 Feed margin: every preset keeps the brother_ql default feed margin. Four prints in a row
 showed that the QL-820NWB keeps about 3 mm of feed at each end whatever feed margin is sent
@@ -56,8 +64,8 @@ DOTS_PER_MM: Final = 300 / 25.4
 QL62_PRINTABLE_PX: Final = 696
 """``brother_ql`` ``label_type_specs['62']['dots_printable'][0]`` at 300 dpi."""
 
-ACROSS_TAPES_MM: Final[frozenset[int]] = frozenset({62})
-"""Tape widths with an across-width layout. Other DK endless widths follow later (#258)."""
+QL102_PRINTABLE_PX: Final = 1164
+"""``brother_ql`` label ``"102"`` ``dots_printable[0]`` at 300 dpi (QL-1110NWB, #259)."""
 
 QR_REFERENCE_VERSION: Final = 3
 QR_MODULES: Final = 17 + 4 * QR_REFERENCE_VERSION  # 29: the version the boxes are sized for
@@ -85,7 +93,8 @@ The image is never allocated beyond this length (696 x 2362 px)."""
 # so the renderer bounds the measuring work itself (#258 security review).
 LINE_CHAR_BOUND: Final = 200
 """More characters than fit one line at the smallest font on the widest text block (at most
-696 px / ~4 px per narrow glyph); text beyond ``(lines + 1) * LINE_CHAR_BOUND`` can never be
+696 px / ~4 px per narrow glyph; on 102 mm the fonts, and so the glyphs, grow with the width);
+text beyond ``(lines + 1) * LINE_CHAR_BOUND`` can never be
 shown and is cut before any measuring."""
 MAX_SECONDARY_LINES: Final = 10
 MAX_LISTING_ROWS_ACROSS: Final = 16
@@ -118,10 +127,12 @@ class _AcrossPreset:
     layout_margin_mm: float
     font_px: tuple[int, int, int, int]
     """Base font size per ``_Role`` (code, title, detail, serial)."""
+    printable_px: int = QL62_PRINTABLE_PX
+    """The roll's printable width: the image width of an across label (#259)."""
 
     @property
     def module_px(self) -> int:
-        budget = round(QL62_PRINTABLE_PX * self.qr_budget_share)
+        budget = round(self.printable_px * self.qr_budget_share)
         return budget // (QR_MODULES + 2 * QR_QUIET_ACROSS_MODULES)
 
     @property
@@ -146,10 +157,58 @@ ACROSS_PRESETS: Final[dict[QlLayoutPreset, _AcrossPreset]] = {
     QlLayoutPreset.STANDARD: _AcrossPreset(0.42, 4, 2.0, (62, 50, 34, 34)),
 }
 
+# 102 mm (#259): the 62 mm row scaled by 1164 / 696; fonts rounded (54 -> 90, 62 -> 104, ...).
+# Modules: compact and small_qr 10 px, standard 13 px (62 mm: 6 and 7).
+ACROSS_PRESETS_102: Final[dict[QlLayoutPreset, _AcrossPreset]] = {
+    QlLayoutPreset.COMPACT: _AcrossPreset(0.32, 2, 0.0, (90, 74, 50, 50), QL102_PRINTABLE_PX),
+    QlLayoutPreset.SMALL_QR: _AcrossPreset(0.32, 4, 0.5, (90, 74, 50, 50), QL102_PRINTABLE_PX),
+    QlLayoutPreset.STANDARD: _AcrossPreset(0.42, 4, 2.0, (104, 84, 57, 57), QL102_PRINTABLE_PX),
+}
+
+_ACROSS_PRESETS_BY_TAPE: Final[dict[int, dict[QlLayoutPreset, _AcrossPreset]]] = {
+    62: ACROSS_PRESETS,
+    102: ACROSS_PRESETS_102,
+}
+
+ACROSS_TAPES_MM: Final[frozenset[int]] = frozenset(_ACROSS_PRESETS_BY_TAPE)
+"""Tape widths with an across-width layout: 62 mm and 102 mm (#259). Other DK endless widths
+follow later (#258, #155)."""
+
+
+def across_presets(tape_mm: int) -> dict[QlLayoutPreset, _AcrossPreset]:
+    """The across presets of ``tape_mm`` (``KeyError`` for a width without an across layout)."""
+    return _ACROSS_PRESETS_BY_TAPE[tape_mm]
+
+
 # Along (62 mm): the band is the full printable width.
 ALONG_MODULE_PX: Final = QL62_PRINTABLE_PX // (QR_MODULES + 2 * QR_QUIET_ACROSS_MODULES)  # 18
 ALONG_FONT_PX: Final = (120, 96, 72, 72)
 ALONG_BOX_PX: Final = (QR_MODULES + 2 * QR_QUIET_ACROSS_MODULES) * ALONG_MODULE_PX  # 666
+
+
+@dataclass(frozen=True)
+class _AlongSpec:
+    """The along layout of one roll width: the band across the tape and its fonts."""
+
+    band_px: int
+    font_px: tuple[int, int, int, int]
+
+    @property
+    def box_px(self) -> int:
+        """The fixed QR box: a whole-pixel version-3 code plus quiet zone within the band."""
+        module = self.band_px // (QR_MODULES + 2 * QR_QUIET_ACROSS_MODULES)
+        return (QR_MODULES + 2 * QR_QUIET_ACROSS_MODULES) * module
+
+
+# 102 mm (#259): the 62 mm fonts scaled by 1164 / 696 (module 31 px, box 1147 px).
+_ALONG_BY_TAPE: Final[dict[int, _AlongSpec]] = {
+    62: _AlongSpec(QL62_PRINTABLE_PX, ALONG_FONT_PX),
+    102: _AlongSpec(QL102_PRINTABLE_PX, (201, 161, 120, 120)),
+}
+
+ALONG_TAPES_MM: Final[frozenset[int]] = frozenset(_ALONG_BY_TAPE)
+"""Tape widths whose along layout is the full-width band of this module (62 and 102 mm); the
+narrower rolls use the tape geometry of the layout engine."""
 
 
 # ---------------------------------------------------------------------------------------
@@ -165,8 +224,8 @@ def resolve_layout(
 ) -> tuple[LabelOrientation, QlLayoutPreset | None]:
     """Decide orientation and preset: request, then stored default, then the tape default.
 
-    Tape default: 62 mm across with the compact preset, every other width along. ``along``
-    returns no preset. Raises ``UnsupportedTapeError`` for ``across`` on a tape without an
+    Tape default: 62 mm and 102 mm across with the compact preset, every other width along.
+    ``along`` returns no preset. Raises ``UnsupportedTapeError`` for ``across`` on a tape without an
     across-width layout.
     """
     across_ok = tape_mm in ACROSS_TAPES_MM
@@ -414,16 +473,17 @@ def _threshold(image: Image.Image) -> Image.Image:
 
 
 # ---------------------------------------------------------------------------------------
-# Across (62 mm)
+# Across (62 mm, 102 mm)
 # ---------------------------------------------------------------------------------------
 
 
 def render_across(
-    content_type: ContentType, data: LabelData, preset: QlLayoutPreset
+    content_type: ContentType, data: LabelData, preset: QlLayoutPreset, tape_mm: int = 62
 ) -> Image.Image:
-    """Render a 62 mm label across the tape width: 696 px wide, length from the content."""
-    spec = ACROSS_PRESETS[preset]
-    width = QL62_PRINTABLE_PX
+    """Render a label across the tape width: the roll's printable width (696 px on 62 mm, 1164
+    px on 102 mm), length from the content."""
+    spec = across_presets(tape_mm)[preset]
+    width = spec.printable_px
     margin = spec.margin_px
     has_qr = _has_qr(content_type)
     box = spec.qr_box
@@ -432,7 +492,7 @@ def render_across(
     if has_qr:
         qr, _ = build_box_qr(data.qr_payload or "", box)  # refuses before any text work
     qr_length, text_x = _across_geometry(has_qr, box)
-    lines = _across_lines(content_type, data, preset)
+    lines = _across_lines(content_type, data, preset, tape_mm)
 
     text_height = sum(line.height for line in lines)
     height = max(qr_length, text_height) + 2 * margin
@@ -456,17 +516,17 @@ def _across_geometry(has_qr: bool, box: QrBox) -> tuple[int, int]:
 
 
 def _across_lines(
-    content_type: ContentType, data: LabelData, preset: QlLayoutPreset
+    content_type: ContentType, data: LabelData, preset: QlLayoutPreset, tape_mm: int = 62
 ) -> list[_Line]:
     """The text lines of an across label, fitted to ``ACROSS_MAX_LENGTH_PX``.
 
     Every line is measured once (``_Line`` caches its metrics) and the fit keeps running
     totals, so the work is linear in the (bounded) number of lines.
     """
-    spec = ACROSS_PRESETS[preset]
+    spec = across_presets(tape_mm)[preset]
     has_qr = _has_qr(content_type)
     _, text_x = _across_geometry(has_qr, spec.qr_box)
-    text_width = QL62_PRINTABLE_PX - text_x - TEXT_RIGHT_PX
+    text_width = spec.printable_px - text_x - TEXT_RIGHT_PX
     listing = content_type is ContentType.QR_WITH_LISTING
     fields, hidden = _fields(content_type, data, MAX_LISTING_ROWS_ACROSS)
     blocks = [
@@ -543,24 +603,26 @@ def _fit_blocks(
 
 
 # ---------------------------------------------------------------------------------------
-# Along (62 mm)
+# Along (62 mm, 102 mm)
 # ---------------------------------------------------------------------------------------
 
 
-def render_along_62(content_type: ContentType, data: LabelData) -> Image.Image:
-    """Render a 62 mm label along the tape: a 696 px band, length grows with the text.
+def render_along(content_type: ContentType, data: LabelData, tape_mm: int = 62) -> Image.Image:
+    """Render a label along the tape: a band of the roll's printable width (696 px on 62 mm,
+    1164 px on 102 mm), length grows with the text.
 
     The image is landscape (height = band across the tape); the QL backend rotates it on the
-    ``along`` flag. The QR box is fixed (``ALONG_BOX_PX`` square, the printable width minus
-    the remainder of a whole-pixel version-3 code); the code is centred in it.
+    ``along`` flag. The QR box is fixed (``ALONG_BOX_PX`` square on 62 mm, the printable width
+    minus the remainder of a whole-pixel version-3 code); the code is centred in it.
     """
-    band = QL62_PRINTABLE_PX
+    spec = _ALONG_BY_TAPE[tape_mm]
+    band = spec.band_px
     has_qr = _has_qr(content_type)
-    qr_side = ALONG_BOX_PX if has_qr else 0
+    qr_side = spec.box_px if has_qr else 0
     text_x = qr_side + TEXT_GAP_PX if has_qr else TEXT_RIGHT_PX
     qr: Image.Image | None = None
     if has_qr:
-        box = QrBox(ALONG_BOX_PX, ALONG_BOX_PX, QR_QUIET_ACROSS_MODULES, QR_QUIET_ACROSS_MODULES)
+        box = QrBox(qr_side, qr_side, QR_QUIET_ACROSS_MODULES, QR_QUIET_ACROSS_MODULES)
         qr, _ = build_box_qr(data.qr_payload or "", box)
 
     fields, hidden = _fields(content_type, data, MAX_LISTING_ROWS_ALONG)
@@ -571,6 +633,7 @@ def render_along_62(content_type: ContentType, data: LabelData) -> Image.Image:
         band - 2 * TEXT_RIGHT_PX,
         hidden,
         listing=content_type is ContentType.QR_WITH_LISTING,
+        font_px=spec.font_px,
     )
 
     text_width = max((int(ln.font.getlength(ln.text)) for ln in lines), default=0)
@@ -596,6 +659,7 @@ def _along_lines(
     hidden: int,
     *,
     listing: bool = False,
+    font_px: tuple[int, int, int, int] = ALONG_FONT_PX,
 ) -> list[_Line]:
     """One line per field at the along font sizes, each cut to ``text_width`` (ellipsis),
     fitted to the band height ``room``.
@@ -609,11 +673,11 @@ def _along_lines(
     bound = 2 * LINE_CHAR_BOUND
     blocks: list[list[_Line]] = []
     for text, role in fields:
-        font = _font(role, ALONG_FONT_PX[role.value])
+        font = _font(role, font_px[role.value])
         shown = _ellipsize(text[:bound], font, text_width)
         if len(text) > bound and not shown.endswith(ELLIPSIS):
             cut = _longest_fitting_prefix(text[:bound], font, text_width, ELLIPSIS)
             shown = text[:cut].rstrip() + ELLIPSIS
         blocks.append([_Line(shown, font)])
-    more_font = _font(_Role.DETAIL, ALONG_FONT_PX[_Role.DETAIL.value])
+    more_font = _font(_Role.DETAIL, font_px[_Role.DETAIL.value])
     return _fit_blocks(blocks, room, text_width, hidden if listing else None, more_font)

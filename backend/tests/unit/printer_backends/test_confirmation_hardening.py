@@ -132,7 +132,7 @@ async def test_failed_test_print_does_not_leave_counter_off_stored(
     backend.send_state.sink = sink
     image = Image.new("1", (300, 76), 1)
     spec = (
-        TapeRegistry.lookup_ql(62, MediaType.CONTINUOUS_LENGTH_TAPE)
+        TapeRegistry.lookup_ql("QL-820NWB", 62, MediaType.CONTINUOUS_LENGTH_TAPE)
         if kind == "ql"
         else TapeRegistry.lookup_pt(12, MediaType.LAMINATED)
     )
@@ -198,7 +198,7 @@ async def _sent_length(
     monkeypatch.setattr(backend.send_state, "send", send)
     await backend.print_image(
         image,
-        TapeRegistry.lookup_ql(62, MediaType.CONTINUOUS_LENGTH_TAPE),
+        TapeRegistry.lookup_ql("QL-820NWB", 62, MediaType.CONTINUOUS_LENGTH_TAPE),
         high_resolution=high_resolution,
         orientation=LabelOrientation.ACROSS,
         media_checked=True,

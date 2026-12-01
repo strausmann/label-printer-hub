@@ -35,7 +35,7 @@ Das Protokoll steht in `backend/app/printer_models/base.py`. Eine Treiberklasse 
 | `print_head_pins` | Zahl der Nadeln im Druckkopf |
 | `backend` | das Raster-Backend, das ihn steuert: `ptouch` oder `brother_ql` |
 | `family` | `pt` oder `ql`; die Web-App bildet den Anzeigenamen des Modells aus der Vorlage dieser Familie |
-| `supported_tapes` | die Bänder oder Rollen, die er nimmt (Einträge vom Typ `TapeSpec`) |
+| `supported_tapes` | die Bänder oder Rollen, die er nimmt (Einträge vom Typ `TapeSpec`); ein QL-Druck und das Testetikett suchen die Rolle hier, je Modell |
 | `has_cutter`, `two_color` | Fähigkeiten des Modells |
 | `untested` | `True` für ein Modell, das der Hub wie ein getestetes steuert, auf dem aber noch niemand gedruckt hat; das Druckerformular markiert es als „nicht getestet“ |
 | `ptouch_class` | nur P-touch-Treiber: die Klasse der Bibliothek `ptouch`, mit der das Band-Backend druckt |

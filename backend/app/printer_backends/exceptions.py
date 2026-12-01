@@ -152,7 +152,7 @@ class UnsupportedTapeError(PrinterError):
     The user must switch to a supported tape; retrying with the same loaded
     tape will fail again.
 
-    Defensive: with 7 supported sizes (4/6/9/12/18/24/62mm) this should not
+    Defensive: with 8 supported sizes (4/6/9/12/18/24/62/102mm) this should not
     occur in typical hardware setups (PT-Serie + QL-820NWB). Die bestehende
     TapeRegistry kennt zusätzliche QL-DK-Breiten (29/38/50/54mm), die in
     1k.1 bewusst noch nicht abgedeckt sind — Erweiterung als Folge-Phase
@@ -163,13 +163,13 @@ class UnsupportedTapeError(PrinterError):
         self.tape_mm = tape_mm
         self.orientation = orientation
         if orientation is not None:
-            # #258: the across-width layout exists for QL 62 mm only (other DK widths follow).
+            # #258, #259: the across-width layout exists for QL 62 mm and 102 mm only.
             super().__init__(
                 f"The {orientation} layout is not available for {tape_mm}mm tape "
-                f"(only for 62mm QL tape)."
+                f"(only for 62mm and 102mm QL tape)."
             )
             return
-        supported = (4, 6, 9, 12, 18, 24, 62)
+        supported = (4, 6, 9, 12, 18, 24, 62, 102)
         super().__init__(
             f"Tape width {tape_mm}mm is not supported by the layout engine. Supported: {supported}"
         )

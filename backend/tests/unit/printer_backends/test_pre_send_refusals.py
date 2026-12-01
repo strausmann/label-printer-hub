@@ -42,7 +42,7 @@ async def test_a_ql_label_width_without_a_mapping_is_refused_before_sending(
     sent = AsyncMock()
     monkeypatch.setattr("app.printer_backends.brother_ql_backend._helpers_send", sent)
     backend = BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB")
-    spec = TapeRegistry.lookup_ql(62, MediaType.CONTINUOUS_LENGTH_TAPE)
+    spec = TapeRegistry.lookup_ql("QL-820NWB", 62, MediaType.CONTINUOUS_LENGTH_TAPE)
     unmapped = _width(spec, 63)
 
     with pytest.raises(PrintFailedError) as err:

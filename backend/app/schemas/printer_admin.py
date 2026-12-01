@@ -131,7 +131,8 @@ def check_trays(trays: list[TrayIn]) -> list[TrayIn]:
 _LAYOUT_DEFAULTS_DOC = (
     "Stored label layout per tape width in mm (#258), used when a print job names none: "
     '{"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist '
-    "for 62 mm only; a missing width uses the tape default (62 mm across/compact, else along). "
+    "for 62 and 102 mm only; a missing width uses the tape default (62 and 102 mm "
+    "across/compact, else along). "
     "Ignored for page printers."
 )
 

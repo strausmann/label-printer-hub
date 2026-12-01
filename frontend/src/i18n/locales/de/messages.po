@@ -6770,8 +6770,8 @@ msgid "That version of the sheet type does not exist."
 msgstr "Diese Version des Bogentyps gibt es nicht."
 
 #: src/features/lookup/LabelPreview.tsx
-msgid "The across direction is only available for 62 mm tape. Pick along or load 62 mm tape."
-msgstr "Die Richtung „Quer“ gibt es nur für 62-mm-Band. Wähle „Längs“ oder lege 62-mm-Band ein."
+msgid "The across direction is only available for 62 mm and 102 mm tape. Pick along or load such a tape."
+msgstr "Die Richtung „Quer“ gibt es nur für 62-mm- und 102-mm-Band. Wähle „Längs“ oder lege ein solches Band ein."
 
 #: src/features/settings/IppPrinterFields.tsx
 msgid "The address can be at most 1023 characters."
@@ -7255,8 +7255,8 @@ msgid "The label on cell {cell}"
 msgstr "Das Etikett auf Zelle {cell}"
 
 #: src/features/layout/LayoutPicker.tsx
-msgid "The label runs across the 62 mm width of the tape."
-msgstr "Das Etikett läuft quer über die 62 mm Breite des Bands."
+msgid "The label runs across the {widthMm} mm width of the tape."
+msgstr "Das Etikett läuft quer über die {widthMm} mm Breite des Bands."
 
 #: src/features/layout/LayoutPicker.tsx
 msgid "The label runs along the tape."

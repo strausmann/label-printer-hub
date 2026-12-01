@@ -43,7 +43,7 @@ RASTER = ["application/octet-stream", "image/urf"]
 
 
 def _spec() -> TapeSpec:
-    return TapeRegistry.lookup_ql(29, MediaType.CONTINUOUS_LENGTH_TAPE)
+    return TapeRegistry.lookup_ql("QL-820NWB", 29, MediaType.CONTINUOUS_LENGTH_TAPE)
 
 
 def _image() -> Image.Image:

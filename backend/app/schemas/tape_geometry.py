@@ -139,5 +139,20 @@ TAPE_GEOMETRY: dict[int, TapeGeometry] = {
         font_m=72,
         font_s=48,
     ),
+    # QL 102 mm continuous DK (QL-1110NWB, #259): the 1164 printable dots of brother_ql label
+    # "102" at the roll's 300 dpi, like 62 mm. The QL layouts (``ql_layout``) draw both widths;
+    # this entry makes 102 mm a known tape (render gate, capabilities) and scales the 62 mm values
+    # by 1164 / 696.
+    102: TapeGeometry(
+        printable_px=1164,
+        qr_max_px=1156,
+        qr_padding_px=4,
+        text_start_x=1168,
+        line_spacing_px=33,
+        font_xl=201,
+        font_l=161,
+        font_m=120,
+        font_s=80,
+    ),
 }
 """Map int(tape_mm) -> TapeGeometry. 12mm scan-verified, others extrapolated."""

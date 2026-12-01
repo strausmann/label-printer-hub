@@ -101,6 +101,7 @@ path = [
   "docs/superpowers/specs/assets/*.png",
   "website/src/assets/screens/*.webp",
   "website/src/assets/spoolman/*.png",
+  "website/src/assets/printers/*.png",
   "backend/tests/fixtures/ql_layout/*.png",
 ]
 SPDX-FileCopyrightText = "2026 Björn Strausmann and Labelyard contributors"

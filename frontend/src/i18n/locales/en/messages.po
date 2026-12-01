@@ -6770,8 +6770,8 @@ msgid "That version of the sheet type does not exist."
 msgstr "That version of the sheet type does not exist."
 
 #: src/features/lookup/LabelPreview.tsx
-msgid "The across direction is only available for 62 mm tape. Pick along or load 62 mm tape."
-msgstr "The across direction is only available for 62 mm tape. Pick along or load 62 mm tape."
+msgid "The across direction is only available for 62 mm and 102 mm tape. Pick along or load such a tape."
+msgstr "The across direction is only available for 62 mm and 102 mm tape. Pick along or load such a tape."
 
 #: src/features/settings/IppPrinterFields.tsx
 msgid "The address can be at most 1023 characters."
@@ -7255,8 +7255,8 @@ msgid "The label on cell {cell}"
 msgstr "The label on cell {cell}"
 
 #: src/features/layout/LayoutPicker.tsx
-msgid "The label runs across the 62 mm width of the tape."
-msgstr "The label runs across the 62 mm width of the tape."
+msgid "The label runs across the {widthMm} mm width of the tape."
+msgstr "The label runs across the {widthMm} mm width of the tape."
 
 #: src/features/layout/LayoutPicker.tsx
 msgid "The label runs along the tape."

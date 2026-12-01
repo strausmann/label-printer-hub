@@ -3887,7 +3887,7 @@ export interface components {
          * LayoutDefault
          * @description A stored layout default for one tape width of one printer.
          *
-         *     ``None`` fields fall back to the built-in default for the tape (62 mm: across, compact;
+         *     ``None`` fields fall back to the built-in default for the tape (62 and 102 mm: across, compact;
          *     every other width: along).
          */
         LayoutDefault: {
@@ -4848,7 +4848,7 @@ export interface components {
             enabled: boolean;
             /**
              * Layout Defaults
-             * @description Stored label layout per tape width in mm (#258), used when a print job names none: {"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist for 62 mm only; a missing width uses the tape default (62 mm across/compact, else along). Ignored for page printers.
+             * @description Stored label layout per tape width in mm (#258), used when a print job names none: {"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist for 62 and 102 mm only; a missing width uses the tape default (62 and 102 mm across/compact, else along). Ignored for page printers.
              */
             layout_defaults?: {
                 [key: string]: components["schemas"]["LayoutDefault"];
@@ -5096,7 +5096,7 @@ export interface components {
             enabled?: boolean | null;
             /**
              * Layout Defaults
-             * @description Stored label layout per tape width in mm (#258), used when a print job names none: {"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist for 62 mm only; a missing width uses the tape default (62 mm across/compact, else along). Ignored for page printers. Replaces the stored set.
+             * @description Stored label layout per tape width in mm (#258), used when a print job names none: {"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist for 62 and 102 mm only; a missing width uses the tape default (62 and 102 mm across/compact, else along). Ignored for page printers. Replaces the stored set.
              */
             layout_defaults?: {
                 [key: string]: components["schemas"]["LayoutDefault"];
@@ -5263,7 +5263,8 @@ export interface components {
         };
         /**
          * QlLayoutPreset
-         * @description The built-in QL 62 mm across-width layouts (``docs/design/ql-layout-presets``).
+         * @description The built-in QL across-width layouts (``docs/design/ql-layout-presets``) for 62 mm; on
+         *     102 mm the same layouts are scaled to the roll's 1164 px (#259).
          * @enum {string}
          */
         QlLayoutPreset: "compact" | "small_qr" | "standard";
@@ -7244,7 +7245,7 @@ export interface components {
             id: string;
             /**
              * Layout Defaults
-             * @description Stored label layout per tape width in mm (#258), keyed by the width as a string; the print dialog preselects it. A missing width uses the tape default (62 mm across/compact, else along)
+             * @description Stored label layout per tape width in mm (#258), keyed by the width as a string; the print dialog preselects it. A missing width uses the tape default (62 and 102 mm across/compact, else along)
              */
             layout_defaults?: {
                 [key: string]: components["schemas"]["LayoutDefault"];

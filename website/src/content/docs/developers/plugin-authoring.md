@@ -35,7 +35,7 @@ The protocol is in `backend/app/printer_models/base.py`. A driver class carries 
 | `print_head_pins` | number of pins on the print head |
 | `backend` | the raster backend that drives it: `ptouch` or `brother_ql` |
 | `family` | `pt` or `ql`; the web app builds the model's display name from the template of this family |
-| `supported_tapes` | the tapes or rolls it takes (`TapeSpec` entries) |
+| `supported_tapes` | the tapes or rolls it takes (`TapeSpec` entries); a QL print and the test label look the roll up here, per model |
 | `has_cutter`, `two_color` | capabilities of the model |
 | `untested` | `True` for a model the hub drives like a tested one but nobody has printed on; the printer form marks it "not tested" |
 | `ptouch_class` | P-touch drivers only: the class of the `ptouch` library the tape backend prints with |

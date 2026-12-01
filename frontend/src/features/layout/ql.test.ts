@@ -17,9 +17,11 @@ describe("QL layout helpers", () => {
     expect(toOptions({ orientation: "along", preset: "small_qr" })).toEqual({ orientation: "along" });
   });
 
-  it("offers the choice for a QL with 62 mm tape only", () => {
+  it("offers the choice for a QL with 62 mm or 102 mm tape only", () => {
     expect(hasLayoutChoice({ backend: "brother_ql" }, 62)).toBe(true);
+    expect(hasLayoutChoice({ backend: "brother_ql" }, 102)).toBe(true); // #259: QL-1110NWB
     expect(hasLayoutChoice({ backend: "brother_ql" }, 29)).toBe(false);
+    expect(hasLayoutChoice({ backend: "ptouch" }, 102)).toBe(false);
     expect(hasLayoutChoice({ backend: "ptouch" }, 62)).toBe(false);
     expect(hasLayoutChoice(null, 62)).toBe(false);
   });
