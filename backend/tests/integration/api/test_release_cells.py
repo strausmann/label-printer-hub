@@ -325,3 +325,28 @@ async def test_release_racing_startup_recovery_settles_once(production_engine) -
         released_done = (await _row(jobs["done"])).result or {}
         if "cells_released" in released_done:
             assert released_done["cells_released"]["used"] == [3, 4]
+
+
+async def test_two_releases_at_once_settle_once(production_engine) -> None:
+    """Two admins release the same job at the same moment: each cell is settled once, by one of
+    them, with one ``sheet.updated``; the other changes and records nothing."""
+    await _race_printer()
+    for _ in range(ROUNDS):
+        code, jobs, cells = await _race_world()
+        for name, job_id in jobs.items():
+            bus = _Bus()
+
+            first, second = await asyncio.gather(
+                release_job_cells(_factory(), _Queue(), bus, job_id, actor="admin-1"),
+                release_job_cells(_factory(), _Queue(), bus, job_id, actor="admin-2"),
+            )
+
+            settled = [r for r in (first, second) if r.freed or r.unconfirmed or r.used]
+            assert len(settled) == 1, (name, first, second)
+            (winner,) = settled
+            assert sorted(winner.freed + winner.unconfirmed + winner.used) == list(cells[name])
+            changed = [c for e in bus.events for c in e.data["changed"]]
+            assert sorted(changed) == list(cells[name]) and len(bus.events) == 1
+            record = ((await _row(job_id)).result or {})["cells_released"]
+            assert record["by"] in ("admin-1", "admin-2")
+        assert await _states(code) == EXPECTED
