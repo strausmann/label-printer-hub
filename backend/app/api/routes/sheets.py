@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,11 +25,16 @@ from app.auth.dependencies import AuthContext
 from app.auth.scope_deps import require_admin, require_print, require_read
 from app.db import engine as db_engine
 from app.db.session import get_session
+from app.integrations.links import cell_link_for, preview_label_data, redact_label_data
 from app.models.sheet import SheetCell, SheetType
+from app.printer_backends.exceptions import ContentTypeDataMismatchError
 from app.schemas.sheets import (
     CellHitRead,
+    CellLabel,
+    CellLabelRead,
     CellNumbers,
     CellRead,
+    CellSummary,
     MarginBandsMm,
     MarginCheckRead,
     MarkRequest,
@@ -45,12 +50,16 @@ from app.schemas.sheets import (
     SheetRead,
     SheetSummary,
 )
+from app.services import render_slots
 from app.services.event_bus import EventBus
-from app.sheets import exchange, print_service
+from app.sheets import cell_label, exchange, print_service
 from app.sheets import sheet_service as ss
 from app.sheets import type_service as ts
+from app.sheets.cell_render import content_box
+from app.sheets.errors import CellLabelNotRecordedError, CellPreviewUnavailableError
 from app.sheets.geometry import hmm_to_mm
 from app.sheets.limits import LIST_PAGE_MAX
+from app.sheets.print_service import RenderTimeoutApiError, RenderUnavailableApiError
 from app.sheets.reservation import NewSheetIn
 from app.sheets.sheet_service import MarkedCell
 
@@ -136,6 +145,7 @@ def _summary(row: ss.SheetListRow | ss.SheetDetail) -> SheetSummary:
 
 
 def _cell_read(c: SheetCell) -> CellRead:
+    summary = cell_label.summary_of(cell_label.readable(c.label))
     return CellRead(
         cell=c.cell_no,
         state=_cell_state(c.state),
@@ -146,6 +156,11 @@ def _cell_read(c: SheetCell) -> CellRead:
         is_id_cell=ss.is_id_cell(c),
         job_id=c.job_id,
         updated_at=c.updated_at,
+        printed_at=c.printed_at,
+        # #248: the grid's text only; the full label is its own read
+        summary=None
+        if summary is None
+        else CellSummary(first_line=summary[0], content_type=summary[1]),
     )
 
 
@@ -338,6 +353,152 @@ async def margin_check(
 async def get_sheet(code: CodePath, session: SessionDep, _auth: ReadDep) -> SheetRead:
     with mapped():
         return _read(await ss.get_sheet(session, code))
+
+
+CellPath = Annotated[int, Path(ge=1, le=10_000, description="Cell number, 1-based.")]
+
+
+def _settings(request: Request) -> Any:
+    return getattr(request.app.state, "settings_store", None)
+
+
+def _stored_label(cell: SheetCell | None) -> dict[str, Any] | None:
+    """The cell's stored label, or ``None`` when there is none or it cannot be read (a
+    malformed row answers "not recorded", never a 500)."""
+    return None if cell is None else cell_label.readable(cell.label)
+
+
+@router.get(
+    "/api/v1/sheets/{code}/cells/{n}",
+    response_model=CellLabelRead,
+    summary="What was printed on one cell",
+    description=(
+        "The label the hub stored when it reserved the cell (#248): source, ref, purpose, the "
+        "content type the cell draws, the whole label data and the layout. `recorded` is false "
+        "for a free cell, a cell marked by hand, the sheet ID label and every cell printed "
+        "before 1.8.0. For a caller that is not an admin every `qr_payload` is in its public "
+        "form or `null` (ADR 0033); `url` opens the item in its integration when its web "
+        "address is set. Needs `read` scope; sheets carry no printer restriction (OC-37)."
+    ),
+    responses={
+        **_NOT_FOUND,
+        422: {"description": "The cell number is outside the sheet (`cell_out_of_range`)."},
+    },
+)
+async def get_cell_label(
+    request: Request, code: CodePath, n: CellPath, session: SessionDep, auth: ReadDep
+) -> CellLabelRead:
+    with mapped():
+        _detail, cell = await ss.get_cell(session, code, n)
+    label = _stored_label(cell)
+    settings = _settings(request)
+    shown: CellLabel | None = None
+    url: str | None = None
+    if label is not None:
+        data: dict[str, Any] = label["label_data"]
+        raw_qr = data.get("qr_payload")
+        source = str(label.get("source") or "")
+        # ADR 0033: the link passes the internal-address check of ``qr_payload`` (I2), and a
+        # code printed in web form is its own link (I1).
+        url = cell_link_for(source, raw_qr if isinstance(raw_qr, str) else None, settings)
+        shown = CellLabel(
+            source=source,
+            ref=label.get("ref"),
+            purpose=label.get("purpose"),
+            content_type=str(label.get("content_type") or ""),
+            # ADR 0033 (S9, S16): no internal base address reaches a caller that is no admin.
+            label_data=redact_label_data(auth, data, settings),
+            layout=dict(label.get("layout") or {}),
+        )
+    return CellLabelRead(
+        cell=n,
+        state="free" if cell is None else _cell_state(cell.state),
+        recorded=shown is not None,
+        label=shown,
+        marked_by_hand=False if cell is None else cell.marked_by_hand,
+        is_id_cell=False if cell is None else ss.is_id_cell(cell),
+        printed_at=None if cell is None else cell.printed_at,
+        url=url,
+    )
+
+
+_PREVIEW_RETRY_AFTER_S = 1
+
+
+@router.get(
+    "/api/v1/sheets/{code}/cells/{n}/preview.png",
+    summary="The label printed on one cell, drawn as a PNG",
+    description=(
+        "Draws the stored label of the cell at cell size (its content box at 300 dpi) on "
+        "demand, under the render slots. Nothing is printed and nothing is stored. The QR is "
+        "drawn as the caller may see it: a caller that cannot print gets the public form, or a "
+        "placeholder of the same size while the integration has no web address (ADR 0033). "
+        "Needs `read` scope."
+    ),
+    response_class=Response,
+    responses={
+        200: {"content": {"image/png": {}}, "description": "The cell's label."},
+        404: {
+            "description": (
+                "Sheet not found, or no label is recorded for the cell (`cell_label_not_recorded`)."
+            )
+        },
+        422: {
+            "description": (
+                "The cell number is outside the sheet (`cell_out_of_range`), or the stored label "
+                "cannot be drawn (`cell_preview_unavailable`)."
+            )
+        },
+        429: {"description": "A render of this key is in progress (`too-many-previews`)."},
+        503: {"description": "No render slot is free (`render-unavailable`)."},
+        504: {"description": "The render took too long (`render-timeout`)."},
+    },
+)
+async def get_cell_preview(
+    request: Request, code: CodePath, n: CellPath, session: SessionDep, auth: ReadDep
+) -> Response:
+    with mapped():
+        detail, cell = await ss.get_cell(session, code, n)
+        label = _stored_label(cell)
+        if label is None:
+            raise CellLabelNotRecordedError()
+    box = content_box(ts.version_geometry(detail.version), n)
+    settings = _settings(request)
+    drawn = preview_label_data(auth, label["label_data"], settings)  # ADR 0033
+    # No read transaction stays open while the label draws (#405).
+    await session.commit()
+    try:
+        png: bytes = await render_slots.render_bounded(
+            cell_label.render_cell_preview,
+            drawn,
+            str(label.get("content_type") or ""),
+            box.w / 100,
+            box.h / 100,
+            label=f"cell preview:{code}:{n}",
+            owner=render_slots.owner_of(auth.api_key_id, auth.session_id),
+        )
+    except ContentTypeDataMismatchError:
+        # The code (or its public form) does not fit even at the print resolution, or the
+        # drawn type lacks a field: a clean refusal, never a 500 (N2 of the #461 re-review).
+        raise CellPreviewUnavailableError().to_http() from None
+    except render_slots.RenderTimeoutError:
+        raise RenderTimeoutApiError().to_http() from None
+    except render_slots.RenderUnavailableError:
+        raise RenderUnavailableApiError().to_http() from None
+    except render_slots.OwnerRenderStuckError:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "error_code": "too-many-previews",
+                "error_message": (
+                    "A render of this key is in progress. Retry after "
+                    f"{_PREVIEW_RETRY_AFTER_S} seconds."
+                ),
+                "retry_after_seconds": _PREVIEW_RETRY_AFTER_S,
+            },
+            headers={"Retry-After": str(_PREVIEW_RETRY_AFTER_S)},
+        ) from None
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @router.post(

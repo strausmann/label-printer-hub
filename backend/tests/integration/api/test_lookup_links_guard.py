@@ -24,6 +24,8 @@ from tests.helpers.routes import iter_api_routes
 from tests.helpers.web_url_hub import WEB, Hub, assert_no_internal, h, hub
 
 pytestmark = pytest.mark.asyncio
+
+CELL_SHEET = "WEBC-0001"  # the code ``_labelled_sheet`` gets on a fresh database
 __all__ = ["hub"]
 
 #: path template -> a request path the harness's upstreams answer.
@@ -35,6 +37,12 @@ SAMPLES = {
     ],
     "/api/v1/lookup/grocy/batteries/{battery_id}": ["/api/v1/lookup/grocy/batteries/4"],
     "/api/v1/lookup/grocy/chores/{chore_id}": ["/api/v1/lookup/grocy/chores/7"],
+    # #248: the stored label of a cell. ``_labelled_sheet`` stores, on the first sheet of its
+    # type, one label per integration (cells 1-3) with internal codes; cell 4 is a ``manual``
+    # listing, which has no integration link and so is left out here (it is in test_web_url).
+    "/api/v1/sheets/{code}/cells/{n}": [
+        f"/api/v1/sheets/{CELL_SHEET}/cells/{n}" for n in (1, 2, 3)
+    ],
 }
 
 
@@ -92,6 +100,9 @@ async def test_no_link_answers_an_internal_base_url(hub: Hub, with_web: bool) ->
     if with_web:
         hub.web("snipeit", "grocy", "spoolman")
     async with hub.running() as (client, keys):
+        from tests.integration.api.test_web_url import _labelled_sheet
+
+        assert await _labelled_sheet() == CELL_SHEET
         answers = [
             (path, await client.get(path, headers=h(keys.read)))
             for paths in SAMPLES.values()

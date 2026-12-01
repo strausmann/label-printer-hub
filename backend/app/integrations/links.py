@@ -11,8 +11,8 @@ scan (#247). This module is the one place that moves a URL from the first onto t
   without a web address;
 - :func:`qr_payload_for` is the code every print path prints for a looked-up item: rebased once
   a web address is set, unchanged otherwise;
-- :func:`redact_for` / :func:`redact_job_payload` keep internal base addresses out of every
-  answer to a caller that is not an admin.
+- :func:`redact_for` / :func:`redact_job_payload` / :func:`redact_label_data` keep internal base
+  addresses out of every answer to a caller that is not an admin.
 
 The print paths are services without a request, so the runtime settings are bound once at
 startup (:func:`bind_settings`, like ``lookup_gate.bind_batch_deadline``); routes pass
@@ -139,6 +139,27 @@ def web_link_for(app: str, internal_url: str | None, settings: SettingsLike | No
     if internal_url is None or settings is None or app not in INTEGRATIONS:
         return None
     return rebase(internal_url, _internal_base(app, settings), _web_base(app, settings))
+
+
+def cell_link_for(app: str, stored: str | None, settings: SettingsLike | None) -> str | None:
+    """The "Open in …" link of a stored cell label (#248, ADR 0033), for every caller.
+
+    The stored code is the printed one: under the internal base for a print made before
+    ``web_url`` was set, already in web form after. The code is classified like a redacted
+    ``qr_payload`` (:func:`_redact`): the **longer** matching base decides, so an internal base
+    that is a path under the web address is still internal and the code is rebased. The link is
+    the result when it lies under the integration's web address, else ``None``; a link that
+    names an internal base or host after its public prefix is ``None`` too.
+    """
+    if stored is None or settings is None or app not in _lookup_apps():
+        return None
+    web = _web_base(app, settings)
+    if not web:
+        return None
+    link = _redact(app, stored, _build_context(settings))
+    if link is None or _remainder(link, web) is None:
+        return None
+    return link
 
 
 def qr_payload_for(
@@ -365,6 +386,26 @@ def preview_qr_for(
     return shown, False
 
 
+def preview_label_data(
+    auth: AuthContext, label_data: dict[str, Any], settings: SettingsLike | None
+) -> dict[str, Any]:
+    """A stored ``label_data`` as a cell preview may draw it for ``auth`` (#248, ADR 0033).
+
+    A caller that may print sees it unchanged (a copy): it could print the item and read the
+    paper. Anyone else gets every code through :func:`redact_label_data`, and the drawn
+    ``qr_payload`` as :func:`preview_qr_for` decides (a same-size stand-in when withheld).
+    """
+    if may_print(auth):
+        return copy.deepcopy(label_data)
+    out = redact_label_data(auth, label_data, settings)
+    app = label_data.get("source_app")
+    raw = label_data.get("qr_payload")
+    out["qr_payload"], _withheld = preview_qr_for(
+        auth, app if isinstance(app, str) else "", raw if isinstance(raw, str) else None, settings
+    )
+    return out
+
+
 def _redact_label(label: Any, ctx: _Context | None) -> None:
     """Redact ``label["qr_payload"]`` and every ``label["items"][i]["qr_payload"]`` in place.
 
@@ -387,6 +428,22 @@ def _redact_label(label: Any, ctx: _Context | None) -> None:
         for row in items:
             if isinstance(row, dict) and "qr_payload" in row:
                 row["qr_payload"] = one(row["qr_payload"])
+
+
+def redact_label_data(
+    auth: AuthContext, label_data: dict[str, Any], settings: SettingsLike | None
+) -> dict[str, Any]:
+    """A copy of one stored ``label_data`` with its ``qr_payload`` and every
+    ``items[i].qr_payload`` as :func:`redact_for` answers them (the cell-label read, #248).
+
+    The same walk as a job answer's labels; the settings are read once for all codes. The
+    stored label is never changed.
+    """
+    out = copy.deepcopy(label_data)
+    if auth.scope == "admin":
+        return out
+    _redact_label(out, None if settings is None else _build_context(settings))
+    return out
 
 
 def redact_job_payload(

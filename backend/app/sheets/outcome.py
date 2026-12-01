@@ -120,6 +120,7 @@ async def _settle_locked(
         job = jobs.get(row.job_id) if row.job_id is not None else None
         finished = job.finished_at if job is not None else None
         stamp = _aware(finished) if finished is not None else now
+        row.printed_at = stamp  # #248: when the cell got its label
         used_at[row.sheet_id] = max(used_at.get(row.sheet_id, stamp), stamp)
         carries_margin = repo.margin_id_sheet(job)
         if row.source == HUB_SOURCE or carries_margin:

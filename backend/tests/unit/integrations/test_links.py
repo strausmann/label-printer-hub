@@ -424,3 +424,115 @@ def test_redacting_a_job_builds_the_markers_once(monkeypatch: pytest.MonkeyPatch
 def test_internal_host_followed_by_a_separator_is_found(after: str) -> None:
     payload = f"https://ok.example.invalid/?u=https://snipe.internal.example.invalid{after}"
     assert redact_for(_auth("read"), "manual", payload, _settings()) is None
+
+
+# -- the link and the preview of a stored cell label (#248) -------------------------------
+
+
+def test_cell_link_rebases_a_stored_internal_code() -> None:
+    from app.integrations.links import cell_link_for
+
+    settings = _settings(snipeit=SNIPE_WEB)
+    assert cell_link_for("snipeit", SNIPE + "/hardware/42", settings) == (
+        SNIPE_WEB + "/hardware/42"
+    )
+
+
+def test_cell_link_keeps_a_code_printed_in_web_form() -> None:
+    """I1: once ``web_url`` is set, the printed (stored) code is already the public link."""
+    from app.integrations.links import cell_link_for
+
+    settings = _settings(snipeit=SNIPE_WEB)
+    assert cell_link_for("snipeit", SNIPE_WEB + "/hardware/42", settings) == (
+        SNIPE_WEB + "/hardware/42"
+    )
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        SNIPE + "/hardware/42?back=" + SNIPE + "/x",  # rebased, but the query names the base
+        SNIPE_WEB + "/hardware/42?back=" + SNIPE + "/x",  # web form with an internal host
+        SNIPE_WEB + "/hardware/42?back=http%3A%2F%2Fsnipe.internal.example.invalid%2Fx",
+    ],
+)
+def test_cell_link_never_names_an_internal_address(stored: str) -> None:
+    """I2: the link passes the same internal-address check as ``qr_payload``."""
+    from app.integrations.links import cell_link_for
+
+    assert cell_link_for("snipeit", stored, _settings(snipeit=SNIPE_WEB)) is None
+
+
+def test_cell_link_is_none_without_a_web_address_or_for_other_codes() -> None:
+    from app.integrations.links import cell_link_for
+
+    assert cell_link_for("snipeit", SNIPE + "/hardware/42", _settings()) is None
+    web = _settings(snipeit=SNIPE_WEB)
+    assert cell_link_for("snipeit", "https://other.example.invalid/x", web) is None
+    assert cell_link_for("manual", SNIPE_WEB + "/hardware/42", web) is None
+    assert cell_link_for("snipeit", None, web) is None
+
+
+def test_preview_label_data_redacts_every_code_for_a_read_key() -> None:
+    """The preview draws only ``qr_payload``; the listing rows are redacted all the same."""
+    from app.integrations.links import preview_label_data
+
+    data = {
+        "source_app": "snipeit",
+        "primary_id": "Shelf 1",
+        "qr_payload": SNIPE + "/locations/3",
+        "items": [{"item": "A", "qr_payload": SNIPE + "/hardware/1"}],
+    }
+    settings = _settings(snipeit=SNIPE_WEB)
+
+    read = preview_label_data(_auth("read"), data, settings)
+    printer = preview_label_data(_auth("print"), data, settings)
+
+    assert read["qr_payload"] == SNIPE_WEB + "/locations/3"
+    assert read["items"][0]["qr_payload"] == SNIPE_WEB + "/hardware/1"
+    assert printer == data  # a print key could print it and read the paper
+    assert data["items"][0]["qr_payload"] == SNIPE + "/hardware/1"  # the stored label stays
+    # without a web address the read key's code is a stand-in of the same size, rows are null
+    bare = preview_label_data(_auth("read"), data, _settings())
+    assert bare["qr_payload"] == "x" * len(SNIPE + "/locations/3")
+    assert bare["items"][0]["qr_payload"] is None
+
+
+def test_cell_link_rebases_an_internal_base_below_the_web_address() -> None:
+    """N1 (re-review of #461): the internal base is a path under the web address. The longer
+    prefix is internal: the old code is rebased, it never comes back as it was."""
+    from app.integrations.links import cell_link_for
+
+    internal = SNIPE_WEB + "/internal-api"
+    settings = _Settings(
+        {"integrations.snipeit.url": internal, "integrations.snipeit.web_url": SNIPE_WEB}
+    )
+    link = cell_link_for("snipeit", internal + "/hardware/42", settings)
+    assert link == SNIPE_WEB + "/hardware/42"
+    assert "internal-api" not in (link or "")
+    # a code printed in web form after the address was set stays as it is
+    assert cell_link_for("snipeit", SNIPE_WEB + "/hardware/42", settings) == (
+        SNIPE_WEB + "/hardware/42"
+    )
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        # a host that only ends like the internal one is not under it
+        ("http://snipe.internal.example.invalid.evil.invalid/hardware/42", None),
+        # another port is another base
+        ("http://snipe.internal.example.invalid:8080/hardware/42", None),
+        # a sibling path of the web address is not under it
+        ("https://inventory.example.invalid/snipe-other/hardware/42", None),
+        # the internal host in the query of a web-form code
+        (SNIPE_WEB + "/hardware/42?next=" + SNIPE + "/x", None),
+        # the plain cases stay correct
+        (SNIPE + "/hardware/42", SNIPE_WEB + "/hardware/42"),
+        (SNIPE_WEB + "/hardware/42", SNIPE_WEB + "/hardware/42"),
+    ],
+)
+def test_cell_link_safe_variants(stored: str, expected: str | None) -> None:
+    from app.integrations.links import cell_link_for
+
+    assert cell_link_for("snipeit", stored, _settings(snipeit=SNIPE_WEB)) == expected

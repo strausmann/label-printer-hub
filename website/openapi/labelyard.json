@@ -2206,6 +2206,141 @@
         "title": "CellHitRead",
         "type": "object"
       },
+      "CellLabel": {
+        "description": "The label the hub stored for a cell when it reserved it (#248): what was printed there.",
+        "properties": {
+          "content_type": {
+            "description": "The content type the cell draws (already mapped).",
+            "title": "Content Type",
+            "type": "string"
+          },
+          "label_data": {
+            "additionalProperties": true,
+            "description": "The whole label data the job drew, `items` and `swatch` included. For a caller that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033).",
+            "title": "Label Data",
+            "type": "object"
+          },
+          "layout": {
+            "additionalProperties": true,
+            "description": "`requested_content_type` and whether it was `mapped` for the sheet type.",
+            "title": "Layout",
+            "type": "object"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "ref",
+          "purpose",
+          "content_type",
+          "label_data",
+          "layout"
+        ],
+        "title": "CellLabel",
+        "type": "object"
+      },
+      "CellLabelRead": {
+        "description": "``GET /api/v1/sheets/{code}/cells/{n}`` (#248).",
+        "properties": {
+          "cell": {
+            "title": "Cell",
+            "type": "integer"
+          },
+          "is_id_cell": {
+            "title": "Is Id Cell",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marked_by_hand": {
+            "title": "Marked By Hand",
+            "type": "boolean"
+          },
+          "printed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed At"
+          },
+          "recorded": {
+            "description": "Whether a label is stored: `false` shows \"not recorded\", \"marked by hand\" or \"sheet code\".",
+            "title": "Recorded",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "free",
+              "reserved",
+              "used",
+              "unconfirmed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item in its integration, built from the integration's web address (#247); `null` without one, and for a label that is not an integration item.",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "cell",
+          "state",
+          "recorded",
+          "label",
+          "marked_by_hand",
+          "is_id_cell",
+          "printed_at",
+          "url"
+        ],
+        "title": "CellLabelRead",
+        "type": "object"
+      },
       "CellNumbers": {
         "additionalProperties": false,
         "properties": {
@@ -2254,6 +2389,18 @@
             "title": "Marked By Hand",
             "type": "boolean"
           },
+          "printed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a print turned the cell `used` (the job's end, or the resolve by hand); `null` for a hand mark, a cell not printed yet and every cell printed before 1.8.0.",
+            "title": "Printed At"
+          },
           "purpose": {
             "anyOf": [
               {
@@ -2289,6 +2436,17 @@
             "title": "State",
             "type": "string"
           },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stored label in short (#248); `null` when none is recorded (a hand mark, the sheet ID label, a cell printed before 1.8.0)."
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -2313,6 +2471,27 @@
           "updated_at"
         ],
         "title": "CellRead",
+        "type": "object"
+      },
+      "CellSummary": {
+        "description": "What a used cell shows in the grid without a render (#248): its first line and how it is\ndrawn. The full label is ``GET /api/v1/sheets/{code}/cells/{n}``.",
+        "properties": {
+          "content_type": {
+            "description": "The content type the cell draws (already mapped).",
+            "title": "Content Type",
+            "type": "string"
+          },
+          "first_line": {
+            "description": "The first line the label draws (primary id, else title); never a QR code.",
+            "title": "First Line",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_line",
+          "content_type"
+        ],
+        "title": "CellSummary",
         "type": "object"
       },
       "CheckReadingsRequest": {
@@ -13906,7 +14085,7 @@
                 }
               }
             },
-            "description": "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`."
+            "description": "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an item whose label is larger than a cell keeps (`cell_label_too_large`, 4 KiB), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`."
           },
           "502": {
             "content": {
@@ -14017,7 +14196,7 @@
                 }
               }
             },
-            "description": "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), a plan of more than one sheet (`preview_too_large`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`."
+            "description": "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an item whose label is larger than a cell keeps (`cell_label_too_large`), a plan of more than one sheet (`preview_too_large`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`."
           },
           "429": {
             "content": {
@@ -19565,6 +19744,182 @@
           }
         ],
         "summary": "Free cells that were marked by hand",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
+    "/api/v1/sheets/{code}/cells/{n}": {
+      "get": {
+        "description": "The label the hub stored when it reserved the cell (#248): source, ref, purpose, the content type the cell draws, the whole label data and the layout. `recorded` is false for a free cell, a cell marked by hand, the sheet ID label and every cell printed before 1.8.0. For a caller that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033); `url` opens the item in its integration when its web address is set. Needs `read` scope; sheets carry no printer restriction (OC-37).",
+        "operationId": "get_cell_label_api_v1_sheets__code__cells__n__get",
+        "parameters": [
+          {
+            "description": "Sheet code, e.g. `L4736-0002`.",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "Sheet code, e.g. `L4736-0002`.",
+              "maxLength": 24,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}-[0-9]{4,}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cell number, 1-based.",
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "description": "Cell number, 1-based.",
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CellLabelRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "Sheet not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "The cell number is outside the sheet (`cell_out_of_range`)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "What was printed on one cell",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
+    "/api/v1/sheets/{code}/cells/{n}/preview.png": {
+      "get": {
+        "description": "Draws the stored label of the cell at cell size (its content box at 300 dpi) on demand, under the render slots. Nothing is printed and nothing is stored. The QR is drawn as the caller may see it: a caller that cannot print gets the public form, or a placeholder of the same size while the integration has no web address (ADR 0033). Needs `read` scope.",
+        "operationId": "get_cell_preview_api_v1_sheets__code__cells__n__preview_png_get",
+        "parameters": [
+          {
+            "description": "Sheet code, e.g. `L4736-0002`.",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "Sheet code, e.g. `L4736-0002`.",
+              "maxLength": 24,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}-[0-9]{4,}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cell number, 1-based.",
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "description": "Cell number, 1-based.",
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "The cell's label."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "Sheet not found, or no label is recorded for the cell (`cell_label_not_recorded`)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "The cell number is outside the sheet (`cell_out_of_range`), or the stored label cannot be drawn (`cell_preview_unavailable`)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "A render of this key is in progress (`too-many-previews`)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "No render slot is free (`render-unavailable`)."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "The render took too long (`render-timeout`)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "The label printed on one cell, drawn as a PNG",
         "tags": [
           "sheets"
         ]

@@ -229,6 +229,12 @@ class SheetCell(SQLModel, table=True):
     marked_by_hand: bool = Field(default=False, sa_column=Column(Boolean, nullable=False))
     updated_at: datetime = Field(default_factory=_now, sa_column=_dt())
     updated_by: str | None = Field(default=None, sa_column=Column(String, nullable=True))
+    # #248: what the hub printed into the cell, written at reservation (``cell_label``): source,
+    # ref, purpose, content type, the whole label data and the layout; at most 4 KiB as compact
+    # JSON. ``None`` for a hand mark, the sheet ID label and every cell printed before 1.8.0.
+    label: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON, nullable=True))
+    # When the cell turned ``used`` by a print (the job's end, or the resolve by hand).
+    printed_at: datetime | None = Field(default=None, sa_column=_dt(nullable=True))
 
 
 class SheetWriteLock(SQLModel, table=True):
