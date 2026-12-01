@@ -327,7 +327,7 @@ def test_preview_draws_a_qr_that_fits_only_at_the_print_resolution() -> None:
     previews (drawn finer, then reduced), at the size of the cell at the preview dpi."""
     import io
 
-    from app.sheets.cell_render import _box_px, qr_fits
+    from app.sheets.cell_render import box_px, qr_fits
     from PIL import Image
 
     payload = "https://r.example.invalid/" + "a" * 100
@@ -340,4 +340,4 @@ def test_preview_draws_a_qr_that_fits_only_at_the_print_resolution() -> None:
     )
 
     image = Image.open(io.BytesIO(png))
-    assert image.size == _box_px(side_mm, side_mm, cell_label.PREVIEW_DPI)
+    assert image.size == box_px(side_mm, side_mm, cell_label.PREVIEW_DPI)

@@ -145,21 +145,19 @@ def cell_link_for(app: str, stored: str | None, settings: SettingsLike | None) -
     """The "Open in …" link of a stored cell label (#248, ADR 0033), for every caller.
 
     The stored code is the printed one: under the internal base for a print made before
-    ``web_url`` was set, already in web form after. Both give the link under the web address;
-    any other code, or none without a web address, gives ``None``. The link passes the same
-    internal-address check as a redacted ``qr_payload``: a link that names an internal base or
-    host anywhere after its public prefix (query, user info, percent-encoded) is ``None``.
+    ``web_url`` was set, already in web form after. The code is classified like a redacted
+    ``qr_payload`` (:func:`_redact`): the **longer** matching base decides, so an internal base
+    that is a path under the web address is still internal and the code is rebased. The link is
+    the result when it lies under the integration's web address, else ``None``; a link that
+    names an internal base or host after its public prefix is ``None`` too.
     """
-    if stored is None or settings is None or app not in INTEGRATIONS:
+    if stored is None or settings is None or app not in _lookup_apps():
         return None
     web = _web_base(app, settings)
     if not web:
         return None
-    link = stored if _remainder(stored, web) is not None else web_link_for(app, stored, settings)
-    if link is None:
-        return None
-    rest = _remainder(link, web)
-    if rest is None or _names_internal(rest, _build_context(settings)):
+    link = _redact(app, stored, _build_context(settings))
+    if link is None or _remainder(link, web) is None:
         return None
     return link
 

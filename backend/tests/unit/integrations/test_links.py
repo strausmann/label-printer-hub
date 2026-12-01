@@ -496,3 +496,43 @@ def test_preview_label_data_redacts_every_code_for_a_read_key() -> None:
     bare = preview_label_data(_auth("read"), data, _settings())
     assert bare["qr_payload"] == "x" * len(SNIPE + "/locations/3")
     assert bare["items"][0]["qr_payload"] is None
+
+
+def test_cell_link_rebases_an_internal_base_below_the_web_address() -> None:
+    """N1 (re-review of #461): the internal base is a path under the web address. The longer
+    prefix is internal: the old code is rebased, it never comes back as it was."""
+    from app.integrations.links import cell_link_for
+
+    internal = SNIPE_WEB + "/internal-api"
+    settings = _Settings(
+        {"integrations.snipeit.url": internal, "integrations.snipeit.web_url": SNIPE_WEB}
+    )
+    link = cell_link_for("snipeit", internal + "/hardware/42", settings)
+    assert link == SNIPE_WEB + "/hardware/42"
+    assert "internal-api" not in (link or "")
+    # a code printed in web form after the address was set stays as it is
+    assert cell_link_for("snipeit", SNIPE_WEB + "/hardware/42", settings) == (
+        SNIPE_WEB + "/hardware/42"
+    )
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        # a host that only ends like the internal one is not under it
+        ("http://snipe.internal.example.invalid.evil.invalid/hardware/42", None),
+        # another port is another base
+        ("http://snipe.internal.example.invalid:8080/hardware/42", None),
+        # a sibling path of the web address is not under it
+        ("https://inventory.example.invalid/snipe-other/hardware/42", None),
+        # the internal host in the query of a web-form code
+        (SNIPE_WEB + "/hardware/42?next=" + SNIPE + "/x", None),
+        # the plain cases stay correct
+        (SNIPE + "/hardware/42", SNIPE_WEB + "/hardware/42"),
+        (SNIPE_WEB + "/hardware/42", SNIPE_WEB + "/hardware/42"),
+    ],
+)
+def test_cell_link_safe_variants(stored: str, expected: str | None) -> None:
+    from app.integrations.links import cell_link_for
+
+    assert cell_link_for("snipeit", stored, _settings(snipeit=SNIPE_WEB)) == expected

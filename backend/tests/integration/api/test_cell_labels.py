@@ -24,7 +24,7 @@ from app.models.sheet import SheetCell
 from app.services import render_slots
 from app.sheets import cell_label
 from app.sheets import sheet_service as ss
-from app.sheets.cell_render import _box_px, content_box
+from app.sheets.cell_render import box_px, content_box
 from app.sheets.sheet_service import HUB_SOURCE, ID_CELL_PURPOSE
 from PIL import Image
 
@@ -199,7 +199,7 @@ async def test_preview_png_renders_at_cell_size_and_never_prints() -> None:
     assert r.headers["content-type"] == "image/png"
     image = Image.open(io.BytesIO(r.content))
     box = content_box(G48, 1)
-    assert image.size == _box_px(box.w / 100, box.h / 100, cell_label.PREVIEW_DPI)
+    assert image.size == box_px(box.w / 100, box.h / 100, cell_label.PREVIEW_DPI)
 
 
 async def test_preview_png_render_timeout_504(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -267,3 +267,32 @@ async def test_a_malformed_stored_label_reads_as_not_recorded(label: Any) -> Non
     assert png.status_code == 404, png.text
     assert png.json()["detail"]["error_code"] == "cell_label_not_recorded"
     assert _cells(sheet)[5]["summary"] is None
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        # a code no QR symbol holds: it cannot be drawn at any resolution
+        {
+            "content_type": "qr_only",
+            "label_data": {
+                "source_app": "api",
+                "qr_payload": "https://r.example.invalid/" + "a" * 3500,
+            },
+        },
+        # data the drawn content type needs is missing
+        {"content_type": "qr_two_lines", "label_data": {"source_app": "api", "qr_payload": "x"}},
+    ],
+)
+async def test_preview_that_cannot_draw_answers_422_not_500(label: Any) -> None:
+    """N2 (re-review of #461): a render failure of a stored label is a clean answer."""
+    async with running() as rig:
+        code = await _sheet()
+        await _row(code, 6, label=label)
+        png = await rig.client.get(f"/api/v1/sheets/{code}/cells/6/preview.png", headers=rig.reader)
+        read = await rig.client.get(f"/api/v1/sheets/{code}/cells/6", headers=rig.reader)
+
+    assert png.status_code == 422, png.text
+    assert png.json()["detail"]["error_code"] == "cell_preview_unavailable"
+    assert "r.example.invalid" not in png.text  # no value is echoed
+    assert read.status_code == 200 and read.json()["recorded"] is True

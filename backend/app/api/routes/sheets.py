@@ -27,6 +27,7 @@ from app.db import engine as db_engine
 from app.db.session import get_session
 from app.integrations.links import cell_link_for, preview_label_data, redact_label_data
 from app.models.sheet import SheetCell, SheetType
+from app.printer_backends.exceptions import ContentTypeDataMismatchError
 from app.schemas.sheets import (
     CellHitRead,
     CellLabel,
@@ -55,7 +56,7 @@ from app.sheets import cell_label, exchange, print_service
 from app.sheets import sheet_service as ss
 from app.sheets import type_service as ts
 from app.sheets.cell_render import content_box
-from app.sheets.errors import CellLabelNotRecordedError
+from app.sheets.errors import CellLabelNotRecordedError, CellPreviewUnavailableError
 from app.sheets.geometry import hmm_to_mm
 from app.sheets.limits import LIST_PAGE_MAX
 from app.sheets.print_service import RenderTimeoutApiError, RenderUnavailableApiError
@@ -442,7 +443,12 @@ _PREVIEW_RETRY_AFTER_S = 1
                 "Sheet not found, or no label is recorded for the cell (`cell_label_not_recorded`)."
             )
         },
-        422: {"description": "The cell number is outside the sheet (`cell_out_of_range`)."},
+        422: {
+            "description": (
+                "The cell number is outside the sheet (`cell_out_of_range`), or the stored label "
+                "cannot be drawn (`cell_preview_unavailable`)."
+            )
+        },
         429: {"description": "A render of this key is in progress (`too-many-previews`)."},
         503: {"description": "No render slot is free (`render-unavailable`)."},
         504: {"description": "The render took too long (`render-timeout`)."},
@@ -471,6 +477,10 @@ async def get_cell_preview(
             label=f"cell preview:{code}:{n}",
             owner=render_slots.owner_of(auth.api_key_id, auth.session_id),
         )
+    except ContentTypeDataMismatchError:
+        # The code (or its public form) does not fit even at the print resolution, or the
+        # drawn type lacks a field: a clean refusal, never a 500 (N2 of the #461 re-review).
+        raise CellPreviewUnavailableError().to_http() from None
     except render_slots.RenderTimeoutError:
         raise RenderTimeoutApiError().to_http() from None
     except render_slots.RenderUnavailableError:

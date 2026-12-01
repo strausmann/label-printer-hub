@@ -620,6 +620,15 @@ class CellLabelTooLargeError(SheetApiError):
         super().__init__(detail={"item_index": item_index, "max_bytes": max_bytes})
 
 
+class CellPreviewUnavailableError(SheetApiError):
+    """#248: the stored label cannot be drawn into its cell (its code no longer fits even at the
+    print resolution, or the data its content type needs is missing). Nothing echoes a value."""
+
+    status = 422
+    error_code = "cell_preview_unavailable"
+    message = "The stored label of this cell cannot be drawn as a preview."
+
+
 class CellLabelNotRecordedError(SheetApiError):
     """#248: the cell has no stored label to draw (free, marked by hand, the sheet ID label, or
     printed before 1.8.0)."""

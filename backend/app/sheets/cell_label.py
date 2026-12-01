@@ -28,7 +28,7 @@ from app.schemas.label_data import LabelData
 from app.sheets.cell_render import (
     DEFAULT_CELL_RENDERER,
     QrDoesNotFitError,
-    _box_px,
+    box_px,
     map_content_type,
 )
 from app.sheets.errors import CellLabelTooLargeError
@@ -156,7 +156,7 @@ def render_cell_preview(
     """
     data = LabelData.model_validate(label_data)
     kind = ContentType(content_type)
-    size = _box_px(box_w_mm, box_h_mm, PREVIEW_DPI)
+    size = box_px(box_w_mm, box_h_mm, PREVIEW_DPI)
     image: Image.Image
     try:
         image = _draw(data, kind, box_w_mm, box_h_mm, PREVIEW_DPI)

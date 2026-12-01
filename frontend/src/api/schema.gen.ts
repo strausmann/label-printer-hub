@@ -12217,7 +12217,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description The cell number is outside the sheet (`cell_out_of_range`). */
+            /** @description The cell number is outside the sheet (`cell_out_of_range`), or the stored label cannot be drawn (`cell_preview_unavailable`). */
             422: {
                 headers: {
                     [name: string]: unknown;
