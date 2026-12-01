@@ -56,7 +56,8 @@ def test_every_driver_declares_its_metadata() -> None:
         assert isinstance(driver.untested, bool), driver
         if driver.backend == "ptouch":
             assert isinstance(driver.ptouch_class, type), driver
-            assert driver.supported_tapes == PT_TZE_TAPES + PT_HS_2_1_TAPES, driver
+            assert set(driver.supported_tapes) <= set(PT_TZE_TAPES + PT_HS_2_1_TAPES), driver
+            assert set(PT_TZE_TAPES) <= set(driver.supported_tapes), driver
             # dpi and pins as the library's class has them (read, never guessed).
             res = driver.ptouch_class.RESOLUTION_DPI
             assert driver.dpi == (res, res), driver
@@ -67,6 +68,30 @@ def test_every_driver_declares_its_metadata() -> None:
     assert QL820NWBDriver.supported_tapes == QL_DK_ENDLESS_TAPES
     assert QL820NWBDriver.untested is False
     assert PTP750WDriver.untested is False
+
+
+def test_heat_shrink_tubes_only_where_the_ptouch_class_takes_them() -> None:
+    """A driver lists heat-shrink tubes only when its library class has a configuration for
+    them; the PT-P910BT has none (``ptouch.printers.PTP910BT``)."""
+    for driver in _drivers():
+        if driver.backend != "ptouch":
+            continue
+        class_takes_hs = any("HeatShrink" in t.__name__ for t in driver.ptouch_class.PIN_CONFIGS)
+        lists_hs = any(t in PT_HS_2_1_TAPES for t in driver.supported_tapes)
+        assert lists_hs == class_takes_hs, driver.model_id
+    assert not any(
+        t in PT_HS_2_1_TAPES for t in ModelRegistry.find_by_model_id("PT-P910BT").supported_tapes
+    )
+
+
+def test_backend_resolution_is_fixed_at_construction(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The backend keeps its model's resolution: ``dpi`` does not look the driver up again."""
+    from app.printer_backends.ptouch_backend import PTouchBackend
+
+    backend = PTouchBackend(host="192.0.2.1", model_id="PT-P900W")
+    monkeypatch.setattr(ModelRegistry, "_models", [])
+    monkeypatch.setattr(ModelRegistry, "_discovered", True)
+    assert backend.dpi == 360
 
 
 def test_each_former_map_model_has_a_driver_with_the_same_ptouch_class() -> None:

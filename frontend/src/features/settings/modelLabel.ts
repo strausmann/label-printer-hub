@@ -15,7 +15,10 @@ type ModelFacts = Pick<PrinterModel, "model_id" | "family" | "max_tape_mm" | "un
 export function modelLabel(facts: ModelFacts, i18n: I18n): string {
   const model = facts.model_id;
   const width = facts.max_tape_mm;
-  const name = facts.family === "ql" ? i18n._(msg`Brother ${model} (roll up to ${width} mm)`) : i18n._(msg`Brother ${model} (tape up to ${width} mm)`);
+  // The width is what the hub prints on the model (its tape tables), not the device's range: the PT-P900 family takes
+  // 36 mm tape, the hub prints up to 24 mm.
+  const name =
+    facts.family === "ql" ? i18n._(msg`Brother ${model} (the hub prints rolls up to ${width} mm)`) : i18n._(msg`Brother ${model} (the hub prints tape up to ${width} mm)`);
   return facts.untested ? i18n._(msg`${name} — not tested`) : name;
 }
 

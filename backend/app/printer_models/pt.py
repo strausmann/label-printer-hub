@@ -169,7 +169,9 @@ class _PTouchDriver:
 
     backend: ClassVar[Literal["ptouch", "brother_ql"]] = "ptouch"
     family: ClassVar[Literal["pt", "ql"]] = "pt"
-    # The tables TapeRegistry.lookup_pt uses for every P-touch model.
+    # The tapes the hub prints on a P-touch model: the tables TapeRegistry.lookup_pt uses (no
+    # 36 mm, which the PT-P900 family takes but the hub has no geometry for). A hub limit, not
+    # the device's range; a model whose ptouch class has no heat-shrink tubes narrows it.
     supported_tapes: ClassVar[tuple[TapeSpec, ...]] = PT_TZE_TAPES + PT_HS_2_1_TAPES
     has_cutter: ClassVar[bool] = True
     two_color: ClassVar[bool] = False
@@ -301,13 +303,15 @@ class PTP900WDriver(_PTouchDriver):
 
 
 class PTP910BTDriver(_PTouchDriver):
-    """Brother PT-P910BT (untested)."""
+    """Brother PT-P910BT (untested). Laminated tapes only: its ``ptouch`` class has no
+    heat-shrink tube configuration (``ptouch.printers.PTP910BT.PIN_CONFIGS``)."""
 
     model_id = "PT-P910BT"
     pjl_signatures: ClassVar[list[str]] = ["PT-P910BT"]
     snmp_model_oid_value_substr = "PT-P910BT"
     dpi = (360, 360)
     print_head_pins = 560
+    supported_tapes: ClassVar[tuple[TapeSpec, ...]] = PT_TZE_TAPES
     ptouch_class: ClassVar[type] = ptouch.PTP910BT
 
 

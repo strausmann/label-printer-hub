@@ -1403,12 +1403,12 @@ msgid "bottom of the print first"
 msgstr "Unterkante des Drucks zuerst"
 
 #: src/features/settings/modelLabel.ts
-msgid "Brother {model} (roll up to {width} mm)"
-msgstr "Brother {model} (Rolle bis {width} mm)"
+msgid "Brother {model} (the hub prints rolls up to {width} mm)"
+msgstr "Brother {model} (der Hub druckt Rollen bis {width} mm)"
 
 #: src/features/settings/modelLabel.ts
-msgid "Brother {model} (tape up to {width} mm)"
-msgstr "Brother {model} (Band bis {width} mm)"
+msgid "Brother {model} (the hub prints tape up to {width} mm)"
+msgstr "Brother {model} (der Hub druckt Band bis {width} mm)"
 
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "By hand"
@@ -7462,6 +7462,10 @@ msgstr "Der Drucker ist im Hub ausgeschaltet. Schalte ihn in den Druckereinstell
 #: src/features/jobs/RetryError.tsx
 msgid "The printer is switched off. Switch it on in the settings, then retry."
 msgstr "Der Drucker ist ausgeschaltet. Schalte ihn in den Einstellungen ein und versuche es dann erneut."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "The printer models could not be loaded."
+msgstr "Die Druckermodelle konnten nicht geladen werden."
 
 #: src/features/jobs/jobErrorText.ts
 msgid "The printer or the hub reported an error."

@@ -138,6 +138,9 @@ def _tape(
             width_mm=width,
             type=None,  # the status cache carries no tape type
             printable_px=geometry.printable_px,
+            # The band the hub prints: the layout engine draws printable_px dots and ptouch pads
+            # them unscaled into the model's pins, so they come out at the model's dpi (a
+            # PT-P900 family model prints the 180-dpi geometry at 360 dpi, half the tape's band).
             printable_mm=round(geometry.printable_px / dpi_y * 25.4, 2),
         )
     return Capabilities(

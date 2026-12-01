@@ -44,8 +44,13 @@ export function PrinterForm({
   const trayText = useTrayProblemText();
   const admin = usePrinterAdmin();
   // The model choice comes from the drivers the hub has (#413); the form keeps no list of its own.
-  const models = usePrinterModels().data ?? [];
   const editing = printer !== null;
+  // Only a new printer chooses its model; editing shows the stored one.
+  const modelsQuery = usePrinterModels(!editing);
+  const models = modelsQuery.data ?? [];
+  // A failed list is the reason no model can be chosen: the field says so, and as an invalid field it keeps the form
+  // from being sent, so "choose a model" never appears for it.
+  const modelsError = modelsQuery.isError ? t`The printer models could not be loaded.` : null;
   const conn = connectionOf(printer);
 
   const [name, setName] = useState(printer?.name ?? "");
@@ -179,7 +184,17 @@ export function PrinterForm({
               setModel("");
             }}
           />
-          {isIpp ? null : <SelectField label={t`Model`} value={model} options={modelOptions} onChange={setModel} placeholder={t`Choose a model`} />}
+          {isIpp ? null : (
+            <SelectField
+              label={t`Model`}
+              value={model}
+              options={modelOptions}
+              onChange={setModel}
+              placeholder={t`Choose a model`}
+              isInvalid={modelsError !== null}
+              errorMessage={modelsError ?? undefined}
+            />
+          )}
         </div>
       )}
       {isIpp ? (

@@ -58,11 +58,12 @@ export const useTestIntegration = (name: string) =>
   });
 
 /** The printer models the hub has a driver for (#413): the model choice of the printer form. They change only with the hub. */
-export const usePrinterModels = () =>
+export const usePrinterModels = (enabled = true) =>
   useQuery({
     queryKey: printerModelsKey,
     queryFn: () => apiFetch<PrinterModel[]>("/api/v1/printer-models"),
     staleTime: Infinity,
+    enabled,
   });
 
 export const useAdminPrinters = () =>

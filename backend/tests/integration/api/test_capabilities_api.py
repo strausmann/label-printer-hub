@@ -190,6 +190,44 @@ async def test_pt_printer_reports_tape_capabilities(api_client_with_seed):
     assert body["captured_at"] is not None
 
 
+def _printed_band_mm(ptouch_cls: type, tape_cls: type, rows_drawn: int) -> float:
+    """How wide the band the hub draws comes out on paper: the print path hands the library an
+    image ``rows_drawn`` dots tall (the layout engine draws ``TAPE_GEOMETRY.printable_px``) and
+    the library pads it, unscaled, into the model's pins at the model's resolution."""
+    import ptouch
+    from app.printer_backends.ptouch_raw import _CaptureConnection
+    from PIL import Image
+
+    printer = ptouch_cls(connection=_CaptureConnection())
+    out = printer._prepare_image(Image.new("1", (8, rows_drawn), 0), printer.PIN_CONFIGS[tape_cls])
+    black = sum(1 for y in range(out.height) if out.getpixel((0, y)) == 0)
+    assert isinstance(printer, ptouch.LabelPrinter)
+    return round(black / ptouch_cls.RESOLUTION_DPI * 25.4, 2)
+
+
+@pytest.mark.parametrize("width", [12, 24])
+async def test_a_360_dpi_printer_reports_the_band_the_print_path_prints(
+    api_client_with_seed, width: int
+) -> None:
+    """#413 (review I1): a PT-P900W row answers 200 now. ``printable_mm`` is the band the hub
+    really prints on it: the 180-dpi geometry drawn at 360 dpi, half the tape's band."""
+    import ptouch
+
+    c, reader = api_client_with_seed, await _key(["read"])
+    await c.get("/healthz")
+    pid = await _tape_printer("PT-P900W", width)
+    resp = await c.get(f"/api/v1/printers/{pid}/capabilities", headers=reader)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["resolution_dpi"] == {"x": 360, "y": 360}
+    px = TAPE_GEOMETRY[width].printable_px
+    tape_cls = {12: ptouch.Tape12mm, 24: ptouch.Tape24mm}[width]
+    assert body["media"]["printable_px"] == px
+    assert body["media"]["printable_mm"] == _printed_band_mm(ptouch.PTP900W, tape_cls, px)
+    # The same geometry on the 180-dpi model fills the tape's band.
+    assert _printed_band_mm(ptouch.PTP750W, tape_cls, px) == round(px / 180 * 25.4, 2)
+
+
 async def test_ql_printer_resolution(api_client_with_seed):
     c, reader = api_client_with_seed, await _key(["read"])
     await c.get("/healthz")  # start the app first: its startup builds a queue for stored printers

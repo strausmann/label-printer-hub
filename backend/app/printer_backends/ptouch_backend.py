@@ -76,7 +76,7 @@ class PTouchBackend:
         if not host:
             raise ValueError("PTouchBackend requires a non-empty host")
         try:
-            _ptouch_class(model_id)  # the driver of the model has the library class (#413)
+            printer_cls = _ptouch_class(model_id)  # the driver of the model has the class (#413)
         except ModelNotFoundError:
             raise ValueError(
                 f"Unknown printer_model {model_id!r}; known: {_ptouch_model_ids()}"
@@ -84,6 +84,8 @@ class PTouchBackend:
         self.host = host
         self._port = port
         self._model_id = model_id
+        # Fixed at construction: a backend keeps the resolution of the model it was built for.
+        self._dpi = int(getattr(printer_cls, "RESOLUTION_DPI", 180))
         # The stored SNMP community (#296): the preflight asks with it, like discovery does.
         self._community = community
         # #389: the status read right before the last send (``None``: none was read for it).
@@ -104,7 +106,7 @@ class PTouchBackend:
     def dpi(self) -> int:
         """The model's raster resolution along the tape (``RESOLUTION_DPI`` of the driver's
         ``ptouch`` class: 180 or 360); high resolution doubles the dots, not the length (R26-2)."""
-        return int(getattr(_ptouch_class(self._model_id), "RESOLUTION_DPI", 180))
+        return self._dpi
 
     @classmethod
     def from_settings(cls, settings: Any) -> PTouchBackend:
