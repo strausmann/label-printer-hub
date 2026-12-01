@@ -142,6 +142,9 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# No async fixture in the suite uses a wider scope than its own; "function" is also the
+# pytest-asyncio default to come, so setting it changes nothing today and silences the warning.
+asyncio_default_fixture_loop_scope = "function"
 # The slowest test takes about 75 s on a CI runner (2026-12-01); 300 s leaves four times that.
 # "thread" dumps the stacks of all threads, which also shows where an asyncio test hangs.
 timeout = 300

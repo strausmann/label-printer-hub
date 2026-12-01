@@ -33,8 +33,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from tests.helpers import pdf_inspect as pi
 
-pytestmark = pytest.mark.asyncio
-
 Factory = async_sessionmaker[AsyncSession]
 # 45.7 x 21.2 mm labels, 4 x 12 on A4.
 G48 = Geometry("A4", 21000, 29700, 4570, 2120, 4, 12, 4820, 2120, 2130, 985, None, "rectangle")
