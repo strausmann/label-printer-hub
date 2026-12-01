@@ -607,6 +607,28 @@ class ItemContentMismatchError(SheetApiError):
         super().__init__(detail={"item_index": item_index, "missing_fields": list(missing_fields)})
 
 
+class CellLabelTooLargeError(SheetApiError):
+    """#248: the label an item would leave on its cell is larger than the hub keeps per cell
+    (``cell_label.CELL_LABEL_MAX_BYTES`` as compact JSON). Refused where ``check_item_fits``
+    runs, before anything is reserved; no value is echoed."""
+
+    status = 422
+    error_code = "cell_label_too_large"
+    message = "An item's label is too large to keep on its sheet cell."
+
+    def __init__(self, item_index: int, max_bytes: int) -> None:
+        super().__init__(detail={"item_index": item_index, "max_bytes": max_bytes})
+
+
+class CellLabelNotRecordedError(SheetApiError):
+    """#248: the cell has no stored label to draw (free, marked by hand, the sheet ID label, or
+    printed before 1.8.0)."""
+
+    status = 404
+    error_code = "cell_label_not_recorded"
+    message = "No label is recorded for this cell."
+
+
 class IdCellContentMismatchError(SheetApiError):
     """The sheet ID cell of a new ``cell`` sheet cannot show its label: its content box holds no
     line, or the short-URL QR does not fit. Nothing is created or reserved."""

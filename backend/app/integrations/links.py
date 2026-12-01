@@ -11,8 +11,8 @@ scan (#247). This module is the one place that moves a URL from the first onto t
   without a web address;
 - :func:`qr_payload_for` is the code every print path prints for a looked-up item: rebased once
   a web address is set, unchanged otherwise;
-- :func:`redact_for` / :func:`redact_job_payload` keep internal base addresses out of every
-  answer to a caller that is not an admin.
+- :func:`redact_for` / :func:`redact_job_payload` / :func:`redact_label_data` keep internal base
+  addresses out of every answer to a caller that is not an admin.
 
 The print paths are services without a request, so the runtime settings are bound once at
 startup (:func:`bind_settings`, like ``lookup_gate.bind_batch_deadline``); routes pass
@@ -387,6 +387,22 @@ def _redact_label(label: Any, ctx: _Context | None) -> None:
         for row in items:
             if isinstance(row, dict) and "qr_payload" in row:
                 row["qr_payload"] = one(row["qr_payload"])
+
+
+def redact_label_data(
+    auth: AuthContext, label_data: dict[str, Any], settings: SettingsLike | None
+) -> dict[str, Any]:
+    """A copy of one stored ``label_data`` with its ``qr_payload`` and every
+    ``items[i].qr_payload`` as :func:`redact_for` answers them (the cell-label read, #248).
+
+    The same walk as a job answer's labels; the settings are read once for all codes. The
+    stored label is never changed.
+    """
+    out = copy.deepcopy(label_data)
+    if auth.scope == "admin":
+        return out
+    _redact_label(out, None if settings is None else _build_context(settings))
+    return out
 
 
 def redact_job_payload(

@@ -36,6 +36,7 @@ from app.printer_backends.ipp.attributes import Margins
 from app.repositories import sheets as repo
 from app.repositories.write_lock import write_transaction
 from app.services.event_bus import EventBus
+from app.sheets.cell_label import cell_label_record
 from app.sheets.errors import (
     CellOutOfRangeError,
     CellsTakenError,
@@ -127,6 +128,25 @@ class ItemMeta:
     source: str
     purpose: str
     ref: str | None
+    # #248: what the cell will show, stored on it at reservation (``cell_label``). ``None`` only
+    # in callers that reserve without a label (tests of the reservation alone).
+    content_type: str | None = None
+    label_data: dict[str, Any] | None = None
+
+
+def stored_label(meta: ItemMeta, allow_qr: bool) -> dict[str, Any] | None:
+    """The ``sheet_cells.label`` of a cell reserved for ``meta`` on a type with ``allow_qr``
+    (#248): built by the same function as the size check of ``check_item_fits``."""
+    if meta.content_type is None or meta.label_data is None:
+        return None
+    return cell_label_record(
+        source=meta.source,
+        purpose=meta.purpose,
+        ref=meta.ref,
+        content_type=meta.content_type,
+        label_data=meta.label_data,
+        allow_qr=allow_qr,
+    )
 
 
 @dataclass
@@ -522,6 +542,11 @@ async def _attempt(
                     "marked_by_hand": False,
                     "updated_at": now,
                     "updated_by": actor,
+                    # #248: what the cell will show, from the item it is reserved for
+                    "label": None
+                    if a.item_index is None
+                    else stored_label(items[a.item_index], page.sheet.allow_qr),
+                    "printed_at": None,
                 }
                 for a in assignments
             )
@@ -691,6 +716,10 @@ async def reserve_exact(
                     marked_by_hand=False,
                     updated_at=now,
                     updated_by=actor,
+                    # #248: the label of the failed job's cell, as its payload stored it
+                    label=None
+                    if a.item_index is None
+                    else stored_label(cells[a.item_index][1], view.allow_qr),
                 )
                 for a in assignments
             )

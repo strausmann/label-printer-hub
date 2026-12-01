@@ -248,6 +248,16 @@ async def get_sheet(session: AsyncSession, code: str) -> SheetDetail:
     return await _detail(session, await _sheet(session, code))
 
 
+async def get_cell(
+    session: AsyncSession, code: str, n: int
+) -> tuple[SheetDetail, SheetCell | None]:
+    """The sheet and its cell ``n`` (``None`` while the cell is free); a number outside the
+    sheet is ``cell_out_of_range`` (#248)."""
+    detail = await get_sheet(session, code)
+    _check_range([n], detail.total)
+    return detail, next((c for c in detail.cells if c.cell_no == n), None)
+
+
 class NewSheetBatch:
     """Creates sheets in the caller's write transaction, reading what they share once.
 
@@ -525,7 +535,8 @@ async def _settle_unconfirmed(
             await session.delete(row)
             continue
         before.sheet.last_used_at = now
-        row.state = "used"  # source, purpose, ref and job id stay
+        row.state = "used"  # source, purpose, ref, job id and the stored label stay
+        row.printed_at = now  # #248: the person says it printed
         row.updated_at = now
         row.updated_by = actor
         if row.source == "hub":  # the ID label is on the sheet now (spec 7.1)

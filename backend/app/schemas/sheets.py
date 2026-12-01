@@ -638,6 +638,16 @@ class SheetCreate(_Body):
     note: Annotated[str, Field(max_length=500)] | None = None
 
 
+class CellSummary(BaseModel):
+    """What a used cell shows in the grid without a render (#248): its first line and how it is
+    drawn. The full label is ``GET /api/v1/sheets/{code}/cells/{n}``."""
+
+    first_line: str = Field(
+        description="The first line the label draws (primary id, else title); never a QR code."
+    )
+    content_type: str = Field(description="The content type the cell draws (already mapped).")
+
+
 class CellRead(BaseModel):
     cell: int
     state: Literal["reserved", "used", "unconfirmed"]
@@ -660,9 +670,66 @@ class CellRead(BaseModel):
         )
     )
     updated_at: datetime
+    printed_at: datetime | None = Field(
+        default=None,
+        description=(
+            "When a print turned the cell `used` (the job's end, or the resolve by hand); "
+            "`null` for a hand mark, a cell not printed yet and every cell printed before 1.8.0."
+        ),
+    )
+    summary: CellSummary | None = Field(
+        default=None,
+        description=(
+            "The stored label in short (#248); `null` when none is recorded (a hand mark, the "
+            "sheet ID label, a cell printed before 1.8.0)."
+        ),
+    )
 
-    @field_serializer("updated_at")
-    def _ser_updated(self, dt: datetime, info: Any) -> str | None:
+    @field_serializer("updated_at", "printed_at")
+    def _ser_updated(self, dt: datetime | None, info: Any) -> str | None:
+        return _utc(dt, info)
+
+
+class CellLabel(BaseModel):
+    """The label the hub stored for a cell when it reserved it (#248): what was printed there."""
+
+    source: str
+    ref: str | None
+    purpose: str | None
+    content_type: str = Field(description="The content type the cell draws (already mapped).")
+    label_data: dict[str, Any] = Field(
+        description=(
+            "The whole label data the job drew, `items` and `swatch` included. For a caller "
+            "that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033)."
+        )
+    )
+    layout: dict[str, Any] = Field(
+        description="`requested_content_type` and whether it was `mapped` for the sheet type."
+    )
+
+
+class CellLabelRead(BaseModel):
+    """``GET /api/v1/sheets/{code}/cells/{n}`` (#248)."""
+
+    cell: int
+    state: Literal["free", "reserved", "used", "unconfirmed"]
+    recorded: bool = Field(
+        description="Whether a label is stored: `false` shows "
+        '"not recorded", "marked by hand" or "sheet code".'
+    )
+    label: CellLabel | None
+    marked_by_hand: bool
+    is_id_cell: bool
+    printed_at: datetime | None
+    url: str | None = Field(
+        description=(
+            "The item in its integration, built from the integration's web address (#247); "
+            "`null` without one, and for a label that is not an integration item."
+        )
+    )
+
+    @field_serializer("printed_at")
+    def _ser_printed(self, dt: datetime | None, info: Any) -> str | None:
         return _utc(dt, info)
 
 

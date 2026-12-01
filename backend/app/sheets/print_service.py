@@ -98,6 +98,7 @@ from app.services.spool_swatch import (
     to_px,
 )
 from app.settings_store import SettingsStore
+from app.sheets import cell_label
 from app.sheets import sheet_service as ss
 from app.sheets.cell_render import (
     PREVIEW_QR_MASK,
@@ -490,7 +491,13 @@ async def resolve_items(
             ResolvedItem(
                 label=result,
                 content_type=item.content_type,
-                meta=ItemMeta(source=source, purpose=_purpose(item, result), ref=ref),
+                meta=ItemMeta(
+                    source=source,
+                    purpose=_purpose(item, result),
+                    ref=ref,
+                    content_type=item.content_type,
+                    label_data=result.model_dump(mode="json"),  # what the cell keeps (#248)
+                ),
                 lookup=item.lookup,
             )
         )
@@ -1376,7 +1383,21 @@ def check_item_fits(
     job's resolution. A failure names the item; the renderer would raise the same later, after
     the cells were reserved. The ID cell is not checked: the hub makes its label, and its QR
     is a short URL.
+
+    #248: the label the cell would keep (``cell_label``) must stay within 4 KiB; a larger one is
+    refused here too (422 ``cell_label_too_large``), with the record the reservation stores.
     """
+    cell_label.check_size(
+        cell_label.cell_label_record(
+            source=item.meta.source,
+            purpose=item.meta.purpose,
+            ref=item.meta.ref,
+            content_type=item.content_type,
+            label_data=item.label.model_dump(mode="json"),
+            allow_qr=allow_qr,
+        ),
+        index,
+    )
     content_type, _ = map_content_type(item.content_type, allow_qr)
     try:
         check_required(content_type, item.label)
@@ -2622,6 +2643,8 @@ def _retry_meta(cell: SheetCellPayload) -> ItemMeta:
             primary_id if isinstance(primary_id, str) else None,
         ),
         ref=cell.ref,
+        content_type=cell.content_type,  # already mapped; mapping it again changes nothing
+        label_data=cell.label_data,
     )
 
 

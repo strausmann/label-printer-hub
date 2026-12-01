@@ -1967,6 +1967,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sheets/{code}/cells/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was printed on one cell
+         * @description The label the hub stored when it reserved the cell (#248): source, ref, purpose, the content type the cell draws, the whole label data and the layout. `recorded` is false for a free cell, a cell marked by hand, the sheet ID label and every cell printed before 1.8.0. For a caller that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033); `url` opens the item in its integration when its web address is set. Needs `read` scope; sheets carry no printer restriction (OC-37).
+         */
+        get: operations["get_cell_label_api_v1_sheets__code__cells__n__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheets/{code}/cells/{n}/preview.png": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The label printed on one cell, drawn as a PNG
+         * @description Draws the stored label of the cell at cell size (its content box at 300 dpi) on demand, under the render slots. Nothing is printed and nothing is stored. The QR is drawn as the caller may see it: a caller that cannot print gets the public form, or a placeholder of the same size while the integration has no web address (ADR 0033). Needs `read` scope.
+         */
+        get: operations["get_cell_preview_api_v1_sheets__code__cells__n__preview_png_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sheets/{code}/discard": {
         parameters: {
             query?: never;
@@ -3047,6 +3087,67 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /**
+         * CellLabel
+         * @description The label the hub stored for a cell when it reserved it (#248): what was printed there.
+         */
+        CellLabel: {
+            /**
+             * Content Type
+             * @description The content type the cell draws (already mapped).
+             */
+            content_type: string;
+            /**
+             * Label Data
+             * @description The whole label data the job drew, `items` and `swatch` included. For a caller that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033).
+             */
+            label_data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Layout
+             * @description `requested_content_type` and whether it was `mapped` for the sheet type.
+             */
+            layout: {
+                [key: string]: unknown;
+            };
+            /** Purpose */
+            purpose: string | null;
+            /** Ref */
+            ref: string | null;
+            /** Source */
+            source: string;
+        };
+        /**
+         * CellLabelRead
+         * @description ``GET /api/v1/sheets/{code}/cells/{n}`` (#248).
+         */
+        CellLabelRead: {
+            /** Cell */
+            cell: number;
+            /** Is Id Cell */
+            is_id_cell: boolean;
+            label: components["schemas"]["CellLabel"] | null;
+            /** Marked By Hand */
+            marked_by_hand: boolean;
+            /** Printed At */
+            printed_at: string | null;
+            /**
+             * Recorded
+             * @description Whether a label is stored: `false` shows "not recorded", "marked by hand" or "sheet code".
+             */
+            recorded: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "free" | "reserved" | "used" | "unconfirmed";
+            /**
+             * Url
+             * @description The item in its integration, built from the integration's web address (#247); `null` without one, and for a label that is not an integration item.
+             */
+            url: string | null;
+        };
         /** CellNumbers */
         CellNumbers: {
             /** Cells */
@@ -3068,6 +3169,11 @@ export interface components {
             job_id: string | null;
             /** Marked By Hand */
             marked_by_hand: boolean;
+            /**
+             * Printed At
+             * @description When a print turned the cell `used` (the job's end, or the resolve by hand); `null` for a hand mark, a cell not printed yet and every cell printed before 1.8.0.
+             */
+            printed_at?: string | null;
             /** Purpose */
             purpose: string | null;
             /** Ref */
@@ -3079,8 +3185,27 @@ export interface components {
              * @enum {string}
              */
             state: "reserved" | "used" | "unconfirmed";
+            /** @description The stored label in short (#248); `null` when none is recorded (a hand mark, the sheet ID label, a cell printed before 1.8.0). */
+            summary?: components["schemas"]["CellSummary"] | null;
             /** Updated At */
             updated_at: string | null;
+        };
+        /**
+         * CellSummary
+         * @description What a used cell shows in the grid without a render (#248): its first line and how it is
+         *     drawn. The full label is ``GET /api/v1/sheets/{code}/cells/{n}``.
+         */
+        CellSummary: {
+            /**
+             * Content Type
+             * @description The content type the cell draws (already mapped).
+             */
+            content_type: string;
+            /**
+             * First Line
+             * @description The first line the label draws (primary id, else title); never a QR code.
+             */
+            first_line: string;
         };
         /** CheckReadingsRequest */
         CheckReadingsRequest: {
@@ -8697,7 +8822,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`. */
+            /** @description Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an item whose label is larger than a cell keeps (`cell_label_too_large`, 4 KiB), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8778,7 +8903,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), a plan of more than one sheet (`preview_too_large`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`. */
+            /** @description Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an item whose label is larger than a cell keeps (`cell_label_too_large`), a plan of more than one sheet (`preview_too_large`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -12008,6 +12133,119 @@ export interface operations {
             };
             /** @description A cell number is outside the sheet. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_cell_label_api_v1_sheets__code__cells__n__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sheet code, e.g. `L4736-0002`. */
+                code: string;
+                /** @description Cell number, 1-based. */
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CellLabelRead"];
+                };
+            };
+            /** @description Sheet not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The cell number is outside the sheet (`cell_out_of_range`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_cell_preview_api_v1_sheets__code__cells__n__preview_png_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sheet code, e.g. `L4736-0002`. */
+                code: string;
+                /** @description Cell number, 1-based. */
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cell's label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Sheet not found, or no label is recorded for the cell (`cell_label_not_recorded`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The cell number is outside the sheet (`cell_out_of_range`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description A render of this key is in progress (`too-many-previews`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description No render slot is free (`render-unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The render took too long (`render-timeout`). */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };
