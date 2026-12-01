@@ -708,6 +708,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/printer-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the printer models the hub has a driver for
+         * @description Every registered printer-model driver with its metadata, sorted by model id: what a tape printer can be created with. `untested` marks a model driven like a tested one that nobody has printed on yet.
+         */
+        get: operations["list_printer_models_api_v1_printer_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/printer/resume": {
         parameters: {
             query?: never;
@@ -4855,6 +4875,52 @@ export interface components {
             half_cut: boolean;
         };
         /**
+         * PrinterModelRead
+         * @description One registered printer-model driver.
+         */
+        PrinterModelRead: {
+            /**
+             * Backend
+             * @description The driver a printer of it uses.
+             * @enum {string}
+             */
+            backend: "ptouch" | "brother_ql";
+            dpi: components["schemas"]["TapeResolution"];
+            /**
+             * Family
+             * @description P-touch tape or QL roll.
+             * @enum {string}
+             */
+            family: "pt" | "ql";
+            /** Has Cutter */
+            has_cutter: boolean;
+            /**
+             * Max Tape Mm
+             * @description The widest tape or roll it takes.
+             */
+            max_tape_mm: number;
+            /**
+             * Model Id
+             * @description The model id a tape printer is stored with.
+             */
+            model_id: string;
+            /**
+             * Tape Widths Mm
+             * @description Widths of the tapes or rolls it takes, sorted.
+             */
+            tape_widths_mm: number[];
+            /**
+             * Two Color
+             * @description The model can print two colours (the hub prints one).
+             */
+            two_color: boolean;
+            /**
+             * Untested
+             * @description Driven like a tested model, but nobody has printed on one with the hub yet.
+             */
+            untested: boolean;
+        };
+        /**
          * PrinterQueueSettings
          * @description Warteschlangen-Einstellungen für einen Drucker.
          */
@@ -8946,6 +9012,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_printer_models_api_v1_printer_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterModelRead"][];
                 };
             };
         };

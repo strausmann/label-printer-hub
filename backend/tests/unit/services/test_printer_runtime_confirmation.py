@@ -50,7 +50,7 @@ def _row(stored: dict[str, Any] | None) -> Printer:
 async def test_the_stored_record_reaches_the_backend_and_new_ones_go_to_the_row() -> None:
     runtime = _Runtime()
     row = _row(ConfirmationRecord("raw", True, _AT).to_json())
-    backend = BrotherQLBackend(host="192.0.2.12")
+    backend = BrotherQLBackend(host="192.0.2.12", model_id="QL-820NWB")
 
     PrinterRuntime._wire_confirmation(runtime, backend, row)  # type: ignore[arg-type]
 
@@ -63,7 +63,7 @@ async def test_the_stored_record_reaches_the_backend_and_new_ones_go_to_the_row(
 
 
 async def test_without_a_record_the_backend_probes() -> None:
-    backend = BrotherQLBackend(host="192.0.2.12")
+    backend = BrotherQLBackend(host="192.0.2.12", model_id="QL-820NWB")
     PrinterRuntime._wire_confirmation(_Runtime(), backend, _row(None))  # type: ignore[arg-type]
     assert backend.send_state.record is None
 

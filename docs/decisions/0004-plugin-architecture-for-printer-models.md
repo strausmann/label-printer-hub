@@ -8,6 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 - **Status:** Accepted
 - **Amended by:** [0020](0020-backend-kinds-ipp-page-printers.md) — page printers are a separate backend kind (`ipp`), not a model plugin; this ADR still governs the Brother raster families
 - **Amended:** 2026-11-21 (#413) — plugins are discovered through entry points as the hub uses them today; the rule that model code lives only in the plugins stays, see "Amendment — 2026-11-21" at the end
+- **Amended:** 2026-12-01 (#413) — the drivers declare their model metadata and are the only model list; see "Amendment — 2026-12-01"
 - **Date:** 2026-05-10
 - **Deciders:** maintainer
 
@@ -76,3 +77,16 @@ No model-specific logic exists outside the plugin module. `PrinterService`, `Pri
 - The raster backends map model ids to their library's printer classes and carry a default model id (`backend/app/printer_backends/ptouch_backend.py:51-57,276`, `backend/app/printer_backends/brother_ql_backend.py:262`), and the test label reads that map (`backend/app/services/test_label.py:54`). These bind a backend to its library; #413 decides which of them is model metadata that belongs in the plugin.
 
 Detection by the SNMP PJL string still works as described (`backend/app/services/printer_runtime.py:185-186`).
+
+## Amendment — 2026-12-01 (#413): the drivers declare their metadata; no model list outside the plugins
+
+**Discovery stays as used today:** the drivers are found through the in-package entry points (`label_hub.printer_models` in `backend/pyproject.toml`), walked once by `ModelRegistry.ensure_discovered`. No external plugin package is published (Option C stays declined for distribution).
+
+**Each driver declares its model metadata as class attributes** in the `PrinterModel` protocol (`backend/app/printer_models/base.py`): `model_id`, `pjl_signatures`, `snmp_model_oid_value_substr`, `dpi`, `print_head_pins`, and from #413 also `backend` (`ptouch` / `brother_ql`), `family` (`pt` / `ql`), `supported_tapes`, `has_cutter`, `two_color`, `untested` and, for P-touch drivers, `ptouch_class` (the class of the `ptouch` library the tape backend prints with).
+
+- `untested = True` marks a model the hub drives the same way as a tested one but that nobody has printed on. The five P-touch models the tape backend's class map wired before #413 without a driver (PT-E550W, PT-P900, PT-P900W, PT-P910BT, PT-P950NW) become such drivers, so a stored printer of one of them stays wired. The printer form shows them with a "not tested" suffix; the README and the website hardware table keep listing only the tested models.
+- When several signatures match a discovered PJL or SNMP string, the longest wins (PT-P900 is part of PT-P900W).
+
+**No model list outside the plugins.** The class map of the tape backend, the default model ids of both raster backends and of `PTouchBackend.from_settings`, and `services/printer_model_registry.py` are gone: the tape backend and the test label read the `ptouch` class from the driver (`ModelRegistry.find_by_model_id`), both backends take the model id as a required argument, and the admin UI reads the models from `GET /api/v1/printer-models`, which lists the registered drivers with their metadata. The web app builds a model's display name from one translated template per family, so a new model needs no translation entry. A model is therefore added in exactly one place, its driver.
+
+**Enforced by a guard test:** `backend/tests/unit/test_no_model_id_literal_outside_plugins.py` fails on a model id inside a string literal outside `app/printer_models/` (backend) or in the web app's sources, with a short list of reasoned exceptions (API prose stating a hardware fact of one model).

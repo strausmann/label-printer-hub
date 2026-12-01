@@ -16,7 +16,7 @@ die-cut labels can be added in a future phase with their own MediaType entry.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 from uuid import UUID, uuid4
 
 from PIL import Image
@@ -124,6 +124,12 @@ class QL820NWBDriver:
     snmp_model_oid_value_substr = "QL-820NWB"
     dpi = (300, 300)
     print_head_pins = 696  # maximum for 62mm tape
+    backend: ClassVar[Literal["ptouch", "brother_ql"]] = "brother_ql"
+    family: ClassVar[Literal["pt", "ql"]] = "ql"
+    supported_tapes: ClassVar[tuple[TapeSpec, ...]] = QL_DK_ENDLESS_TAPES
+    has_cutter: ClassVar[bool] = True
+    two_color: ClassVar[bool] = True  # black and red on DK-2251; printed black only (red=False)
+    untested: ClassVar[bool] = False
 
     def __init__(self, backend: PrinterBackend) -> None:
         self._backend = backend

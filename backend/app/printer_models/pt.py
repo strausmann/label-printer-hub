@@ -1,18 +1,23 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Tape data for Brother PT-Series printers (180 DPI, 128-pin head).
+"""Brother PT-Series (P-touch) drivers and their tape data.
 
-Source: Brother Raster Command Reference (PT-E550W / PT-P710BT / PT-P750W) v1.02.
+Tape data source: Brother Raster Command Reference (PT-E550W / PT-P710BT / PT-P750W) v1.02.
 The numbers here come straight from the manufacturer's printable-area tables.
+
+Every P-touch model the hub drives has a driver here, with its metadata (#413): the PT-P750W is
+tested on hardware; the PT-E550W and the PT-P900 family are driven the same way through their
+``ptouch`` library class and are marked ``untested``.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 from uuid import UUID, uuid4
 
+import ptouch
 from PIL import Image
 
 from app.models.tape import TapeSpec
@@ -154,17 +159,22 @@ PT_HS_2_1_TAPES: tuple[TapeSpec, ...] = (
 _pt_log = logging.getLogger(__name__)
 
 
-class PTP750WDriver:
-    """Driver for the Brother PT-P750W. Bound to one PrinterBackend at construction.
+class _PTouchDriver:
+    """What every P-touch driver shares: bound to one PrinterBackend at construction.
 
-    Implements PrinterModel and provides make_queue_printer() for the queue.
+    Implements PrinterModel and provides make_queue_printer() for the queue. A subclass names
+    the model (``model_id``, signatures, ``dpi``, ``print_head_pins``, ``ptouch_class``,
+    ``untested``); it has no ``model_id`` itself, so the registry never registers it.
     """
 
-    model_id = "PT-P750W"
-    pjl_signatures: ClassVar[list[str]] = ["PT-P750W"]
-    snmp_model_oid_value_substr = "PT-P750W"
-    dpi = (180, 180)
-    print_head_pins = 128
+    backend: ClassVar[Literal["ptouch", "brother_ql"]] = "ptouch"
+    family: ClassVar[Literal["pt", "ql"]] = "pt"
+    # The tables TapeRegistry.lookup_pt uses for every P-touch model.
+    supported_tapes: ClassVar[tuple[TapeSpec, ...]] = PT_TZE_TAPES + PT_HS_2_1_TAPES
+    has_cutter: ClassVar[bool] = True
+    two_color: ClassVar[bool] = False
+    untested: ClassVar[bool] = True
+    ptouch_class: ClassVar[type]
 
     def __init__(self, backend: PrinterBackend) -> None:
         self._backend = backend
@@ -201,7 +211,7 @@ class PTP750WDriver:
         NOT call this method. Raise loudly so unintended callers fail fast.
         """
         raise NotImplementedError(
-            "PTP750WDriver delegates encoding to backend.print_image(). "
+            f"{type(self).__name__} delegates encoding to backend.print_image(). "
             "build_print_job() will be implemented when a real caller "
             "(raw-export, debugging, non-library backend) appears."
         )
@@ -239,13 +249,86 @@ class PTP750WDriver:
         )
 
 
+class PTP750WDriver(_PTouchDriver):
+    """Brother PT-P750W, the P-touch model tested on hardware."""
+
+    model_id = "PT-P750W"
+    pjl_signatures: ClassVar[list[str]] = ["PT-P750W"]
+    snmp_model_oid_value_substr = "PT-P750W"
+    dpi = (180, 180)
+    print_head_pins = 128
+    untested: ClassVar[bool] = False
+    ptouch_class: ClassVar[type] = ptouch.PTP750W
+
+
+# The models the tape backend's class map drove before #413 without a driver: same behaviour as
+# the PT-P750W, never printed on (untested). dpi = the class's RESOLUTION_DPI, pins = TOTAL_PINS,
+# read from the installed ptouch 1.1 classes (tests/unit/printer_models/test_driver_metadata.py
+# compares them).
+
+
+class PTE550WDriver(_PTouchDriver):
+    """Brother PT-E550W (untested)."""
+
+    model_id = "PT-E550W"
+    pjl_signatures: ClassVar[list[str]] = ["PT-E550W"]
+    snmp_model_oid_value_substr = "PT-E550W"
+    dpi = (180, 180)
+    print_head_pins = 128
+    ptouch_class: ClassVar[type] = ptouch.PTE550W
+
+
+class PTP900Driver(_PTouchDriver):
+    """Brother PT-P900 (untested)."""
+
+    model_id = "PT-P900"
+    pjl_signatures: ClassVar[list[str]] = ["PT-P900"]
+    snmp_model_oid_value_substr = "PT-P900"
+    dpi = (360, 360)
+    print_head_pins = 560
+    ptouch_class: ClassVar[type] = ptouch.PTP900
+
+
+class PTP900WDriver(_PTouchDriver):
+    """Brother PT-P900W (untested)."""
+
+    model_id = "PT-P900W"
+    pjl_signatures: ClassVar[list[str]] = ["PT-P900W"]
+    snmp_model_oid_value_substr = "PT-P900W"
+    dpi = (360, 360)
+    print_head_pins = 560
+    ptouch_class: ClassVar[type] = ptouch.PTP900W
+
+
+class PTP910BTDriver(_PTouchDriver):
+    """Brother PT-P910BT (untested)."""
+
+    model_id = "PT-P910BT"
+    pjl_signatures: ClassVar[list[str]] = ["PT-P910BT"]
+    snmp_model_oid_value_substr = "PT-P910BT"
+    dpi = (360, 360)
+    print_head_pins = 560
+    ptouch_class: ClassVar[type] = ptouch.PTP910BT
+
+
+class PTP950NWDriver(_PTouchDriver):
+    """Brother PT-P950NW (untested)."""
+
+    model_id = "PT-P950NW"
+    pjl_signatures: ClassVar[list[str]] = ["PT-P950NW"]
+    snmp_model_oid_value_substr = "PT-P950NW"
+    dpi = (360, 360)
+    print_head_pins = 560
+    ptouch_class: ClassVar[type] = ptouch.PTP950NW
+
+
 class _PTPQueuePrinter:
-    """Private _PrinterLike adapter — produced by PTP750WDriver.make_queue_printer."""
+    """Private _PrinterLike adapter — produced by a P-touch driver's make_queue_printer."""
 
     def __init__(
         self,
         *,
-        driver: PTP750WDriver,
+        driver: _PTouchDriver,
         backend: PrinterBackend,
         tape_registry: TapeRegistry,
         default_media_type: MediaType,
@@ -350,6 +433,15 @@ class _PTPQueuePrinter:
 
 
 # Module-level registration so any import path triggers it.
-# cast: PTP750WDriver satisfies PrinterModel structurally at runtime;
+# cast: the drivers satisfy PrinterModel structurally at runtime;
 # mypy cannot verify Protocol conformance for class-level attributes.
-ModelRegistry.register(cast("type[PrinterModel]", PTP750WDriver))
+for _driver in (
+    PTP750WDriver,
+    PTE550WDriver,
+    PTP900Driver,
+    PTP900WDriver,
+    PTP910BTDriver,
+    PTP950NWDriver,
+):
+    ModelRegistry.register(cast("type[PrinterModel]", _driver))
+del _driver

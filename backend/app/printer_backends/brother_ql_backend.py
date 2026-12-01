@@ -259,7 +259,7 @@ class BrotherQLBackend:
         host: str,
         *,
         port: int = 9100,
-        model_id: str = "QL-820NWB",
+        model_id: str,
         community: str = "public",
         ipp_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:

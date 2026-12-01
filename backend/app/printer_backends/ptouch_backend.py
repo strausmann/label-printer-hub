@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 from app.models.tape import TapeSpec
 from app.printer_backends.exceptions import PrinterError, TapeMismatchError, refused_before_sending
 from app.printer_backends.ptouch_raw import (  # noqa: F401 — patched by tests, shared with callers
-    _PTOUCH_PRINTER_CLASSES,
     _PTOUCH_TAPE_CLASSES,
+    _ptouch_class,
     _ptouch_errors,
     _ptouch_print,
     _ptouch_print_multi,
@@ -43,7 +43,19 @@ from app.printer_backends.tape_confirmation import (
     check_label_lengths,
     label_length_mm,
 )
+from app.printer_models.registry import ModelNotFoundError, ModelRegistry
 from app.services.status_block import StatusBlock
+
+
+def _ptouch_model_ids() -> list[str]:
+    """The model ids of the registered P-touch drivers, sorted (for the unknown-model refusal)."""
+    ModelRegistry.ensure_discovered()
+    ids = {
+        str(getattr(d, "model_id", "?"))
+        for d in (e if isinstance(e, type) else type(e) for e in ModelRegistry.all())
+        if isinstance(getattr(d, "ptouch_class", None), type)
+    }
+    return sorted(ids)
 
 
 class PTouchBackend:
@@ -57,16 +69,18 @@ class PTouchBackend:
         host: str,
         *,
         port: int = 9100,
-        model_id: str = "PT-P750W",
+        model_id: str,
         community: str = "public",
         ipp_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         if not host:
             raise ValueError("PTouchBackend requires a non-empty host")
-        if model_id not in _PTOUCH_PRINTER_CLASSES:
+        try:
+            _ptouch_class(model_id)  # the driver of the model has the library class (#413)
+        except ModelNotFoundError:
             raise ValueError(
-                f"Unknown printer_model {model_id!r}; known: {sorted(_PTOUCH_PRINTER_CLASSES)}"
-            )
+                f"Unknown printer_model {model_id!r}; known: {_ptouch_model_ids()}"
+            ) from None
         self.host = host
         self._port = port
         self._model_id = model_id
@@ -88,9 +102,9 @@ class PTouchBackend:
 
     @property
     def dpi(self) -> int:
-        """The model's raster resolution along the tape (``RESOLUTION_DPI``: 180 on the PT-P750W,
-        360 on the PT-P900 family); high resolution doubles the dots, not the length (R26-2)."""
-        return int(getattr(_PTOUCH_PRINTER_CLASSES[self._model_id], "RESOLUTION_DPI", 180))
+        """The model's raster resolution along the tape (``RESOLUTION_DPI`` of the driver's
+        ``ptouch`` class: 180 or 360); high resolution doubles the dots, not the length (R26-2)."""
+        return int(getattr(_ptouch_class(self._model_id), "RESOLUTION_DPI", 180))
 
     @classmethod
     def from_settings(cls, settings: Any) -> PTouchBackend:
@@ -100,10 +114,16 @@ class PTouchBackend:
                 "Empty pt750w_host with printer_backend=ptouch — "
                 "set LABELYARD_PT750W_HOST to the printer's IP/hostname."
             )
+        model_id = getattr(settings, "printer_model", None)
+        if not model_id:
+            raise ValueError(
+                "Empty printer_model with printer_backend=ptouch — set the printer's model "
+                "(one of the registered P-touch drivers)."
+            )
         return cls(
             host=host,
             port=int(getattr(settings, "pt750w_port", 9100)),
-            model_id=str(getattr(settings, "printer_model", "PT-P750W")),
+            model_id=str(model_id),
         )
 
     async def query_status(self) -> StatusBlock:

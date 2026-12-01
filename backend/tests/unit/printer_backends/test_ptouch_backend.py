@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import MagicMock
 
 import ptouch
@@ -18,6 +18,8 @@ from app.printer_backends.exceptions import (
     TapeMismatchError,
 )
 from app.printer_backends.ptouch_backend import PTouchBackend
+from app.printer_models.pt import PTP750WDriver
+from app.printer_models.registry import ModelRegistry
 from app.services.status_block import MediaType
 from PIL import Image
 
@@ -44,21 +46,32 @@ def img_128() -> Image.Image:
 
 
 def test_satisfies_protocol() -> None:
-    assert isinstance(PTouchBackend(host="1.2.3.4"), PrinterBackend)
+    assert isinstance(PTouchBackend(host="1.2.3.4", model_id="PT-P750W"), PrinterBackend)
 
 
 def test_backend_id() -> None:
-    assert PTouchBackend(host="x").backend_id == "ptouch"
+    assert PTouchBackend(host="x", model_id="PT-P750W").backend_id == "ptouch"
 
 
 def test_constructor_rejects_empty_host() -> None:
     with pytest.raises(ValueError):
-        PTouchBackend(host="")
+        PTouchBackend(host="", model_id="PT-P750W")
 
 
 def test_constructor_rejects_unknown_model() -> None:
-    with pytest.raises(ValueError):
+    from app.printer_models.registry import ModelRegistry
+
+    ModelRegistry.ensure_discovered()
+    known = sorted(
+        d.model_id
+        for d in (e if isinstance(e, type) else type(e) for e in ModelRegistry.all())
+        if d.backend == "ptouch"
+    )
+    # The registry's six P-touch drivers (#413), not a map of the backend.
+    assert known == ["PT-E550W", "PT-P750W", "PT-P900", "PT-P900W", "PT-P910BT", "PT-P950NW"]
+    with pytest.raises(ValueError) as exc:
         PTouchBackend(host="x", model_id="Imaginary-9000")
+    assert str(exc.value) == f"Unknown printer_model 'Imaginary-9000'; known: {known}"
 
 
 async def test_query_status_delegates_to_socket_helper(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -73,7 +86,7 @@ async def test_query_status_delegates_to_socket_helper(monkeypatch: pytest.Monke
         "app.printer_backends.ptouch_backend.query_status_over_socket",
         fake_query,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     status = await backend.query_status()
     assert status is healthy
 
@@ -93,7 +106,7 @@ async def test_query_status_retries_on_offline(monkeypatch: pytest.MonkeyPatch) 
         fake_query,
     )
     monkeypatch.setattr("asyncio.sleep", fast_sleep)
-    backend = PTouchBackend(host="x")
+    backend = PTouchBackend(host="x", model_id="PT-P750W")
     with pytest.raises(PrinterOfflineError):
         await backend.query_status()
     assert attempts["n"] == 3
@@ -125,7 +138,7 @@ async def test_print_image_validates_status_first(
         "app.printer_backends.ptouch_backend._ptouch_print",
         ptouch_print,
     )
-    backend = PTouchBackend(host="x")
+    backend = PTouchBackend(host="x", model_id="PT-P750W")
     with pytest.raises(TapeEmptyError):
         await backend.print_image(img_128, tape_24)
     ptouch_print.assert_not_called()
@@ -150,7 +163,7 @@ async def test_print_image_raises_tape_mismatch(
         "app.printer_backends.ptouch_backend.query_preflight",
         fake_preflight,
     )
-    backend = PTouchBackend(host="x")
+    backend = PTouchBackend(host="x", model_id="PT-P750W")
     with pytest.raises(TapeMismatchError) as exc:
         await backend.print_image(img_128, tape_24)
     assert exc.value.expected_mm == 24
@@ -201,7 +214,7 @@ async def test_print_image_invokes_ptouch_when_healthy(
         "app.printer_backends.ptouch_backend._ptouch_print",
         fake_print,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     await backend.print_image(img_128, tape_24, auto_cut=True, high_resolution=False)
     assert captured["host"] == "192.0.2.10"
     assert captured["port"] == 9100
@@ -238,7 +251,7 @@ async def test_print_image_wraps_ptouch_exception(
         "app.printer_backends.ptouch_backend._ptouch_print",
         fake_print,
     )
-    backend = PTouchBackend(host="x")
+    backend = PTouchBackend(host="x", model_id="PT-P750W")
     with pytest.raises(PrintFailedError) as exc:
         await backend.print_image(img_128, tape_24)
     assert "disk full" not in str(exc.value)  # the library message goes to the log (#234)
@@ -307,7 +320,7 @@ async def test_preflight_check_returns_preflight_status_on_healthy(
         "app.printer_backends.ptouch_backend.query_preflight",
         fake_preflight,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     pf = await backend.preflight_check()
     assert pf.loaded_tape_mm == 12
     assert pf.hr_printer_status == "idle"
@@ -327,7 +340,7 @@ async def test_preflight_check_raises_tape_empty(monkeypatch: pytest.MonkeyPatch
         "app.printer_backends.ptouch_backend.query_preflight",
         fake_preflight,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     with pytest.raises(TapeEmptyError):
         await backend.preflight_check()
 
@@ -346,7 +359,7 @@ async def test_preflight_check_raises_cover_open(monkeypatch: pytest.MonkeyPatch
         "app.printer_backends.ptouch_backend.query_preflight",
         fake_preflight,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     with pytest.raises(PrinterCoverOpenError):
         await backend.preflight_check()
 
@@ -363,7 +376,7 @@ async def test_preflight_check_wraps_snmp_failure_as_offline(
         "app.printer_backends.ptouch_backend.query_preflight",
         fake_preflight,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     with pytest.raises(PrinterOfflineError):
         await backend.preflight_check()
 
@@ -386,7 +399,7 @@ async def test_preflight_check_does_not_raise_tape_mismatch(
         "app.printer_backends.ptouch_backend.query_preflight",
         fake_preflight,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     pf = await backend.preflight_check()
     # No exception — caller is responsible for raising TapeMismatchError
     assert pf.loaded_tape_mm == 12
@@ -442,7 +455,7 @@ async def test_print_image_passes_half_cut_to_ptouch(
         "app.printer_backends.ptouch_backend._ptouch_print",
         fake_print,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     await backend.print_image(img_128, tape_24, auto_cut=False, half_cut=True)
     assert captured["half_cut"] is True
     assert captured["auto_cut"] is False
@@ -487,7 +500,7 @@ async def test_print_image_half_cut_defaults_to_false(
         "app.printer_backends.ptouch_backend._ptouch_print",
         fake_print,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     await backend.print_image(img_128, tape_24)
     assert captured["half_cut"] is False
 
@@ -541,7 +554,7 @@ async def test_print_image_passes_last_page_false_to_ptouch(
         "app.printer_backends.ptouch_backend._ptouch_print",
         fake_ptouch_print,
     )
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
 
     # Intermediate batch item — last_page=False → minimal feed
     await backend.print_image(img_128, tape_24, last_page=False)
@@ -562,7 +575,7 @@ def test_ptouch_print_calls_printer_with_feed_false(monkeypatch: pytest.MonkeyPa
     Verifiziert dass _ptouch_print das last_page Keyword korrekt als feed=last_page
     an die ptouch-Lib weitergibt. Das ist der direkte Fix für den 22.5mm Pre-Roll Bug.
     """
-    import app.printer_backends.ptouch_backend as _mod
+    import app.printer_backends.ptouch_raw as _raw
     import ptouch as _ptouch
     from app.printer_backends.ptouch_backend import _ptouch_print
 
@@ -578,10 +591,8 @@ def test_ptouch_print_calls_printer_with_feed_false(monkeypatch: pytest.MonkeyPa
         def print(self, label: Any, **kwargs: Any) -> None:
             captured.update(kwargs)
 
-    monkeypatch.setattr(
-        "app.printer_backends.ptouch_backend._PTOUCH_PRINTER_CLASSES",
-        {"PT-P750W": FakePrinter},
-    )
+    # #413: the printer class comes from the driver.
+    monkeypatch.setattr(PTP750WDriver, "ptouch_class", FakePrinter)
 
     # Patch ptouch.ConnectionNetwork, ptouch.Label so no real socket is opened
     fake_connection_cls = MagicMock(return_value=MagicMock())
@@ -589,7 +600,7 @@ def test_ptouch_print_calls_printer_with_feed_false(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(_ptouch, "Label", MagicMock(return_value=FakeLabel()))
     # Patch tape class to something callable
     monkeypatch.setattr(
-        _mod,
+        _raw,
         "_PTOUCH_TAPE_CLASSES",
         {24: MagicMock(return_value=object())},
     )
@@ -620,7 +631,7 @@ def test_ptouch_print_calls_printer_with_feed_true_by_default(
     Sicherstellt dass der Default-Wert (last_page=True → feed=True → voller Feed)
     für bestehende Aufrufe unverändert bleibt.
     """
-    import app.printer_backends.ptouch_backend as _mod
+    import app.printer_backends.ptouch_raw as _raw
     import ptouch as _ptouch
     from app.printer_backends.ptouch_backend import _ptouch_print
 
@@ -633,15 +644,13 @@ def test_ptouch_print_calls_printer_with_feed_true_by_default(
         def print(self, label: Any, **kwargs: Any) -> None:
             captured.update(kwargs)
 
-    monkeypatch.setattr(
-        "app.printer_backends.ptouch_backend._PTOUCH_PRINTER_CLASSES",
-        {"PT-P750W": FakePrinter},
-    )
+    # #413: the printer class comes from the driver.
+    monkeypatch.setattr(PTP750WDriver, "ptouch_class", FakePrinter)
     fake_connection_cls = MagicMock(return_value=MagicMock())
     monkeypatch.setattr(_ptouch, "ConnectionNetwork", fake_connection_cls)
     monkeypatch.setattr(_ptouch, "Label", MagicMock(return_value=object()))
     monkeypatch.setattr(
-        _mod,
+        _raw,
         "_PTOUCH_TAPE_CLASSES",
         {24: MagicMock(return_value=object())},
     )
@@ -777,13 +786,15 @@ def test_ptouch_print_multi_passes_labels_array(monkeypatch):
             captured["num_labels"] = len(labels)
             captured.update(kwargs)
 
-    import app.printer_backends.ptouch_backend as _ptouch_mod
+    # #413: a test-only driver carries the fake class; monkeypatch restores the registry.
+    class FakeDriver(PTP750WDriver):
+        model_id = "PT-FAKE01"
+        pjl_signatures: ClassVar[list[str]] = ["PT-FAKE01"]
+        snmp_model_oid_value_substr = "PT-FAKE01"
+        ptouch_class: ClassVar[type] = FakeLabelPrinter
 
-    monkeypatch.setitem(
-        _ptouch_mod._PTOUCH_PRINTER_CLASSES,
-        "PT-P750W",
-        FakeLabelPrinter,
-    )
+    ModelRegistry.ensure_discovered()
+    monkeypatch.setattr(ModelRegistry, "_models", [*ModelRegistry._models, FakeDriver])
 
     images = [Image.new("1", (600, 70), color=1) for _ in range(4)]
     _ptouch_print_multi(
@@ -791,7 +802,7 @@ def test_ptouch_print_multi_passes_labels_array(monkeypatch):
         port=9100,
         images=images,
         tape_mm=12,
-        model_id="PT-P750W",
+        model_id="PT-FAKE01",
         auto_cut=True,
         high_resolution=False,
         half_cut=True,

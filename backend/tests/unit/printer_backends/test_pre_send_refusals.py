@@ -41,7 +41,7 @@ async def test_a_ql_label_width_without_a_mapping_is_refused_before_sending(
 ) -> None:
     sent = AsyncMock()
     monkeypatch.setattr("app.printer_backends.brother_ql_backend._helpers_send", sent)
-    backend = BrotherQLBackend(host="192.0.2.11")
+    backend = BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB")
     spec = TapeRegistry.lookup_ql(62, MediaType.CONTINUOUS_LENGTH_TAPE)
     unmapped = _width(spec, 63)
 
@@ -57,7 +57,7 @@ async def test_a_ptouch_tape_without_a_tape_class_is_refused_before_sending(
 ) -> None:
     multi = AsyncMock()
     monkeypatch.setattr("app.printer_backends.ptouch_backend._ptouch_print_multi", multi)
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     backend.preflight_check = AsyncMock(  # type: ignore[method-assign]
         return_value=PreflightStatus(hr_printer_status="idle", loaded_tape_mm=5)
     )
@@ -91,7 +91,7 @@ async def test_a_send_failure_is_not_flagged(monkeypatch: pytest.MonkeyPatch) ->
         raise ptouch.PrinterWriteError("pipe broke")
 
     monkeypatch.setattr("app.printer_backends.ptouch_backend._ptouch_print_multi", broken)
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     backend.preflight_check = AsyncMock(  # type: ignore[method-assign]
         return_value=PreflightStatus(hr_printer_status="idle", loaded_tape_mm=12)
     )
@@ -119,7 +119,7 @@ async def test_a_sticky_error_bit_refuses_a_ptouch_print_before_sending(
         )
 
     monkeypatch.setattr("app.printer_backends.ptouch_backend.query_preflight", sticky)
-    backend = PTouchBackend(host="192.0.2.10")
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     spec = TapeRegistry.lookup_pt(12, MediaType.LAMINATED)
 
     with pytest.raises(PrinterReportedError) as err:

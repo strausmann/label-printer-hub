@@ -18,10 +18,12 @@ export type ApiKey = components["schemas"]["ApiKeyRead"];
 export type ApiKeyCreated = components["schemas"]["ApiKeyCreateResponse"];
 export type IntegrationTestResult = components["schemas"]["IntegrationTestResult"];
 export type LogEntry = components["schemas"]["LogEntry"];
+export type PrinterModel = components["schemas"]["PrinterModelRead"];
 
 export const settingsKey = ["settings"] as const;
 export const adminPrintersKey = ["admin", "printers"] as const;
 export const apiKeysKey = ["admin", "api-keys"] as const;
+export const printerModelsKey = ["admin", "printer-models"] as const;
 
 export const useSettings = () =>
   useQuery({ queryKey: settingsKey, queryFn: () => apiFetch<SettingView[]>("/api/v1/settings") });
@@ -53,6 +55,14 @@ export const useTestIntegration = (name: string) =>
   useMutation({
     mutationFn: (values: Record<string, unknown>) =>
       apiFetch<IntegrationTestResult>(`/api/v1/settings/integrations/${encodeURIComponent(name)}/test`, { method: "POST", json: { values } }),
+  });
+
+/** The printer models the hub has a driver for (#413): the model choice of the printer form. They change only with the hub. */
+export const usePrinterModels = () =>
+  useQuery({
+    queryKey: printerModelsKey,
+    queryFn: () => apiFetch<PrinterModel[]>("/api/v1/printer-models"),
+    staleTime: Infinity,
   });
 
 export const useAdminPrinters = () =>
