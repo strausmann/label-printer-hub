@@ -137,7 +137,7 @@ async def test_a_pt_backend_records_the_length_it_sends(monkeypatch: pytest.Monk
 
     monkeypatch.setattr("app.printer_backends.ptouch_backend.query_preflight", preflight)
     monkeypatch.setattr("app.printer_backends.ptouch_backend._ptouch_print", lambda *a, **k: None)
-    backend = PTouchBackend(host="192.0.2.83", ipp_transport=_refusing())
+    backend = PTouchBackend(host="192.0.2.83", model_id="PT-P750W", ipp_transport=_refusing())
     await backend.print_image(
         Image.new("1", (1134, 76), 1), TapeRegistry.lookup_pt(12, MediaType.LAMINATED)
     )
@@ -152,7 +152,7 @@ async def test_a_ql_backend_records_the_length_it_sends(monkeypatch: pytest.Monk
     monkeypatch.setattr(
         "app.printer_backends.brother_ql_backend._helpers_send", lambda *a, **k: {"outcome": "sent"}
     )
-    backend = BrotherQLBackend(host="192.0.2.84", ipp_transport=_refusing())
+    backend = BrotherQLBackend(host="192.0.2.84", model_id="QL-820NWB", ipp_transport=_refusing())
     # 29 mm along: the 306 px band, 1181 px long at 300 dpi = 100 mm of tape.
     await backend.print_image(
         Image.new("1", (1181, 306), 1), TapeRegistry.lookup_ql(29, MediaType.CONTINUOUS_LENGTH_TAPE)
@@ -183,7 +183,7 @@ async def test_a_pt_label_longer_than_the_tape_allows_is_refused_before_sending(
         "app.printer_backends.ptouch_backend._ptouch_print", lambda *a, **k: sent.append(a)
     )
     spec = TapeRegistry.lookup_pt(12, MediaType.LAMINATED)
-    backend = PTouchBackend(host="192.0.2.85", ipp_transport=_refusing())
+    backend = PTouchBackend(host="192.0.2.85", model_id="PT-P750W", ipp_transport=_refusing())
     too_long = Image.new("1", (round((spec.max_length_mm + 10) / 25.4 * 180), 76), 1)
     with pytest.raises(TapeLabelTooLongError) as err:
         await backend.print_image(too_long, spec)
@@ -208,7 +208,7 @@ async def test_a_pt_batch_with_one_label_too_long_sends_nothing(
         "app.printer_backends.ptouch_backend._ptouch_print_multi", lambda *a, **k: sent.append(a)
     )
     spec = TapeRegistry.lookup_pt(12, MediaType.LAMINATED)
-    backend = PTouchBackend(host="192.0.2.86", ipp_transport=_refusing())
+    backend = PTouchBackend(host="192.0.2.86", model_id="PT-P750W", ipp_transport=_refusing())
     too_long = Image.new("1", (round((spec.max_length_mm + 10) / 25.4 * 180), 76), 1)
     with pytest.raises(TapeLabelTooLongError):
         await backend.print_images([Image.new("1", (300, 76), 1), too_long], spec)
@@ -226,7 +226,7 @@ async def test_a_ql_label_longer_than_the_tape_allows_is_refused_before_sending(
     spec = dataclasses.replace(
         TapeRegistry.lookup_ql(29, MediaType.CONTINUOUS_LENGTH_TAPE), max_length_mm=50
     )
-    backend = BrotherQLBackend(host="192.0.2.87", ipp_transport=_refusing())
+    backend = BrotherQLBackend(host="192.0.2.87", model_id="QL-820NWB", ipp_transport=_refusing())
     with pytest.raises(TapeLabelTooLongError) as err:
         await backend.print_image(Image.new("1", (1181, 306), 1), spec)  # 100 mm
     assert err.value.nothing_sent and (err.value.length_mm, err.value.max_mm) == (100, 50)

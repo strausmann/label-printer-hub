@@ -5,7 +5,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../../test-utils";
-import { ADMIN_PRINTER, apiErrorBody, mockApi, PAGE_PRINTER, respond, type Call } from "../test-api";
+import { ADMIN_PRINTER, apiErrorBody, mockApi, PAGE_PRINTER, PRINTER_MODELS, respond, type Call } from "../test-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -213,7 +213,7 @@ describe("SNMP fields in the printer form", () => {
   });
 
   it("a new printer sends the community it was given", async () => {
-    const { calls } = mockApi({ "GET /api/v1/admin/printers": [], "POST /api/v1/admin/printers": ADMIN_PRINTER });
+    const { calls } = mockApi({ "GET /api/v1/admin/printers": [], "GET /api/v1/printer-models": PRINTER_MODELS, "POST /api/v1/admin/printers": ADMIN_PRINTER });
     await renderApp({ path: "/settings/printers" });
     await userEvent.click(await screen.findByRole("button", { name: "Add printer" }));
     await enter("Name", "Bench");

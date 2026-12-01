@@ -14,6 +14,8 @@ post-deploy smoke-test validation.
 
 from __future__ import annotations
 
+from typing import Final
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -54,6 +56,10 @@ class TapeGeometry(BaseModel):
     font_s: int = Field(gt=0)
     """secondary line font size."""
 
+
+GEOMETRY_DPI: Final = 180
+"""The resolution TAPE_GEOMETRY is drawn for: the 128-pin, 180 dpi P-touch heads. A tape printer
+with a higher resolution gets the drawn label scaled by a whole factor (``PTouchBackend``)."""
 
 TAPE_GEOMETRY: dict[int, TapeGeometry] = {
     4: TapeGeometry(

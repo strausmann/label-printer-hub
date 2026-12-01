@@ -77,7 +77,7 @@ async def test_across_label_goes_through_convert_unrotated_and_unresized(
         62, ContentType.QR_THREE_LINES, DATA, orientation=LabelOrientation.ACROSS, preset=preset
     )
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
-        await BrotherQLBackend(host="192.0.2.11").print_image(
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
             image, _TAPES[62], orientation=LabelOrientation.ACROSS
         )
     assert _no_resize(caplog)
@@ -94,7 +94,7 @@ async def test_along_label_is_rotated_on_the_flag_and_not_resized(
     )
     assert image.height == 696  # landscape band
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
-        await BrotherQLBackend(host="192.0.2.11").print_image(
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
             image, _TAPES[62], orientation=LabelOrientation.ALONG
         )
     assert _no_resize(caplog)
@@ -106,7 +106,7 @@ async def test_across_label_at_600_dpi_is_doubled_not_resized(
 ) -> None:
     image = LayoutEngine().render(62, ContentType.QR_TWO_LINES, DATA)
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
-        await BrotherQLBackend(host="192.0.2.11").print_image(
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
             image, _TAPES[62], high_resolution=True, orientation=LabelOrientation.ACROSS
         )
     assert _no_resize(caplog)
@@ -141,7 +141,7 @@ async def test_ambiguous_sizes_follow_the_flag(
     image = Image.new("1", size, color=1)
     image.putpixel((0, 0), 0)  # top-left: start of the content
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
-        await BrotherQLBackend(host="192.0.2.11").print_image(
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
             image, _TAPES[tape_mm], orientation=orientation
         )
     out = convert_inputs[0]
@@ -155,7 +155,7 @@ async def test_print_images_forwards_the_orientation(
     sent: list[bytes], convert_inputs: list[Image.Image]
 ) -> None:
     images = [Image.new("1", (500, 300), color=1) for _ in range(2)]
-    await BrotherQLBackend(host="192.0.2.11").print_images(
+    await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_images(
         images, _TAPES[62], orientation=LabelOrientation.ACROSS
     )
     assert [im.size for im in convert_inputs] == [(696, 300), (696, 300)]

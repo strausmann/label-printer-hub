@@ -469,6 +469,10 @@ msgstr "{missing} von {total} Druckern drucken den Code nicht in den Rand"
 msgid "{n} (all of {unknownFrom} to {unknownTo} printed)"
 msgstr "{n} ({unknownFrom} bis {unknownTo} sind alle gedruckt)"
 
+#: src/features/settings/modelLabel.ts
+msgid "{name} — not tested"
+msgstr "{name} — nicht getestet"
+
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "{name} (centre)"
 msgstr "{name} (Mitte)"
@@ -1416,6 +1420,14 @@ msgstr "Unterer Rand"
 msgid "bottom of the print first"
 msgstr "Unterkante des Drucks zuerst"
 
+#: src/features/settings/modelLabel.ts
+msgid "Brother {model} (the hub prints rolls up to {width} mm)"
+msgstr "Brother {model} (der Hub druckt Rollen bis {width} mm)"
+
+#: src/features/settings/modelLabel.ts
+msgid "Brother {model} (the hub prints tape up to {width} mm)"
+msgstr "Brother {model} (der Hub druckt Band bis {width} mm)"
+
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "By hand"
 msgstr "Von Hand"
@@ -1722,6 +1734,10 @@ msgstr "Wird geprüft…"
 msgid "Choose a file exported from this or another hub, or paste its contents. Files up to 64 KB."
 msgstr "Wähle eine Datei, die von diesem oder einem anderen Hub exportiert wurde, oder füge ihren Inhalt ein. Dateien bis 64 KB."
 
+#: src/features/settings/PrinterForm.tsx
+msgid "Choose a model"
+msgstr "Modell wählen"
+
 #: src/features/scan/CameraScanner.tsx
 msgid "Choose a photo of a code"
 msgstr "Foto eines Codes wählen"
@@ -1762,6 +1778,10 @@ msgstr "Wähle ein Fach als Standard."
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "Choose the print the readings come from: its run number is printed in the page margin (\"#12\"). The newest print of this tray and type, a calibration page or a check pass, is chosen for you."
 msgstr "Wähle den Druck, von dem die Messwerte stammen: Seine Laufnummer steht im Seitenrand („#12“). Vorgewählt ist der neueste Druck dieses Fachs und Typs, eine Kalibrierseite oder ein Kontrolldurchgang."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "Choose the printer's model."
+msgstr "Wähle das Modell des Druckers."
 
 #: src/features/settings/GrocyLabelSettings.tsx
 msgid "Chore"
@@ -7606,6 +7626,10 @@ msgstr "Der Drucker ist im Hub ausgeschaltet. Schalte ihn in den Druckereinstell
 #: src/features/jobs/RetryError.tsx
 msgid "The printer is switched off. Switch it on in the settings, then retry."
 msgstr "Der Drucker ist ausgeschaltet. Schalte ihn in den Einstellungen ein und versuche es dann erneut."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "The printer models could not be loaded."
+msgstr "Die Druckermodelle konnten nicht geladen werden."
 
 #: src/features/jobs/jobErrorText.ts
 msgid "The printer or the hub reported an error."

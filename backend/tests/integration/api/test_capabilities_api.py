@@ -190,12 +190,37 @@ async def test_pt_printer_reports_tape_capabilities(api_client_with_seed):
     assert body["captured_at"] is not None
 
 
+@pytest.mark.parametrize("width", [12, 24])
+async def test_a_360_dpi_printer_reports_the_full_band(api_client_with_seed, width: int) -> None:
+    """#413 (review I1): a PT-P900W row answers 200 now. It prints the 180 dpi geometry scaled
+    to its 360 dpi head (``PTouchBackend.at_head_resolution``), so ``printable_mm`` is the same
+    band as on the PT-P750W; the printed width is measured in ``test_printed_band_width.py``."""
+    c, reader = api_client_with_seed, await _key(["read"])
+    await c.get("/healthz")
+    p900 = await _tape_printer("PT-P900W", width)
+    p750 = await _tape_printer("PT-P750W", width)
+    got = {}
+    for pid in (p900, p750):
+        resp = await c.get(f"/api/v1/printers/{pid}/capabilities", headers=reader)
+        assert resp.status_code == 200, resp.text
+        got[pid] = resp.json()
+    assert got[p900]["resolution_dpi"] == {"x": 360, "y": 360}
+    px = TAPE_GEOMETRY[width].printable_px
+    assert got[p900]["media"]["printable_px"] == px
+    assert got[p900]["media"]["printable_mm"] == round(px / 180 * 25.4, 2)
+    assert got[p900]["media"]["printable_mm"] == got[p750]["media"]["printable_mm"]
+
+
 async def test_ql_printer_resolution(api_client_with_seed):
     c, reader = api_client_with_seed, await _key(["read"])
     await c.get("/healthz")  # start the app first: its startup builds a queue for stored printers
     pid = await _tape_printer("QL-820NWB", 62)
     body = (await c.get(f"/api/v1/printers/{pid}/capabilities", headers=reader)).json()
     assert body["resolution_dpi"] == {"x": 300, "y": 300}
+    # The QL geometry is drawn at the QL's own 300 dpi, not the P-touch 180 dpi (#413, Codex).
+    px = TAPE_GEOMETRY[62].printable_px
+    assert body["media"]["printable_px"] == px
+    assert body["media"]["printable_mm"] == round(px / 300 * 25.4, 2)
 
 
 async def test_tape_printer_without_tape_or_cache(api_client_with_seed):

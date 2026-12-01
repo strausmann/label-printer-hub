@@ -6160,6 +6160,77 @@
         "title": "PrinterCutDefaults",
         "type": "object"
       },
+      "PrinterModelRead": {
+        "description": "One registered printer-model driver.",
+        "properties": {
+          "backend": {
+            "description": "The driver a printer of it uses.",
+            "enum": [
+              "ptouch",
+              "brother_ql"
+            ],
+            "title": "Backend",
+            "type": "string"
+          },
+          "dpi": {
+            "$ref": "#/components/schemas/TapeResolution"
+          },
+          "family": {
+            "description": "P-touch tape or QL roll.",
+            "enum": [
+              "pt",
+              "ql"
+            ],
+            "title": "Family",
+            "type": "string"
+          },
+          "has_cutter": {
+            "title": "Has Cutter",
+            "type": "boolean"
+          },
+          "max_tape_mm": {
+            "description": "The widest tape or roll it takes.",
+            "title": "Max Tape Mm",
+            "type": "integer"
+          },
+          "model_id": {
+            "description": "The model id a tape printer is stored with.",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "tape_widths_mm": {
+            "description": "Widths of the tapes or rolls it takes, sorted.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tape Widths Mm",
+            "type": "array"
+          },
+          "two_color": {
+            "description": "The model can print two colours (the hub prints one).",
+            "title": "Two Color",
+            "type": "boolean"
+          },
+          "untested": {
+            "description": "Driven like a tested model, but nobody has printed on one with the hub yet.",
+            "title": "Untested",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model_id",
+          "backend",
+          "family",
+          "tape_widths_mm",
+          "max_tape_mm",
+          "has_cutter",
+          "two_color",
+          "untested",
+          "dpi"
+        ],
+        "title": "PrinterModelRead",
+        "type": "object"
+      },
       "PrinterQueueSettings": {
         "description": "Warteschlangen-Einstellungen für einen Drucker.",
         "properties": {
@@ -10306,7 +10377,7 @@
       "TapeMedia": {
         "properties": {
           "printable_mm": {
-            "description": "printable_px / dpi_y * 25.4, two decimals.",
+            "description": "Width of the printed band in mm, two decimals: printable_px at the resolution the tape geometry is drawn for (180 dpi on P-touch, which a 360 dpi model prints scaled; the model's dpi on QL).",
             "title": "Printable Mm",
             "type": "number"
           },
@@ -14249,6 +14320,37 @@
         "summary": "Preview a sheet print",
         "tags": [
           "sheets"
+        ]
+      }
+    },
+    "/api/v1/printer-models": {
+      "get": {
+        "description": "Every registered printer-model driver with its metadata, sorted by model id: what a tape printer can be created with. `untested` marks a model driven like a tested one that nobody has printed on yet.",
+        "operationId": "list_printer_models_api_v1_printer_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PrinterModelRead"
+                  },
+                  "title": "Response List Printer Models Api V1 Printer Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List the printer models the hub has a driver for",
+        "tags": [
+          "admin"
         ]
       }
     },

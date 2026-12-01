@@ -54,7 +54,11 @@ _MODULES = {
 
 
 def _make(kind: str) -> Any:
-    return BrotherQLBackend(host="192.0.2.41") if kind == "ql" else PTouchBackend(host="192.0.2.42")
+    return (
+        BrotherQLBackend(host="192.0.2.41", model_id="QL-820NWB")
+        if kind == "ql"
+        else PTouchBackend(host="192.0.2.42", model_id="PT-P750W")
+    )
 
 
 class _Sink:
@@ -185,7 +189,7 @@ async def test_restart_clears_a_stored_counter_off(
 async def _sent_length(
     monkeypatch: pytest.MonkeyPatch, image: Image.Image, *, high_resolution: bool
 ) -> float:
-    backend = BrotherQLBackend(host="192.0.2.43")
+    backend = BrotherQLBackend(host="192.0.2.43", model_id="QL-820NWB")
     seen: list[float] = []
 
     async def send(data: bytes, labels: int, raw: Any, length_mm: float = 0.0) -> None:
@@ -333,7 +337,7 @@ async def test_address_change_between_read_and_write_is_not_overwritten(
 async def test_timeout_inside_the_sink_is_logged_as_a_failure(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    backend = BrotherQLBackend(host="192.0.2.44")
+    backend = BrotherQLBackend(host="192.0.2.44", model_id="QL-820NWB")
     backend.send_state.sink = _Sink(failures=1, fail=TimeoutError())
     with caplog.at_level(logging.WARNING, logger="app.printer_backends.tape_confirmation"):
         await backend.send_state.store(ConfirmationRecord("ipp", True, _AT))
@@ -373,7 +377,7 @@ async def test_a_slow_store_does_not_stretch_the_confirmation_wait(
         )
 
     monkeypatch.setattr(f"{_MODULES['ql']}.query_preflight", preflight)
-    backend = BrotherQLBackend(host="192.0.2.45")
+    backend = BrotherQLBackend(host="192.0.2.45", model_id="QL-820NWB")
     sink = _BlockingSink()
     backend.send_state.sink = sink
     backend.send_state.record = _OFF
@@ -395,7 +399,7 @@ async def test_a_store_cancelled_while_waiting_for_the_lock_is_stored_by_the_nex
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _neutral(monkeypatch, _MODULES["ql"])
-    backend = BrotherQLBackend(host="192.0.2.46")
+    backend = BrotherQLBackend(host="192.0.2.46", model_id="QL-820NWB")
     sink = _Sink()
     backend.send_state.sink = sink
     new = ConfirmationRecord("ipp", True, _AT)

@@ -469,6 +469,10 @@ msgstr "{missing} of {total} printers do not print the code in the margin"
 msgid "{n} (all of {unknownFrom} to {unknownTo} printed)"
 msgstr "{n} (all of {unknownFrom} to {unknownTo} printed)"
 
+#: src/features/settings/modelLabel.ts
+msgid "{name} — not tested"
+msgstr "{name} — not tested"
+
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "{name} (centre)"
 msgstr "{name} (centre)"
@@ -1416,6 +1420,14 @@ msgstr "Bottom margin"
 msgid "bottom of the print first"
 msgstr "bottom of the print first"
 
+#: src/features/settings/modelLabel.ts
+msgid "Brother {model} (the hub prints rolls up to {width} mm)"
+msgstr "Brother {model} (the hub prints rolls up to {width} mm)"
+
+#: src/features/settings/modelLabel.ts
+msgid "Brother {model} (the hub prints tape up to {width} mm)"
+msgstr "Brother {model} (the hub prints tape up to {width} mm)"
+
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "By hand"
 msgstr "By hand"
@@ -1722,6 +1734,10 @@ msgstr "Checking…"
 msgid "Choose a file exported from this or another hub, or paste its contents. Files up to 64 KB."
 msgstr "Choose a file exported from this or another hub, or paste its contents. Files up to 64 KB."
 
+#: src/features/settings/PrinterForm.tsx
+msgid "Choose a model"
+msgstr "Choose a model"
+
 #: src/features/scan/CameraScanner.tsx
 msgid "Choose a photo of a code"
 msgstr "Choose a photo of a code"
@@ -1762,6 +1778,10 @@ msgstr "Choose one tray as the default."
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "Choose the print the readings come from: its run number is printed in the page margin (\"#12\"). The newest print of this tray and type, a calibration page or a check pass, is chosen for you."
 msgstr "Choose the print the readings come from: its run number is printed in the page margin (\"#12\"). The newest print of this tray and type, a calibration page or a check pass, is chosen for you."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "Choose the printer's model."
+msgstr "Choose the printer's model."
 
 #: src/features/settings/GrocyLabelSettings.tsx
 msgid "Chore"
@@ -7606,6 +7626,10 @@ msgstr "The printer is switched off in the hub. Switch it on in the printer sett
 #: src/features/jobs/RetryError.tsx
 msgid "The printer is switched off. Switch it on in the settings, then retry."
 msgstr "The printer is switched off. Switch it on in the settings, then retry."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "The printer models could not be loaded."
+msgstr "The printer models could not be loaded."
 
 #: src/features/jobs/jobErrorText.ts
 msgid "The printer or the hub reported an error."

@@ -81,7 +81,7 @@ class _Snmp:
 
 def _backend(fake: FakeIppPrinter | None = None, **kw: Any) -> BrotherQLBackend:
     transport = kw.pop("transport", None) or httpx.ASGITransport(app=fake)  # type: ignore[arg-type]
-    return BrotherQLBackend(host="192.0.2.30", ipp_transport=transport, **kw)
+    return BrotherQLBackend(host="192.0.2.30", model_id="QL-820NWB", ipp_transport=transport, **kw)
 
 
 def _ops(fake: FakeIppPrinter) -> list[str]:

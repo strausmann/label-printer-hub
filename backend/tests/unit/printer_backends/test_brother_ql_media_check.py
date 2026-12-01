@@ -74,7 +74,9 @@ async def test_a_label_drawn_for_62_mm_is_refused_on_a_29_mm_roll(
     printer = _Printer(monkeypatch, loaded_mm=29, media_raw="29mm")
 
     with pytest.raises(TapeMismatchError) as err:
-        await BrotherQLBackend(host="192.0.2.11").print_image(_image(), _spec(62))
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
+            _image(), _spec(62)
+        )
 
     assert (err.value.expected_mm, err.value.loaded_mm) == (62, 29)
     assert err.value.nothing_sent is True
@@ -84,7 +86,7 @@ async def test_a_label_drawn_for_62_mm_is_refused_on_a_29_mm_roll(
 async def test_a_matching_roll_is_sent_after_one_check(monkeypatch: pytest.MonkeyPatch) -> None:
     printer = _Printer(monkeypatch, loaded_mm=29, media_raw="29mm")
 
-    await BrotherQLBackend(host="192.0.2.11").print_image(_image(), _spec(29))
+    await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(_image(), _spec(29))
 
     assert printer.preflights == 1
     assert len(printer.sent) == 1
@@ -94,7 +96,9 @@ async def test_a_die_cut_roll_is_refused_before_sending(monkeypatch: pytest.Monk
     printer = _Printer(monkeypatch, loaded_mm=29, media_raw="29mm x 90mm")
 
     with pytest.raises(MediaTypeMismatchError) as err:
-        await BrotherQLBackend(host="192.0.2.11").print_image(_image(), _spec(29))
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
+            _image(), _spec(29)
+        )
 
     assert err.value.loaded_kind == "die_cut"
     assert err.value.media_raw == "29mm x 90mm"
@@ -117,7 +121,9 @@ async def test_an_unreadable_status_refuses_instead_of_guessing(
     )
 
     with pytest.raises(PrinterOfflineError) as err:
-        await BrotherQLBackend(host="192.0.2.11").print_image(_image(), _spec(29))
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
+            _image(), _spec(29)
+        )
 
     assert err.value.nothing_sent is True
     assert sent == []
@@ -126,7 +132,7 @@ async def test_an_unreadable_status_refuses_instead_of_guessing(
 async def test_a_batch_is_checked_once_not_per_label(monkeypatch: pytest.MonkeyPatch) -> None:
     printer = _Printer(monkeypatch, loaded_mm=29, media_raw="29mm")
 
-    await BrotherQLBackend(host="192.0.2.11").print_images(
+    await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_images(
         [_image(), _image(), _image()], _spec(29)
     )
 
@@ -138,7 +144,9 @@ async def test_a_batch_on_the_wrong_roll_sends_nothing(monkeypatch: pytest.Monke
     printer = _Printer(monkeypatch, loaded_mm=62, media_raw="62mm")
 
     with pytest.raises(TapeMismatchError) as err:
-        await BrotherQLBackend(host="192.0.2.11").print_images([_image(), _image()], _spec(29))
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_images(
+            [_image(), _image()], _spec(29)
+        )
 
     assert err.value.nothing_sent is True
     assert printer.sent == []
@@ -151,7 +159,9 @@ async def test_an_error_outcome_of_the_send_fails_the_print(
     printer.send_result = {"outcome": "error", "printer_state": {"errors": ["Wrong roll type"]}}
 
     with pytest.raises(PrintFailedError) as err:
-        await BrotherQLBackend(host="192.0.2.11").print_image(_image(), _spec(29))
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
+            _image(), _spec(29)
+        )
 
     assert err.value.nothing_sent is False
 
@@ -162,7 +172,9 @@ async def test_a_sticky_error_bit_refuses_before_sending(monkeypatch: pytest.Mon
     printer.flags = ["serviceRequested"]
 
     with pytest.raises(PrinterReportedError) as err:
-        await BrotherQLBackend(host="192.0.2.11").print_image(_image(), _spec(29))
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
+            _image(), _spec(29)
+        )
 
     assert err.value.flags == ["serviceRequested"]
     assert err.value.nothing_sent is True
@@ -174,7 +186,7 @@ async def test_the_send_records_the_roll_and_the_bits_it_was_checked_against(
 ) -> None:
     printer = _Printer(monkeypatch, loaded_mm=29, media_raw="29mm")
     printer.flags = ["lowPaper"]
-    backend = BrotherQLBackend(host="192.0.2.11")
+    backend = BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB")
 
     await backend.print_image(_image(), _spec(29))
 
@@ -192,4 +204,6 @@ async def test_a_roll_without_tape_is_no_tape_not_a_mismatch(
     _Printer(monkeypatch, loaded_mm=None, media_raw=None)
 
     with pytest.raises(NoTapeLoadedError):
-        await BrotherQLBackend(host="192.0.2.11").print_image(_image(), _spec(29))
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
+            _image(), _spec(29)
+        )

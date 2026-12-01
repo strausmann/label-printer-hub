@@ -5,7 +5,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../../test-utils";
-import { ADMIN_PRINTER, mockApi, PRINTER_B, type Call } from "../test-api";
+import { ADMIN_PRINTER, mockApi, PRINTER_B, PRINTER_MODELS, type Call } from "../test-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,6 +54,7 @@ describe("QL printer form", () => {
   it("QL form does not send half_cut on create either", async () => {
     const { calls } = mockApi({
       "GET /api/v1/admin/printers": [],
+      "GET /api/v1/printer-models": PRINTER_MODELS,
       "POST /api/v1/admin/printers": QL_PRINTER(),
     });
     await renderApp({ path: "/settings/printers" });

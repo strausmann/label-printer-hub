@@ -95,7 +95,9 @@ class _Printer:
 
         monkeypatch.setattr("app.printer_backends.brother_ql_backend.query_preflight", preflight)
         monkeypatch.setattr("app.printer_backends.brother_ql_backend._helpers_send", send)
-        self.backend = BrotherQLBackend(host="192.0.2.60", ipp_transport=transport)
+        self.backend = BrotherQLBackend(
+            host="192.0.2.60", model_id="QL-820NWB", ipp_transport=transport
+        )
         self.queue_printer = QL820NWBDriver(backend=self.backend).make_queue_printer(
             TapeRegistry(), printer_id=uuid4()
         )

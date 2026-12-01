@@ -168,6 +168,7 @@ def test_endpoint_count_in_range(openapi_schema: dict[str, Any]) -> None:
       + 1.8.0 #351: the sheet-type log, a hand entry, a verdict and note, the check readings
         of a check print (4) -> 126
       + 1.8.0 #248: what was printed on a cell and its preview (2) -> 128
+      + 1.8.0 #413: the registered printer models (1) -> 129
       Total = 29+
 
     The range 28-130 is intentionally wide to tolerate minor additions

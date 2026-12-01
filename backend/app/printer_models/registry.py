@@ -69,30 +69,40 @@ class ModelRegistry:
     def find_by_pjl(cls, pjl_string: str) -> PrinterModel | type[PrinterModel]:
         """Match a plugin by PJL MDL substring.
 
-        Returns the first registered plugin whose signature matches. Registration
-        order determines priority if multiple plugins match.
+        Returns the plugin with the longest matching signature, so a model whose id is part of
+        another's (PT-P900 in PT-P900W) never claims the longer one (#413). Among equally long
+        matches, registration order decides.
 
         Example pjl_string: 'MFG:Brother;CMD:PJL;MDL:PT-P750W;CLS:PRINTER;'
         """
+        best: PrinterModel | type[PrinterModel] | None = None
+        best_len = 0
         for model in cls._models:
             entry_cls: type[PrinterModel] = model if isinstance(model, type) else type(model)
             for sig in entry_cls.pjl_signatures:
-                if sig in pjl_string:
-                    return model
-        raise ModelNotFoundError(f"No plugin matched PJL string: {pjl_string!r}")
+                if sig in pjl_string and len(sig) > best_len:
+                    best, best_len = model, len(sig)
+        if best is None:
+            raise ModelNotFoundError(f"No plugin matched PJL string: {pjl_string!r}")
+        return best
 
     @classmethod
     def find_by_snmp_oid_value(cls, oid_value: str) -> PrinterModel | type[PrinterModel]:
         """Match a plugin by SNMP model-OID value substring.
 
-        Returns the first registered plugin whose signature matches. Registration
-        order determines priority if multiple plugins match.
+        Returns the plugin with the longest matching substring (as ``find_by_pjl``); among
+        equally long matches, registration order decides.
         """
+        best: PrinterModel | type[PrinterModel] | None = None
+        best_len = 0
         for model in cls._models:
             entry_cls: type[PrinterModel] = model if isinstance(model, type) else type(model)
-            if entry_cls.snmp_model_oid_value_substr in oid_value:
-                return model
-        raise ModelNotFoundError(f"No plugin matched SNMP OID value: {oid_value!r}")
+            sig = entry_cls.snmp_model_oid_value_substr
+            if sig in oid_value and len(sig) > best_len:
+                best, best_len = model, len(sig)
+        if best is None:
+            raise ModelNotFoundError(f"No plugin matched SNMP OID value: {oid_value!r}")
+        return best
 
     @classmethod
     def find_by_model_id(cls, model_id: str) -> type[PrinterModel]:

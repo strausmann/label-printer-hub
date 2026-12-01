@@ -8,7 +8,8 @@ import { PRIMARY_BUTTON } from "../../shell/SignIn";
 import { LayoutPicker } from "../layout/LayoutPicker";
 import { layoutDefaultFor, QL_WIDE_MM, type LayoutChoice } from "../layout/ql";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
-import { usePrinterAdmin, type AdminPrinter, type PrinterCreate } from "./api";
+import { usePrinterAdmin, usePrinterModels, type AdminPrinter, type PrinterCreate } from "./api";
+import { defaultModel, modelLabel } from "./modelLabel";
 import { SelectField, SwitchField, TextInput } from "./controls";
 import { ApiError } from "../../api/client";
 import { SaveFeedback, useErrorText } from "./feedback";
@@ -16,7 +17,6 @@ import { snmpPayload, storedSnmp, supportsDiscovery, targetChanged, type SnmpPro
 import { IppPrinterFields, trayPayload, trayProblem, useIppDraft, useTrayProblemText, useUriProblemText } from "./IppPrinterFields";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
-const MODELS: Record<string, string[]> = { ptouch: ["PT-P750W"], brother_ql: ["QL-820NWB"] };
 
 const connectionOf = (printer: AdminPrinter | null) => (printer?.connection ?? {}) as { host?: string; port?: number; snmp?: unknown };
 /** The hub's refusal of a changed target without a community (R-296-5a). */
@@ -38,18 +38,28 @@ export function PrinterForm({
   /** Called when the form closes. What was saved applies at once; the hub needs no restart. */
   onDone: () => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const errorText = useErrorText();
   const uriText = useUriProblemText();
   const trayText = useTrayProblemText();
   const admin = usePrinterAdmin();
+  // The model choice comes from the drivers the hub has (#413); the form keeps no list of its own.
   const editing = printer !== null;
+  // Only a new printer chooses its model; editing shows the stored one.
+  const modelsQuery = usePrinterModels(!editing);
+  const models = modelsQuery.data ?? [];
+  // A failed list is the reason no model can be chosen: the field says so, and as an invalid field it keeps the form
+  // from being sent, so "choose a model" never appears for it.
+  const modelsError = modelsQuery.isError ? t`The printer models could not be loaded.` : null;
   const conn = connectionOf(printer);
 
   const [name, setName] = useState(printer?.name ?? "");
   const [slug, setSlug] = useState("");
   const [backend, setBackend] = useState(printer?.backend ?? "ptouch");
-  const [model, setModel] = useState(printer?.model ?? MODELS.ptouch![0]!);
+  // "" until the person picks one: then the first tested model of the driver is shown and sent.
+  const [modelPick, setModel] = useState(printer?.model ?? "");
+  const model = modelPick || defaultModel(models, backend);
+  const modelOptions = models.filter((m) => m.backend === backend).map((m) => ({ id: m.model_id, label: modelLabel(m, i18n) }));
   const [host, setHost] = useState(conn.host ?? "");
   const [port, setPort] = useState(String(conn.port ?? 9100));
   const [timeout, setTimeoutValue] = useState(String(numberIn(printer?.queue, "timeout_s", 30)));
@@ -113,6 +123,7 @@ export function PrinterForm({
     const portNumber = Number(port);
     const timeoutNumber = Number(timeout);
     if (!name.trim() || !host.trim()) return setFormError(t`Name and host are required.`);
+    if (!editing && !model) return setFormError(t`Choose the printer's model.`);
     if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) return setFormError(t`The port must be between 1 and 65535.`);
     if (!Number.isInteger(timeoutNumber) || timeoutNumber < 1 || timeoutNumber > 600) return setFormError(t`The queue timeout must be between 1 and 600 seconds.`);
     if (!editing && !SLUG.test(slug)) return setFormError(t`The slug uses lowercase letters, digits and dashes, 3 to 64 characters.`);
@@ -170,10 +181,20 @@ export function PrinterForm({
             ]}
             onChange={(next) => {
               setBackend(next);
-              setModel(MODELS[next]?.[0] ?? "");
+              setModel("");
             }}
           />
-          {isIpp ? null : <TextInput label={t`Model`} value={model} onChange={setModel} mono />}
+          {isIpp ? null : (
+            <SelectField
+              label={t`Model`}
+              value={model}
+              options={modelOptions}
+              onChange={setModel}
+              placeholder={t`Choose a model`}
+              isInvalid={modelsError !== null}
+              errorMessage={modelsError ?? undefined}
+            />
+          )}
         </div>
       )}
       {isIpp ? (

@@ -33,12 +33,17 @@ def fresh_state(monkeypatch: pytest.MonkeyPatch):
     # Hier nur Registry-Reset + cache clear.
     BackendRegistry._factories.clear()
     BackendRegistry._discovered = False
+    saved_models = list(ModelRegistry._models)
+    saved_discovered = ModelRegistry._discovered
     ModelRegistry._models.clear()
     ModelRegistry._discovered = False
     get_settings.cache_clear()
     yield
     BackendRegistry._factories.clear()
-    ModelRegistry._models.clear()
+    # Restored, not left empty: since #413 the tape backend reads its printer class from the
+    # registered drivers, so a later test in the process needs them back.
+    ModelRegistry._models[:] = saved_models
+    ModelRegistry._discovered = saved_discovered
     get_settings.cache_clear()
 
 
@@ -87,6 +92,17 @@ async def test_happy_path_raw_data() -> None:
 # Failure-mode tests — override the "mock" factory before lifespan starts
 
 
+class _Settings:
+    """What ``from_settings`` of a tape backend reads; the model is required since #413."""
+
+    pt750w_host = "192.0.2.10"
+    pt750w_port = 9100
+    printer_model = "PT-P750W"
+
+
+_SETTINGS = _Settings()
+
+
 def _factory_with(**mock_kwargs):
     """Build a 'mock' factory class that returns a configured MockPrinterBackend."""
     from app.printer_backends.mock_backend import MockPrinterBackend
@@ -109,7 +125,9 @@ def offline_mock_backend(monkeypatch):
     # Phase 1i H (Task 7b): BackendRouter._build_one patchen statt _build_backend_from_config.
     real_factory = _factory_with(offline=True)
     monkeypatch.setattr(
-        BackendRouter, "_build_one", staticmethod(lambda _cfg: real_factory.from_settings(None))
+        BackendRouter,
+        "_build_one",
+        staticmethod(lambda _cfg: real_factory.from_settings(_SETTINGS)),
     )
     yield
 
