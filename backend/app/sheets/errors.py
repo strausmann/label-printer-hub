@@ -242,6 +242,17 @@ class JobRunningError(SheetApiError):
     message = "The job is still running; its cells are settled when it ends."
 
 
+class JobPendingError(SheetApiError):
+    """The release of the cells of a job that has no row and no queue entry while a print is being
+    submitted (#298, C26): the cells may be that print's, which is about to queue its job."""
+
+    status = 409
+    error_code = "job_pending"
+    message = (
+        "A print is being submitted right now; its job may own these cells. Try again shortly."
+    )
+
+
 class JobNotFoundError(SheetApiError):
     """A release of the cells of a job that has no row, is not in the queue and holds no cells."""
 

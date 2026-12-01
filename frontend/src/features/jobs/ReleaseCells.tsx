@@ -64,6 +64,7 @@ function useReleaseError(): (error: unknown) => string {
   return (error) => {
     const code = error instanceof ApiError ? error.code : null;
     if (code === "job_running") return t`The job is still running. Its cells are settled when it ends.`;
+    if (code === "job_pending") return t`A print is being sent to the printer right now and may own these cells. Try again in a moment.`;
     if (code === "job_not_found") return t`This job and its cells are gone already.`;
     if (error instanceof ApiError && error.status === 403) return t`Only an admin can release cells.`;
     return t`The cells could not be released.`;

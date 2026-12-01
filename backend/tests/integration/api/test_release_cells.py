@@ -350,3 +350,80 @@ async def test_two_releases_at_once_settle_once(production_engine) -> None:
             record = ((await _row(job_id)).result or {})["cells_released"]
             assert record["by"] in ("admin-1", "admin-2")
         assert await _states(code) == EXPECTED
+
+
+@pytest.mark.parametrize("how", ["print", "retry", "id_label"])
+async def test_release_waits_for_a_print_still_being_submitted(
+    production_engine, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    """Codex P1 on #465: a print reserves its cells, then saves and queues its page. In between the
+    cells have no job row and no queue entry. A release there must not decide them (they print a
+    moment later), so it answers 409 ``job_pending``; the page then prints onto its own cells.
+    For every way a page is submitted: a sheet print, the retry of a page job, and a new sheet
+    whose ID label goes into a cell."""
+    from app.sheets import print_service
+
+    from tests.integration.api.test_page_job_retry import _fail_cleanly, _retry
+    from tests.integration.api.test_sheet_print_api import _body
+
+    hold = False
+    reserved_now = asyncio.Event()
+    go_on = asyncio.Event()
+
+    def held(real: Any) -> Any:
+        async def after_the_reservation(*args: Any, **kwargs: Any) -> Any:
+            done = await real(*args, **kwargs)
+            if hold:
+                reserved_now.set()
+                await go_on.wait()
+            return done
+
+        return after_the_reservation
+
+    monkeypatch.setattr(print_service, "reserve", held(print_service.reserve))
+    monkeypatch.setattr(print_service, "reserve_exact", held(print_service.reserve_exact))
+    async with running() as rig:
+        admin = await _admin()
+        before: set[UUID | None] = set()
+        if how == "print":
+            code = await _sheet()
+            hold = True
+            submitting = asyncio.create_task(rig.print(_body(code, 2)))
+        elif how == "retry":
+            failed_id, code = await _fail_cleanly(rig, _body(await _sheet(), 2))
+            hold = True
+            submitting = asyncio.create_task(_retry(rig, failed_id))
+        else:
+            hold = True
+            submitting = asyncio.create_task(
+                rig.client.post(
+                    "/api/v1/sheets",
+                    json={"type": "acme-t1", "id_placement": "cell", "printer": rig.printer},
+                    headers=rig.key,
+                )
+            )
+        async with asyncio.timeout(30):
+            await reserved_now.wait()
+        async with _factory()() as s:
+            rows = (
+                (await s.execute(select(SheetCell).where(SheetCell.state == "reserved")))
+                .scalars()
+                .all()
+            )
+            job_ids = {r.job_id for r in rows} - before
+            code = (await s.get(Sheet, rows[0].sheet_id)).code  # type: ignore[union-attr]
+            (job_id,) = job_ids
+            assert job_id is not None and await s.get(Job, job_id) is None  # the C26 window
+        assert rig.app.state.print_queue.held_state(job_id) is None
+
+        resp = await rig.client.post(f"/api/v1/jobs/{job_id}/release-cells", headers=admin)
+
+        assert resp.status_code == 409, resp.text
+        assert _err(resp)["error_code"] == "job_pending"
+        assert "unconfirmed" not in (await _states(code)).values()
+        go_on.set()
+        answer = await submitting
+        assert answer.status_code in (201, 202), answer.text
+        done = await rig.until_sheet(code, lambda s: s["reserved"] == 0)
+        mine = [c for c in done["cells"] if c.get("job_id") == str(job_id)]
+        assert mine and {c["state"] for c in mine} == {"used"}  # printed onto its own cells

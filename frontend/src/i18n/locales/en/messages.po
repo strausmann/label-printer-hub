@@ -829,6 +829,10 @@ msgstr "A preprinted area reaches outside the page."
 msgid "A print is already on its way."
 msgstr "A print is already on its way."
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "A print is being sent to the printer right now and may own these cells. Try again in a moment."
+msgstr "A print is being sent to the printer right now and may own these cells. Try again in a moment."
+
 #: src/features/printers/PauseReason.tsx
 msgid "A print may not have finished — check the printer"
 msgstr "A print may not have finished — check the printer"

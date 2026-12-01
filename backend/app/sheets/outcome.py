@@ -50,11 +50,12 @@ from app.services.event_bus import EventBus
 from app.services.job_lifecycle import JobState as LiveState
 from app.services.page_jobs import PagePayload
 from app.services.producers.print_queue_producer import publish_job_state_changed
-from app.sheets.errors import JobNotFoundError, JobRunningError
+from app.sheets.errors import JobNotFoundError, JobPendingError, JobRunningError
 from app.sheets.events import SheetTouched, publish_touched
 from app.sheets.geometry import cell_count
 from app.sheets.sheet_page import SheetPageDetail, printed_margin_rect, printed_mark_rect
 from app.sheets.sheet_service import HUB_SOURCE
+from app.sheets.submissions import page_submissions_pending
 from app.sheets.text import log_value
 from app.sheets.type_service import version_geometry
 
@@ -428,8 +429,10 @@ async def release_job_cells(
     refuses it); its ``job.state_changed`` goes out after the commit. Recorded
     on the job as ``result.cells_released``; ``sheet.updated`` is published after the commit.
 
-    Raises ``JobRunningError`` while the queue holds the job as runnable or at the printer, and
-    ``JobNotFoundError`` for a job with no row, no cells and not in the queue.
+    Raises ``JobRunningError`` while the queue holds the job as runnable or at the printer,
+    ``JobPendingError`` for cells of a job with no row and no queue entry while a page submission
+    is in flight (they may be that print's, C26), and ``JobNotFoundError`` for a job with no row,
+    no cells and not in the queue.
     """
     report = ReleaseReport()
     async with session_factory() as session, write_transaction(session):
@@ -440,6 +443,10 @@ async def release_job_cells(
         decided = _release_outcome(job, held_state=held, runnable=held in _RUNNABLE)
         if decided == "refuse":
             raise JobRunningError(detail={"job_id": str(job_id)})
+        if job is None and held is None and rows and page_submissions_pending():
+            # C26: a print in flight reserves first and saves its job after; these cells may be
+            # its own and print a moment later. Asked under the lock, after the reads.
+            raise JobPendingError(detail={"job_id": str(job_id)})
         if not rows:
             if job is None and held is None:
                 raise JobNotFoundError(detail={"job_id": str(job_id)})
@@ -476,10 +483,5 @@ async def release_job_cells(
             to_state=JobState.CANCELLED.value,
             error_code=CELLS_RELEASED,
         )
-    logger.info(
-        "job %s: cells released by %s (%s)",
-        log_value(str(job_id)),
-        log_value(actor),
-        decided,
-    )
+    logger.info("job %s: cells released (%s)", log_value(str(job_id)), decided)
     return report

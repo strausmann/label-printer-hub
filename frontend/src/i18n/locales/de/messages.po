@@ -829,6 +829,10 @@ msgstr "Ein vorgedruckter Bereich ragt über die Seite hinaus."
 msgid "A print is already on its way."
 msgstr "Ein Druck ist schon unterwegs."
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "A print is being sent to the printer right now and may own these cells. Try again in a moment."
+msgstr "Gerade wird ein Druck an den Drucker übergeben, dem diese Zellen gehören könnten. Versuch es gleich noch einmal."
+
 #: src/features/printers/PauseReason.tsx
 msgid "A print may not have finished — check the printer"
 msgstr "Ein Druck ist vielleicht nicht fertig – prüf den Drucker"

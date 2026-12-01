@@ -99,6 +99,17 @@ describe("release the cells in the job view", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("The job is still running. Its cells are settled when it ends.");
   });
 
+  it("asks to try again while a print is still being submitted", async () => {
+    mockApi(jobRoutes("failed", { [RELEASE]: () => respond(409, apiErrorBody("job_pending", "A print is being submitted.")) }));
+    await renderApp({ path: `/jobs/${ID}`, session: ADMIN });
+    await userEvent.click(await screen.findByRole("button", { name: "Release the cells" }));
+    const dialog = await screen.findByRole("alertdialog");
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Release" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("A print is being sent to the printer right now and may own these cells. Try again in a moment.");
+  });
+
   it("is not offered below admin", async () => {
     mockApi(jobRoutes("failed"));
     await renderApp({ path: `/jobs/${ID}`, session: PRINT });

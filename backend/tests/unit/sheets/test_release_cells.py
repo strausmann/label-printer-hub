@@ -487,3 +487,54 @@ def test_a_state_the_matrix_does_not_name_never_frees() -> None:
     job = Job(id=uuid4(), printer_id=uuid4(), state="paused", payload={}, result=None)
 
     assert _release_outcome(job, held_state=None, runnable=False) == "unconfirmed"
+
+
+async def test_jobless_cells_wait_while_a_submission_is_in_flight(
+    session: AsyncSession, async_session_factory: Factory
+) -> None:
+    """C26: a print reserves its cells, then saves and queues its job. In between the cells have no
+    job row and no queue entry, yet the job is about to print. While any page submission is in
+    flight the release refuses such cells (409 ``job_pending``) instead of deciding them."""
+    from app.sheets.errors import JobPendingError
+    from app.sheets.submissions import page_submission
+
+    job_id = await _world(session, async_session_factory, None)
+    bus = FakeBus()
+
+    async with page_submission():
+        with pytest.raises(JobPendingError):
+            await _release(async_session_factory, job_id, bus=bus)
+        assert states(await read_cells(async_session_factory)) == {4: "reserved", 5: "reserved"}
+        assert bus.events == []
+
+    report = await _release(async_session_factory, job_id)  # the submission ended: decided
+    assert report.unconfirmed == [4, 5]
+
+
+async def test_a_submission_in_flight_does_not_hold_up_a_job_with_a_row(
+    session: AsyncSession, async_session_factory: Factory
+) -> None:
+    """Only cells without a row and queue entry can belong to a submission in flight."""
+    from app.sheets.submissions import page_submission
+
+    job_id = await _world(session, async_session_factory, "failed", result={"started": True})
+
+    async with page_submission():
+        report = await _release(async_session_factory, job_id)
+
+    assert report.unconfirmed == [4, 5]
+
+
+async def test_page_submission_counts_nested_and_failing_submissions() -> None:
+    from app.sheets.submissions import page_submission, page_submissions_pending
+
+    assert page_submissions_pending() is False
+    async with page_submission():
+        async with page_submission():
+            assert page_submissions_pending() is True
+        assert page_submissions_pending() is True
+    assert page_submissions_pending() is False
+    with pytest.raises(RuntimeError):
+        async with page_submission():
+            raise RuntimeError("the submission failed")
+    assert page_submissions_pending() is False

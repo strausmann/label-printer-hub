@@ -197,6 +197,7 @@ from app.sheets.sheet_page import (
     render_preview_png,
 )
 from app.sheets.sheet_service import ID_CELL_PURPOSE
+from app.sheets.submissions import tracks_page_submission
 from app.sheets.text import log_value, sanitise_text
 from app.sheets.type_service import version_geometry
 
@@ -1875,6 +1876,7 @@ async def _queue_pages(
     return batch_id, printed
 
 
+@tracks_page_submission
 async def print_sheets(
     session_factory: async_sessionmaker[AsyncSession],
     *,
@@ -1993,6 +1995,7 @@ async def print_sheets(
     )
 
 
+@tracks_page_submission
 async def create_sheet_with_id_label(
     session_factory: async_sessionmaker[AsyncSession],
     *,
@@ -2691,6 +2694,7 @@ def _check_retry_fits(detail: SheetPageDetail, render_dpi: int) -> None:
         )
 
 
+@tracks_page_submission
 async def retry_sheet_page(
     session_factory: async_sessionmaker[AsyncSession],
     queue: PageQueue,
