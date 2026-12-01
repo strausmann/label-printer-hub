@@ -153,3 +153,42 @@ def test_text_only_102_labels_render() -> None:
 def test_across_stays_unavailable_on_narrower_rolls() -> None:
     with pytest.raises(UnsupportedTapeError):
         ql_layout.resolve_layout(54, LabelOrientation.ACROSS, None, None)
+
+
+LONG = LabelData(
+    source_app="manual",
+    primary_id="WZ-000123",
+    title="Screwdriver set Torx T10 to T40 with bit holder and case",
+    secondary=("Serial no. 1234567890 ABCDEF", "Category tools electrical trade"),
+    qr_payload="https://example.invalid/hardware/19",
+)
+
+
+@pytest.mark.parametrize("data", [REFERENCE, LONG], ids=["reference", "long"])
+def test_102_along_shows_at_least_the_text_of_62_along(data: LabelData) -> None:
+    """Review I1 (#259): the wider roll gives more lines, not bigger letters. With the same data
+    the 102 mm along label keeps every line 62 mm keeps, and cuts none 62 mm shows whole."""
+    along_62 = [ln.text for ln in ql_layout.along_text_lines(ContentType.QR_THREE_LINES, data, 62)]
+    along_102 = [
+        ln.text for ln in ql_layout.along_text_lines(ContentType.QR_THREE_LINES, data, 102)
+    ]
+    assert len(along_102) >= len(along_62)
+    for line_62, line_102 in zip(along_62, along_102, strict=False):
+        # the title and the detail lines: 102 mm holds at least as many characters
+        assert len(line_102.rstrip(ql_layout.ELLIPSIS)) >= len(line_62.rstrip(ql_layout.ELLIPSIS))
+        if not line_62.endswith(ql_layout.ELLIPSIS):
+            assert line_102 == line_62  # shown whole on 62 mm: never cut on 102 mm
+
+
+def test_102_along_listing_holds_at_least_the_rows_of_62_along() -> None:
+    from app.schemas.label_data import LabelDataItem
+
+    data = LabelData(
+        source_app="manual",
+        primary_id="BOX-7",
+        items=tuple(LabelDataItem(item=f"Item number {n}") for n in range(10)),
+        qr_payload="https://example.invalid/box/7",
+    )
+    rows_62 = ql_layout.along_text_lines(ContentType.QR_WITH_LISTING, data, 62)
+    rows_102 = ql_layout.along_text_lines(ContentType.QR_WITH_LISTING, data, 102)
+    assert len(rows_102) >= len(rows_62)

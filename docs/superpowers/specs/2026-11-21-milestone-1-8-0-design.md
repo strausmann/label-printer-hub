@@ -994,7 +994,7 @@ the tester. **Other DK widths and die-cut labels stay in #155 (1.10.0).**
 | The across layout knows only 62 mm | `services/ql_layout.py:4-6,57-59,146` |
 | The backend takes the model id from the printer config and pads every raster to the model's minimum length | `printer_backends/brother_ql_backend.py:144-190,262`; `services/backend_router.py:150-154` |
 | brother-ql-next 0.12.0 knows `QL-1110NWB` (301–35434 dots, 162 bytes per row, right offset 44) and label `"102"`: 102 mm endless, 1200 dots total, **1164 printable** at 300 dpi, feed margin 35 | installed package `brother_ql/models.py:66`, `brother_ql/labels.py:96` |
-| Label `"102"` lists `restricted_to_models=['QL-1050','QL-1060N','QL-1100','QL-1100NWB','QL-1115NWB']` — **not** the QL-1110NWB. It still converts, only because `works_with_model` checks whether the model is known at all instead of whether it is in the list | `brother_ql/labels.py:61-66`; checked: `convert(BrotherQLRaster('QL-1110NWB'), [1164 × 400 px], '102')` succeeds |
+| Label `"102"` lists `restricted_to_models=['QL-1050','QL-1060N','QL-1100','QL-1100NWB','QL-1115NWB']` — **not** the QL-1110NWB. It still converts because nothing in 0.12.0 reads the list: `convert()` never checks it, and `works_with_model`, the only code that reads it, has no caller in the package (corrected in the Task 21 review) | `brother_ql/labels.py:61-66`; checked: `convert(BrotherQLRaster('QL-1110NWB'), [1164 × 400 px], '102')` succeeds |
 | A raster below 301 dots (about 25.5 mm) is refused by the library for this model | the same check with 300 rows raises `BrotherQLRasterError` |
 
 **Design:**
@@ -1013,8 +1013,9 @@ the tester. **Other DK widths and die-cut labels stay in #155 (1.10.0).**
   (`ql_layout.py:71`) hold at 1164 px; along (the band) is the full 1164 px width. The 102 mm across default is the
   `compact` preset, as for 62 mm.
 - **Library robustness:** a unit test pins that `convert()` accepts label `"102"` for `QL-1110NWB` with the exact
-  1164-px width (no resize) — it fails loudly if a future brother-ql-next fixes `works_with_model` without adding the
-  model to the list. An upstream PR adds `QL-1110NWB` to the restricted list of `"102"` (fixes go upstream, #256).
+  1164-px width (no resize) — it fails loudly if a future brother-ql-next starts checking the list in `convert()` without
+  adding the model to it. An upstream PR adds `QL-1110NWB` to the restricted list of `"102"`; in 0.12.0 that changes
+  nothing at runtime, it keeps the metadata right for a later check (fixes go upstream, #256).
 - **Minimum length:** `_pad_to_min_length` already pads to the model's minimum (301 dots ≈ 25.5 mm); a test covers the
   QL-1110NWB value.
 - **No new UI surface**, so no mockup: the model appears in the existing printer form's model list (from

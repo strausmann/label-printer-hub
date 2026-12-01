@@ -103,14 +103,10 @@ def test_label_band(backend: str, model: str, tape_mm: int) -> TapeBand:
 
 
 def _ql_tapes(model: str) -> tuple[TapeSpec, ...]:
-    """The endless rolls of the QL *model*'s driver; the standard table for a model without one."""
-    ModelRegistry.ensure_discovered()
-    try:
-        driver = ModelRegistry.find_by_model_id(model)
-    except ModelNotFoundError:
-        return QL_DK_ENDLESS_TAPES
-    tapes: tuple[TapeSpec, ...] = getattr(driver, "supported_tapes", QL_DK_ENDLESS_TAPES)
-    return tapes
+    """The endless rolls of the QL *model*'s driver (``ModelRegistry.supported_tapes``); a model
+    without a driver gets the standard QL table, as a P-touch model without one gets the standard
+    pins (``_STANDARD_PT``), so an unknown model never breaks the test print."""
+    return ModelRegistry.supported_tapes(model) or QL_DK_ENDLESS_TAPES
 
 
 test_label_band.__test__ = False  # type: ignore[attr-defined]  # a function of the hub, not a test

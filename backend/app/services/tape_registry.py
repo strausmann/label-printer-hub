@@ -15,7 +15,7 @@ import dataclasses
 
 from app.models.tape import TapeSpec
 from app.printer_models.pt import PT_HS_2_1_TAPES, PT_TZE_TAPES
-from app.printer_models.registry import ModelNotFoundError, ModelRegistry
+from app.printer_models.registry import ModelRegistry
 from app.services.status_block import MediaType
 
 
@@ -66,12 +66,7 @@ class TapeRegistry:
                 f"No QL-Series tape table for media_type={media_type.name} — "
                 f"only CONTINUOUS_LENGTH_TAPE is supported in Phase 1i"
             )
-        ModelRegistry.ensure_discovered()
-        try:
-            driver = ModelRegistry.find_by_model_id(model_id)
-        except ModelNotFoundError as exc:
-            raise UnknownTapeError(f"No QL tape table: no driver for model {model_id!r}") from exc
-        tapes: tuple[TapeSpec, ...] = getattr(driver, "supported_tapes", ())
+        tapes = ModelRegistry.supported_tapes(model_id)
         for spec in tapes:
             if spec.width_mm == width_mm and spec.media_type == media_type:
                 return spec

@@ -4,10 +4,11 @@
 """QL-1110NWB, 102 mm continuous DK: the real ``brother_ql`` conversion (#259).
 
 The installed brother-ql-next 0.12.0 knows the model (301-35434 dots) and the label ``"102"``
-(1164 printable dots at 300 dpi). The label lists ``restricted_to_models`` without the QL-1110NWB;
-it still converts because ``Label.works_with_model`` only checks that the model is known at all.
+(1164 printable dots at 300 dpi). The label lists ``restricted_to_models`` without the QL-1110NWB.
+It still converts because nothing in 0.12.0 reads that list: ``convert()`` never checks it, and
+``Label.works_with_model`` (the only code that reads it) has no caller in the package.
 ``test_convert_accepts_label_102_for_ql1110nwb_at_1164_px_without_resize`` pins that: it turns red
-if a later release fixes the check without adding the model to the list.
+if a later release starts checking the list in ``convert()`` without adding the model to it.
 """
 
 from __future__ import annotations

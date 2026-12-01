@@ -10,6 +10,7 @@ import types
 from importlib.metadata import entry_points
 from typing import ClassVar, cast
 
+from app.models.tape import TapeSpec
 from app.printer_models.base import PrinterModel
 
 log = logging.getLogger(__name__)
@@ -130,6 +131,19 @@ class ModelRegistry:
         )
         available = ", ".join(available_ids) or "<none registered>"
         raise ModelNotFoundError(f"Unknown printer_model {model_id!r}. Available: {available}")
+
+    @classmethod
+    def supported_tapes(cls, model_id: str) -> tuple[TapeSpec, ...]:
+        """The tapes or rolls the driver of *model_id* declares (#259); empty when no driver is
+        registered for it. The one lookup the tape registry, the QL backend and the test label
+        share, so the three cannot drift apart."""
+        cls.ensure_discovered()
+        try:
+            driver = cls.find_by_model_id(model_id)
+        except ModelNotFoundError:
+            return ()
+        tapes: tuple[TapeSpec, ...] = tuple(getattr(driver, "supported_tapes", ()))
+        return tapes
 
     @classmethod
     def ensure_discovered(cls) -> None:

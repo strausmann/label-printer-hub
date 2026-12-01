@@ -228,7 +228,7 @@ class QL820NWBDriver(_QLDriverBase):
     pjl_signatures: ClassVar[list[str]] = ["QL-820NWB"]
     snmp_model_oid_value_substr = "QL-820NWB"
     dpi = (300, 300)
-    print_head_pins = 696  # maximum for 62mm tape
+    print_head_pins = 696  # printable dots of the 62 mm roll (the head has 720 pins)
     supported_tapes: ClassVar[tuple[TapeSpec, ...]] = QL_DK_ENDLESS_TAPES
     two_color: ClassVar[bool] = True  # black and red on DK-2251; printed black only (red=False)
     untested: ClassVar[bool] = False
@@ -246,7 +246,7 @@ class QL1110NWBDriver(_QLDriverBase):
     pjl_signatures: ClassVar[list[str]] = ["QL-1110NWB"]
     snmp_model_oid_value_substr = "QL-1110NWB"
     dpi = (300, 300)
-    print_head_pins = 1164  # printable dots of the 102 mm roll
+    print_head_pins = 1164  # printable dots of the 102 mm roll (head: 162 bytes, 1296 pins)
     supported_tapes: ClassVar[tuple[TapeSpec, ...]] = QL_DK_102_ENDLESS_TAPES
     two_color: ClassVar[bool] = False
     untested: ClassVar[bool] = True

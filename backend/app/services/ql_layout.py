@@ -26,12 +26,18 @@ and centred in the box. The reference payload is version 3 at the preset's modul
 the golden images are unchanged. Modules never go below ``QR_MIN_MODULE_PX``; a payload that
 needs smaller modules is refused (``QrPayloadTooLongError``).
 
-102 mm (#259, QL-1110NWB): the same three presets and the along layout at the roll's 1164
-printable px. Every pixel value of the 62 mm row is scaled by 1164 / 696 (QR budget share, so the
-module size; fonts; the along module and fonts), the millimetre values (layout margin, gaps, the
-50 mm across cap, the 200 mm along cap) stay. So a 102 mm label is the 62 mm label drawn 1.67
-times as large, and every preset keeps ``QR_MIN_MODULE_PX`` and ``MIN_FONT_PX``. It has not been
-printed on hardware yet; the 62 mm values and goldens are untouched.
+102 mm (#259, QL-1110NWB), printable width 1164 px:
+
+- **across**: the same three presets with every pixel value of the 62 mm row scaled by
+  1164 / 696 (QR budget share, so the module size, and the fonts); the millimetre values (layout
+  margin, gaps, the 50 mm cap) stay. An across label is the 62 mm label drawn 1.67 times as large,
+  and every preset keeps ``QR_MIN_MODULE_PX`` and ``MIN_FONT_PX``.
+- **along**: nothing is scaled. The fonts, the QR box (``ALONG_BOX_PX``, centred in the band)
+  and the 200 mm cap are the 62 mm ones, so a line holds the same text as on 62 mm. The wider
+  band holds more lines, not bigger letters (review I1: scaled fonts within the same 200 mm cut
+  the title and the details that 62 mm shows whole).
+
+Not printed on hardware yet; the 62 mm values and goldens are untouched.
 
 Feed margin: every preset keeps the brother_ql default feed margin. Four prints in a row
 showed that the QL-820NWB keeps about 3 mm of feed at each end whatever feed margin is sent
@@ -188,22 +194,18 @@ ALONG_BOX_PX: Final = (QR_MODULES + 2 * QR_QUIET_ACROSS_MODULES) * ALONG_MODULE_
 
 @dataclass(frozen=True)
 class _AlongSpec:
-    """The along layout of one roll width: the band across the tape and its fonts."""
+    """The along layout of one roll width: the band across the tape, its fonts and QR box."""
 
     band_px: int
-    font_px: tuple[int, int, int, int]
-
-    @property
-    def box_px(self) -> int:
-        """The fixed QR box: a whole-pixel version-3 code plus quiet zone within the band."""
-        module = self.band_px // (QR_MODULES + 2 * QR_QUIET_ACROSS_MODULES)
-        return (QR_MODULES + 2 * QR_QUIET_ACROSS_MODULES) * module
+    font_px: tuple[int, int, int, int] = ALONG_FONT_PX
+    box_px: int = ALONG_BOX_PX
+    """The fixed QR box (code + quiet zone), centred across the band."""
 
 
-# 102 mm (#259): the 62 mm fonts scaled by 1164 / 696 (module 31 px, box 1147 px).
+# 102 mm (#259, review I1): the 62 mm fonts and QR box on the wider band; more lines fit.
 _ALONG_BY_TAPE: Final[dict[int, _AlongSpec]] = {
-    62: _AlongSpec(QL62_PRINTABLE_PX, ALONG_FONT_PX),
-    102: _AlongSpec(QL102_PRINTABLE_PX, (201, 161, 120, 120)),
+    62: _AlongSpec(QL62_PRINTABLE_PX),
+    102: _AlongSpec(QL102_PRINTABLE_PX),
 }
 
 ALONG_TAPES_MM: Final[frozenset[int]] = frozenset(_ALONG_BY_TAPE)
@@ -612,8 +614,9 @@ def render_along(content_type: ContentType, data: LabelData, tape_mm: int = 62) 
     1164 px on 102 mm), length grows with the text.
 
     The image is landscape (height = band across the tape); the QL backend rotates it on the
-    ``along`` flag. The QR box is fixed (``ALONG_BOX_PX`` square on 62 mm, the printable width
-    minus the remainder of a whole-pixel version-3 code); the code is centred in it.
+    ``along`` flag. The QR box is fixed (``ALONG_BOX_PX`` square: on 62 mm the printable width
+    minus the remainder of a whole-pixel version-3 code, the same box on 102 mm); the code is
+    centred in it.
     """
     spec = _ALONG_BY_TAPE[tape_mm]
     band = spec.band_px
@@ -625,16 +628,7 @@ def render_along(content_type: ContentType, data: LabelData, tape_mm: int = 62) 
         box = QrBox(qr_side, qr_side, QR_QUIET_ACROSS_MODULES, QR_QUIET_ACROSS_MODULES)
         qr, _ = build_box_qr(data.qr_payload or "", box)
 
-    fields, hidden = _fields(content_type, data, MAX_LISTING_ROWS_ALONG)
-    max_text_width = ALONG_MAX_LENGTH_PX - text_x - TEXT_RIGHT_PX
-    lines = _along_lines(
-        fields,
-        max_text_width,
-        band - 2 * TEXT_RIGHT_PX,
-        hidden,
-        listing=content_type is ContentType.QR_WITH_LISTING,
-        font_px=spec.font_px,
-    )
+    lines = along_text_lines(content_type, data, tape_mm)
 
     text_width = max((int(ln.font.getlength(ln.text)) for ln in lines), default=0)
     length = text_x + text_width + TEXT_RIGHT_PX if lines else max(qr_side, 1)
@@ -650,6 +644,23 @@ def render_along(content_type: ContentType, data: LabelData, tape_mm: int = 62) 
         line.draw(draw, text_x, y)
         y += line.height
     return _threshold(canvas)
+
+
+def along_text_lines(content_type: ContentType, data: LabelData, tape_mm: int = 62) -> list[_Line]:
+    """The text lines of an along label on ``tape_mm`` as ``render_along`` draws them: each cut
+    to the room beside the QR box within ``ALONG_MAX_LENGTH_PX``, fitted to the band."""
+    spec = _ALONG_BY_TAPE[tape_mm]
+    has_qr = _has_qr(content_type)
+    text_x = spec.box_px + TEXT_GAP_PX if has_qr else TEXT_RIGHT_PX
+    fields, hidden = _fields(content_type, data, MAX_LISTING_ROWS_ALONG)
+    return _along_lines(
+        fields,
+        ALONG_MAX_LENGTH_PX - text_x - TEXT_RIGHT_PX,
+        spec.band_px - 2 * TEXT_RIGHT_PX,
+        hidden,
+        listing=content_type is ContentType.QR_WITH_LISTING,
+        font_px=spec.font_px,
+    )
 
 
 def _along_lines(

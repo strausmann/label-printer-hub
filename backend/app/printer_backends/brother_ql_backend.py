@@ -52,7 +52,7 @@ from app.printer_backends.tape_confirmation import (
     TapeSendState,
     check_label_lengths,
 )
-from app.printer_models.registry import ModelNotFoundError, ModelRegistry
+from app.printer_models.registry import ModelRegistry
 from app.schemas.label_layout import LabelOrientation
 from app.services.status_block import StatusBlock
 
@@ -233,22 +233,11 @@ def _ql_dpi(high_resolution: bool) -> int:
     return 600 if high_resolution else 300
 
 
-def _model_tape_widths(model_id: str) -> list[int]:
-    """The endless widths the driver of *model_id* declares (``supported_tapes``, #259); none for
-    a model without a driver."""
-    ModelRegistry.ensure_discovered()
-    try:
-        driver = ModelRegistry.find_by_model_id(model_id)
-    except ModelNotFoundError:
-        return []
-    return sorted({t.width_mm for t in getattr(driver, "supported_tapes", ())})
-
-
 def _ql_label_of(tape_spec: TapeSpec, model_id: str) -> str:
     """The brother_ql label identifier of the tape on *model_id*; a width without one, or one
     the model's driver does not list (#259: 102 mm on the QL-820NWB), is refused before anything
     is sent (#277)."""
-    widths = _model_tape_widths(model_id)
+    widths = sorted({t.width_mm for t in ModelRegistry.supported_tapes(model_id)})
     label = _TAPE_MM_TO_QL_LABEL.get(tape_spec.width_mm)
     if label is None or tape_spec.width_mm not in widths:
         raise refused_before_sending(
