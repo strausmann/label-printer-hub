@@ -201,9 +201,8 @@ class SheetCellsOutcome:
         error_code: str,
     ) -> None:
         del state
-        # ``interrupted`` means the page may have printed whatever ``started`` says (C4).
-        possibly_printed = started or error_code == INTERRUPTED
-        await self._apply(job_id, "unconfirmed" if possibly_printed else "free")
+        # The rule of the sweeps and the release (spec S4), from the call's own values.
+        await self._apply(job_id, _ended_outcome(started=started, error=error_code))
 
     async def on_unknown(self, job_id: UUID) -> None:
         await self._apply(job_id, "unconfirmed")
@@ -252,9 +251,21 @@ class SweepReport:
     """Cells younger than the grace period whose job has no ``jobs`` row yet."""
 
 
-def _possibly_printed(job: Job) -> bool:
-    started = (job.result or {}).get("started") is True
-    return started or (job.error or "").startswith(f"{INTERRUPTED}:")
+def _possibly_printed(*, started: bool, error: str | None) -> bool:
+    """The one test of "this page may have printed" (spec S4), for the outcome handler, both
+    sweeps and the release. ``error`` is an error code (``on_ended``) or a stored ``code: text``
+    (``jobs.error``). ``interrupted`` means it may have printed whatever ``started`` says (C4)."""
+    code = (error or "").split(":", 1)[0].strip()
+    return started or code == INTERRUPTED
+
+
+def _ended_outcome(*, started: bool, error: str | None) -> Outcome:
+    """What the cells of a page job that ended ``failed`` or ``cancelled`` become."""
+    return "unconfirmed" if _possibly_printed(started=started, error=error) else "free"
+
+
+def _stored_possibly_printed(job: Job) -> bool:
+    return _possibly_printed(started=(job.result or {}).get("started") is True, error=job.error)
 
 
 def _decide(job: Job) -> Outcome | None:
@@ -265,7 +276,7 @@ def _decide(job: Job) -> Outcome | None:
         return "unconfirmed"
     if job.state in (JobState.CANCELLED.value, JobState.FAILED.value):
         # A page job can be cancelled after it started at the printer (spec S4): the same test.
-        return "unconfirmed" if _possibly_printed(job) else "free"
+        return _ended_outcome(started=(job.result or {}).get("started") is True, error=job.error)
     return None  # queued, printing: the job still decides
 
 
@@ -385,7 +396,7 @@ def _release_outcome(
         return "unconfirmed"  # no row: retention may have purged it after the page printed (T5-1)
     if job.state == JobState.QUEUED.value:
         # Never left ``queued`` (``mark_printing`` comes before the upload): never sent.
-        return "unconfirmed" if _possibly_printed(job) else "free"
+        return "unconfirmed" if _stored_possibly_printed(job) else "free"
     if job.state == JobState.PRINTING.value:
         return "unconfirmed"  # the queue lost it at the printer: the outcome is unknown
     return _decide(job) or "unconfirmed"  # a state the matrix does not name never frees

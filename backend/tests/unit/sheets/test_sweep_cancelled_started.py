@@ -67,3 +67,39 @@ async def test_sweep_treats_cancelled_while_printing_as_unconfirmed(
 
     got = states(await read_cells(async_session_factory))
     assert {name: got.get(cell) for name, cell in world.items()} == EXPECTED
+
+
+@pytest.mark.parametrize("rule", [True, False])
+async def test_handler_sweeps_and_release_share_one_rule(
+    session: AsyncSession,
+    async_session_factory: Factory,
+    monkeypatch: pytest.MonkeyPatch,
+    rule: bool,
+) -> None:
+    """Spec S4: one function decides "may have printed" for the outcome handler, both sweeps and
+    the release. A different rule put into ``_possibly_printed`` changes all four at once (the
+    test against a second copy of the rule in ``on_ended``)."""
+    from app.sheets import outcome
+    from app.sheets.outcome import SheetCellsOutcome, release_job_cells
+
+    monkeypatch.setattr(outcome, "_possibly_printed", lambda **_kw: rule)
+    expected = "unconfirmed" if rule else None
+    await make_sheet(session)
+    # The opposite of what the real rule says, so the patched rule shows in the result.
+    handler_job, swept_job, released_job = uuid4(), uuid4(), uuid4()
+    started = not rule
+    await seed_reserved(session, async_session_factory, "", 1, handler_job)
+    await add_job(session, swept_job, "cancelled", result={"started": started})
+    await seed_reserved(session, async_session_factory, "", 2, swept_job)
+    await add_job(session, released_job, "failed", result={"started": started})
+    await seed_reserved(session, async_session_factory, "", 3, released_job)
+
+    await SheetCellsOutcome(async_session_factory, None).on_ended(
+        handler_job, state="failed", started=started, error_code="ipp_aborted"
+    )
+    report = await release_job_cells(async_session_factory, None, None, released_job, actor="admin")
+    await sweep_orphan_reservations(async_session_factory)
+
+    got = states(await read_cells(async_session_factory))
+    assert {n: got.get(n) for n in (1, 2, 3)} == {1: expected, 2: expected, 3: expected}
+    assert (report.unconfirmed if rule else report.freed) == [3]  # the release decided cell 3
