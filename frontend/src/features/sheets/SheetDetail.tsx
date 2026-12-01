@@ -11,6 +11,7 @@ import { ApiError } from "../../api/client";
 import { useSession } from "../../app/session";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
 import { useIsDesktop } from "../../shell/useIsDesktop";
+import { ClockIcon } from "../../shell/icons";
 import { Badge } from "../archive/fields";
 import { useSheetTypes } from "../archive/api";
 import { isLookupApp, useAppName } from "../lookup/apps";
@@ -138,15 +139,14 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
     [picked, mode, byNumber, handMarked],
   );
 
-  const notes = { notRecorded: t({ message: "Not recorded", context: "cell content" }), byHand: t({ message: "Marked by hand", context: "cell content" }) };
-  const notesKey = `${notes.notRecorded}\u0000${notes.byHand}`;
+  const notRecorded = t({ message: "Not recorded", context: "cell content" });
+  const byHand = t({ message: "Marked by hand", context: "cell content" });
   const gridCells: GridCell[] = useMemo(() => {
-    const [notRecorded = "", byHand = ""] = notesKey.split("\u0000");
     const cells = sheet.cells.filter((c) => !(mode === "unmark" && chosen.includes(c.cell))).map((c) => toGridCell(c, { notRecorded, byHand }));
     // What the choice will be: chosen cells to mark show as used, chosen cells to un-mark as free.
     if (mode === "mark") for (const cell of chosen) cells.push({ cell, state: "used" });
     return cells;
-  }, [sheet.cells, mode, chosen, notesKey]);
+  }, [sheet.cells, mode, chosen, notRecorded, byHand]);
 
   const selectable = (c: GridCell) => (mode === "mark" ? !byNumber.has(c.cell) : mode === "unmark" ? handMarked.has(c.cell) : false);
 
@@ -203,18 +203,29 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
     unmark.mutate({ code, cells: chosen }, { onSuccess: leave, onError: reload });
   }
 
-  // The cell's panel goes with the cell: a live change that frees it closes the panel.
   const openedCell = mode === "view" && opened !== null ? byNumber.get(opened) : undefined;
   // A free cell opens nothing, and stays closed when a print takes it later: only a cell in the answer is opened.
   const openCell = (n: number) => setOpened(byNumber.has(n) ? n : null);
   useEffect(() => {
     if (opened !== null) panelHeading.current?.focus();
   }, [opened]);
+  const focusCell = (n: number) => setTimeout(() => document.querySelector<SVGElement>(`[role="grid"] [data-cell="${n}"]`)?.focus(), 0);
   const closeCell = () => {
     const n = opened;
     setOpened(null);
-    if (n !== null) setTimeout(() => document.querySelector<SVGElement>(`[role="grid"] [data-cell="${n}"]`)?.focus(), 0);
+    if (n !== null) focusCell(n);
   };
+  // The panel goes with its cell: a live change that frees the cell (a release, an un-mark) closes the panel for good,
+  // so a later print onto that cell does not pop it open again. Focus goes back to the cell, as on a close. The state is
+  // adjusted while rendering (React's pattern for state that follows props); the focus move is the effect below.
+  const [freed, setFreed] = useState<{ cell: number } | null>(null);
+  if (opened !== null && !byNumber.has(opened)) {
+    setOpened(null);
+    setFreed({ cell: opened });
+  }
+  useEffect(() => {
+    if (freed) focusCell(freed.cell);
+  }, [freed]);
 
   const desktop = useIsDesktop();
   const cellPanel = openedCell ? (
@@ -375,6 +386,17 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+          {mode === "view" ? (
+            // M13: what the grid shows, before the grid. The full legend of the markings stays below it.
+            <ul aria-label={t`What the cells show`} className="m-0 flex list-none flex-wrap gap-2 p-0 text-small">
+              <li className="rounded-full border border-line-strong bg-sunken px-3 py-1 font-bold">{t`Used: item and first line`}</li>
+              <li className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 font-bold text-ink">
+                <ClockIcon width={14} height={14} />
+                {t({ message: "Reserved", context: "cell legend" })}
+              </li>
+              <li className="rounded-full border border-dashed border-line-strong px-3 py-1 font-bold">{t({ message: "Free", context: "cell legend" })}</li>
+            </ul>
+          ) : null}
           <SheetGrid
             geometry={sheet.geometry}
             cells={gridCells}
@@ -382,6 +404,7 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
             onToggle={toggle}
             onInspect={setInspected}
             onOpen={openCell}
+            openedCell={openedCell?.cell ?? null}
             content={mode === "view" ? (c) => cellContent(byNumber.get(c.cell)) : undefined}
             selectable={selectable}
             label={code}

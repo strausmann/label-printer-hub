@@ -64,6 +64,11 @@ msgstr "{0, plural, one {# label → cells {cells} on {sheet}} other {# labels �
 msgid "{0, plural, one {# label} other {# labels}}"
 msgstr "{0, plural, one {# label} other {# labels}}"
 
+#. placeholder {0}: 1
+#: src/features/sheets/CellPanel.tsx
+msgid "{0, plural, one {# line} other {# lines}}"
+msgstr "{0, plural, one {# line} other {# lines}}"
+
 #. placeholder {0}: matches.length
 #: src/features/about/DependencyLicences.tsx
 msgid "{0, plural, one {# package} other {# packages}}"
@@ -488,6 +493,11 @@ msgstr "{name} is not set up yet, so this item cannot be shown."
 msgid "{name} must stay between {min} and {max}. More than that is a fault of the printer, not something to correct."
 msgstr "{name} must stay between {min} and {max}. More than that is a fault of the printer, not something to correct."
 
+#. placeholder {0}: appName(shown.app)
+#: src/features/sheets/CellPanel.tsx
+msgid "{name}, looked up again in {0}."
+msgstr "{name}, looked up again in {0}."
+
 #: src/features/sheets/print/errors.ts
 msgid "{name}: the app behind this item did not answer ({code}). Check Settings › Integrations."
 msgstr "{name}: the app behind this item did not answer ({code}). Check Settings › Integrations."
@@ -580,6 +590,10 @@ msgstr "{rest, plural, one {# label did not fit on the sheet. The preview below 
 #: src/features/settings/AccessKeys.tsx
 msgid "{revokingName} stops working at once, and so does every browser session that signed in with it. This cannot be undone."
 msgstr "{revokingName} stops working at once, and so does every browser session that signed in with it. This cannot be undone."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "{rows, plural, one {# list row} other {# list rows}}"
+msgstr "{rows, plural, one {# list row} other {# list rows}}"
 
 #: src/features/lookup/CartPage.tsx
 msgid "{sentLabels, plural, one {# label sent to} other {# labels sent to}}"
@@ -2715,6 +2729,11 @@ msgctxt "sheet cell state"
 msgid "free"
 msgstr "free"
 
+#: src/features/sheets/SheetDetail.tsx
+msgctxt "cell legend"
+msgid "Free"
+msgstr "Free"
+
 #: src/features/archive/TypeDetail.tsx
 msgid "Free labels"
 msgstr "Free labels"
@@ -2917,6 +2936,11 @@ msgstr "How to turn on status discovery"
 msgid "HTTP {0}"
 msgstr "HTTP {0}"
 
+#: src/features/sheets/CellPanel.tsx
+msgctxt "label part"
+msgid "ID"
+msgstr "ID"
+
 #: src/shell/StatusBadge.tsx
 msgid "Idle"
 msgstr "Idle"
@@ -3117,8 +3141,12 @@ msgid "Its status was read at {0} and the printer did not answer. Switch it on, 
 msgstr "Its status was read at {0} and the printer did not answer. Switch it on, or choose another printer."
 
 #: src/features/sheets/CellPanel.tsx
-msgid "job"
-msgstr "job"
+#~ msgid "job"
+#~ msgstr "job"
+
+#: src/features/sheets/CellPanel.tsx
+msgid "job #{short}"
+msgstr "job #{short}"
 
 #: src/features/jobs/JobsPage.tsx
 #: src/features/search/jobsSource.ts
@@ -3956,6 +3984,14 @@ msgstr "No jobs yet."
 #: src/features/jobs/JobsPage.tsx
 msgid "No jobs."
 msgstr "No jobs."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "No label is stored for this cell any more, so there is nothing to print again."
+msgstr "No label is stored for this cell any more, so there is nothing to print again."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "No label is stored for this cell any more."
+msgstr "No label is stored for this cell any more."
 
 #: src/features/settings/Integrations.tsx
 msgid "No links shown"
@@ -5257,6 +5293,11 @@ msgstr "Put the sheet in the other way round"
 msgid "Put the sheet of run #{first} back into the tray. The new crosses land beside the earlier ones."
 msgstr "Put the sheet of run #{first} back into the tray. The new crosses land beside the earlier ones."
 
+#: src/features/sheets/CellPanel.tsx
+msgctxt "label part"
+msgid "QR"
+msgstr "QR"
+
 #: src/features/archive/MarginPlacement.tsx
 msgid "QR + code"
 msgstr "QR + code"
@@ -5531,6 +5572,11 @@ msgstr "Requested tray"
 msgctxt "sheet cell state"
 msgid "reserved"
 msgstr "reserved"
+
+#: src/features/sheets/SheetDetail.tsx
+msgctxt "cell legend"
+msgid "Reserved"
+msgstr "Reserved"
 
 #: src/features/calibration/HistoryPanel.tsx
 msgid "Reset"
@@ -6374,6 +6420,10 @@ msgstr "Source name"
 msgid "Spool"
 msgstr "Spool"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "spool data"
+msgstr "spool data"
+
 #: src/features/integrations/IntegrationPage.tsx
 msgid "Spool ID."
 msgstr "Spool ID."
@@ -7158,8 +7208,12 @@ msgstr "The keys could not be loaded."
 
 #. placeholder {0}: shown.name
 #: src/features/sheets/CellPanel.tsx
-msgid "The label as it was stored: {0}."
-msgstr "The label as it was stored: {0}."
+#~ msgid "The label as it was stored: {0}."
+#~ msgstr "The label as it was stored: {0}."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "The label as it was stored: {name}."
+msgstr "The label as it was stored: {name}."
 
 #: src/features/lookup/CartPage.tsx
 msgid "The label could not be drawn for this tape."
@@ -7168,6 +7222,10 @@ msgstr "The label could not be drawn for this tape."
 #: src/features/sheets/CellPanel.tsx
 msgid "The label could not be drawn."
 msgstr "The label could not be drawn."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "The label from this cell: {name}. Its code is printed in its public form."
+msgstr "The label from this cell: {name}. Its code is printed in its public form."
 
 #: src/features/archive/errors.ts
 msgid "The label height"
@@ -8322,6 +8380,11 @@ msgstr "Timeout (seconds)"
 msgid "Title"
 msgstr "Title"
 
+#: src/features/sheets/CellPanel.tsx
+msgctxt "label part"
+msgid "Title"
+msgstr "Title"
+
 #: src/features/settings/Integrations.tsx
 msgid "Token"
 msgstr "Token"
@@ -8651,6 +8714,10 @@ msgctxt "sheet state"
 msgid "Used up"
 msgstr "Used up"
 
+#: src/features/sheets/SheetDetail.tsx
+msgid "Used: item and first line"
+msgstr "Used: item and first line"
+
 #: src/features/settings/PrinterForm.tsx
 msgid "Usually public."
 msgstr "Usually public."
@@ -8836,6 +8903,10 @@ msgstr "What changed"
 #: src/features/archive/TypeLogEntryDialog.tsx
 msgid "What did you see?"
 msgstr "What did you see?"
+
+#: src/features/sheets/SheetDetail.tsx
+msgid "What the cells show"
+msgstr "What the cells show"
 
 #: src/features/calibration/guide/StillOff.tsx
 msgid "What the deviation tells you"

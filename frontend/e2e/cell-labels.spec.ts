@@ -9,8 +9,8 @@ import { expect, mainKey, resetPagePrinter, signInWith, test } from "./fixtures"
 const TYPE_48 = "avery-zweckform-l4736rev";
 const KEY = () => ({ "X-Label-Hub-Key": mainKey() });
 const setLanguage = (page: Page, lang: "de" | "en") => page.evaluate((l) => localStorage.setItem("lph.lang", l), lang);
-/** A request that draws a label: the render endpoints and the cell drawing. */
-const isRender = (url: string) => /\/api\/v1\/render(\/|$)|\/preview\.png$/.test(new URL(url).pathname);
+/** A request that draws a label: the render endpoints, the sheet-page preview and the cell drawing. */
+const isRender = (url: string) => /\/api\/v1\/render(\/|$)|\/sheet\/preview$|\/preview\.png$/.test(new URL(url).pathname);
 
 test.describe.serial("what was printed on each cell", () => {
   let page: Page;

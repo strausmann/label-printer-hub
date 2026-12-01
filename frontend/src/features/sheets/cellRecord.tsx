@@ -84,7 +84,7 @@ function rawData(data: Record<string, unknown>): RawLabelData {
  */
 export function printLineOf(label: CellLabel, cell: number): PrintLine {
   const requested = label.layout.requested_content_type;
-  const contentType = (typeof requested === "string" && requested !== "" ? requested : label.content_type) as ContentType;
+  const asked = (typeof requested === "string" && requested !== "" ? requested : label.content_type) as ContentType;
   const data = label.label_data;
   const text = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value : null);
   const name = text(label.purpose) ?? text(data.title) ?? text(data.primary_id) ?? label.ref ?? `#${cell}`;
@@ -92,12 +92,19 @@ export function printLineOf(label: CellLabel, cell: number): PrintLine {
   // what was stored, like any raw label.
   const grocycode = label.source === "grocy" && !!label.ref?.startsWith("grcy:");
   if (isLookupApp(label.source) && label.ref && !grocycode) {
-    return { app: label.source, id: label.ref, name, content_type: contentType, copies: 1 };
+    return { app: label.source, id: label.ref, name, content_type: asked, copies: 1 };
   }
-  return { raw: rawData(data), source: label.source, ref: label.ref, purpose: label.purpose, id: `cell-${cell}`, name, content_type: contentType, copies: 1 };
+  const raw = rawData(data);
+  // A label the sheet type drew without a code has none to send: asking for the QR layout again would leave the hub a
+  // QR layout with no payload (refused on any sheet type that allows codes). It is printed again as it was drawn.
+  const contentType = drawsQr(asked) && !raw.qr_payload && !drawsQr(label.content_type) ? (label.content_type as ContentType) : asked;
+  return { raw, source: label.source, ref: label.ref, purpose: label.purpose, id: `cell-${cell}`, name, content_type: contentType, copies: 1 };
 }
 
-/** Whether a content type draws a QR code: every `qr_*` type and the spool label (the server's `draws_qr`). */
+/**
+ * Whether a content type draws a QR code: every `qr_*` type and the spool label, the types whose required fields
+ * include `qr_payload` in the server's `REQUIRED_FIELDS` (`services/layout_engine.py`).
+ */
 export const drawsQr = (contentType: string): boolean => contentType.startsWith("qr_") || contentType === "spool_swatch";
 
 /**

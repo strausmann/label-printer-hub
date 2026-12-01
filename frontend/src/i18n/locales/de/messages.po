@@ -64,6 +64,11 @@ msgstr "{0, plural, one {# Etikett → Zellen {cells} auf {sheet}} other {# Etik
 msgid "{0, plural, one {# label} other {# labels}}"
 msgstr "{0, plural, one {# Etikett} other {# Etiketten}}"
 
+#. placeholder {0}: 1
+#: src/features/sheets/CellPanel.tsx
+msgid "{0, plural, one {# line} other {# lines}}"
+msgstr "{0, plural, one {# Zeile} other {# Zeilen}}"
+
 #. placeholder {0}: matches.length
 #: src/features/about/DependencyLicences.tsx
 msgid "{0, plural, one {# package} other {# packages}}"
@@ -488,6 +493,11 @@ msgstr "{name} ist noch nicht eingerichtet, deshalb kann dieser Eintrag nicht an
 msgid "{name} must stay between {min} and {max}. More than that is a fault of the printer, not something to correct."
 msgstr "{name} muss zwischen {min} und {max} bleiben. Mehr ist ein Fehler des Druckers, nichts, was man ausgleicht."
 
+#. placeholder {0}: appName(shown.app)
+#: src/features/sheets/CellPanel.tsx
+msgid "{name}, looked up again in {0}."
+msgstr "{name}, neu nachgeschlagen in {0}."
+
 #: src/features/sheets/print/errors.ts
 msgid "{name}: the app behind this item did not answer ({code}). Check Settings › Integrations."
 msgstr "{name}: Die App hinter diesem Eintrag hat nicht geantwortet ({code}). Prüfe Einstellungen › Integrationen."
@@ -580,6 +590,10 @@ msgstr "{rest, plural, one {# Etikett passte nicht mehr auf den Bogen. Die Vorsc
 #: src/features/settings/AccessKeys.tsx
 msgid "{revokingName} stops working at once, and so does every browser session that signed in with it. This cannot be undone."
 msgstr "{revokingName} funktioniert sofort nicht mehr, ebenso jede Browser-Sitzung, die damit angemeldet wurde. Das lässt sich nicht rückgängig machen."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "{rows, plural, one {# list row} other {# list rows}}"
+msgstr "{rows, plural, one {# Listenzeile} other {# Listenzeilen}}"
 
 #: src/features/lookup/CartPage.tsx
 msgid "{sentLabels, plural, one {# label sent to} other {# labels sent to}}"
@@ -2715,6 +2729,11 @@ msgctxt "sheet cell state"
 msgid "free"
 msgstr "frei"
 
+#: src/features/sheets/SheetDetail.tsx
+msgctxt "cell legend"
+msgid "Free"
+msgstr "Frei"
+
 #: src/features/archive/TypeDetail.tsx
 msgid "Free labels"
 msgstr "Freie Etiketten"
@@ -2917,6 +2936,11 @@ msgstr "So schaltest du die Statuserkennung ein"
 msgid "HTTP {0}"
 msgstr "HTTP {0}"
 
+#: src/features/sheets/CellPanel.tsx
+msgctxt "label part"
+msgid "ID"
+msgstr "ID"
+
 #: src/shell/StatusBadge.tsx
 msgid "Idle"
 msgstr "Ruhend"
@@ -3117,8 +3141,12 @@ msgid "Its status was read at {0} and the printer did not answer. Switch it on, 
 msgstr "Sein Status wurde um {0} gelesen, und der Drucker hat nicht geantwortet. Schalte ihn ein oder wähle einen anderen Drucker."
 
 #: src/features/sheets/CellPanel.tsx
-msgid "job"
-msgstr "Auftrag"
+#~ msgid "job"
+#~ msgstr "Auftrag"
+
+#: src/features/sheets/CellPanel.tsx
+msgid "job #{short}"
+msgstr "Auftrag #{short}"
 
 #: src/features/jobs/JobsPage.tsx
 #: src/features/search/jobsSource.ts
@@ -3956,6 +3984,14 @@ msgstr "Noch keine Aufträge."
 #: src/features/jobs/JobsPage.tsx
 msgid "No jobs."
 msgstr "Keine Aufträge."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "No label is stored for this cell any more, so there is nothing to print again."
+msgstr "Für diese Zelle ist kein Etikett mehr gespeichert, deshalb gibt es nichts noch einmal zu drucken."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "No label is stored for this cell any more."
+msgstr "Für diese Zelle ist kein Etikett mehr gespeichert."
 
 #: src/features/settings/Integrations.tsx
 msgid "No links shown"
@@ -5257,6 +5293,11 @@ msgstr "Den Bogen andersherum einlegen"
 msgid "Put the sheet of run #{first} back into the tray. The new crosses land beside the earlier ones."
 msgstr "Leg den Bogen von Lauf #{first} wieder ins Fach. Die neuen Kreuze landen neben den früheren."
 
+#: src/features/sheets/CellPanel.tsx
+msgctxt "label part"
+msgid "QR"
+msgstr "QR"
+
 #: src/features/archive/MarginPlacement.tsx
 msgid "QR + code"
 msgstr "QR + Code"
@@ -5531,6 +5572,11 @@ msgstr "Gewünschtes Fach"
 msgctxt "sheet cell state"
 msgid "reserved"
 msgstr "reserviert"
+
+#: src/features/sheets/SheetDetail.tsx
+msgctxt "cell legend"
+msgid "Reserved"
+msgstr "Reserviert"
 
 #: src/features/calibration/HistoryPanel.tsx
 msgid "Reset"
@@ -6374,6 +6420,10 @@ msgstr "Name der Quelle"
 msgid "Spool"
 msgstr "Spule"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "spool data"
+msgstr "Spulendaten"
+
 #: src/features/integrations/IntegrationPage.tsx
 msgid "Spool ID."
 msgstr "Spulen-ID."
@@ -7158,8 +7208,12 @@ msgstr "Die Schlüssel konnten nicht geladen werden."
 
 #. placeholder {0}: shown.name
 #: src/features/sheets/CellPanel.tsx
-msgid "The label as it was stored: {0}."
-msgstr "Das Etikett, wie es gespeichert wurde: {0}."
+#~ msgid "The label as it was stored: {0}."
+#~ msgstr "Das Etikett, wie es gespeichert wurde: {0}."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "The label as it was stored: {name}."
+msgstr "Das Etikett, wie es gespeichert wurde: {name}."
 
 #: src/features/lookup/CartPage.tsx
 msgid "The label could not be drawn for this tape."
@@ -7168,6 +7222,10 @@ msgstr "Das Etikett ließ sich für dieses Band nicht zeichnen."
 #: src/features/sheets/CellPanel.tsx
 msgid "The label could not be drawn."
 msgstr "Das Etikett konnte nicht gezeichnet werden."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "The label from this cell: {name}. Its code is printed in its public form."
+msgstr "Das Etikett dieser Zelle: {name}. Sein Code wird in seiner öffentlichen Form gedruckt."
 
 #: src/features/archive/errors.ts
 msgid "The label height"
@@ -8322,6 +8380,11 @@ msgstr "Zeitlimit (Sekunden)"
 msgid "Title"
 msgstr "Titel"
 
+#: src/features/sheets/CellPanel.tsx
+msgctxt "label part"
+msgid "Title"
+msgstr "Titel"
+
 #: src/features/settings/Integrations.tsx
 msgid "Token"
 msgstr "Token"
@@ -8651,6 +8714,10 @@ msgctxt "sheet state"
 msgid "Used up"
 msgstr "Aufgebraucht"
 
+#: src/features/sheets/SheetDetail.tsx
+msgid "Used: item and first line"
+msgstr "Belegt: Artikel und erste Zeile"
+
 #: src/features/settings/PrinterForm.tsx
 msgid "Usually public."
 msgstr "Meist public."
@@ -8836,6 +8903,10 @@ msgstr "Was sich geändert hat"
 #: src/features/archive/TypeLogEntryDialog.tsx
 msgid "What did you see?"
 msgstr "Was ist dir aufgefallen?"
+
+#: src/features/sheets/SheetDetail.tsx
+msgid "What the cells show"
+msgstr "Was die Zellen zeigen"
 
 #: src/features/calibration/guide/StillOff.tsx
 msgid "What the deviation tells you"

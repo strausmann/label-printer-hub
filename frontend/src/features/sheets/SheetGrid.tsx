@@ -228,6 +228,8 @@ export interface SheetGridProps {
   onInspect?: (cell: number) => void;
   /** `view` only: called when a cell is pressed (a tap, a click, Space or Enter), not on focus — it opens the cell. */
   onOpen?: (cell: number) => void;
+  /** The cell whose panel is open: cells that open a panel say whether theirs is expanded. */
+  openedCell?: number | null;
   /** Rendered sheet page (data URL), drawn under the cells over the whole page. */
   overlayPng?: string;
   zoom?: 1 | 2;
@@ -308,7 +310,7 @@ function CellText({ x, y, w, h, scale, number, content, round }: { x: number; y:
  * On phones, selecting opens a zoomed view in its own scroll container so every cell is at least
  * 44 × 44 px (spec 17.6); the page itself never scrolls sideways.
  */
-export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overlayPng, zoom = 1, label, selectable, containerWidth, zones = [], content, onOpen }: SheetGridProps) {
+export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overlayPng, zoom = 1, label, selectable, containerWidth, zones = [], content, onOpen, openedCell = null }: SheetGridProps) {
   const { i18n } = useLingui();
   const t = useCallback<Translate>((d) => i18n._(d), [i18n]);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -429,6 +431,10 @@ export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overl
                   aria-colindex={col + 1}
                   aria-label={cellLabel(data, t)}
                   aria-disabled={interactive && !enabled ? true : undefined}
+                  // A press opens the cell's panel (#248). The panel is a section beside the grid, not a dialog; "dialog"
+                  // is the nearest popup kind, and aria-expanded says whether this cell's panel is the open one.
+                  aria-haspopup={opens ? "dialog" : undefined}
+                  aria-expanded={opens ? openedCell === n : undefined}
                   tabIndex={n === Math.min(active, total) ? 0 : -1}
                   onFocus={() => {
                     setActive(n);
