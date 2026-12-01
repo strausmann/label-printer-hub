@@ -15,7 +15,7 @@ Printers have no variables: you add them in the web UI under Settings > Printers
 
 **Required**
 
-Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it, without it stored secrets cannot be read.
+Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it: without it stored secrets cannot be read, integrations cannot sign in and tape printers stay "Not wired" (their SNMP community is sealed with it).
 
 Secret: never logged or shown.
 

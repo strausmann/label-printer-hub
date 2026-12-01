@@ -15,7 +15,7 @@ Drucker haben keine Variablen: Du legst sie in der Weboberfläche unter Einstell
 
 **Pflicht**
 
-Hauptschlüssel für die in der Datenbank gespeicherten Geheimnisse: base64url-Text aus genau 32 Bytes. Erzeuge ihn mit `openssl rand -base64 32 | tr '+/' '-_'` und bewahre ihn auf, ohne ihn lassen sich gespeicherte Geheimnisse nicht mehr lesen.
+Hauptschlüssel für die in der Datenbank gespeicherten Geheimnisse: base64url-Text aus genau 32 Bytes. Erzeuge ihn mit `openssl rand -base64 32 | tr '+/' '-_'` und bewahre ihn auf: ohne ihn lassen sich gespeicherte Geheimnisse nicht mehr lesen, Integrationen können sich nicht anmelden und Banddrucker bleiben „Nicht angebunden“ (ihre SNMP-Community ist damit verschlüsselt).
 
 Geheim: wird nie protokolliert oder angezeigt.
 
