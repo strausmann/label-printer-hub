@@ -34,8 +34,10 @@ import {
   freeOf,
   judgeSheet,
   MAX_ITEMS,
+  isCartLine,
   pickTray,
   placementFor,
+  type PrintLine,
   type Fill,
   type PlacementIn,
   type Target,
@@ -47,8 +49,8 @@ import { SheetPreview, ZoomToggle } from "./SheetPreview";
 import { useDebounced } from "./useDebounced";
 
 export interface SheetSectionProps {
-  /** The cart lines (or the one item of an item view); every copy becomes a label. */
-  items: readonly CartItem[];
+  /** The cart lines (or the one item of an item view, or a cell printed again); every copy becomes a label. */
+  items: readonly PrintLine[];
   printer: Printer;
   /** A sheet code from `/cart?sheet=<code>`. */
   preselectedSheet?: string | undefined;
@@ -106,7 +108,7 @@ export function SheetSection({ items, printer, preselectedSheet, preselectedTray
   // queued copies leave the cart, so the cart is the rest and nothing else is remembered; only the item view,
   // which has no cart, keeps the indices of the rest.
   const allItems = expandItems(items);
-  const itemsKey = JSON.stringify(items.map((i) => [i.app, i.id, i.content_type, i.copies]));
+  const itemsKey = JSON.stringify(items.map((i) => [isCartLine(i) ? i.app : "raw", i.id, i.content_type, i.copies]));
   const [leftover, setLeftover] = useState<{ key: string; indices: number[] } | null>(null);
   const activeIdx = leftover && leftover.key === itemsKey ? leftover.indices : allItems.map((_, i) => i);
   // #277: one run prints one sheet, so the cart is not limited: the first `MAX_ITEMS` labels go in the request,
@@ -230,7 +232,7 @@ export function SheetSection({ items, printer, preselectedSheet, preselectedTray
   const shownData = settled.value ? preview.data : undefined;
 
   // --- words ---
-  const lineOf = (index: number): CartItem | undefined => {
+  const lineOf = (index: number): PrintLine | undefined => {
     let rest = activeIdx[index] ?? index;
     for (const line of items) {
       if (rest < line.copies) return line;
@@ -269,7 +271,8 @@ export function SheetSection({ items, printer, preselectedSheet, preselectedTray
   const addKey = JSON.stringify([target, typeKey]);
   const added = addedFor === addKey;
   const addItemsToCart = () => {
-    for (const item of items) cart.add(item);
+    // A raw label (a cell printed again) never goes into the cart: the cart holds integration items only.
+    for (const item of items) if (isCartLine(item)) cart.add(item);
     if (typeKey) lastType.set(printer.id, typeKey);
     setAddedFor(addKey);
   };
@@ -301,7 +304,8 @@ export function SheetSection({ items, printer, preselectedSheet, preselectedTray
       for (const line of submitted) {
         let count = 0;
         for (let k = offset; k < offset + line.copies; k++) if (done.has(k)) count++;
-        if (count > 0) lines.push({ ...line, copies: count });
+        // Only cart lines leave the cart; a raw line (a cell printed again) was never in it.
+        if (count > 0 && isCartLine(line)) lines.push({ ...line, copies: count });
         offset += line.copies;
       }
       return lines;
@@ -314,7 +318,7 @@ export function SheetSection({ items, printer, preselectedSheet, preselectedTray
         const left = activeIdx.length - response.placed;
         setRest(left > 0 ? left : null);
         if (left <= 0) {
-          onAccepted?.(submitted);
+          onAccepted?.(submitted.filter(isCartLine));
           return;
         }
         // #277: the sheet took the first `placed` labels; only those leave the cart, the rest is the next run.

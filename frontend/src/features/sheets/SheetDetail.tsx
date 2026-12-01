@@ -5,11 +5,13 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { ApiError } from "../../api/client";
 import { useSession } from "../../app/session";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
+import { useIsDesktop } from "../../shell/useIsDesktop";
+import { ClockIcon } from "../../shell/icons";
 import { Badge } from "../archive/fields";
 import { useSheetTypes } from "../archive/api";
 import { isLookupApp, useAppName } from "../lookup/apps";
@@ -22,6 +24,9 @@ import { sheetKey } from "./keys";
 import { SheetGrid, SheetLegend } from "./SheetGrid";
 import { DiscardDialog, Usage } from "./SheetsPage";
 import { SheetCodePanel } from "./SheetCodePanel";
+import { CellPanel, PrintAgainDialog } from "./CellPanel";
+import { cellKind, cellLines, useCellContent } from "./cellRecord";
+import type { PrintLine } from "./print/plan";
 import { typeTitle } from "./typeLabel";
 
 /** The server's limit for the purpose of one cell (`MarkedCellIn.purpose`). */
@@ -78,9 +83,15 @@ function Time({ iso, withTime }: { iso: string; withTime?: boolean }) {
   );
 }
 
-/** The ID cell is the one the hub flags (`is_id_cell`); it is never inferred from `source`, which any hub-written cell has. */
-function toGridCell(c: CellData): GridCell {
-  return { cell: c.cell, state: c.state, purpose: c.purpose ?? undefined, isId: c.is_id_cell };
+/**
+ * The ID cell is the one the hub flags (`is_id_cell`); it is never inferred from `source`, which any hub-written cell has.
+ * The cell's name carries what the grid shows as text (#248): the ref and first line, then the purpose.
+ */
+function toGridCell(c: CellData, notes: { notRecorded: string; byHand: string }): GridCell {
+  const kind = cellKind(c);
+  const said = kind === "recorded" ? cellLines(c) : kind === "not-recorded" ? [notes.notRecorded] : kind === "hand" ? [notes.byHand] : [];
+  const words = [...said, ...(c.purpose ? [c.purpose] : [])].filter((w, i, all) => all.indexOf(w) === i);
+  return { cell: c.cell, state: c.state, purpose: words.length > 0 ? words.join(" · ") : undefined, isId: c.is_id_cell };
 }
 
 function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean }) {
@@ -105,6 +116,11 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [purpose, setPurpose] = useState("");
   const [inspected, setInspected] = useState<number | null>(null);
+  // The cell whose panel is open (#248): set by a press, never by focus, so arrowing through the grid reads nothing.
+  const [opened, setOpened] = useState<number | null>(null);
+  const [again, setAgain] = useState<{ line: PrintLine; cell: number } | null>(null);
+  const panelHeading = useRef<HTMLHeadingElement>(null);
+  const cellContent = useCellContent();
   const [discarding, setDiscarding] = useState(false);
   const unconfirmedHeading = useRef<HTMLHeadingElement>(null);
   const sheetHeading = useRef<HTMLHeadingElement>(null);
@@ -123,16 +139,19 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
     [picked, mode, byNumber, handMarked],
   );
 
+  const notRecorded = t({ message: "Not recorded", context: "cell content" });
+  const byHand = t({ message: "Marked by hand", context: "cell content" });
   const gridCells: GridCell[] = useMemo(() => {
-    const cells = sheet.cells.filter((c) => !(mode === "unmark" && chosen.includes(c.cell))).map(toGridCell);
+    const cells = sheet.cells.filter((c) => !(mode === "unmark" && chosen.includes(c.cell))).map((c) => toGridCell(c, { notRecorded, byHand }));
     // What the choice will be: chosen cells to mark show as used, chosen cells to un-mark as free.
     if (mode === "mark") for (const cell of chosen) cells.push({ cell, state: "used" });
     return cells;
-  }, [sheet.cells, mode, chosen]);
+  }, [sheet.cells, mode, chosen, notRecorded, byHand]);
 
   const selectable = (c: GridCell) => (mode === "mark" ? !byNumber.has(c.cell) : mode === "unmark" ? handMarked.has(c.cell) : false);
 
   function enter(next: Mode) {
+    setOpened(null);
     resolveAll.reset();
     mark.reset();
     unmark.reset();
@@ -184,6 +203,44 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
     unmark.mutate({ code, cells: chosen }, { onSuccess: leave, onError: reload });
   }
 
+  const openedCell = mode === "view" && opened !== null ? byNumber.get(opened) : undefined;
+  // A free cell opens nothing, and stays closed when a print takes it later: only a cell in the answer is opened.
+  const openCell = (n: number) => setOpened(byNumber.has(n) ? n : null);
+  useEffect(() => {
+    if (opened !== null) panelHeading.current?.focus();
+  }, [opened]);
+  const focusCell = (n: number) => setTimeout(() => document.querySelector<SVGElement>(`[role="grid"] [data-cell="${n}"]`)?.focus(), 0);
+  const closeCell = () => {
+    const n = opened;
+    setOpened(null);
+    if (n !== null) focusCell(n);
+  };
+  // The panel goes with its cell: a live change that frees the cell (a release, an un-mark) closes the panel for good,
+  // so a later print onto that cell does not pop it open again. Focus goes back to the cell, as on a close. The state is
+  // adjusted while rendering (React's pattern for state that follows props); the focus move is the effect below.
+  const [freed, setFreed] = useState<{ cell: number } | null>(null);
+  if (opened !== null && !byNumber.has(opened)) {
+    setOpened(null);
+    setFreed({ cell: opened });
+  }
+  useEffect(() => {
+    if (freed) focusCell(freed.cell);
+  }, [freed]);
+
+  const desktop = useIsDesktop();
+  const cellPanel = openedCell ? (
+    <CellPanel
+      key={openedCell.cell}
+      code={code}
+      cell={openedCell}
+      aspect={sheet.label_w / sheet.label_h}
+      canPrint={canWrite && !discarded}
+      onClose={closeCell}
+      onPrintAgain={(line) => setAgain({ line, cell: openedCell.cell })}
+      headingRef={panelHeading}
+    />
+  ) : null;
+
   const sizeLine = `${formatMm(sheet.label_w, i18n.locale).replace(/ mm$/, "")} × ${formatMm(sheet.label_h, i18n.locale)}`;
   const writing = mode === "mark" ? mark : unmark;
   const inspectedCell = inspected === null ? null : byNumber.get(inspected);
@@ -220,6 +277,8 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
         <aside className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1">
+          {/* Beside the grid on a wide screen (M13); on a phone it sits right under the grid instead. */}
+          {desktop ? cellPanel : null}
           <section aria-labelledby="facts-heading" className={`${PANEL} flex flex-col gap-3`}>
             <h2 id="facts-heading" className={SECTION_HEADING}>
               {t`This sheet`}
@@ -327,15 +386,31 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+          {mode === "view" ? (
+            // M13: what the grid shows, before the grid. The full legend of the markings stays below it.
+            <ul aria-label={t`What the cells show`} className="m-0 flex list-none flex-wrap gap-2 p-0 text-small">
+              <li className="rounded-full border border-line-strong bg-sunken px-3 py-1 font-bold">{t`Used: item and first line`}</li>
+              <li className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 font-bold text-ink">
+                <ClockIcon width={14} height={14} />
+                {t({ message: "Reserved", context: "cell legend" })}
+              </li>
+              <li className="rounded-full border border-dashed border-line-strong px-3 py-1 font-bold">{t({ message: "Free", context: "cell legend" })}</li>
+            </ul>
+          ) : null}
           <SheetGrid
             geometry={sheet.geometry}
             cells={gridCells}
             mode={mode === "view" ? "view" : "select"}
             onToggle={toggle}
             onInspect={setInspected}
+            onOpen={openCell}
+            openedCell={openedCell?.cell ?? null}
+            content={mode === "view" ? (c) => cellContent(byNumber.get(c.cell)) : undefined}
             selectable={selectable}
             label={code}
           />
+
+          {desktop ? null : cellPanel}
 
           {/* The one live region of the cell line: always in the page, so that a change in it is announced. */}
           <p
@@ -450,6 +525,10 @@ function SheetBody({ sheet, canWrite }: { sheet: SheetRead; canWrite: boolean })
             </Button>
           </div>
         </ModalDialog>
+      ) : null}
+
+      {canEdit ? (
+        <PrintAgainDialog line={again?.line ?? null} cell={again?.cell ?? null} code={code} onClose={() => setAgain(null)} />
       ) : null}
 
       {canEdit ? (

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useLingui } from "@lingui/react/macro";
-import { useCallback, useLayoutEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import {
   CELL_STATES,
   cellLabel,
@@ -98,10 +98,14 @@ interface BodyProps {
   hoverable?: boolean;
   /** Drawn over the page image: outlines and markers only. */
   overlay?: boolean;
+  /** The cell carries its own content (#248): no hatch and no state glyph, the content says it. */
+  bare?: boolean;
+  /** The content draws the state glyph itself (text mode): leave out the clock and the question mark. */
+  noGlyph?: boolean;
 }
 
 /** One cell, drawn in mm: the shape of its state plus the non-colour marker, number and flags. */
-function CellBody({ state, x, y, w, h, round, radius, patternId, number, numberMm = 3.5, isId, hwMargin, hoverable, overlay }: BodyProps) {
+function CellBody({ state, x, y, w, h, round, radius, patternId, number, numberMm = 3.5, isId, hwMargin, hoverable, overlay, bare, noGlyph }: BodyProps) {
   const cx = x + w / 2;
   const cy = y + h / 2;
   const r = w / 2;
@@ -127,7 +131,7 @@ function CellBody({ state, x, y, w, h, round, radius, patternId, number, numberM
   return (
     <g data-state={state}>
       {shape()}
-      {(state === "used" || isId) &&
+      {(state === "used" || isId) && !bare &&
         (round ? (
           <circle cx={cx} cy={cy} r={r} fill={`url(#${patternId})`} data-marker="hatch" pointerEvents="none" opacity={overlay ? 0.4 : 1} />
         ) : (
@@ -145,13 +149,13 @@ function CellBody({ state, x, y, w, h, round, radius, patternId, number, numberM
           pointerEvents="none"
         />
       )}
-      {state === "reserved" && (
+      {state === "reserved" && !noGlyph && (
         <g data-marker="clock" transform={`translate(${gx} ${gy})`} fill="none" className="stroke-ink" strokeWidth="0.6" pointerEvents="none">
           <circle r={glyph / 2} />
           <polyline points={`0,${-glyph * 0.3} 0,0 ${glyph * 0.22},${glyph * 0.12}`} strokeLinecap="round" strokeLinejoin="round" />
         </g>
       )}
-      {state === "unconfirmed" && (
+      {state === "unconfirmed" && !noGlyph && (
         <text
           data-marker="question"
           x={gx}
@@ -182,7 +186,7 @@ function CellBody({ state, x, y, w, h, round, radius, patternId, number, numberM
           {number}
         </text>
       )}
-      {isId && (
+      {isId && !bare && (
         <text
           data-marker="id"
           x={round ? cx : x + 1.6 + String(number ?? "").length * numberMm * 0.62 + 1.2}
@@ -222,6 +226,10 @@ export interface SheetGridProps {
   onToggle?: (cell: number) => void;
   /** Called with a cell's number when it gets focus or a tap, in every mode: the page shows what the cell holds. */
   onInspect?: (cell: number) => void;
+  /** `view` only: called when a cell is pressed (a tap, a click, Space or Enter), not on focus — it opens the cell. */
+  onOpen?: (cell: number) => void;
+  /** The cell whose panel is open: cells that open a panel say whether theirs is expanded. */
+  openedCell?: number | null;
   /** Rendered sheet page (data URL), drawn under the cells over the whole page. */
   overlayPng?: string;
   zoom?: 1 | 2;
@@ -233,6 +241,67 @@ export interface SheetGridProps {
   containerWidth?: number;
   /** Preprinted areas of the sheet's type (#246), drawn hatched over the page: nothing is printed there. */
   zones?: readonly { x_mm: number; y_mm: number; w_mm: number; h_mm: number }[];
+  /**
+   * What a cell shows as text in the `view` mode (#248): its icon and up to two lines. Drawn only from what the
+   * sheet already holds, never from a render. Where the cell is too small for text, only the icon is drawn and the
+   * lines stay in the cell's name.
+   */
+  content?: (cell: GridCell) => CellContent | null;
+}
+
+/** The text of one cell in the sheet view (#248). */
+export interface CellContent {
+  /** Decorative: the lines and the cell's name carry the meaning. */
+  icon: ReactNode;
+  /** `data-cell-icon`: which icon it is (an integration, "not-recorded", "hand", "sheet-code", "printing"). */
+  iconKey: string;
+  /** One or two lines; the first is a code when `code` is set. */
+  lines: readonly string[];
+  code?: boolean;
+  /** Softer ink: a note about the cell (not recorded, marked by hand), not what is on it. */
+  muted?: boolean;
+}
+
+/** Below this the cell shows its icon only (a phone); above it the icon and the lines (spec 8.1, M13). */
+const TEXT_MIN_PX = { w: 96, h: 44 } as const;
+/** Below this a cell has no room for an icon either and is drawn as before. */
+const ICON_MIN_PX = 26;
+
+/**
+ * The cell's content. Inside the foreignObject one CSS pixel is one millimetre of the page; text set at a font size of
+ * a few "millimetre pixels" and scaled up is spaced badly. So the box is laid out at screen pixels (`wPx` × `hPx`) and
+ * scaled down by the grid's scale once: the text is set at its real size.
+ */
+function CellText({ x, y, w, h, scale, number, content, round }: { x: number; y: number; w: number; h: number; scale: number; number: number | undefined; content: CellContent; round: boolean }) {
+  const wPx = w * scale;
+  const hPx = h * scale;
+  const text = !round && wPx >= TEXT_MIN_PX.w && hPx >= TEXT_MIN_PX.h;
+  const iconPx = text ? 13 : Math.min(16, Math.max(11, Math.min(wPx, hPx) * 0.32));
+  const icon = (
+    <span data-cell-icon={content.iconKey} aria-hidden="true" className="inline-flex shrink-0 [&>svg]:size-full" style={{ width: iconPx, height: iconPx }}>
+      {content.icon}
+    </span>
+  );
+  const [first, second] = content.lines;
+  return (
+    <foreignObject x={x} y={y} width={w} height={h} pointerEvents="none">
+      <div style={{ width: wPx, height: hPx, transform: `scale(${1 / scale})`, transformOrigin: "0 0" }}>
+        {text ? (
+          <div className="flex size-full min-w-0 flex-col overflow-hidden px-1.5 py-1 leading-tight">
+            {number !== undefined ? <span className="text-[10px] text-cell-number tabular-nums">{number}</span> : null}
+            <span className={`mt-0.5 flex min-w-0 items-center gap-1 text-[12px] ${content.muted ? "text-ink-2" : "text-ink"}`}>
+              {icon}
+              <span className={`min-w-0 truncate ${content.code ? "font-mono font-bold" : ""}`}>{first}</span>
+            </span>
+            {second ? <span className="mt-0.5 min-w-0 truncate text-[11px] text-ink-2">{second}</span> : null}
+          </div>
+        ) : (
+          // Icon only, in the middle of the cell: the number stays where the grid draws it.
+          <div className={`flex size-full items-center justify-center ${content.muted ? "text-ink-2" : "text-ink"}`}>{icon}</div>
+        )}
+      </div>
+    </foreignObject>
+  );
 }
 
 /**
@@ -241,7 +310,7 @@ export interface SheetGridProps {
  * On phones, selecting opens a zoomed view in its own scroll container so every cell is at least
  * 44 × 44 px (spec 17.6); the page itself never scrolls sideways.
  */
-export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overlayPng, zoom = 1, label, selectable, containerWidth, zones = [] }: SheetGridProps) {
+export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overlayPng, zoom = 1, label, selectable, containerWidth, zones = [], content, onOpen, openedCell = null }: SheetGridProps) {
   const { i18n } = useLingui();
   const t = useCallback<Translate>((d) => i18n._(d), [i18n]);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -269,6 +338,7 @@ export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overl
 
   const toggle = (data: GridCell) => {
     onInspect?.(data.cell);
+    if (mode === "view") onOpen?.(data.cell);
     if (interactive && onToggle && canToggle(data)) onToggle(data.cell);
   };
 
@@ -346,6 +416,13 @@ export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overl
               const data = byNumber.get(n) ?? { cell: n, state: "free" as const };
               const rect = cellRect(g, n);
               const enabled = interactive && canToggle(data);
+              const shown = mode === "view" && content ? content(data) : null;
+              const wPx = rect.w * layout.scale;
+              const hPx = rect.h * layout.scale;
+              const fits = shown !== null && wPx >= ICON_MIN_PX && hPx >= ICON_MIN_PX;
+              const textMode = fits && !round && wPx >= TEXT_MIN_PX.w && hPx >= TEXT_MIN_PX.h;
+              // In the view, a cell with content opens its panel on a press: it looks pressable.
+              const opens = shown !== null;
               return (
                 <g
                   key={n}
@@ -354,6 +431,10 @@ export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overl
                   aria-colindex={col + 1}
                   aria-label={cellLabel(data, t)}
                   aria-disabled={interactive && !enabled ? true : undefined}
+                  // A press opens the cell's panel (#248). The panel is a section beside the grid, not a dialog; "dialog"
+                  // is the nearest popup kind, and aria-expanded says whether this cell's panel is the open one.
+                  aria-haspopup={opens ? "dialog" : undefined}
+                  aria-expanded={opens ? openedCell === n : undefined}
                   tabIndex={n === Math.min(active, total) ? 0 : -1}
                   onFocus={() => {
                     setActive(n);
@@ -361,7 +442,7 @@ export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overl
                   }}
                   onKeyDown={(e) => onKeyDown(e, n, data)}
                   onClick={() => toggle(data)}
-                  className={enabled ? "group/cell outline-none cursor-pointer" : "group/cell outline-none"}
+                  className={enabled || opens ? "group/cell outline-none cursor-pointer" : "group/cell outline-none"}
                 >
                   {/* One accessible name: the aria-label. A <title> child would be announced as a second description. */}
                   <g className={enabled ? "press [transform-box:fill-box] origin-center" : undefined}>
@@ -374,14 +455,19 @@ export function SheetGrid({ geometry: g, cells, mode, onToggle, onInspect, overl
                       round={round}
                       radius={radius}
                       patternId={patternId}
-                      number={showNumbers ? n : undefined}
+                      number={showNumbers && !textMode ? n : undefined}
                       numberMm={numberMm}
                       isId={data.isId}
                       hwMargin={data.hwMargin}
-                      hoverable={enabled}
+                      hoverable={enabled || opens}
                       overlay={!!overlayPng}
+                      bare={fits}
+                      noGlyph={textMode}
                     />
                   </g>
+                  {fits && shown ? (
+                    <CellText x={rect.x} y={rect.y} w={rect.w} h={rect.h} scale={layout.scale} number={showNumbers ? n : undefined} content={shown} round={round} />
+                  ) : null}
                   {round ? (
                     <circle cx={rect.x + rect.w / 2} cy={rect.y + rect.h / 2} r={rect.w / 2 + ringMm} fill="none" strokeWidth={ringMm}
                       data-ring="1" className="stroke-transparent group-focus-visible/cell:stroke-link" pointerEvents="none" />
