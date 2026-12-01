@@ -10950,7 +10950,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The document is invalid, or with `mode=new_version` a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11175,7 +11175,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description When the entry adds a geometry version, a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11530,7 +11530,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The geometry is invalid or unchanged (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11584,7 +11584,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description The run is not a check print of this type (`run_not_for_this_type`, `run_not_a_check_print`), gives no suggestion (`suggestion_unavailable`), no value was sent (request validation), or the geometry is invalid or unchanged (`invalid_geometry`). */
+            /** @description The run is not a check print of this type (`run_not_for_this_type`, `run_not_a_check_print`), gives no suggestion (`suggestion_unavailable`), no value was sent (request validation), the geometry is invalid or unchanged (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11677,7 +11677,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The geometry is the newest version's (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;

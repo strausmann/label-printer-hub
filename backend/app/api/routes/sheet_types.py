@@ -82,6 +82,14 @@ _IMPORT_BODY = {
     }
 }
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Sheet type not found."}}
+#: The refusals of every route that adds a version (#246, whole-branch review 1.8.0, M9): the
+#: type's keep-out zones and its sheet code position must stay valid on the new geometry.
+_POSITION_REFUSALS = (
+    "a keep-out zone of the type or its preset, or the sheet code position, would leave the "
+    "new geometry's page or cover one of its cells (`preprint_zone_off_page`, "
+    "`preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; "
+    "`error_detail.field` names the zone or field)"
+)
 
 
 def _geometry(v: SheetTypeVersion) -> GeometryMm:
@@ -318,6 +326,11 @@ async def sheet_type_facets(
     responses={
         200: {"model": ImportResponse, "description": "The same geometry exists already."},
         413: {"description": "Document larger than 64 KB."},
+        422: {
+            "description": (
+                "The document is invalid, or with `mode=new_version` " + _POSITION_REFUSALS + "."
+            )
+        },
     },
 )
 async def import_sheet_type(
@@ -518,6 +531,13 @@ async def list_sheet_type_versions(
     responses={
         **_NOT_FOUND,
         409: {"description": "A sheet uses a newer version (`newer_version_in_use`)."},
+        422: {
+            "description": (
+                "The geometry is the newest version's (`invalid_geometry`), or "
+                + _POSITION_REFUSALS
+                + "."
+            )
+        },
     },
 )
 async def restore_sheet_type_version(
@@ -597,7 +617,16 @@ async def patch_sheet_type(
     response_model=VersionRead,
     status_code=status.HTTP_201_CREATED,
     summary="Add a version with new geometry",
-    responses=_NOT_FOUND,
+    responses={
+        **_NOT_FOUND,
+        422: {
+            "description": (
+                "The geometry is invalid or unchanged (`invalid_geometry`), or "
+                + _POSITION_REFUSALS
+                + "."
+            )
+        },
+    },
 )
 async def add_sheet_type_version(
     key: KeyPath, body: VersionCreate, session: SessionDep, auth: AdminDep
@@ -632,8 +661,10 @@ async def add_sheet_type_version(
             "description": (
                 "The run is not a check print of this type (`run_not_for_this_type`, "
                 "`run_not_a_check_print`), gives no suggestion (`suggestion_unavailable`), no "
-                "value was sent (request validation), or the "
-                "geometry is invalid or unchanged (`invalid_geometry`)."
+                "value was sent (request validation), the "
+                "geometry is invalid or unchanged (`invalid_geometry`), or "
+                + _POSITION_REFUSALS
+                + "."
             )
         },
     },
@@ -699,6 +730,7 @@ async def unarchive_sheet_type(key: KeyPath, session: SessionDep, auth: AdminDep
                 "`backing_design_shared`."
             )
         },
+        422: {"description": "When the entry adds a geometry version, " + _POSITION_REFUSALS + "."},
     },
 )
 async def catalog_update_sheet_type(

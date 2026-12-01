@@ -235,3 +235,76 @@ async def test_id_placement_on_a_chosen_tray_and_without_a_read_status() -> None
         # page-silent has no "manual" tray: its row is evaluated on its default tray.
         assert by_name["P page-silent"]["tray"] == "auto"
         assert {r["printer_name"] for r in default.json()} == {"P page-1", "P page-silent"}
+
+
+# ------------------------------------------------- every route that adds a version (review M9)
+
+# On the top band of acme-t1, off every cell while the top margin is 21.3 mm.
+TOP_ZONE = {"x_mm": 9.85, "y_mm": 6, "w_mm": 40, "h_mm": 10}
+
+
+def _refused_for_the_zone(resp: httpx.Response) -> None:
+    assert resp.status_code == 422, resp.text
+    assert _err(resp)["error_code"] == "preprint_zone_overlaps_cell"
+    assert _err(resp)["error_detail"] == {"field": "preprint_zones.0"}
+
+
+async def test_every_version_route_answers_the_zone_refusal() -> None:
+    """Whole-branch review 1.8.0, M9: adding a version, restoring an older one and importing a
+    new version all refuse a geometry whose first row would lie under a keep-out zone, with the
+    code and field PATCH answers (the routes document it in their 422 description)."""
+    async with running() as rig:
+        admin = await _admin()
+        base = "/api/v1/sheet-types/acme-t1"
+        doc = (await rig.client.get(f"{base}/export", headers=admin)).json()
+        low = {**doc["version"]["geometry"], "margin_top": 10.0}  # the first row from 10 mm
+        added = await rig.client.post(
+            f"{base}/versions", json={"geometry": low, "change_note": "Lower"}, headers=admin
+        )
+        assert added.status_code == 201, added.text  # no zone yet: version 2
+        back = {**low, "margin_top": doc["version"]["geometry"]["margin_top"]}
+        again = await rig.client.post(
+            f"{base}/versions", json={"geometry": back, "change_note": "Back"}, headers=admin
+        )
+        assert again.status_code == 201, again.text  # version 3, the first row at 21.3 mm
+        assert (await _patch(rig, "acme-t1", {"preprint_zones": [TOP_ZONE]}, admin)).is_success
+
+        _refused_for_the_zone(
+            await rig.client.post(
+                f"{base}/versions", json={"geometry": low, "change_note": "Lower"}, headers=admin
+            )
+        )
+        _refused_for_the_zone(await rig.client.post(f"{base}/versions/2/restore", headers=admin))
+        doc["version"]["geometry"] = {**low, "margin_top": 10.5}  # no version has it yet
+        _refused_for_the_zone(
+            await rig.client.post(
+                "/api/v1/sheet-types/import",
+                params={"mode": "new_version"},
+                json=doc,
+                headers=admin,
+            )
+        )
+        async with _factory()() as s:
+            assert (await ts.current_version(s, (await ts.get_type(s, "acme-t1")).id)).version == 3
+
+
+async def test_the_version_routes_document_the_zone_and_position_refusals() -> None:
+    async with running() as rig:
+        spec = (await rig.client.get("/openapi.json")).json()
+    paths = {
+        ("/api/v1/sheet-types/{key}/versions", "post"),
+        ("/api/v1/sheet-types/{key}/versions/{n}/restore", "post"),
+        ("/api/v1/sheet-types/{key}/versions/from-suggestion", "post"),
+        ("/api/v1/sheet-types/import", "post"),
+        ("/api/v1/sheet-types/{key}/catalog-update", "post"),
+        ("/api/v1/sheet-types/{key}", "patch"),
+    }
+    for path, method in paths:
+        text = spec["paths"][path][method]["responses"]["422"]["description"]
+        for code in (
+            "preprint_zone_off_page",
+            "preprint_zone_overlaps_cell",
+            "id_position_off_page",
+            "id_position_overlaps_cell",
+        ):
+            assert code in text, (path, code)
