@@ -22,6 +22,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from app.config import Settings, check_secret_key, load_secret_key
+from app.config_legacy import LEGACY_ENV_PREFIX
 from app.models.printer import Printer
 from app.security.secret_box import SecretBox, UndecryptableSecret
 from app.services.printer_admin_service import (
@@ -256,9 +257,9 @@ def test_load_secret_key_reads_the_legacy_prefix_and_dotenv(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     raw = _key(b"legacy-key-")
-    monkeypatch.setenv("PRINTER_HUB_SECRET_KEY", _b64(raw))
+    monkeypatch.setenv(LEGACY_ENV_PREFIX + "SECRET_KEY", _b64(raw))
     assert load_secret_key() == raw
-    monkeypatch.delenv("PRINTER_HUB_SECRET_KEY")
+    monkeypatch.delenv(LEGACY_ENV_PREFIX + "SECRET_KEY")
     dotenv_raw = _key(b"dotenv-key-")
     (tmp_path / ".env").write_text(
         f"LABELYARD_SECRET_KEY={_b64(dotenv_raw)}\nLABELYARD_SOME_OTHER=1\n", encoding="utf-8"
