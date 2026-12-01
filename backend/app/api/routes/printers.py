@@ -92,7 +92,7 @@ def _connection_view(printer: Any, auth: AuthContext | None) -> dict[str, object
     connection = dict(printer.connection or {})
     is_admin = auth is not None and auth.scope == "admin"
     if not is_page_printer(printer):
-        return snmp_view(connection) if is_admin else {}
+        return snmp_view(connection, printer_id=printer.id) if is_admin else {}
     if is_admin:
         return connection
     return {"tls_verify": bool(connection.get("tls_verify", True))}

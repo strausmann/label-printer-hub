@@ -4542,6 +4542,10 @@ msgstr "Open the printer settings"
 msgid "Open the printer settings, correct the address, then save the printer again."
 msgstr "Open the printer settings, correct the address, then save the printer again."
 
+#: src/features/printers/wiring.tsx
+msgid "Open the printer settings, enter the SNMP community again, then save the printer."
+msgstr "Open the printer settings, enter the SNMP community again, then save the printer."
+
 #: src/features/jobs/PageJobInfo.tsx
 msgid "Open the sheet"
 msgstr "Open the sheet"
@@ -7715,6 +7719,10 @@ msgstr "The source name"
 #: src/features/archive/errors.ts
 msgid "The split of this print no longer fits. Check the preview and try again."
 msgstr "The split of this print no longer fits. Check the preview and try again."
+
+#: src/features/printers/wiring.tsx
+msgid "the stored SNMP community cannot be read"
+msgstr "the stored SNMP community cannot be read"
 
 #: src/features/calibration/SuggestionCard.tsx
 msgid "The suggested values do not make a valid sheet: the labels would overlap or leave the page. Nothing was changed."

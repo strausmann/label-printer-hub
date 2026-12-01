@@ -24,10 +24,16 @@ from uuid import UUID, uuid4
 import app.models  # noqa: F401
 import bcrypt
 import pytest
+from app.config import get_settings
 from app.models.api_key import ApiKey
 from app.models.printer import Printer, PrinterAudit
 from app.printer_backends.snmp_helper import PreflightStatus
-from sqlalchemy import select
+from app.security.secret_box import SecretBox, UndecryptableSecret, secret_box_from_settings
+from app.services.snmp_secret import open_community, seal_community
+from sqlalchemy import select, text
+
+from tests.integration.api import test_printer_live_wiring as _live_wiring
+from tests.integration.api.test_printer_live_wiring import Live
 
 pytestmark = pytest.mark.asyncio
 
@@ -88,13 +94,25 @@ async def _key(scopes: list[str]) -> dict[str, str]:
     return {"X-Label-Hub-Key": plaintext}
 
 
-async def _insert_printer(community: str | None = PLANTED, discover: bool = True) -> Printer:
+live = _live_wiring.live  # the real lifespan with an admin caller, for the key-change tests
+
+
+def _box() -> SecretBox:
+    return secret_box_from_settings(get_settings())
+
+
+async def _insert_printer(
+    community: str | None = PLANTED, discover: bool = True, box: SecretBox | None = None
+) -> Printer:
+    """A tape printer row as 1.8.0 stores it: the community sealed (#412)."""
     slug = f"snmp-{uuid4().hex[:8]}"
+    printer_id = uuid4()
     snmp: dict[str, Any] = {"discover": discover}
     if community is not None:
-        snmp["community"] = community
+        snmp["community_sealed"] = seal_community(box or _box(), printer_id, community)
     async with _factory()() as s:
         printer = Printer(
+            id=printer_id,
             name=slug,
             slug=slug,
             model="PT-P750W",
@@ -111,6 +129,20 @@ async def _stored_connection(printer_id: UUID) -> dict[str, Any]:
     async with _factory()() as s:
         row = (await s.execute(select(Printer).where(Printer.id == printer_id))).scalar_one()
         return dict(row.connection or {})
+
+
+async def _stored_community(printer_id: UUID) -> str:
+    """The stored community, opened with the hub's key (never printed)."""
+    return open_community(_box(), printer_id, await _stored_connection(printer_id))
+
+
+async def _raw_connection(printer_id: UUID) -> str:
+    """The ``printers.connection`` column as the database holds it."""
+    async with _factory()() as s:
+        row = await s.execute(
+            text("SELECT connection FROM printers WHERE id = :id"), {"id": printer_id.hex}
+        )
+        return str(row.scalar_one())
 
 
 def _assert_no_community(snmp: dict[str, Any]) -> None:
@@ -186,10 +218,9 @@ async def test_update_without_community_keeps_stored(api_client_with_seed, caplo
     assert resp.status_code == 200, resp.text
     assert PLANTED not in resp.text
     _assert_no_community(resp.json()["connection"]["snmp"])
-    assert (await _stored_connection(printer.id))["snmp"] == {
-        "discover": True,
-        "community": PLANTED,
-    }
+    stored = await _stored_connection(printer.id)
+    assert list(stored["snmp"]) == ["discover", "community_sealed"]
+    assert await _stored_community(printer.id) == PLANTED
     assert PLANTED not in caplog.text
 
 
@@ -199,7 +230,7 @@ async def test_update_with_null_community_keeps_stored(api_client_with_seed) -> 
         api_client_with_seed, printer.slug, {"discover": False, "community": None}
     )
     assert resp.status_code == 200, resp.text
-    assert (await _stored_connection(printer.id))["snmp"]["community"] == PLANTED
+    assert await _stored_community(printer.id) == PLANTED
 
 
 async def test_update_with_community_replaces_it(api_client_with_seed) -> None:
@@ -209,14 +240,14 @@ async def test_update_with_community_replaces_it(api_client_with_seed) -> None:
     )
     assert resp.status_code == 200, resp.text
     assert "n3w" not in resp.text
-    assert (await _stored_connection(printer.id))["snmp"]["community"] == "n3w"
+    assert await _stored_community(printer.id) == "n3w"
 
 
 async def test_update_of_a_row_without_community_stores_public(api_client_with_seed) -> None:
     printer = await _insert_printer(community=None, discover=False)
     resp = await _put_snmp(api_client_with_seed, printer.slug, {"discover": True})
     assert resp.status_code == 200, resp.text
-    assert (await _stored_connection(printer.id))["snmp"]["community"] == "public"
+    assert await _stored_community(printer.id) == "public"
 
 
 async def test_update_with_empty_community_and_discover_is_refused(api_client_with_seed) -> None:
@@ -224,7 +255,7 @@ async def test_update_with_empty_community_and_discover_is_refused(api_client_wi
     resp = await _put_snmp(api_client_with_seed, printer.slug, {"discover": True, "community": ""})
     assert resp.status_code == 422, resp.text
     assert PLANTED not in resp.text
-    assert (await _stored_connection(printer.id))["snmp"]["community"] == PLANTED
+    assert await _stored_community(printer.id) == PLANTED
 
 
 async def test_create_without_community_stores_public(api_client_with_seed) -> None:
@@ -240,8 +271,9 @@ async def test_create_without_community_stores_public(api_client_with_seed) -> N
     resp = await api_client_with_seed.post(ADMIN, json=body, headers=headers)
     assert resp.status_code == 201, resp.text
     _assert_no_community(resp.json()["connection"]["snmp"])
-    stored = await _stored_connection(UUID(resp.json()["id"]))
-    assert stored["snmp"] == {"discover": True, "community": "public"}
+    pid = UUID(resp.json()["id"])
+    assert list((await _stored_connection(pid))["snmp"]) == ["discover", "community_sealed"]
+    assert await _stored_community(pid) == "public"
 
 
 async def test_create_with_community_stores_it_and_hides_it(api_client_with_seed) -> None:
@@ -261,8 +293,7 @@ async def test_create_with_community_stores_it_and_hides_it(api_client_with_seed
     resp = await api_client_with_seed.post(ADMIN, json=body, headers=headers)
     assert resp.status_code == 201, resp.text
     assert PLANTED not in resp.text
-    stored = await _stored_connection(UUID(resp.json()["id"]))
-    assert stored["snmp"]["community"] == PLANTED
+    assert await _stored_community(UUID(resp.json()["id"])) == PLANTED
 
 
 async def test_audit_trail_still_redacts(api_client_with_seed) -> None:
@@ -277,9 +308,9 @@ async def test_audit_trail_still_redacts(api_client_with_seed) -> None:
         )
     assert len(audit) == 1
     assert audit[0].after_json is not None
-    assert audit[0].after_json["connection"]["snmp"]["community"] == "***REDACTED***"
+    assert audit[0].after_json["connection"]["snmp"]["community_sealed"] == "***REDACTED***"
     assert audit[0].before_json is not None
-    assert audit[0].before_json["connection"]["snmp"]["community"] == "***REDACTED***"
+    assert audit[0].before_json["connection"]["snmp"]["community_sealed"] == "***REDACTED***"
     assert PLANTED not in str(audit[0].after_json)
     assert PLANTED not in str(audit[0].before_json)
 
@@ -290,7 +321,8 @@ async def test_discovery_without_any_community_is_refused(api_client_with_seed) 
     resp = await _put_snmp(api_client_with_seed, printer.slug, {"discover": True})
     assert resp.status_code == 422, resp.text
     assert resp.json()["detail"]["error_code"] == "snmp_community_required"
-    assert (await _stored_connection(printer.id))["snmp"] == {"discover": False, "community": ""}
+    assert (await _stored_connection(printer.id))["snmp"]["discover"] is False
+    assert await _stored_community(printer.id) == ""
 
 
 # --- A new SNMP target needs the community again (security fix, #296) -------------------
@@ -334,11 +366,9 @@ async def test_changed_target_without_community_is_refused(
     assert resp.status_code == 422, resp.text
     assert resp.json()["detail"]["error_code"] == "snmp_community_required"
     assert PLANTED not in resp.text
-    assert await _stored_connection(printer.id) == {
-        "host": "192.0.2.41",
-        "port": 9100,
-        "snmp": {"discover": True, "community": PLANTED},
-    }
+    stored = await _stored_connection(printer.id)
+    assert (stored["host"], stored["port"]) == ("192.0.2.41", 9100)
+    assert await _stored_community(printer.id) == PLANTED
     # The hub's start-up wires the stored row (old target) during the first request; what
     # must never happen is an SNMP call towards the target the refused request named.
     for name, call in snmp_calls.items():
@@ -367,14 +397,16 @@ async def test_changed_target_with_community_is_saved(api_client_with_seed) -> N
     assert resp.status_code == 200, resp.text
     stored = await _stored_connection(printer.id)
     assert stored["host"] == "198.51.100.7"
-    assert stored["snmp"]["community"] == "n3w"
+    assert await _stored_community(printer.id) == "n3w"
 
 
 async def test_same_target_after_normalisation_keeps_stored(api_client_with_seed) -> None:
     """Case and surrounding blanks of the host are not a new target."""
     async with _factory()() as s:
         slug = f"snmp-{uuid4().hex[:8]}"
+        pid = uuid4()
         printer = Printer(
+            id=pid,
             name=slug,
             slug=slug,
             model="PT-P750W",
@@ -382,7 +414,10 @@ async def test_same_target_after_normalisation_keeps_stored(api_client_with_seed
             connection={
                 "host": "Printer.Example.Invalid",
                 "port": 9100,
-                "snmp": {"discover": True, "community": PLANTED},
+                "snmp": {
+                    "discover": True,
+                    "community_sealed": seal_community(_box(), pid, PLANTED),
+                },
             },
         )
         s.add(printer)
@@ -392,7 +427,7 @@ async def test_same_target_after_normalisation_keeps_stored(api_client_with_seed
         api_client_with_seed, printer.slug, {"discover": True}, " printer.example.invalid "
     )
     assert resp.status_code == 200, resp.text
-    assert (await _stored_connection(printer.id))["snmp"]["community"] == PLANTED
+    assert await _stored_community(printer.id) == PLANTED
 
 
 async def test_changed_target_of_a_row_without_community_stores_public(
@@ -402,4 +437,123 @@ async def test_changed_target_of_a_row_without_community_stores_public(
     printer = await _insert_printer(community=None, discover=False)
     resp = await _put_snmp(api_client_with_seed, printer.slug, {"discover": False}, "198.51.100.7")
     assert resp.status_code == 200, resp.text
-    assert (await _stored_connection(printer.id))["snmp"]["community"] == "public"
+    assert await _stored_community(printer.id) == "public"
+
+
+# --- #412: the community is stored encrypted (D5, D36) ------------------------------------
+
+
+def _tape_body(slug: str, community: str | None = PLANTED) -> dict[str, Any]:
+    snmp: dict[str, Any] = {"discover": True}
+    if community is not None:
+        snmp["community"] = community
+    return {
+        "name": slug,
+        "slug": slug,
+        "model": "PT-P750W",
+        "backend": "ptouch",
+        "connection": {"host": "192.0.2.42", "port": 9100, "snmp": snmp},
+    }
+
+
+async def test_create_stores_no_plaintext_community(api_client_with_seed) -> None:
+    headers = await _key(["admin"])
+    slug = f"snmp-raw-{uuid4().hex[:6]}"
+    resp = await api_client_with_seed.post(ADMIN, json=_tape_body(slug), headers=headers)
+    assert resp.status_code == 201, resp.text
+    pid = UUID(resp.json()["id"])
+    raw = await _raw_connection(pid)
+    assert PLANTED not in raw
+    assert '"community_sealed"' in raw
+    assert '"community"' not in raw
+    assert await _stored_community(pid) == PLANTED
+
+
+async def test_printer_responses_unchanged_by_sealing(api_client_with_seed) -> None:
+    """Guard: the sealed row reads exactly as the 1.7.x plaintext row did (``community_set``)."""
+    printer = await _insert_printer()
+    expected = {
+        "host": "192.0.2.41",
+        "port": 9100,
+        "snmp": {"discover": True, "community_set": True},
+    }
+    headers = await _key(["admin"])
+    for url in (f"{ADMIN}/{printer.slug}", f"/api/v1/printers/{printer.id}"):
+        resp = await api_client_with_seed.get(url, headers=headers)
+        assert resp.status_code == 200, resp.text
+        connection = resp.json()["connection"]
+        assert connection == expected
+        assert list(connection) == ["host", "port", "snmp"]
+        assert list(connection["snmp"]) == ["discover", "community_set"]
+        assert "community_sealed" not in resp.text
+    for url in (ADMIN, "/api/v1/printers"):
+        listed = await api_client_with_seed.get(url, headers=headers)
+        assert listed.status_code == 200, listed.text
+        assert "community_sealed" not in listed.text
+        assert PLANTED not in listed.text
+
+
+_WRONG_KEY_BOX = SecretBox(b"a-key-this-hub-never-had-012345!")
+
+
+async def _created_then_key_changed(live: Live, slug: str) -> UUID:
+    """A printer created through the API, then its token re-sealed under another key."""
+    with patch(
+        "app.services.printer_runtime._resolve_model_id_from_config",
+        AsyncMock(return_value="PT-P750W"),
+    ):
+        resp = await live.client.post(ADMIN, json=_tape_body(slug))
+    assert resp.status_code == 201, resp.text
+    pid = UUID(resp.json()["id"])
+    async with _factory()() as s:
+        row = (await s.execute(select(Printer).where(Printer.id == pid))).scalar_one()
+        connection = dict(row.connection or {})
+        connection["snmp"] = {
+            "discover": True,
+            "community_sealed": seal_community(_WRONG_KEY_BOX, pid, PLANTED),
+        }
+        row.connection = connection
+        s.add(row)
+        await s.commit()
+    await live.runtime.reconcile(pid)
+    return pid
+
+
+async def test_resetting_the_community_after_a_key_change_works(live: Live, caplog) -> None:
+    caplog.set_level(logging.DEBUG)
+    with patch(
+        "app.services.printer_runtime._resolve_model_id_from_config",
+        AsyncMock(return_value="PT-P750W"),
+    ):
+        pid = await _created_then_key_changed(live, "snmp-rekey")
+        before = (await live.client.get(f"/api/v1/printers/{pid}")).json()
+        assert (before["wiring"], before["wiring_reason"]) == ("not_wired", "secret_undecryptable")
+
+        body = {
+            "connection": {
+                "host": "192.0.2.42",
+                "port": 9100,
+                "snmp": {"discover": True, "community": "fresh-fake"},
+            }
+        }
+        resp = await live.client.put(f"{ADMIN}/snmp-rekey", json=body)
+        assert resp.status_code == 200, resp.text
+        assert (resp.json()["wiring"], resp.json()["wiring_reason"]) == ("wired", None)
+    assert await _stored_community(pid) == "fresh-fake"
+    assert "fresh-fake" not in resp.text
+    assert "fresh-fake" not in caplog.text
+    assert PLANTED not in caplog.text
+
+
+async def test_patch_keep_after_a_key_change_is_422(live: Live) -> None:
+    with patch(
+        "app.services.printer_runtime._resolve_model_id_from_config",
+        AsyncMock(return_value="PT-P750W"),
+    ):
+        pid = await _created_then_key_changed(live, "snmp-keep")
+        body = {"connection": {"host": "192.0.2.42", "port": 9100, "snmp": {"discover": True}}}
+        resp = await live.client.put(f"{ADMIN}/snmp-keep", json=body)
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["detail"]["error_code"] == "snmp_community_required"
+    with pytest.raises(UndecryptableSecret):  # still the old token, sealed under the other key
+        await _stored_community(pid)

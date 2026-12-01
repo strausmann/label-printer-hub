@@ -214,3 +214,102 @@ async def test_the_hold_is_released_when_the_attach_raises(env: Env) -> None:
     assert printer.id not in env.runtime._holding
     # Not held any more: the real state shows, not the "wired" the hold kept while it ran.
     assert env.runtime.wiring_of(printer.id, enabled=True) == ("not_wired", None)
+
+
+# --- #412: the SNMP community is sealed (D5, D36) -----------------------------------------
+
+_FAKE_COMMUNITY = "fake-community-412"
+
+
+def _sealed_tape(box: Any, *, discover: bool = True) -> Any:
+    from app.services.snmp_secret import seal_community
+
+    printer = _tape(discover=discover)
+    printer.connection = {
+        "host": "192.0.2.10",
+        "port": 9100,
+        "snmp": {
+            "discover": discover,
+            "community_sealed": seal_community(box, printer.id, _FAKE_COMMUNITY),
+        },
+    }
+    return printer
+
+
+async def test_undecryptable_community_leaves_the_printer_not_wired_with_secret_undecryptable(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The key was rotated: the stored token does not open, and nothing falls back."""
+    from app.security.secret_box import SecretBox
+
+    rotated = SecretBox(b"rotated-away-key-0123456789abcde")
+    printer = _sealed_tape(rotated)
+    resolve = AsyncMock(return_value="PT-P750W")
+    with (
+        patch(_RESOLVE, resolve),
+        caplog.at_level(logging.DEBUG, logger="app.services.printer_runtime"),
+    ):
+        await env.runtime.attach(printer)
+
+    assert env.runtime.wiring_of(printer.id, enabled=True) == ("not_wired", "secret_undecryptable")
+    resolve.assert_not_awaited()  # no SNMP query with any community at all
+    assert any(
+        "UndecryptableSecret" in r.getMessage() and printer.slug in r.getMessage()
+        for r in caplog.records
+    )
+    token = printer.connection["snmp"]["community_sealed"]
+    assert all(token not in r.getMessage() for r in caplog.records)
+
+
+async def test_a_plaintext_community_row_is_not_wired(env: Env) -> None:
+    """A row a failed migration left behind is refused, not used."""
+    printer = _tape(discover=True)
+    printer.connection = {
+        "host": "192.0.2.10",
+        "port": 9100,
+        "snmp": {"discover": True, "community": _FAKE_COMMUNITY},
+    }
+    with patch(_RESOLVE, AsyncMock(return_value="PT-P750W")):
+        await env.runtime.attach(printer)
+    assert env.runtime.wiring_of(printer.id, enabled=True) == ("not_wired", "secret_undecryptable")
+
+
+async def test_status_and_preflight_use_the_opened_community(env: Env) -> None:
+    from app.printer_backends.snmp_helper import PreflightStatus
+    from app.security.secret_box import secret_box_from_settings
+
+    await env.queue.start()
+    await env.runtime.start()
+    printer = _sealed_tape(secret_box_from_settings(env.runtime._settings))
+    await _store_row(env.factory, printer)
+    probe_seen: list[str] = []
+    print_seen: list[str] = []
+    probed = asyncio.Event()
+
+    async def _probe(*_args: Any, community: str = "", **_kwargs: Any) -> PreflightStatus:
+        probe_seen.append(community)
+        probed.set()
+        return PreflightStatus(hr_printer_status="idle", loaded_tape_mm=12)
+
+    async def _print(*_args: Any, community: str = "", **_kwargs: Any) -> PreflightStatus:
+        print_seen.append(community)
+        return PreflightStatus(hr_printer_status="idle", loaded_tape_mm=12, error_flags=[])
+
+    resolve = AsyncMock(return_value="PT-P750W")
+    with (
+        patch(_RESOLVE, resolve),
+        patch("app.services.producers.status_probe_producer.query_preflight", _probe),
+        patch("app.printer_backends.ptouch_backend.query_preflight", _print),
+    ):
+        await env.runtime.attach(printer)
+        async with asyncio.timeout(2.0):
+            await probed.wait()
+        backend = env.app.state.backend_router.get(printer.slug)
+        assert backend is not None
+        await backend.preflight_check()
+
+    assert env.runtime.wiring_of(printer.id, enabled=True) == ("wired", None)
+    assert resolve.await_args is not None
+    assert resolve.await_args.args[0].snmp.community == _FAKE_COMMUNITY
+    assert probe_seen and set(probe_seen) == {_FAKE_COMMUNITY}
+    assert print_seen == [_FAKE_COMMUNITY]

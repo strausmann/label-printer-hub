@@ -239,7 +239,7 @@ def _row_to_read(printer: Printer) -> PrinterRead:
         slug=printer.slug,
         model=printer.model,
         backend=printer.backend,
-        connection=snmp_view(printer.connection or {}),  # never the community (#296)
+        connection=snmp_view(printer.connection or {}, printer_id=printer.id),  # #296, D36
         queue={"timeout_s": printer.queue_timeout_s},
         cut_defaults={"half_cut": printer.cut_defaults_half_cut},
         layout_defaults={

@@ -12,11 +12,13 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from app.printer_backends.snmp_helper import PreflightStatus
 from app.services.backend_router import BackendRouter, PrinterYAMLConfig, SNMPConfig
 from app.services.printer_runtime import tape_config
+from app.services.snmp_secret import default_box, seal_community
 
 PLANTED = "s3cret-t1-community"
 
@@ -66,12 +68,18 @@ async def test_preflight_uses_community_of_the_stored_row(
     """From the DB row through ``tape_config`` to the backend the router builds."""
     seen: list[tuple[str, str]] = []
     monkeypatch.setattr(target, _recorder(seen))
+    printer_id = uuid4()
     row = SimpleNamespace(
+        id=printer_id,
         slug="workshop",
         name="workshop",
         backend=backend,
         model=model,
-        connection={"host": "192.0.2.10", "port": 9100, "snmp": {"community": PLANTED}},
+        connection={
+            "host": "192.0.2.10",
+            "port": 9100,
+            "snmp": {"community_sealed": seal_community(default_box(), printer_id, PLANTED)},
+        },
         queue_timeout_s=30,
         cut_defaults_half_cut=False,
     )

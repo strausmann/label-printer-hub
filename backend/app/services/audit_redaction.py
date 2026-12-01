@@ -18,6 +18,7 @@ REDACTED = "***REDACTED***"
 SECRET_PATHS: frozenset[tuple[str, ...]] = frozenset(
     {
         ("connection", "snmp", "community"),
+        ("connection", "snmp", "community_sealed"),  # D36 (#412): the sealed token
     }
 )
 
