@@ -536,3 +536,41 @@ def test_cell_link_safe_variants(stored: str, expected: str | None) -> None:
     from app.integrations.links import cell_link_for
 
     assert cell_link_for("snipeit", stored, _settings(snipeit=SNIPE_WEB)) == expected
+
+
+# -- a bare host inside a query value (whole-branch review 1.8.0, M7) ----------------------
+
+
+GROCY_WEB = "https://grocy.example.invalid"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "grocy.internal.example.invalid:9283/y",
+        "grocy.internal.example.invalid/y",
+        "http://grocy.internal.example.invalid:9283/y",
+        "grocy.internal.example.invalid",
+    ],
+)
+@pytest.mark.parametrize("separator", ["?next=", "?a=1&next=", "?"])
+def test_a_bare_internal_host_in_a_query_value_is_found(separator: str, value: str) -> None:
+    """With or without a scheme, an internal host that starts a query value is internal."""
+    payload = f"{GROCY_WEB}/x{separator}{value}"
+    settings = _settings(grocy=GROCY_WEB)
+    assert redact_for(_auth("read"), "grocy", payload, settings) is None
+    assert redact_for(_auth("read"), "manual", payload, settings) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "grocy.example.invalid/y",  # the public web host
+        "my-grocy.internal.example.invalid/y",  # another host that ends with the internal one
+        "grocy.internal.example.invalid.public.example.invalid/y",  # a longer public host
+        "shop.example.invalid:9283/y",
+    ],
+)
+def test_a_public_host_in_a_query_value_stays(value: str) -> None:
+    payload = f"{GROCY_WEB}/x?next={value}"
+    assert redact_for(_auth("read"), "grocy", payload, _settings(grocy=GROCY_WEB)) == payload
