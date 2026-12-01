@@ -88,7 +88,10 @@ export function printLineOf(label: CellLabel, cell: number): PrintLine {
   const data = label.label_data;
   const text = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value : null);
   const name = text(label.purpose) ?? text(data.title) ?? text(data.primary_id) ?? label.ref ?? `#${cell}`;
-  if (isLookupApp(label.source) && label.ref) {
+  // A label Grocy sent itself (#281) carries its Grocycode as ref (`grcy:p:12`), not an item id: it is printed from
+  // what was stored, like any raw label.
+  const grocycode = label.source === "grocy" && !!label.ref?.startsWith("grcy:");
+  if (isLookupApp(label.source) && label.ref && !grocycode) {
     return { app: label.source, id: label.ref, name, content_type: contentType, copies: 1 };
   }
   return { raw: rawData(data), source: label.source, ref: label.ref, purpose: label.purpose, id: `cell-${cell}`, name, content_type: contentType, copies: 1 };

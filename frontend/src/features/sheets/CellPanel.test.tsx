@@ -242,6 +242,34 @@ describe("the cells of a sheet (#248)", () => {
     ]);
   });
 
+  it("print again of a label Grocy sent itself prints its stored data, not a lookup of its Grocycode", async () => {
+    const grocy = label(4, {
+      label: {
+        source: "grocy",
+        ref: "grcy:p:12",
+        purpose: "Flour",
+        content_type: "qr_two_lines",
+        label_data: { source_app: "grocy", title: "Flour", primary_id: "grcy:p:12", qr_payload: "grcy:p:12", secondary: [] },
+        layout: { requested_content_type: "qr_two_lines", mapped: false },
+      },
+    });
+    const sheet = sheetWithCells();
+    sheet.cells[3] = base(4, { source: "grocy", ref: "grcy:p:12", purpose: "Flour", printed_at: "2026-11-19T10:42:00Z", summary: { first_line: "grcy:p:12", content_type: "qr_two_lines" } });
+    const { calls } = await open(PRINT_SESSION, {
+      [`GET ${SHEET}`]: sheet,
+      [`GET ${SHEET}/cells/4`]: grocy,
+      [`GET ${SHEET}/cells/4/preview.png`]: () => pngResponse(),
+    });
+    await userEvent.click(gridCell(4));
+    await userEvent.click(await within(await screen.findByRole("region", { name: "Cell 4" })).findByRole("button", { name: "Print again" }));
+    await screen.findByRole("dialog", { name: "Print cell 4 again" });
+    await waitFor(() => expect(calls.filter((c) => c.path === PREVIEW).length).toBeGreaterThan(0));
+    const request = JSON.parse(calls.filter((c) => c.path === PREVIEW).at(-1)!.body!) as Schemas["SheetPrintRequest"];
+    expect(request.items).toEqual([
+      { content_type: "qr_two_lines", source: "grocy", ref: "grcy:p:12", purpose: "Flour", data: { title: "Flour", primary_id: "grcy:p:12", qr_payload: "grcy:p:12" } },
+    ]);
+  });
+
   it("print again of a spool label keeps its swatch", async () => {
     const { calls } = await open();
     await userEvent.click(gridCell(3));
