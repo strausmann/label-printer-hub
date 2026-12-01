@@ -39,6 +39,16 @@ def test_update_payload_accepts_a_62mm_default() -> None:
     }
 
 
+def test_update_payload_accepts_a_102mm_default() -> None:
+    """#259: 102 mm (QL-1110NWB) has the across layout and the presets, like 62 mm."""
+    patch = PrinterUpdatePayload.model_validate(
+        {"layout_defaults": {"102": {"orientation": "across", "preset": "small_qr"}}}
+    )
+    assert patch.layout_defaults == {
+        102: LayoutDefault(orientation=LabelOrientation.ACROSS, preset=QlLayoutPreset.SMALL_QR)
+    }
+
+
 @pytest.mark.parametrize(
     "value",
     [
@@ -48,7 +58,7 @@ def test_update_payload_accepts_a_62mm_default() -> None:
         {"62": {"preset": "huge"}},
         {"62": {"orientation": "across", "extra": 1}},
         {"0": {"orientation": "along"}},
-        {"63": {"orientation": "along"}},
+        {"103": {"orientation": "along"}},  # widest roll is 102 mm (#259)
         {"100000": {"orientation": "along"}},
         {str(w): {"orientation": "along"} for w in range(1, 18)},  # 17 widths
     ],
