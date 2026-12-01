@@ -370,6 +370,44 @@ async def test_note_sanitised_and_bounded(api_client_with_seed: Any) -> None:
     assert blank.status_code == 201 and blank.json()["note"] is None
 
 
+async def test_patch_note_sanitised_and_bounded(api_client_with_seed: Any) -> None:
+    """The PATCH note is cleaned and bounded exactly as a POST note (review I1)."""
+    c = api_client_with_seed
+    admin = {"X-Label-Hub-Key": await _insert_key(["admin"])}
+    await _create(c, admin)
+    r = await c.post("/api/v1/sheet-types/acme-t1/log", json={"note": "first"}, headers=admin)
+    url = f"/api/v1/sheet-types/acme-t1/log/{r.json()['id']}"
+
+    r = await c.patch(
+        url, json={"note": "  First line\u200b\r\nsecond\x07 line\u202e  "}, headers=admin
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["note"] == "First line\nsecond line"
+    too_long = await c.patch(url, json={"note": "x" * 2001}, headers=admin)
+    assert too_long.status_code == 422 and _err(too_long)["error_code"] == "label_too_long"
+    # The refused patch changed nothing.
+    (entry,) = await _log(c, "acme-t1", admin)
+    assert entry["note"] == "First line\nsecond line"
+    assert (await c.patch(url, json={"note": "x" * 2000}, headers=admin)).status_code == 200
+
+
+async def test_hand_entry_tray_must_belong_to_the_printer(api_client_with_seed: Any) -> None:
+    c = api_client_with_seed
+    admin = {"X-Label-Hub-Key": await _insert_key(["admin"])}
+    await _create(c, admin)
+    pid = await _printer()  # trays "auto" and "tray-2"
+    url = "/api/v1/sheet-types/acme-t1/log"
+
+    unknown = await c.post(url, json={"printer_id": str(pid), "tray": "tray-9"}, headers=admin)
+    assert unknown.status_code == 422 and _err(unknown)["error_code"] == "tray_unknown"
+    no_printer = await c.post(url, json={"tray": "auto"}, headers=admin)
+    assert no_printer.status_code == 422, no_printer.text
+    assert _err(no_printer)["error_detail"]["field"] == "tray"
+    ok = await c.post(url, json={"printer_id": str(pid), "tray": "tray-2"}, headers=admin)
+    assert ok.status_code == 201 and ok.json()["tray"] == "tray-2"
+    assert len(await _log(c, "acme-t1", admin)) == 1
+
+
 # ---------------------------------------------------------------------------- reading
 
 
@@ -520,3 +558,42 @@ async def test_retention_500(api_client_with_seed: Any) -> None:
         assert counts == {t1.id: 500, t2.id: 1}  # another type keeps its own
         assert await s.get(SheetTypeLog, first_id) is None
         assert (await s.execute(select(SheetTypeVersion))).first() is not None
+
+
+async def test_retention_drops_in_insertion_order_when_times_tie(
+    api_client_with_seed: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Entries written at the same instant are dropped in the order they were written (oldest
+    first), and listed newest first in that order, not by their random ids."""
+    import app.models.sheet_type_log as model
+
+    frozen = model.datetime(2026, 11, 21, 10, 0, tzinfo=model.UTC)
+
+    class _Frozen:
+        @staticmethod
+        def now(_tz: Any = None) -> Any:
+            return frozen
+
+    monkeypatch.setattr(model, "datetime", _Frozen)
+    c = api_client_with_seed
+    admin = {"X-Label-Hub-Key": await _insert_key(["admin"])}
+    await _create(c, admin)
+    async with _factory()() as s:
+        t = await ts.get_type(s, "acme-t1")
+        for n in range(type_log.LOG_RETENTION + 3):
+            await type_log.log_entry(
+                s, type_id=t.id, version_id=None, kind="note", note=f"n{n}", actor="t"
+            )
+        await s.commit()
+        notes = set(
+            (
+                await s.execute(
+                    select(col(SheetTypeLog.note)).where(col(SheetTypeLog.type_id) == t.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert notes == {f"n{n}" for n in range(3, type_log.LOG_RETENTION + 3)}
+    first_page = await _log(c, "acme-t1", admin, limit=3)
+    assert [e["note"] for e in first_page] == ["n502", "n501", "n500"]

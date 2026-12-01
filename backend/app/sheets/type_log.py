@@ -21,8 +21,9 @@ from typing import Any, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnClause
 from sqlmodel import col
 
 from app.models.calibration_run import CalibrationHistory, CalibrationRun
@@ -35,12 +36,17 @@ from app.sheets.errors import (
     PrinterNotFoundError,
     SheetApiError,
     TextTooLongError,
+    TrayUnknownError,
 )
 from app.sheets.text import sanitise_text
 
 LOG_RETENTION: Final = 500
 """Entries kept per sheet type (design 7.6); the oldest go first."""
 LIST_LIMIT_MAX: Final = 100
+_ROWID: Final[ColumnClause[Any]] = literal_column("sheet_type_log.rowid")
+"""Insertion order: SQLite numbers the rows of a table with a rowid that only grows while the
+newest row stays (retention drops the oldest), so it breaks a tie of ``created_at`` in the order
+the entries were written; the random ``id`` would not."""
 NOTE_MAX: Final = 2000
 """Longest note of an entry, after cleaning."""
 
@@ -198,7 +204,7 @@ async def _drop_old(session: AsyncSession, type_id: UUID) -> None:
             await session.execute(
                 select(col(SheetTypeLog.id))
                 .where(col(SheetTypeLog.type_id) == type_id)
-                .order_by(col(SheetTypeLog.created_at).desc(), col(SheetTypeLog.id).desc())
+                .order_by(col(SheetTypeLog.created_at).desc(), _ROWID.desc())
                 .offset(LOG_RETENTION)
             )
         )
@@ -228,6 +234,8 @@ async def add_note(
         t = await ts.get_type(session, key)
         if body.printer_id is not None and await session.get(Printer, body.printer_id) is None:
             raise PrinterNotFoundError()
+        if tray is not None and await session.get(PrinterTray, (body.printer_id, tray)) is None:
+            raise TrayUnknownError([])  # never echo the caller's key (C19)
         version = await ts.current_version(session, t.id)
         entry = await log_entry(
             session,
@@ -378,7 +386,7 @@ async def list_entries(
     rows = (
         (
             await session.execute(
-                query.order_by(col(SheetTypeLog.created_at).desc(), col(SheetTypeLog.id).desc())
+                query.order_by(col(SheetTypeLog.created_at).desc(), _ROWID.desc())
                 .offset(offset)
                 .limit(limit + 1)
             )

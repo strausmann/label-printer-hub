@@ -11055,7 +11055,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description The note is too long (`label_too_long`) or `tray` came without `printer_id` (`invalid_geometry`, `error_detail.field` is `tray`). */
+            /** @description The note is too long (`label_too_long`), `tray` came without `printer_id` (`invalid_geometry`, `error_detail.field` is `tray`) or is no tray of that printer (`tray_unknown`). */
             422: {
                 headers: {
                     [name: string]: unknown;

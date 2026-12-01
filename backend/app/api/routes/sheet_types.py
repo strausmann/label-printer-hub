@@ -818,8 +818,9 @@ async def list_sheet_type_log(
         404: {"description": "Sheet type or printer not found."},
         422: {
             "description": (
-                "The note is too long (`label_too_long`) or `tray` came without `printer_id` "
-                "(`invalid_geometry`, `error_detail.field` is `tray`)."
+                "The note is too long (`label_too_long`), `tray` came without `printer_id` "
+                "(`invalid_geometry`, `error_detail.field` is `tray`) or is no tray of that "
+                "printer (`tray_unknown`)."
             )
         },
     },
