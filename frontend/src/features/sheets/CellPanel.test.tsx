@@ -270,6 +270,16 @@ describe("the cells of a sheet (#248)", () => {
     ]);
   });
 
+  it("a raw label whose code is withheld from the key is not offered to print again", async () => {
+    const withheld = label(2, { label: { ...LABELS[2]!.label!, label_data: { ...LABELS[2]!.label!.label_data, qr_payload: null } } });
+    await open(PRINT_SESSION, { [`GET ${SHEET}/cells/2`]: withheld });
+    await userEvent.click(gridCell(2));
+    const region = await screen.findByRole("region", { name: "Cell 2" });
+    const again = await within(region).findByRole("button", { name: "Print again" });
+    await waitFor(() => expect(again).toBeDisabled());
+    expect(again).toHaveAccessibleDescription(/only an admin key can print it again/);
+  });
+
   it("print again of a spool label keeps its swatch", async () => {
     const { calls } = await open();
     await userEvent.click(gridCell(3));

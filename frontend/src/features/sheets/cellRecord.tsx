@@ -7,7 +7,7 @@ import { AssetIcon, ClockIcon, InfoIcon, PencilIcon, ProductIcon, QrCodeIcon, Qu
 import type { ContentType } from "../lookup/cart";
 import { isLookupApp } from "../lookup/apps";
 import type { CellContent } from "./SheetGrid";
-import type { PrintLine, RawLabelData } from "./print/plan";
+import { isCartLine, type PrintLine, type RawLabelData } from "./print/plan";
 
 type CellRead = components["schemas"]["CellRead"];
 type CellLabel = components["schemas"]["CellLabel"];
@@ -96,3 +96,13 @@ export function printLineOf(label: CellLabel, cell: number): PrintLine {
   }
   return { raw: rawData(data), source: label.source, ref: label.ref, purpose: label.purpose, id: `cell-${cell}`, name, content_type: contentType, copies: 1 };
 }
+
+/** Whether a content type draws a QR code: every `qr_*` type and the spool label (the server's `draws_qr`). */
+export const drawsQr = (contentType: string): boolean => contentType.startsWith("qr_") || contentType === "spool_swatch";
+
+/**
+ * A raw label whose code the hub withholds from this key (19a: for a key that is not an admin, a code naming an
+ * internal address is `null`). Printed again without it, a layout with a QR code is refused, so the panel says so
+ * instead of offering a print that cannot work. Integration items are looked up again and are never affected.
+ */
+export const codeWithheld = (line: PrintLine): boolean => !isCartLine(line) && drawsQr(line.content_type) && !line.raw.qr_payload;

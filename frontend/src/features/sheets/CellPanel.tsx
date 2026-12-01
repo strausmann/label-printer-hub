@@ -17,7 +17,7 @@ import { ModalDialog } from "../settings/controls";
 import { PANEL, PRIMARY_BUTTON, SECONDARY_BUTTON, SECTION_HEADING } from "../ui";
 import { useCellLabel, useCellPreview, type CellLabelRead } from "./api";
 import { cellStateWord, type Translate } from "./cellState";
-import { cellKind, printLineOf } from "./cellRecord";
+import { cellKind, codeWithheld, printLineOf } from "./cellRecord";
 import type { PrintLine } from "./print/plan";
 import { SheetSection } from "./print/SheetSection";
 
@@ -134,6 +134,8 @@ function Recorded({
   const href = safeHref(answer?.url);
   const contentType = (label?.content_type ?? cell.summary?.content_type ?? "") as ContentType;
   const printedAt = answer?.printed_at ?? cell.printed_at ?? null;
+  const line = label ? printLineOf(label, cell.cell) : null;
+  const withheld = line !== null && codeWithheld(line);
   return (
     <>
       <Drawing code={code} cell={cell.cell} stamp={cell.printed_at ?? cell.updated_at} aspect={aspect} />
@@ -159,7 +161,12 @@ function Recorded({
       {canPrint || href ? (
         <div className="flex flex-wrap gap-3">
           {canPrint ? (
-            <Button isDisabled={!label} onPress={() => label && onPrintAgain(printLineOf(label, cell.cell))} className={`${PRIMARY_BUTTON} gap-2`}>
+            <Button
+              isDisabled={!line || withheld}
+              aria-describedby={withheld ? `cell-withheld-${cell.cell}` : undefined}
+              onPress={() => line && onPrintAgain(line)}
+              className={`${PRIMARY_BUTTON} gap-2`}
+            >
               <PrintersIcon width={18} height={18} />
               {t`Print again`}
             </Button>
@@ -171,6 +178,11 @@ function Recorded({
             </a>
           ) : null}
         </div>
+      ) : null}
+      {canPrint && withheld ? (
+        <p id={`cell-withheld-${cell.cell}`} className="text-small text-ink-2">
+          {t`The code on this label names an address the hub keeps from your key, so only an admin key can print it again.`}
+        </p>
       ) : null}
       {answer && !href && isLookupApp(source) ? (
         <p className="text-small text-ink-2">{t`"Open in" appears once a public web address is set for ${sourceName}.`}</p>

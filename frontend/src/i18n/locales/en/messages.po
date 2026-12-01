@@ -6857,6 +6857,10 @@ msgstr "The check readings are in the log of this sheet type, under History. The
 msgid "The check readings could not be recorded."
 msgstr "The check readings could not be recorded."
 
+#: src/features/sheets/CellPanel.tsx
+msgid "The code on this label names an address the hub keeps from your key, so only an admin key can print it again."
+msgstr "The code on this label names an address the hub keeps from your key, so only an admin key can print it again."
+
 #: src/features/archive/errors.ts
 msgid "The code prefix"
 msgstr "The code prefix"
