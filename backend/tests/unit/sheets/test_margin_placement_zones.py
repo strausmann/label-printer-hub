@@ -639,3 +639,37 @@ def test_mark_keeps_every_code_a_reprint_left_free() -> None:
     assert not box.overlaps(earlier) and not box.overlaps(reprinted)
     alone = decide_margin_and_mark(replace(view, earlier_margin_rects=()), _ctx(), None).feed_mark
     assert alone is not None and alone.end == "top_right"  # without it: over the earlier code
+
+
+# A6 page, two columns: the top band is about 92 mm long.
+A6_TWO = Geometry("A6", 10500, 14800, 4570, 2120, 2, 5, 4820, 2120, 2130, 430, None, "rectangle")
+LONG_KEY = "acme-industrial-labels-for-the-workshop-and-storeroom-l4736-whit"  # 64 characters
+
+
+def test_a_shortened_code_leaves_the_mark_its_end() -> None:
+    """Whole-branch review 1.8.0, M5: a custom type whose key (64 characters, the most allowed)
+    makes the code too long for the band is drawn shortened with an ellipsis. It used to take the
+    whole top band, so the feed mark had no end; now both are placed and do not overlap."""
+    assert len(LONG_KEY) == 64
+    view = _view(MarginRule(band="top"), geometry=A6_TWO, code=f"{LONG_KEY}-0001", label="Acme")
+
+    decision = decide_margin_and_mark(view, _ctx(), None)
+
+    placement, mark = decision.placement, decision.feed_mark
+    assert placement is not None and placement.band == "top"
+    assert placement.content == "qr_code_type"  # shortened: neither the text nor the code fits
+    assert mark is not None and decision.feed_mark_reason is None
+    assert placement.x_hmm + placement.w_hmm <= mark.x_hmm  # the mark keeps its end
+
+
+def test_the_code_is_not_shortened_when_that_gives_the_mark_no_end() -> None:
+    """The mark goes only to an end of the top band; with a zone over the right end and the ID at
+    the left one, shortening the ID would free nothing, so the ID keeps the whole piece."""
+    zone = (Rect(985 + 6000, 500, 20015 - 985 - 6000, 1530),)
+    view = _view(MarginRule(band="top", zones=zone), code=f"{LONG_KEY}-0001", label="Acme")
+
+    decision = decide_margin_and_mark(view, _ctx(), None)
+
+    assert decision.placement is not None and decision.placement.content == "qr_code_type"
+    assert decision.placement.w_hmm == 6000 - 100  # the whole piece, as before
+    assert decision.feed_mark is None and decision.feed_mark_reason == "no_free_place"
