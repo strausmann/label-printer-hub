@@ -132,6 +132,9 @@ class ItemMeta:
     # in callers that reserve without a label (tests of the reservation alone).
     content_type: str | None = None
     label_data: dict[str, Any] | None = None
+    # A retry renders the stored cells as they are: their drawn content type and whether it was
+    # mapped stay, whatever the sheet type allows now. ``None`` for a new print.
+    drawn: tuple[str, bool] | None = None
 
 
 def stored_label(meta: ItemMeta, allow_qr: bool) -> dict[str, Any] | None:
@@ -146,6 +149,7 @@ def stored_label(meta: ItemMeta, allow_qr: bool) -> dict[str, Any] | None:
         content_type=meta.content_type,
         label_data=meta.label_data,
         allow_qr=allow_qr,
+        drawn=meta.drawn,
     )
 
 

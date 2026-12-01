@@ -489,3 +489,126 @@ async def test_cell_preview_withholds_the_internal_code_from_a_read_key(hub: Hub
     assert read.status_code == printer.status_code == admin.status_code == 200
     assert printer.content == admin.content  # a print key could print it and read the paper
     assert read.content != admin.content  # the internal code is not drawn for a read key
+
+
+async def _sheet_with_codes(*codes: str) -> str:
+    """A sheet of the cell type whose cells 1.. carry a stored Snipe-IT label with ``codes``."""
+    import app.db.engine as eng
+    from app.models.sheet import SheetCell
+    from app.sheets import sheet_service as ss
+
+    code = await _labelled_sheet()  # creates the type; its cells 1-4 are taken
+    async with eng.async_session() as s:
+        sheet = (await ss.get_sheet(s, code)).sheet
+        for n, qr in enumerate(codes, start=10):
+            label = {
+                "source": "snipeit",
+                "ref": "A-1",
+                "purpose": "Cell",
+                "content_type": "qr_two_lines",
+                "label_data": {
+                    "source_app": "snipeit",
+                    "title": "Cell",
+                    "primary_id": "A-1",
+                    "qr_payload": qr,
+                    "items": [],
+                },
+                "layout": {"requested_content_type": "qr_two_lines", "mapped": False},
+            }
+            s.add(
+                SheetCell(
+                    sheet_id=sheet.id,
+                    cell_no=n,
+                    state="used",
+                    source="snipeit",
+                    purpose="Cell",
+                    ref="A-1",
+                    marked_by_hand=False,
+                    label=label,
+                )
+            )
+        await s.commit()
+    return code
+
+
+async def test_cell_label_url_never_names_an_internal_host(hub: Hub) -> None:
+    """I2 (review of #461): ``url`` passes the internal-address check of ``qr_payload``."""
+    hub.web("snipeit")
+    codes = (
+        SNIPE + PATH["snipeit"] + "?back=" + SNIPE + "/x",
+        WEB["snipeit"] + PATH["snipeit"] + "?back=" + SNIPE + "/x",
+    )
+    async with hub.running() as (client, keys):
+        code = await _sheet_with_codes(*codes)
+        answers = [
+            (
+                f"{who} cell {n}",
+                await client.get(f"/api/v1/sheets/{code}/cells/{n}", headers=h(key)),
+            )
+            for who, key in (("read", keys.read), ("print", keys.print))
+            for n in (10, 11)
+        ]
+    for where, r in answers:
+        assert r.status_code == 200, f"{where}: {r.text}"
+        assert r.json()["recorded"] is True, where
+        assert r.json()["url"] is None, where
+        assert_no_internal(where, r.text)
+
+
+async def test_cell_label_url_from_a_real_print_with_web_url(hub: Hub) -> None:
+    """I1 (review of #461): a print made after ``web_url`` was set stores the code in web form;
+    the cell still links to the item. A real reservation, not a hand-stored row."""
+    import app.db.engine as eng
+    from app.schemas.label_data import LabelData
+    from app.schemas.sheet_print import (
+        PlacementInModel,
+        PrintLookupRequest,
+        SheetItem,
+        SheetPrintRequest,
+    )
+    from app.sheets import print_service
+
+    from tests.unit.sheets.test_print_service_preview import make_printer, record
+    from tests.unit.sheets.test_print_service_print import FakeQueue
+
+    class _Plugin:
+        """Answers as the Snipe-IT plugin does: the code under the internal base."""
+
+        async def lookup(self, source_app: str, identifier: str) -> LabelData:
+            return LabelData(
+                source_app=source_app,
+                title="Laptop Nine",
+                primary_id=identifier,
+                qr_payload=SNIPE + PATH["snipeit"],
+            )
+
+    hub.web("snipeit")
+    async with hub.running() as (client, keys):
+        code = await _labelled_sheet()
+        async with eng.async_session() as s:
+            printer = await make_printer(s, record())
+        item = SheetItem(
+            content_type="qr_two_lines",  # type: ignore[arg-type]
+            lookup=PrintLookupRequest(app="snipeit", identifier="A-1"),
+        )
+        out = await print_service.print_sheets(
+            eng.async_session,
+            printer=printer,
+            request=SheetPrintRequest(items=[item], placements=[PlacementInModel(sheet=code)]),
+            lookup=_Plugin(),
+            queue=FakeQueue(),
+            actor="t",
+            api_key_id=None,
+            source_ip=None,
+            language="en",
+            bus=None,
+        )
+        (page,) = out.pages
+        (n,) = page.cells
+        read = await client.get(f"/api/v1/sheets/{code}/cells/{n}", headers=h(keys.read))
+        admin = await client.get(f"/api/v1/sheets/{code}/cells/{n}", headers=h(keys.admin))
+
+    link = WEB["snipeit"] + PATH["snipeit"]
+    assert admin.json()["label"]["label_data"]["qr_payload"] == link  # stored in web form
+    assert read.json()["url"] == link
+    assert admin.json()["url"] == link

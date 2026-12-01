@@ -25,7 +25,7 @@ from app.auth.dependencies import AuthContext
 from app.auth.scope_deps import require_admin, require_print, require_read
 from app.db import engine as db_engine
 from app.db.session import get_session
-from app.integrations.links import may_print, preview_qr_for, redact_label_data, web_link_for
+from app.integrations.links import cell_link_for, preview_label_data, redact_label_data
 from app.models.sheet import SheetCell, SheetType
 from app.schemas.sheets import (
     CellHitRead,
@@ -144,7 +144,7 @@ def _summary(row: ss.SheetListRow | ss.SheetDetail) -> SheetSummary:
 
 
 def _cell_read(c: SheetCell) -> CellRead:
-    summary = cell_label.summary_of(c.label)
+    summary = cell_label.summary_of(cell_label.readable(c.label))
     return CellRead(
         cell=c.cell_no,
         state=_cell_state(c.state),
@@ -362,8 +362,9 @@ def _settings(request: Request) -> Any:
 
 
 def _stored_label(cell: SheetCell | None) -> dict[str, Any] | None:
-    label = None if cell is None else cell.label
-    return label if isinstance(label, dict) and isinstance(label.get("label_data"), dict) else None
+    """The cell's stored label, or ``None`` when there is none or it cannot be read (a
+    malformed row answers "not recorded", never a 500)."""
+    return None if cell is None else cell_label.readable(cell.label)
 
 
 @router.get(
@@ -396,7 +397,9 @@ async def get_cell_label(
         data: dict[str, Any] = label["label_data"]
         raw_qr = data.get("qr_payload")
         source = str(label.get("source") or "")
-        url = web_link_for(source, raw_qr if isinstance(raw_qr, str) else None, settings)
+        # ADR 0033: the link passes the internal-address check of ``qr_payload`` (I2), and a
+        # code printed in web form is its own link (I1).
+        url = cell_link_for(source, raw_qr if isinstance(raw_qr, str) else None, settings)
         shown = CellLabel(
             source=source,
             ref=label.get("ref"),
@@ -455,19 +458,7 @@ async def get_cell_preview(
             raise CellLabelNotRecordedError()
     box = content_box(ts.version_geometry(detail.version), n)
     settings = _settings(request)
-    data: dict[str, Any] = label["label_data"]
-    app_name = data.get("source_app")
-    raw_qr = data.get("qr_payload")
-    if may_print(auth):
-        drawn = dict(data)  # it could print the item and read the paper
-    else:
-        drawn = redact_label_data(auth, data, settings)
-        drawn["qr_payload"], _withheld = preview_qr_for(
-            auth,
-            app_name if isinstance(app_name, str) else "",
-            raw_qr if isinstance(raw_qr, str) else None,
-            settings,
-        )
+    drawn = preview_label_data(auth, label["label_data"], settings)  # ADR 0033
     # No read transaction stays open while the label draws (#405).
     await session.commit()
     try:

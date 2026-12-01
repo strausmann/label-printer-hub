@@ -115,6 +115,10 @@ class SheetCellPayload(BaseModel):
     source: str | None = None
     purpose: str | None = None
     ref: str | None = None
+    # #248: the content type the item asked for, before ``content_type`` was mapped for the
+    # sheet type; a retry stores it with the cell's label. Absent in a payload stored before
+    # 1.8.0 (the retry then takes ``content_type``); 1.7.x ignores it (ADR 0034).
+    requested_content_type: ContentType | None = None
 
 
 class MarginIdPayload(BaseModel):

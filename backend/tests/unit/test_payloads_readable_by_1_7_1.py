@@ -266,7 +266,10 @@ async def test_payload_fixture_matches_1_7_1_sheet_page() -> None:
         calibration=None,
         scan=lambda code: f"https://hub.example.invalid/s/{code}",
     )
-    read = _read_by_1_7_1(payload.model_dump(mode="json"))
+    raw = payload.model_dump(mode="json")
+    # #248: the requested content type rides in the tolerant ``SheetCellPayload`` (ADR 0034)
+    assert raw["detail"]["cells"][0]["requested_content_type"] == "qr_two_lines"
+    read = _read_by_1_7_1(raw)
     detail = v171.SheetPageDetail.model_validate(read.detail)
     assert detail.margin_id is not None and detail.feed_mark is not None
     assert detail.id_cell is not None and [c.cell for c in detail.cells] == [2]

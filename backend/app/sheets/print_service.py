@@ -181,6 +181,7 @@ from app.sheets.reservation import (
     release,
     reserve,
     reserve_exact,
+    stored_label,
 )
 from app.sheets.sheet_page import (
     PREVIEW_DPI,
@@ -1387,17 +1388,17 @@ def check_item_fits(
     #248: the label the cell would keep (``cell_label``) must stay within 4 KiB; a larger one is
     refused here too (422 ``cell_label_too_large``), with the record the reservation stores.
     """
-    cell_label.check_size(
-        cell_label.cell_label_record(
+    record = stored_label(item.meta, allow_qr)
+    if record is None:  # a caller that built the meta without the label (tests, old helpers)
+        record = cell_label.cell_label_record(
             source=item.meta.source,
             purpose=item.meta.purpose,
             ref=item.meta.ref,
             content_type=item.content_type,
             label_data=item.label.model_dump(mode="json"),
             allow_qr=allow_qr,
-        ),
-        index,
-    )
+        )
+    cell_label.check_size(record, index)
     content_type, _ = map_content_type(item.content_type, allow_qr)
     try:
         check_required(content_type, item.label)
@@ -1589,6 +1590,7 @@ def _cell_payload(
         source=item.meta.source,
         purpose=item.meta.purpose,
         ref=item.meta.ref,
+        requested_content_type=item.content_type,
     )
 
 
@@ -2643,8 +2645,11 @@ def _retry_meta(cell: SheetCellPayload) -> ItemMeta:
             primary_id if isinstance(primary_id, str) else None,
         ),
         ref=cell.ref,
-        content_type=cell.content_type,  # already mapped; mapping it again changes nothing
+        # #248: the retry prints the stored cell as it is: keep its drawn type and the type
+        # first asked for (a payload from 1.7.x has none: the drawn type stands in).
+        content_type=cell.requested_content_type or cell.content_type,
         label_data=cell.label_data,
+        drawn=(cell.content_type.value, cell.mapped),
     )
 
 

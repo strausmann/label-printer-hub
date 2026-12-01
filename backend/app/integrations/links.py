@@ -141,6 +141,29 @@ def web_link_for(app: str, internal_url: str | None, settings: SettingsLike | No
     return rebase(internal_url, _internal_base(app, settings), _web_base(app, settings))
 
 
+def cell_link_for(app: str, stored: str | None, settings: SettingsLike | None) -> str | None:
+    """The "Open in …" link of a stored cell label (#248, ADR 0033), for every caller.
+
+    The stored code is the printed one: under the internal base for a print made before
+    ``web_url`` was set, already in web form after. Both give the link under the web address;
+    any other code, or none without a web address, gives ``None``. The link passes the same
+    internal-address check as a redacted ``qr_payload``: a link that names an internal base or
+    host anywhere after its public prefix (query, user info, percent-encoded) is ``None``.
+    """
+    if stored is None or settings is None or app not in INTEGRATIONS:
+        return None
+    web = _web_base(app, settings)
+    if not web:
+        return None
+    link = stored if _remainder(stored, web) is not None else web_link_for(app, stored, settings)
+    if link is None:
+        return None
+    rest = _remainder(link, web)
+    if rest is None or _names_internal(rest, _build_context(settings)):
+        return None
+    return link
+
+
 def qr_payload_for(
     app: str, item_id: str, label: LabelData, settings: SettingsLike | None
 ) -> str | None:
@@ -363,6 +386,26 @@ def preview_qr_for(
     if shown is None:
         return qr_stand_in(payload), True
     return shown, False
+
+
+def preview_label_data(
+    auth: AuthContext, label_data: dict[str, Any], settings: SettingsLike | None
+) -> dict[str, Any]:
+    """A stored ``label_data`` as a cell preview may draw it for ``auth`` (#248, ADR 0033).
+
+    A caller that may print sees it unchanged (a copy): it could print the item and read the
+    paper. Anyone else gets every code through :func:`redact_label_data`, and the drawn
+    ``qr_payload`` as :func:`preview_qr_for` decides (a same-size stand-in when withheld).
+    """
+    if may_print(auth):
+        return copy.deepcopy(label_data)
+    out = redact_label_data(auth, label_data, settings)
+    app = label_data.get("source_app")
+    raw = label_data.get("qr_payload")
+    out["qr_payload"], _withheld = preview_qr_for(
+        auth, app if isinstance(app, str) else "", raw if isinstance(raw, str) else None, settings
+    )
+    return out
 
 
 def _redact_label(label: Any, ctx: _Context | None) -> None:

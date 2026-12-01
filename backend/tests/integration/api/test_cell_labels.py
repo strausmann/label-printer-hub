@@ -242,3 +242,28 @@ async def test_preview_png_render_timeout_504(monkeypatch: pytest.MonkeyPatch) -
         async with asyncio.timeout(10):
             while render_slots.stuck_renders():
                 await asyncio.sleep(0.01)
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        {"label_data": "not a dict", "content_type": "qr_two_lines"},
+        {"label_data": {"title": "no source_app"}, "content_type": "qr_two_lines"},
+        {"label_data": {"source_app": "api", "primary_id": "P"}, "content_type": "no_such_type"},
+        ["not", "a", "dict"],
+    ],
+)
+async def test_a_malformed_stored_label_reads_as_not_recorded(label: Any) -> None:
+    """Review minor 6 of #461: neither the read nor the preview answers 500."""
+    async with running() as rig:
+        code = await _sheet()
+        await _row(code, 5, label=label)
+        r = await rig.client.get(f"/api/v1/sheets/{code}/cells/5", headers=rig.reader)
+        png = await rig.client.get(f"/api/v1/sheets/{code}/cells/5/preview.png", headers=rig.reader)
+        sheet = await rig.sheet(code)
+
+    assert r.status_code == 200, r.text
+    assert (r.json()["recorded"], r.json()["label"]) == (False, None)
+    assert png.status_code == 404, png.text
+    assert png.json()["detail"]["error_code"] == "cell_label_not_recorded"
+    assert _cells(sheet)[5]["summary"] is None

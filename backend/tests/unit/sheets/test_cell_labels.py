@@ -247,3 +247,97 @@ async def test_purge_deletes_labels(session: AsyncSession) -> None:
     assert out.codes == [code]
     count = (await session.execute(select(func.count()).select_from(SheetCell))).scalar_one()
     assert count == 0  # the label lived on the cell row and went with it
+
+
+# ---------------------------------------------------------------------------- fix round 1
+
+
+@pytest.mark.parametrize(
+    ("requested", "allow_first", "allow_retry", "drawn", "mapped"),
+    [
+        # mapped on a type without QR; the type allows QR again before the retry
+        (ContentType.QR_THREE_LINES, False, True, "text_two_lines", True),
+        # drawn with QR; the type forbids QR before the retry: the job still prints the QR
+        (ContentType.QR_TWO_LINES, True, False, "qr_two_lines", False),
+    ],
+)
+async def test_retry_keeps_the_requested_and_the_drawn_content_type(
+    factory: async_sessionmaker[AsyncSession],
+    session: AsyncSession,
+    requested: ContentType,
+    allow_first: bool,
+    allow_retry: bool,
+    drawn: str,
+    mapped: bool,
+) -> None:
+    """Review minor 4 and Codex/Copilot on #461: the retry renders the stored cells as they are,
+    so the label it stores keeps their drawn type and the type first asked for."""
+    from app.sheets import print_service
+    from app.sheets.reservation import stored_label
+
+    key = f"acme-{int(allow_first)}"
+    await ts.create_type(
+        session, ts.TypeFields(key, f"AR{int(allow_first)}", "Acme", ["R"], None, allow_first),
+        G48, actor="t",
+    )  # fmt: skip
+    printer = await make_printer(session, record())
+    code = await make_sheet(session, key=key)
+    queue = FakeQueue()
+    await run_print(factory, printer, req([raw(0, requested)], [on(code)]), queue=queue)
+    (cell,) = queue.detail().cells
+    assert cell.requested_content_type is requested  # the payload keeps the request
+
+    label = stored_label(print_service._retry_meta(cell), allow_retry)
+
+    assert label is not None
+    assert label["content_type"] == drawn
+    assert label["layout"] == {"requested_content_type": requested.value, "mapped": mapped}
+
+
+def test_retry_of_a_1_7_payload_falls_back_to_the_drawn_type() -> None:
+    from app.sheets import print_service
+    from app.sheets.reservation import stored_label
+    from app.sheets.sheet_page import SheetCellPayload
+
+    cell = SheetCellPayload(
+        cell=3,
+        content_type=ContentType.TEXT_TWO_LINES,
+        label_data={"source_app": "api", "title": "T", "primary_id": "P"},
+        mapped=True,
+    )  # stored by 1.7.x: no ``requested_content_type``
+    label = stored_label(print_service._retry_meta(cell), True)
+    assert label is not None
+    assert label["content_type"] == "text_two_lines"
+    assert label["layout"] == {"requested_content_type": "text_two_lines", "mapped": True}
+
+
+def test_swatch_summary_uses_the_spool_title() -> None:
+    """Copilot on #461: the grid line of a swatch is what the swatch draws, not ``primary_id``."""
+    swatch = {"content_type": "spool_swatch", "label_data": {"primary_id": "12", "title": "x"}}
+    swatch["label_data"]["swatch"] = {"spool_id": 12, "title": "PETG Galaxy"}
+    assert cell_label.summary_of(swatch) == ("PETG Galaxy", "spool_swatch")
+    swatch["label_data"]["swatch"] = {"spool_id": 12}
+    assert cell_label.summary_of(swatch) == ("#12", "spool_swatch")
+    plain = {"content_type": "qr_two_lines", "label_data": {"primary_id": "R-1", "title": "T"}}
+    assert cell_label.summary_of(plain) == ("R-1", "qr_two_lines")
+
+
+def test_preview_draws_a_qr_that_fits_only_at_the_print_resolution() -> None:
+    """Codex/Copilot on #461: a code printed at 600 dpi that is too dense for 300 dpi still
+    previews (drawn finer, then reduced), at the size of the cell at the preview dpi."""
+    import io
+
+    from app.sheets.cell_render import _box_px, qr_fits
+    from PIL import Image
+
+    payload = "https://r.example.invalid/" + "a" * 100
+    side_mm = 3.5
+    assert not qr_fits(payload, side_mm, side_mm, cell_label.PREVIEW_DPI)
+    assert qr_fits(payload, side_mm, side_mm, 600)
+
+    png = cell_label.render_cell_preview(
+        {"source_app": "api", "qr_payload": payload}, "qr_only", side_mm, side_mm
+    )
+
+    image = Image.open(io.BytesIO(png))
+    assert image.size == _box_px(side_mm, side_mm, cell_label.PREVIEW_DPI)
