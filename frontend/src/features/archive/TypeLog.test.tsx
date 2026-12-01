@@ -75,6 +75,21 @@ async function openLog(extra: Record<string, unknown> = {}, session = SIGNED_IN)
 }
 
 describe("sheet-type log (#351, mockup M12)", () => {
+  it("an entry written between two pages shows once: the next page repeats nothing", async () => {
+    const at = (n: number) => entry({ id: `p${n}`, note: `Entry ${n}` });
+    // Page one holds the 50 newest; then a check print puts a new entry on top, so the second page (offset 50)
+    // starts with the last entry of page one again.
+    const page1 = Array.from({ length: 50 }, (_, i) => at(i));
+    const page2 = [at(49), at(50)];
+    const { list } = await openLog({
+      "GET /api/v1/sheet-types/L4736REV/log": (_init: RequestInit, url: URL) => (url.searchParams.get("offset") === "50" ? page2 : page1),
+    });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(50);
+    await userEvent.click(screen.getByRole("button", { name: "Show older entries" }));
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(51));
+    expect(within(list).getAllByText("Entry 49")).toHaveLength(1);
+  });
+
   it("log lists verdicts", async () => {
     const { list } = await openLog();
     const items = within(list).getAllByRole("listitem");

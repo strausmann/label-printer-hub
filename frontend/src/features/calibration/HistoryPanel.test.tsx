@@ -209,6 +209,21 @@ describe("history (#336, M7)", () => {
     expect(screen.getByText("Showing 4 of 4 entries. The hub keeps the newest 500 per printer and tray.")).toBeVisible();
   });
 
+  it("an entry saved between two pages shows once: the next page repeats nothing", async () => {
+    const at = (n: number) => entry({ id: `p${n}`, seq: 200 - n, created_at: "2026-11-21T10:00:00Z" });
+    // Page one holds the 50 newest; then a save elsewhere puts a new entry on top, so the second page (offset 50)
+    // starts with the last entry of page one again.
+    const page1 = Array.from({ length: 50 }, (_, i) => at(i));
+    const page2 = [at(49), at(50)];
+    const { list } = await openHistory({
+      [HISTORY_PATH]: (_init: RequestInit, url: URL) => (url.searchParams.get("offset") === "50" ? page2 : page1),
+    });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(50);
+    await userEvent.click(screen.getByRole("button", { name: "Show older entries" }));
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(51));
+    expect(within(list).getAllByTestId("seq").filter((seq) => seq.textContent === "151")).toHaveLength(1);
+  });
+
   it("jobs count links to the jobs list filtered by the entry", async () => {
     const { list } = await openHistory();
     const link = within(list).getByRole("link", { name: "14 jobs printed with it" });
