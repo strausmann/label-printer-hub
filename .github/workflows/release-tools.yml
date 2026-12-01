@@ -14,7 +14,9 @@ name: Release tools
 # needed, and a change outside the listed paths passes in seconds.
 #
 # The dry run itself is scripts/release_dry_run.sh: throw-away repository, local bare
-# remote, no token, no network. This job has no secrets and `contents: read` only.
+# remote, no token, no network. Its --changelog mode runs a real (non-dry) release, but only
+# into that local bare remote and with the analyzer, notes and changelog plugins only. This job
+# has no secrets and `contents: read` only.
 
 on:
   pull_request:
@@ -73,3 +75,48 @@ jobs:
           notes="$(scripts/release_dry_run.sh --notes 'feat(ui): add a thing')"
           printf '%s\n' "$notes"
           grep -qx '### Features' <<< "$notes"
+
+      # The notes plugin (.github/release-tools/highlights-notes.mjs) and its unit tests.
+      - name: Test the notes plugin
+        if: steps.scope.outputs.touched == 'true'
+        run: node --test '.github/release-tools/*.test.mjs'
+
+      # The maintainer-written highlights (#408) stand right under the version heading and
+      # above ### Features: in the computed release body and in CHANGELOG.md. The dry run's
+      # file:// remote makes the generator write `## 1.1.0 (...)` without brackets, a real
+      # release `## [1.1.0](...)`; list items are indented in the dry-run log, so no
+      # assertion anchors an item at column 0.
+      - name: Highlights stand under the version heading
+        if: steps.scope.outputs.touched == 'true'
+        run: |
+          fixture=scripts/fixtures/release-notes-valid.md
+          summary="$(grep -m1 '^Labelyard 1\.1\.0 ' "$fixture")"
+          check_position() {
+            local text="$1" heading first highlights features
+            heading="$(grep -nE -m1 '^## \[?1\.1\.0' <<< "$text" | cut -d: -f1)"
+            if [[ -z "$heading" ]]; then
+              echo "::error::$2: no version heading 1.1.0"
+              return 1
+            fi
+            first="$(tail -n "+$((heading + 1))" <<< "$text" | grep -m1 -v '^[[:space:]]*$')"
+            if [[ "$first" != "$summary" ]]; then
+              echo "::error::$2: the summary is not the first line under the version heading"
+              return 1
+            fi
+            highlights="$(grep -nx -m1 '### Highlights' <<< "$text" | cut -d: -f1)"
+            features="$(grep -nx -m1 '### Features' <<< "$text" | cut -d: -f1)"
+            if [[ -z "$highlights" || -z "$features" || "$highlights" -ge "$features" ]]; then
+              echo "::error::$2: ### Highlights does not come before ### Features"
+              return 1
+            fi
+          }
+          notes="$(scripts/release_dry_run.sh --notes 'feat(ui): add a thing' --highlights "$fixture")"
+          printf '%s\n' "$notes"
+          check_position "$notes" "release body"
+          changelog="$(scripts/release_dry_run.sh --changelog 'feat(ui): add a thing' --highlights "$fixture")"
+          printf '%s\n' "$changelog"
+          if [[ "$(head -n 1 <<< "$changelog")" != "# Changelog" ]]; then
+            echo "::error::CHANGELOG.md: the changelog title is not the first line"
+            exit 1
+          fi
+          check_position "$changelog" "CHANGELOG.md"

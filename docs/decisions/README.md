@@ -37,7 +37,7 @@ Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/docum
 | [0005](0005-print-queue-is-mandatory.md) | Print queue is mandatory (printer has none) | Accepted (amended by 0020 and 0030; 2026-11-21: job states as built) |
 | [0006](0006-status-sources-by-phase.md) | Status sources by phase (ESC i S / passive / SNMP) | Accepted (amended 2026-11-10: SNMP is the network source; 2026-11-17: status before and after sending; amended by 0030) |
 | [0007](0007-docker-image-tag-scheme.md) | Docker image tag scheme | Accepted (single image, see 0015; image name amended by 0026) |
-| [0008](0008-conventional-commits-and-semantic-release.md) | Conventional Commits + semantic-release | Accepted (amended by 0025; 2026-11-21: scopes, one image) |
+| [0008](0008-conventional-commits-and-semantic-release.md) | Conventional Commits + semantic-release | Accepted (amended by 0025, 2026-12-01: release highlights; 2026-11-21: scopes, one image) |
 | [0009](0009-server-sent-events-over-websockets.md) | Server-Sent Events instead of WebSockets | Accepted (JSON stream, see 0015/0016) |
 | [0010](0010-pwa-progressive-enhancement.md) | PWA with progressive enhancement | Accepted |
 | [0011](0011-openapi-as-api-contract.md) | OpenAPI as the canonical API contract (generated client types + interactive docs) | Accepted (amended 2026-11: Scalar; 2026-11-21: `openapi-typescript`) |
@@ -54,7 +54,7 @@ Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/docum
 | [0022](0022-design-system-and-app-layout.md) | Design system and app layout | Accepted (amended 2026-11-21: top bar, phone menu) |
 | [0023](0023-sheet-archive.md) | Sheet archive, physical sheets and calibration (D13–D19) | Accepted (amended 2026-11-21: seed corrections, sheet code placement; amended by 0028: catalog instead of seed; 2026-11-23: keep-out zones, sheet code position, D33) |
 | [0024](0024-runtime-printer-wiring-and-hardware-identity.md) | Printers are wired at runtime through one code path and identified by hardware | Accepted (amended 2026-11-21: a printer that could not be wired says why, D29) |
-| [0025](0025-milestone-branches-for-minor-and-major-releases.md) | Minor and major releases come from milestone branches | Accepted |
+| [0025](0025-milestone-branches-for-minor-and-major-releases.md) | Minor and major releases come from milestone branches | Accepted (amended 2026-12-01: maintainer-written release highlights, D38) |
 | [0026](0026-rename-to-labelyard.md) | The project is called Labelyard | Accepted |
 | [0027](0027-url-token-for-the-grocy-label-webhook.md) | A print-scope key in the URL authenticates the Grocy label webhook | Accepted (amended 2026-11-21: own access log, D26) |
 | [0028](0028-sheet-type-catalog.md) | Sheet types ship as a catalog in the image instead of being seeded | Proposed |

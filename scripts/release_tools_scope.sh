@@ -36,7 +36,7 @@ while IFS= read -r file; do
   case "$file" in
     .github/release-tools/* | .github/workflows/release-tools.yml | .releaserc.json | \
       scripts/release_dry_run.sh | scripts/release_impact.py | scripts/release_tools_scope.sh | \
-      scripts/test_release_impact.py)
+      scripts/test_release_impact.py | scripts/fixtures/release-notes-valid.md)
       echo true
       exit 0
       ;;
