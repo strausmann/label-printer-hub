@@ -157,6 +157,10 @@ jobs:
       # changes that are correct. The token (the action's default, set here so the step shows it)
       # raises the GitHub rate limit for every other github.com link; retries ride out a slow
       # third-party site. The job only has `contents: read`.
+      # GitHub blob views of the CrowdSec hub (`github.com/crowdsecurity/hub/blob/...`) answer a
+      # CI crawler with HTTP 503 since 2026-12-02, although the files exist. They are excluded by
+      # that exact prefix only; existence of the linked files is checked via the GitHub contents
+      # API (HTTP 200) when the links are changed, not by this crawl.
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -169,6 +173,7 @@ jobs:
             --index-files index.html
             --exclude '^https://(www\.)?labelyard\.app'
             --exclude '^https://github\.com/strausmann/labelyard'
+            --exclude '^https://github\.com/crowdsecurity/hub/blob/'
             'website/dist/**/*.html'
           fail: true
 

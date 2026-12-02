@@ -781,7 +781,7 @@ async def test_print_images_raises_tape_mismatch_at_batch_start(monkeypatch):
 
 
 def test_ptouch_print_multi_passes_labels_array(monkeypatch):
-    """_ptouch_print_multi constructs Labels[] and calls LabelPrinter.print_multi."""
+    """_ptouch_print_multi constructs Labels[] and calls LabelPrinter.print_multi (no half cut)."""
     from app.printer_backends.ptouch_backend import _ptouch_print_multi
 
     captured: dict[str, object] = {}
@@ -813,11 +813,11 @@ def test_ptouch_print_multi_passes_labels_array(monkeypatch):
         model_id="PT-FAKE01",
         auto_cut=True,
         high_resolution=False,
-        half_cut=True,
+        half_cut=False,
     )
 
     assert captured["num_labels"] == 4
-    assert captured["half_cut"] is True
+    assert captured["half_cut"] is False
     assert captured["high_resolution"] is False
 
 
