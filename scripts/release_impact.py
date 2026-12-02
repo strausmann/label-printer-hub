@@ -365,6 +365,8 @@ _VOID_ELEMENTS: Final = frozenset(
     {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
      "track", "wbr"}
 )  # fmt: skip
+# Roots of the foreign content (SVG, MathML) in which a self-closing slash closes an element.
+_FOREIGN_ROOTS: Final = frozenset({"svg", "math"})
 # An HTML start or end tag as CommonMark reads raw HTML: a name right after "<" or "</",
 # then attributes or nothing. An autolink (<https://…>) has ":" after the name and no match.
 # Quoted attribute values may hold "<" and ">"; the attributes are matched lazily so the
@@ -374,32 +376,33 @@ _TAG_RE = re.compile(
 )
 
 
-def _unclosed(lines: list[str], fenced: list[bool], open_fence: str | None) -> list[str]:
+def _unclosed(lines: list[str], open_fence: str | None) -> list[str]:
     """Constructs that would swallow everything printed after the highlights.
 
     The generated lists and the licence section follow the file in the same document, so an
     open fence turns them into code, an open comment hides them and an open HTML element
     (``<details>``, ``<pre>``, ...) wraps them (review of #471). HTML is matched by tag name
-    in nesting order everywhere outside fenced code blocks; void and self-closing tags need no
-    end tag.
+    in nesting order over the whole file. Void elements need no end tag; a self-closing slash
+    counts only where HTML honours it, on ``<svg>`` and ``<math>`` and inside them.
 
-    Fences are the only Markdown this check reads. A tag inside a code span or an indented
-    block counts as well: deciding where those begin and end (backtick runs, HTML blocks,
-    list indentation) is where a hand-written reader gets fooled, and a refused file only
-    costs a rewrite (``&lt;details&gt;`` or a fenced block), while a missed one hides the
-    release notes.
+    The HTML and comment checks read no Markdown at all, not even fences: a raw HTML block
+    does not read fences, and deciding where code spans, indented code or HTML blocks begin
+    and end is where a hand-written reader gets fooled. A refused file only costs a rewrite
+    (``&lt;details&gt;``), while a missed one hides the release notes.
     """
     reasons: list[str] = []
     if open_fence is not None:
         reasons.append("unclosed_fence")
-    text = "\n".join(line for line, in_fence in zip(lines, fenced, strict=True) if not in_fence)
+    text = "\n".join(lines)
     if "<!--" in text:
         reasons.append("unclosed_comment")
     stack: list[str] = []
     for match in _TAG_RE.finditer(text):
         closing, name, self_closing = match.group(1), match.group(2).lower(), match.group(3)
-        if name in _VOID_ELEMENTS or self_closing:
+        if name in _VOID_ELEMENTS:
             continue
+        if self_closing and (name in _FOREIGN_ROOTS or any(n in _FOREIGN_ROOTS for n in stack)):
+            continue  # SVG and MathML honour the slash; HTML elements ignore it
         if not closing:
             stack.append(name)
         elif name in stack:
@@ -564,7 +567,7 @@ def validate_highlights(text: str, *, template: bool = False) -> list[str]:
         reasons.append("licence_marker")
 
     # 8. nothing left open that would swallow the notes printed after the file
-    reasons += _unclosed(lines, fenced, open_fence)
+    reasons += _unclosed(lines, open_fence)
     return _dedupe(reasons)
 
 

@@ -1184,17 +1184,23 @@ class ValidateHighlightsTest(unittest.TestCase):
             # indented block: the check reads no Markdown beyond fences, so it cannot be fooled.
             ("Inline `<details>` is refused too.", "unclosed_html (<details>)"),
             ("### Upgrade notes\n\n    <details>", "unclosed_html (<details>)"),
+            # HTML ignores the slash on a non-void element outside SVG and MathML.
+            ("<details />\n\nHidden.", "unclosed_html (<details>)"),
+            ("<div/>", "unclosed_html (<div>)"),
+            # A raw HTML block does not read Markdown fences, so the whole file is scanned.
+            ("<div>\n~~~\n<!-- open\n~~~\n</div>", "unclosed_comment"),
+            ("```\ncode with <details>\n```", "unclosed_html (<details>)"),
         ):
             self.assertIn(reason, ri.validate_highlights(notes(after=after)), after)
 
     def test_accepts_closed_fences_and_closed_html(self) -> None:
         for after in (
-            "```\ncode with <details>\n```",
-            "~~~\n<!-- not a comment\n~~~",
+            "```\nplain code\n```",
             "<details>\n<summary>More</summary>\n\nShown on click.\n\n</details>",
             'Line one<br>line two, an image <img src="x.png" alt="x"> and <br/>.',
             "A link <https://labelyard.app> and an entity &lt;details&gt; stay text.",
             'A self-closing tag with attributes <svg viewBox="0 0 10 10" /> needs no end tag.',
+            '<svg viewBox="0 0 1 1"><path d="M0 0"/><circle r="1" /></svg>',  # SVG honours "/"
             "<pre>\n`</pre>`",  # backticks inside an HTML block are not a code span
         ):
             self.assertEqual(ri.validate_highlights(notes(after=after)), [], after)
