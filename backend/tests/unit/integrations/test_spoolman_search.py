@@ -250,3 +250,52 @@ async def test_without_a_total_header_the_blank_listing_counts_what_it_has() -> 
     respx.get(LIST_URL).mock(return_value=httpx.Response(200, json=[spool(2), spool(1)]))
     found = await bound(SpoolmanPlugin).search("", offset=10, limit=50)
     assert found.total == 12
+
+
+def serve_without_total(spools: list[dict[str, Any]]) -> respx.Route:
+    """Like :func:`serve`, but the answer carries no ``x-total-count`` (a proxy stripped it)."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        offset, limit = int(params.get("offset", 0)), int(params["limit"])
+        return httpx.Response(200, json=spools[offset : offset + limit])
+
+    return respx.get(LIST_URL).mock(side_effect=answer)
+
+
+@respx.mock
+async def test_without_a_total_header_a_full_page_is_not_the_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(spoolman_plugin, "SCAN_PAGE", 2)
+    route = serve_without_total(SPOOLS)
+    found = await bound(SpoolmanPlugin).search("abs", offset=0, limit=50)
+    assert ids(found) == ["3"]  # the fifth spool, on the third page
+    assert found.truncated is False
+    assert route.call_count == 3  # the short third page ends the scan
+
+
+@respx.mock
+async def test_without_a_total_header_the_cap_still_marks_the_search_truncated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(spoolman_plugin, "SCAN_PAGE", 2)
+    monkeypatch.setattr(spoolman_plugin, "SCAN_MAX", 4)
+    route = serve_without_total(SPOOLS)
+    found = await bound(SpoolmanPlugin).search("abs", offset=0, limit=50)
+    assert ids(found) == []
+    assert found.truncated is True
+    assert route.call_count == 2
+
+
+@respx.mock
+async def test_without_a_total_header_a_short_page_is_the_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(spoolman_plugin, "SCAN_PAGE", 2)
+    monkeypatch.setattr(spoolman_plugin, "SCAN_MAX", 4)
+    route = serve_without_total(SPOOLS[:3])
+    found = await bound(SpoolmanPlugin).search("pla", offset=0, limit=50)
+    assert ids(found) == ["12", "11"]
+    assert found.truncated is False  # the cap was not what stopped it
+    assert route.call_count == 2

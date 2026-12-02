@@ -223,23 +223,25 @@ class SpoolmanPlugin(StoreBoundPlugin):
         self._require_configured()
         terms = _terms(query)
         if not terms:
-            spools, total = await self._list(offset=offset, limit=limit)
+            spools, total, _full = await self._list(offset=offset, limit=limit)
             hits = tuple(_hit(s, i) for s in spools if (i := _spool_id(s)) is not None)
-            return SearchHits(hits=hits, total=total)
+            return SearchHits(hits=hits, total=offset + len(spools) if total is None else total)
 
         matched: list[tuple[Mapping[str, Any], int]] = []
         scanned, truncated = 0, False
+        page_size = min(SCAN_PAGE, SCAN_MAX)
         while True:
-            spools, total = await self._list(offset=scanned, limit=min(SCAN_PAGE, SCAN_MAX))
+            spools, total, full = await self._list(offset=scanned, limit=page_size)
             for s in spools:
                 spool_id = _spool_id(s)
                 if spool_id is None:
                     continue
-                texts = _texts(s)
-                if all(term.matches(spool_id, texts) for term in terms):
+                if all(term.matches(spool_id, _texts(s)) for term in terms):
                     matched.append((s, spool_id))
             scanned += len(spools)
-            if not spools or scanned >= total:
+            # Without a total, a full page means there may be more: only a short one is the end.
+            more = full if total is None else scanned < total
+            if not spools or not more:
                 break
             if scanned >= SCAN_MAX:
                 truncated = True
@@ -253,8 +255,14 @@ class SpoolmanPlugin(StoreBoundPlugin):
             truncated=truncated,
         )
 
-    async def _list(self, *, offset: int, limit: int) -> tuple[list[Mapping[str, Any]], int]:
-        """One page of Spoolman's spool listing, newest first, and how many spools there are."""
+    async def _list(
+        self, *, offset: int, limit: int
+    ) -> tuple[list[Mapping[str, Any]], int | None, bool]:
+        """One page of Spoolman's spool listing, newest first.
+
+        Returns the spools, how many spools there are (``None`` when Spoolman did not say) and
+        whether the page was full.
+        """
         response, _base = await self._get(
             f"/api/v1/spool?sort=id:desc&limit={limit}&offset={offset}",
             lambda _key: {"Accept": "application/json"},
@@ -265,8 +273,7 @@ class SpoolmanPlugin(StoreBoundPlugin):
             raise ValueError("Spoolman's spool listing is not a list")
         spools = [s for s in payload if isinstance(s, Mapping)]
         declared = response.headers.get("x-total-count", "")
-        total = int(declared) if declared.isdigit() else offset + len(payload)
-        return spools, total
+        return spools, int(declared) if declared.isdigit() else None, len(payload) >= limit
 
     def _swatch(self, payload: dict[str, Any]) -> SpoolSwatch | None:
         """The swatch label's data (#346), read with the settings as they are now."""
