@@ -798,12 +798,25 @@ def snmp_server(printer: Printer) -> None:
 # --------------------------------------------------------------------------- main
 
 
+def warn_if_exposed(bind: str) -> None:
+    """The bridge has no login and answers SNMP to anyone: say so when it listens everywhere."""
+    if bind in ("0.0.0.0", ""):
+        log.warning(
+            "listening on all interfaces (PTB_BIND=0.0.0.0): anyone who can reach port %d can "
+            "print and anyone who can reach port %d gets SNMP answers; run the bridge only on a "
+            "network shared with the hub, see 'Who can print' in examples/usb-bridge/README.md",
+            RAW_PORT,
+            SNMP_PORT,
+        )
+
+
 def main() -> None:
     logging.basicConfig(
         level=os.environ.get("PTB_LOG_LEVEL", "INFO"), format="%(levelname)s %(message)s"
     )
     if LABEL_COUNTER not in ("auto", "on", "off"):
         raise SystemExit(f"PTB_LABEL_COUNTER must be auto, on or off, not {LABEL_COUNTER!r}")
+    warn_if_exposed(BIND)
     Path(STATE_DIR).mkdir(parents=True, exist_ok=True)
     printer = Printer()
     threading.Thread(target=printer.reader_loop, name="usb-reader", daemon=True).start()

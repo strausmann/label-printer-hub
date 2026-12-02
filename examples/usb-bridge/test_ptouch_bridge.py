@@ -554,5 +554,21 @@ class DeviceReadTest(unittest.TestCase):
         self.assertEqual(ptb.Printer().read_some(r, 0.2), b"abc")
 
 
+class StartupWarningTest(unittest.TestCase):
+    """The bridge has no login: it says so in the log when it listens on every interface."""
+
+    def test_binding_all_interfaces_logs_one_warning_that_points_to_the_readme(self) -> None:
+        with self.assertLogs("ptouch-bridge", level="WARNING") as logs:
+            ptb.warn_if_exposed("0.0.0.0")
+        self.assertEqual(len(logs.records), 1)
+        message = logs.records[0].getMessage()
+        self.assertIn("all interfaces", message)
+        self.assertIn("Who can print", message)
+
+    def test_a_specific_address_logs_nothing(self) -> None:
+        with self.assertNoLogs("ptouch-bridge", level="WARNING"):
+            ptb.warn_if_exposed("192.0.2.30")
+
+
 if __name__ == "__main__":
     unittest.main()
