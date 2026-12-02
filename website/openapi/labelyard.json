@@ -8078,7 +8078,7 @@
                 "type": "null"
               }
             ],
-            "description": "Printer slug or UUID. Required for `cell` and `back_side`, ignored otherwise.",
+            "description": "Printer slug or UUID, an enabled page printer the credentials may use. Required for `cell` and `back_side`, and for every placement with credentials restricted to printers (`allowed_printer_ids`); for `margin` and `manual` it is only checked.",
             "title": "Printer"
           },
           "tray": {
@@ -19178,7 +19178,7 @@
                 }
               }
             },
-            "description": "These credentials may not use the printer."
+            "description": "These credentials may not use the printer, or they are restricted to printers and the request names none (`printer_not_allowed`)."
           },
           "404": {
             "content": {

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -24,6 +25,7 @@ from tests.integration.api.test_sheet_print_api import (
     _err,
     _factory,
     _item,
+    _printer,
     _type,
     running,
 )
@@ -182,3 +184,41 @@ async def test_cap_setting_is_validated(api_client_with_seed) -> None:
     }
     assert listed["sheets.max_active"] == 1000
     assert listed["sheets.max_active_per_type"] == 200
+
+
+async def test_a_printer_restricted_key_creates_sheets_only_through_its_page_printer() -> None:
+    """Audit run 31, R31-3: a key restricted to other printers (here one that does not exist)
+    filled the type's cap with paper-less sheets and blocked every other caller. A restricted key
+    now names one of its printers, an enabled page printer, for every new sheet."""
+    async with running() as rig:
+        await _caps(rig, per_type=2)
+        elsewhere = {"X-Label-Hub-Key": await _insert_key(["print"], [str(uuid4())])}
+        tape = await _printer("tape-1", backend="mock")
+        tape_only = {"X-Label-Hub-Key": await _insert_key(["print"], [str(tape)])}
+        page = await _printer("page-2")
+        page_only = {"X-Label-Hub-Key": await _insert_key(["print"], [str(page)])}
+
+        for placement in ("manual", "margin"):
+            body = {"type": "acme-t1", "id_placement": placement}
+            unnamed = await rig.client.post("/api/v1/sheets", json=body, headers=elsewhere)
+            assert unnamed.status_code == 403, unnamed.text
+            assert unnamed.json()["detail"]["error_code"] == "printer_not_allowed"
+            foreign = await rig.client.post(
+                "/api/v1/sheets", json={**body, "printer": "page-1"}, headers=elsewhere
+            )
+            assert foreign.status_code == 403, foreign.text
+            on_tape = await rig.client.post(
+                "/api/v1/sheets", json={**body, "printer": "tape-1"}, headers=tape_only
+            )
+            assert on_tape.status_code == 409, on_tape.text
+            assert _err(on_tape)["error_code"] == "media_kind_mismatch"
+        assert await _count(Sheet) == 0
+
+        own = await rig.client.post(
+            "/api/v1/sheets",
+            json={"type": "acme-t1", "id_placement": "manual", "printer": "page-2"},
+            headers=page_only,
+        )
+        assert own.status_code == 201, own.text
+        # The unrestricted key is unchanged: no printer needed, and the cap still has room.
+        assert (await _create(rig)).status_code == 201
