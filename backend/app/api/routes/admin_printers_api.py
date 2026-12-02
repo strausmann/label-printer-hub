@@ -75,6 +75,7 @@ from app.services.printer_admin_service import (
     ConnectionKindMismatchError,
     DuplicateNameError,
     DuplicateSlugError,
+    HalfCutNotSupportedError,
     IdentityChangedError,
     IppTransportFactory,
     NoIdentityMismatchError,
@@ -469,6 +470,14 @@ async def update_printer(
             detail={
                 "error_code": "invalid_connection",
                 "error_message": "The connection does not fit this printer's backend.",
+            },
+        ) from exc
+    except HalfCutNotSupportedError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error_code": "half_cut_not_supported",
+                "error_message": "This printer model has no half cutter.",
             },
         ) from exc
     except TraysNotAllowedError as exc:

@@ -43,6 +43,7 @@ class PrinterModel(Protocol):
     family: ClassVar[Literal["pt", "ql"]]  # picks the display-name template in the web app
     supported_tapes: ClassVar[tuple[TapeSpec, ...]]  # the tapes or rolls it takes
     has_cutter: ClassVar[bool]
+    half_cut_supported: ClassVar[bool]  # False: a full cutter only, a half cut is never sent
     two_color: ClassVar[bool]
     untested: ClassVar[bool]  # driven like a tested model, never printed on
 
