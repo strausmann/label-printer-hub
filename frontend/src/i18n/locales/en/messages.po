@@ -3135,10 +3135,6 @@ msgstr "Integrations"
 msgid "Internal only"
 msgstr "Internal only"
 
-#: src/features/settings/Integrations.tsx
-msgid "Internal. Only admins see this address."
-msgstr "Internal. Only admins see this address."
-
 #: src/features/printers/model.ts
 msgid "Interrupted by a restart"
 msgstr "Interrupted by a restart"
@@ -3958,6 +3954,10 @@ msgstr "No"
 msgid "No answer over SNMP (UDP 161). Check that the printer is on, that the community in its status discovery is right and that SNMP is on in the printer."
 msgstr "No answer over SNMP (UDP 161). Check that the printer is on, that the community in its status discovery is right and that SNMP is on in the printer."
 
+#: src/features/settings/probeDetail.ts
+msgid "No answer within the timeout. Check the address, and that the hub's container can reach it."
+msgstr "No answer within the timeout. Check the address, and that the hub's container can reach it."
+
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrinterCard.tsx
 #: src/features/printers/PrinterDetail.tsx
@@ -4384,6 +4384,10 @@ msgstr "Note: {0}"
 #: src/features/archive/TypeLog.tsx
 msgid "Notes"
 msgstr "Notes"
+
+#: src/features/settings/probeDetail.ts
+msgid "Nothing answers at this path. Enter the base address, without /api."
+msgstr "Nothing answers at this path. Enter the base address, without /api."
 
 #. placeholder {0}: result.key
 #: src/features/archive/ImportDialog.tsx
@@ -6869,6 +6873,10 @@ msgstr "The address must start with ipp://, ipps://, http:// or https://."
 msgid "The address or the certificate setting is not valid."
 msgstr "The address or the certificate setting is not valid."
 
+#: src/features/settings/probeDetail.ts
+msgid "The address or the key contains characters that cannot be sent."
+msgstr "The address or the key contains characters that cannot be sent."
+
 #. placeholder {0}: NAMES[name]
 #: src/features/settings/Integrations.tsx
 msgid "The address people reach {0} on. The hub builds the links in the app from it, and — once it is set — the QR codes on printed labels too. Empty: no link is shown, and printed codes keep working as they do now."
@@ -6913,6 +6921,12 @@ msgstr "The backing design of this type was changed here and differs from the ca
 #: src/features/archive/MarginPlacement.tsx
 msgid "The band left on this printer is too shallow or too short for the code."
 msgstr "The band left on this printer is too shallow or too short for the code."
+
+#. placeholder {0}: NAMES[name]
+#. placeholder {1}: `https://${EXAMPLE_HOST[name]}.example.invalid`
+#: src/features/settings/Integrations.tsx
+msgid "The base address of {0}, without /api, for example {1}. Internal. Only admins see this address."
+msgstr "The base address of {0}, without /api, for example {1}. Internal. Only admins see this address."
 
 #: src/shell/SignIn.tsx
 msgid "The bootstrap key no longer works because an admin key exists. Sign in with that key."
@@ -7141,6 +7155,10 @@ msgstr "The horizontal pitch must not be smaller than the label width."
 msgid "The host or port changed. Enter the SNMP community again, or restore the old address."
 msgstr "The host or port changed. Enter the SNMP community again, or restore the old address."
 
+#: src/features/settings/probeDetail.ts
+msgid "The hub cannot connect to this address. Check the host name and the port, and that the hub's container can reach it."
+msgstr "The hub cannot connect to this address. Check the host name and the port, and that the hub's container can reach it."
+
 #: src/features/sheets/print/errors.ts
 msgid "The hub cannot draw a preview right now. Try again later."
 msgstr "The hub cannot draw a preview right now. Try again later."
@@ -7307,6 +7325,10 @@ msgstr "The key that webhooks from other apps must present."
 #: src/features/archive/TypeForm.tsx
 msgid "The key uses lowercase letters, digits and dashes, 3 to 64 characters, and starts and ends with a letter or digit."
 msgstr "The key uses lowercase letters, digits and dashes, 3 to 64 characters, and starts and ends with a letter or digit."
+
+#: src/features/settings/probeDetail.ts
+msgid "The key was refused. Check the API key."
+msgstr "The key was refused. Check the API key."
 
 #: src/features/settings/AccessKeys.tsx
 msgid "The keys could not be loaded."
@@ -8225,6 +8247,10 @@ msgstr "This is a tape printer. Calibration is only for page printers."
 #: src/features/archive/ImportDialog.tsx
 msgid "This is not a sheet type export file."
 msgstr "This is not a sheet type export file."
+
+#: src/features/settings/probeDetail.ts
+msgid "This is not a valid address."
+msgstr "This is not a valid address."
 
 #: src/features/archive/ImportDialog.tsx
 msgid "This is not a valid sheet type export."

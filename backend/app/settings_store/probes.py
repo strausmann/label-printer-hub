@@ -17,7 +17,7 @@ from typing import Final
 
 import httpx
 
-from app.integrations.urls import api_url
+from app.integrations.urls import STRIP_API, api_url
 
 PROBE_MAX_BODY_BYTES: Final = 65_536
 """The most the connection test reads of an answer's body; only the status counts."""
@@ -32,8 +32,7 @@ _PROBES: dict[str, tuple[str, str | None]] = {
     "paperless": ("/api/documents/?page_size=1", "Authorization: Token {s}"),
 }
 
-# Integrations whose users may type the API root ("/api") as part of the base URL.
-_STRIP_API: frozenset[str] = frozenset({"paperless"})
+_STRIP_API = STRIP_API
 
 
 async def probe_integration(

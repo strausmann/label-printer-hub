@@ -14,6 +14,11 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit, urlunsplit
 
+STRIP_API: frozenset[str] = frozenset({"paperless", "grocy"})
+"""Integrations whose users may type the API root (``/api``) as part of the base URL: Paperless,
+and Grocy, whose own API page shows its address with ``/api`` (newcomer walkthrough of
+1.8.0-rc.1). Probes, lookups and links drop that segment for them."""
+
 
 def base_url(raw: str, *, strip_api: bool = False) -> str:
     """Return ``scheme://host[:port][/sub/path]`` without trailing slash.

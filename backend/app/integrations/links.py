@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import unquote, urlsplit
 
-from app.integrations.urls import base_url
+from app.integrations.urls import STRIP_API, base_url
 from app.schemas.grocy_label import is_grocycode
 from app.settings_store.registry import INTEGRATIONS, SETTINGS
 from app.sheets.text import check_http_url
@@ -123,7 +123,8 @@ def rebase(url: str, internal_base: str, web_url: str) -> str | None:
 
 def _internal_base(name: str, settings: SettingsLike) -> str:
     try:
-        return base_url(str(settings.get(f"integrations.{name}.url") or ""))
+        raw = str(settings.get(f"integrations.{name}.url") or "")
+        return base_url(raw, strip_api=name in STRIP_API)
     except ValueError:
         return ""  # an invalid environment URL disables the integration (live_config)
 

@@ -3135,10 +3135,6 @@ msgstr "Integrationen"
 msgid "Internal only"
 msgstr "Nur intern"
 
-#: src/features/settings/Integrations.tsx
-msgid "Internal. Only admins see this address."
-msgstr "Intern. Nur Admins sehen diese Adresse."
-
 #: src/features/printers/model.ts
 msgid "Interrupted by a restart"
 msgstr "Durch Neustart unterbrochen"
@@ -3958,6 +3954,10 @@ msgstr "Nein"
 msgid "No answer over SNMP (UDP 161). Check that the printer is on, that the community in its status discovery is right and that SNMP is on in the printer."
 msgstr "Keine Antwort über SNMP (UDP 161). Prüfe, ob der Drucker an ist, ob die Community in seiner Statuserkennung stimmt und ob SNMP im Drucker eingeschaltet ist."
 
+#: src/features/settings/probeDetail.ts
+msgid "No answer within the timeout. Check the address, and that the hub's container can reach it."
+msgstr "Keine Antwort innerhalb des Zeitlimits. Prüfe die Adresse und ob der Container des Hubs sie erreicht."
+
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrinterCard.tsx
 #: src/features/printers/PrinterDetail.tsx
@@ -4384,6 +4384,10 @@ msgstr "Notiz: {0}"
 #: src/features/archive/TypeLog.tsx
 msgid "Notes"
 msgstr "Notizen"
+
+#: src/features/settings/probeDetail.ts
+msgid "Nothing answers at this path. Enter the base address, without /api."
+msgstr "Unter diesem Pfad antwortet nichts. Trag die Basisadresse ein, ohne /api."
 
 #. placeholder {0}: result.key
 #: src/features/archive/ImportDialog.tsx
@@ -6869,6 +6873,10 @@ msgstr "Die Adresse muss mit ipp://, ipps://, http:// oder https:// beginnen."
 msgid "The address or the certificate setting is not valid."
 msgstr "Die Adresse oder die Zertifikatseinstellung ist nicht gültig."
 
+#: src/features/settings/probeDetail.ts
+msgid "The address or the key contains characters that cannot be sent."
+msgstr "Die Adresse oder der Schlüssel enthält Zeichen, die sich nicht senden lassen."
+
 #. placeholder {0}: NAMES[name]
 #: src/features/settings/Integrations.tsx
 msgid "The address people reach {0} on. The hub builds the links in the app from it, and — once it is set — the QR codes on printed labels too. Empty: no link is shown, and printed codes keep working as they do now."
@@ -6913,6 +6921,12 @@ msgstr "Das Trägerdesign dieses Typs wurde hier geändert und weicht vom Katalo
 #: src/features/archive/MarginPlacement.tsx
 msgid "The band left on this printer is too shallow or too short for the code."
 msgstr "Der Randstreifen, der auf diesem Drucker übrig bleibt, ist für den Code zu schmal oder zu kurz."
+
+#. placeholder {0}: NAMES[name]
+#. placeholder {1}: `https://${EXAMPLE_HOST[name]}.example.invalid`
+#: src/features/settings/Integrations.tsx
+msgid "The base address of {0}, without /api, for example {1}. Internal. Only admins see this address."
+msgstr "Die Basisadresse von {0}, ohne /api, zum Beispiel {1}. Intern. Nur Admins sehen diese Adresse."
 
 #: src/shell/SignIn.tsx
 msgid "The bootstrap key no longer works because an admin key exists. Sign in with that key."
@@ -7141,6 +7155,10 @@ msgstr "Der horizontale Abstand darf nicht kleiner sein als die Etikettenbreite.
 msgid "The host or port changed. Enter the SNMP community again, or restore the old address."
 msgstr "Host oder Port haben sich geändert. Gib die SNMP-Community erneut ein oder stelle die alte Adresse wieder her."
 
+#: src/features/settings/probeDetail.ts
+msgid "The hub cannot connect to this address. Check the host name and the port, and that the hub's container can reach it."
+msgstr "Der Hub kann keine Verbindung zu dieser Adresse aufbauen. Prüfe Hostnamen und Port und ob der Container des Hubs sie erreicht."
+
 #: src/features/sheets/print/errors.ts
 msgid "The hub cannot draw a preview right now. Try again later."
 msgstr "Der Hub kann gerade keine Vorschau zeichnen. Versuch es später noch einmal."
@@ -7307,6 +7325,10 @@ msgstr "Der Schlüssel, den Webhooks anderer Apps vorweisen müssen."
 #: src/features/archive/TypeForm.tsx
 msgid "The key uses lowercase letters, digits and dashes, 3 to 64 characters, and starts and ends with a letter or digit."
 msgstr "Der Schlüssel besteht aus Kleinbuchstaben, Ziffern und Bindestrichen, 3 bis 64 Zeichen, und beginnt und endet mit einem Buchstaben oder einer Ziffer."
+
+#: src/features/settings/probeDetail.ts
+msgid "The key was refused. Check the API key."
+msgstr "Der Schlüssel wurde abgelehnt. Prüfe den API-Schlüssel."
 
 #: src/features/settings/AccessKeys.tsx
 msgid "The keys could not be loaded."
@@ -8225,6 +8247,10 @@ msgstr "Das ist ein Banddrucker. Die Kalibrierung gibt es nur für Seitendrucker
 #: src/features/archive/ImportDialog.tsx
 msgid "This is not a sheet type export file."
 msgstr "Das ist keine Exportdatei eines Bogentyps."
+
+#: src/features/settings/probeDetail.ts
+msgid "This is not a valid address."
+msgstr "Das ist keine gültige Adresse."
 
 #: src/features/archive/ImportDialog.tsx
 msgid "This is not a valid sheet type export."

@@ -10,7 +10,7 @@ The Grocy plugin looks up products in your Grocy and prints their labels, with a
 ## Setup
 
 1. In Grocy, create an API key under the user menu.
-2. In Labelyard, open **Settings > Integrations > Grocy**, enter the Grocy address and the key, and test the connection. Or set `LABELYARD_GROCY_URL` and `LABELYARD_GROCY_API_KEY`.
+2. In Labelyard, open **Settings > Integrations > Grocy**, enter the Grocy base address as you open it in the browser, without `/api` (for example `https://grocy.example.invalid`), and the key, and test the connection. A trailing `/api`, as Grocy's own API page shows it, is dropped. Or set `LABELYARD_GROCY_URL` and `LABELYARD_GROCY_API_KEY`.
 3. Optional: enter the **Public web address** of Grocy, the address people open, so items show an "Open in Grocy" link and printed codes lead there. See [Public web address](/integrations/#public-web-address).
 
 ## Printing
