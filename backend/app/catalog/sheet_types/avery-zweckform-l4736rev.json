@@ -1,6 +1,6 @@
 {
   "format": "label-printer-hub.sheet-type",
-  "format_version": 1,
+  "format_version": 3,
   "type": {
     "key": "avery-zweckform-l4736rev",
     "prefix": "L4736",
@@ -17,7 +17,66 @@
     "verified": false,
     "source_name": "Labelplanet LP48/45",
     "source_url": "https://labelplanet.co.uk/label-templates-for-rounded-rectangle-labels/label-templates-48-per-sheet-lp48-45",
-    "notes": "Vendor page not reachable; values from Labelplanet LP48/45 only. Corner radius unknown (comparable templates range from 2.0 to 4.25 mm); measure. Commercial variation: an alternative layout of 45.5 x 21.1, top 21.9, side 9.8, pitch 48.3 x 21.1 is also listed. Material: removable."
+    "notes": "Vendor page not reachable; values from Labelplanet LP48/45 only. Corner radius unknown (comparable templates range from 2.0 to 4.25 mm); measure. Commercial variation: an alternative layout of 45.5 x 21.1, top 21.9, side 9.8, pitch 48.3 x 21.1 is also listed. Material: removable. Preprint (revision 2): the vendor print is kept clear; the sheet code goes at the end of the top band, before the size text.",
+    "id_margin_band": "top",
+    "id_margin_align": "end",
+    "id_margin_offset_mm": 27.35,
+    "preprint_preset": {
+      "key": "avery-zweckform-l4736rev",
+      "name": "Avery Zweckform L4736REV preprint",
+      "page_size": "A4",
+      "zones": [
+        {
+          "x_mm": 9.6,
+          "y_mm": 1.4,
+          "w_mm": 15.6,
+          "h_mm": 10.8,
+          "note": "Logo"
+        },
+        {
+          "x_mm": 35.1,
+          "y_mm": 2.4,
+          "w_mm": 21.0,
+          "h_mm": 5.4,
+          "note": "Product number"
+        },
+        {
+          "x_mm": 64.6,
+          "y_mm": 2.0,
+          "w_mm": 81.9,
+          "h_mm": 9.7,
+          "note": "Product description"
+        },
+        {
+          "x_mm": 174.8,
+          "y_mm": 2.2,
+          "w_mm": 27.1,
+          "h_mm": 5.3,
+          "note": "Size text"
+        },
+        {
+          "x_mm": 8.5,
+          "y_mm": 289.1,
+          "w_mm": 43.5,
+          "h_mm": 6.2,
+          "note": "Bottom line: usage"
+        },
+        {
+          "x_mm": 83.0,
+          "y_mm": 288.6,
+          "w_mm": 41.3,
+          "h_mm": 7.0,
+          "note": "Bottom line: web address"
+        },
+        {
+          "x_mm": 167.8,
+          "y_mm": 288.9,
+          "w_mm": 34.1,
+          "h_mm": 6.0,
+          "note": "Bottom line: software code"
+        }
+      ]
+    }
   },
   "version": {
     "version": 1,

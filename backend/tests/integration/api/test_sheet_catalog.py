@@ -489,3 +489,67 @@ async def test_a_plain_install_answers_an_empty_also_updated(api_client_with_see
     resp = await _install(api_client_with_seed, admin, K5160)
     assert resp.status_code == 201, resp.text
     assert resp.json()["also_updated"] == []
+
+
+L4736 = "avery-zweckform-l4736rev"  # revision 2 ships its preprint preset (#246, Task 10c)
+
+
+def _offer_revision_1(monkeypatch: pytest.MonkeyPatch, key: str) -> None:
+    """The image carries revision 1 of a measured type: no preset, no position rule."""
+    notes = loader.load_entry(key).type.notes or ""
+    first = notes[: notes.index(" Preprint (revision 2):")]
+    _offer(
+        monkeypatch, key, 1, notes=first, id_margin_band="auto", id_margin_align="start",
+        id_margin_offset_mm=0.0, preprint_preset=None,
+    )  # fmt: skip
+
+
+@pytest.mark.fresh_install
+async def test_measured_type_is_unedited_right_after_its_preset_update(
+    api_client_with_seed, admin, monkeypatch
+):
+    """An installed, unedited L4736REV is offered revision 2 and is unedited after it."""
+    image = (loader._all_meta, loader.load_entry)
+    _offer_revision_1(monkeypatch, L4736)
+    assert (await _install(api_client_with_seed, admin, L4736)).status_code == 201
+    monkeypatch.setattr(loader, "_all_meta", image[0])  # back to the catalog of the image
+    monkeypatch.setattr(loader, "load_entry", image[1])
+    detail = (await api_client_with_seed.get(f"/api/v1/sheet-types/{L4736}", headers=admin)).json()
+    assert (detail["update_available"], detail["catalog_newer"]) == (True, False)
+    assert detail["preprint_preset"] is None
+
+    resp = await api_client_with_seed.post(
+        f"/api/v1/sheet-types/{L4736}/catalog-update", headers=admin
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (body["update_available"], body["catalog_newer"]) == (False, False)
+    assert body["catalog_revision"] == 2
+    assert body["preprint_preset"]["key"] == L4736
+    assert (body["id_margin_band"], body["id_margin_align"]) == ("top", "end")
+    assert await _unedited(L4736)
+    listed = (await api_client_with_seed.get("/api/v1/sheet-catalog", headers=admin)).json()
+    entry = next(e for e in listed["items"] if e["key"] == L4736)
+    assert (entry["installed"], entry["update_available"]) == (True, False)
+
+
+@pytest.mark.fresh_install
+async def test_install_with_a_differing_local_preset_is_409_preprint_preset_differs(
+    api_client_with_seed, admin
+):
+    created = await api_client_with_seed.post(
+        "/api/v1/preprint-presets",
+        json={
+            "key": L4736, "name": "Mine", "page_size": "A4",
+            "zones": [{"x_mm": 1.0, "y_mm": 1.0, "w_mm": 2.0, "h_mm": 2.0}],
+        },
+        headers=admin,
+    )  # fmt: skip
+    assert created.status_code == 201, created.text
+    resp = await _install(api_client_with_seed, admin, L4736)
+    assert resp.status_code == 409, resp.text
+    err = _err(resp)
+    assert err["error_code"] == "preprint_preset_differs"
+    assert err["error_detail"] == {"preset": L4736, "types": []}
+    gone = await api_client_with_seed.get(f"/api/v1/sheet-types/{L4736}", headers=admin)
+    assert gone.status_code == 404
