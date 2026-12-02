@@ -56,23 +56,16 @@ Drucker stehen nicht in `.env`. Öffne **Einstellungen > Drucker** und leg einen
 | IPP-Adresse | nur bei Seitendruckern: die IPP-Adresse des Druckers, zum Beispiel `ipp://printer.example.invalid:631/ipp/print`; **Drucker auslesen** fragt ihn vor dem Speichern einmal ab |
 | Zertifikat des Druckers prüfen | nur bei Seitendruckern mit einer Adresse `ipps://` oder `https://`; lass es an, außer der Drucker hat kein gültiges Zertifikat |
 | Fächer | nur bei Seitendruckern, nach **Drucker auslesen**: Schalte die Fächer aus, die du nicht nutzt, und wähl das Standardfach |
+| Statuserkennung und SNMP-Community | nur bei Banddruckern: liest Zustand und Band des Druckers über SNMP, siehe [Statuserkennung einschalten](#statuserkennung-einschalten) |
 | Warteschlangen-Zeitlimit (Sekunden) | wie lange die Warteschlange auf den Drucker wartet, 1 bis 600 |
 
-Ein Seitendrucker erscheint in der Übersicht mit seinem Zustand und seinem Verbrauchsmaterial, gelesen über IPP. Ein hier angelegter Banddrucker zeigt anfangs **Nicht überwacht** und **Band unbekannt**: Der Hub liest seinen Status erst, wenn die Statuserkennung an ist, siehe [Statuserkennung einschalten](#statuserkennung-einschalten). Ist sie an und der Drucker erscheint trotzdem als offline, prüf, ob der Container des Hubs die Adresse des Druckers auf dem Port erreicht.
+Ein Seitendrucker erscheint in der Übersicht mit seinem Zustand und seinem Verbrauchsmaterial, gelesen über IPP. Ein Banddrucker mit ausgeschalteter Statuserkennung zeigt **Nicht überwacht** und **Band unbekannt**: Der Hub liest seinen Status erst, wenn die Statuserkennung an ist, siehe [Statuserkennung einschalten](#statuserkennung-einschalten). Ist sie an und der Drucker erscheint trotzdem als offline, prüf, ob der Container des Hubs die Adresse des Druckers auf dem Port erreicht.
 
 ### Statuserkennung einschalten
 
-Der Hub liest Status und Band eines Banddruckers über SNMP, aber nur, wenn für diesen Drucker die Statuserkennung an ist. Ein unter **Einstellungen > Drucker** angelegter Drucker hat sie aus, und das Formular hat dafür noch keinen Schalter ([#296](https://github.com/strausmann/labelyard/issues/296)). Das Drucken hängt nicht davon ab: Ein Druck oder Testdruck prüft den Drucker beim Absenden einmal. Unbekannt bleiben nur der Zustand und das Band in der Übersicht. Ein Admin schaltet die Erkennung über die Admin-API ein, mit dem Slug des Druckers und seinem aktuellen Host und Port (das Objekt `connection` wird als Ganzes ersetzt):
+Der Hub liest Status und Band eines Banddruckers über SNMP, aber nur, wenn für diesen Drucker die Statuserkennung an ist. Das Drucken hängt nicht davon ab: Ein Druck oder Testdruck prüft den Drucker beim Absenden einmal. Ohne sie bleiben nur der Zustand und das Band in der Übersicht unbekannt.
 
-```bash
-curl -X PUT http://localhost:8000/api/v1/admin/printers/<slug> \
-  -H "X-Label-Hub-Key: $ADMIN_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"connection": {"host": "192.0.2.20", "port": 9100,
-                      "snmp": {"discover": true, "community": "public"}}}'
-```
-
-`snmp.discover` schaltet das Lesen des Status ein; `snmp.community` ist die SNMP-Lese-Community des Druckers (`public`, solange du sie am Drucker nicht geändert hast, höchstens 64 Zeichen, Pflicht bei `discover: true`). Der Hub verdrahtet den Drucker neu, bevor er antwortet; die Übersicht zeigt den Zustand nach der ersten Abfrage, innerhalb von etwa 30 Sekunden. Den vollständigen Anfragekörper findest du in der interaktiven Referenz unter `/docs` eines laufenden Hubs (`PUT /api/v1/admin/printers/{slug}`).
+Schalte im Druckerformular unter **Einstellungen > Drucker** die **Statuserkennung** ein und trag die **SNMP-Community** ein: `public`, solange du sie am Drucker nicht geändert hast, höchstens 64 Zeichen. Der Hub speichert die Community und zeigt sie nie wieder an. Beim Speichern verdrahtet er den Drucker neu; die Übersicht zeigt den Zustand nach der ersten Abfrage, innerhalb von etwa 30 Sekunden. Steht der Drucker danach auf **Offline** mit „Keine Antwort über SNMP“, prüf, ob SNMP im Drucker eingeschaltet ist und die Community stimmt; unter [Drucker anschließen](/de/install/printers/#statuserkennung) stehen die Befehle, mit denen du das vom Docker-Host aus testest.
 
 Ein Banddrucker kann die Farbe des Bands nicht über das Netz melden. Wechselt die Rolle, fragt dich der Hub einmal, welche Farbe eingelegt ist.
 

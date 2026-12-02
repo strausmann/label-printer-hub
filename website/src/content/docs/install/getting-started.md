@@ -56,23 +56,16 @@ Printers are not configured in `.env`. Open **Settings > Printers** and add one:
 | IPP address | page printers only: the printer's IPP address, for example `ipp://printer.example.invalid:631/ipp/print`; **Read printer** reads it once before saving |
 | Verify the printer certificate | page printers only, for an `ipps://` or `https://` address; leave it on unless the printer has no valid certificate |
 | Trays | page printers only, after **Read printer**: turn off the trays you do not use and choose the default tray |
+| Status discovery and SNMP community | tape printers only: reads the printer's state and tape over SNMP, see [Turn on status discovery](#turn-on-status-discovery) |
 | Queue timeout (seconds) | how long the queue waits for the printer, 1 to 600 |
 
-A page printer appears on the overview with its state and supplies, read over IPP. A tape printer added here shows **Not monitored** and **Tape not known** at first: the hub does not read its status until status discovery is on, see [Turn on status discovery](#turn-on-status-discovery). Once it is on and the printer still shows as offline, check that the hub's container can reach the printer's address on the port.
+A page printer appears on the overview with its state and supplies, read over IPP. A tape printer added with status discovery off shows **Not monitored** and **Tape not known**: the hub does not read its status until status discovery is on, see [Turn on status discovery](#turn-on-status-discovery). Once it is on and the printer still shows as offline, check that the hub's container can reach the printer's address on the port.
 
 ### Turn on status discovery
 
-The hub reads a tape printer's status and tape over SNMP, but only when status discovery is on for that printer. A printer added under **Settings > Printers** has it off, and the form has no switch for it yet ([#296](https://github.com/strausmann/labelyard/issues/296)). Printing does not depend on it: a print or a test print checks the printer once when it is sent. What stays unknown is the state and the tape shown on the overview. An admin turns discovery on through the admin API, with the printer's slug and its current host and port (the `connection` object is replaced as a whole):
+The hub reads a tape printer's status and tape over SNMP, but only when status discovery is on for that printer. Printing does not depend on it: a print or a test print checks the printer once when it is sent. What stays unknown without it is the state and the tape shown on the overview.
 
-```bash
-curl -X PUT http://localhost:8000/api/v1/admin/printers/<slug> \
-  -H "X-Label-Hub-Key: $ADMIN_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"connection": {"host": "192.0.2.20", "port": 9100,
-                      "snmp": {"discover": true, "community": "public"}}}'
-```
-
-`snmp.discover` switches the status reading on; `snmp.community` is the printer's SNMP read community (`public` unless you changed it on the printer, at most 64 characters, required when `discover` is `true`). The hub re-wires the printer before it answers; the overview shows its state after the first reading, within about 30 seconds. The full request body is in the interactive reference at `/docs` on a running hub (`PUT /api/v1/admin/printers/{slug}`).
+In the printer form under **Settings > Printers**, switch on **Status discovery** and enter the **SNMP community**: `public` unless you changed it on the printer, at most 64 characters. The hub stores the community and never shows it again. It re-wires the printer when you save; the overview shows its state after the first reading, within about 30 seconds. If it then shows **Offline** with "No answer over SNMP", check that SNMP is on in the printer and that the community matches; [connecting printers](/install/printers/#status-discovery) has the commands to test it from the Docker host.
 
 A tape printer cannot report the tape colour over the network. When the roll changes, the hub asks you once which colour is loaded.
 

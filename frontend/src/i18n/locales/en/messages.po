@@ -2986,10 +2986,6 @@ msgstr "How to read one crossing"
 msgid "How to read the calibration page"
 msgstr "How to read the calibration page"
 
-#: src/features/printers/PageStatus.tsx
-msgid "How to turn on status discovery"
-msgstr "How to turn on status discovery"
-
 #. placeholder {0}: test.data.status
 #: src/features/settings/Integrations.tsx
 msgid "HTTP {0}"
@@ -6563,8 +6559,8 @@ msgid "Status discovery"
 msgstr "Status discovery"
 
 #: src/features/printers/PageStatus.tsx
-msgid "Status discovery is off for this printer. An admin can turn it on through the admin API."
-msgstr "Status discovery is off for this printer. An admin can turn it on through the admin API."
+msgid "Status discovery is off for this printer. An admin can switch it on in the printer settings."
+msgstr "Status discovery is off for this printer. An admin can switch it on in the printer settings."
 
 #: src/features/printers/model.ts
 msgid "Status unknown"

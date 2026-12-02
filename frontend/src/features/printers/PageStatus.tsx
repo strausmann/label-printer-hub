@@ -4,8 +4,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { useInfo, useSession } from "../../app/session";
-import { docsUrl } from "../about/docsLink";
+import { useSession } from "../../app/session";
 import type { Printer, PrinterStatus } from "./api";
 import { MarkerSwatch } from "./MarkerSwatch";
 import { unknownKind } from "./model";
@@ -71,9 +70,6 @@ export function ReasonLine({ reasons }: { reasons: string[] }) {
   return <span className="min-w-0 break-words text-small text-ink-2">{reasons.map(word).join(" · ")}</span>;
 }
 
-/** The getting-started section that shows how an admin turns status discovery on until the form can (#296). */
-export const STATUS_DISCOVERY_DOC = "website/src/content/docs/install/getting-started.md#turn-on-status-discovery";
-
 const HINT_LINK = "inline-flex min-h-11 items-center font-bold text-link underline underline-offset-2";
 
 /**
@@ -86,7 +82,6 @@ const HINT_LINK = "inline-flex min-h-11 items-center font-bold text-link underli
 export function NotMonitoredHint({ printer, page, linked }: { printer: Printer; page: boolean; linked: boolean }) {
   const { t } = useLingui();
   const admin = useSession().scope === "admin";
-  const howTo = docsUrl(useInfo().data?.source_url, STATUS_DISCOVERY_DOC);
   let text: string;
   let link: ReactNode = null;
   if (!printer.enabled) {
@@ -96,12 +91,8 @@ export function NotMonitoredHint({ printer, page, linked }: { printer: Printer; 
     text = t`The hub cannot read this printer's status. An admin can check its address in the printer settings.`;
     link = <SettingsLink />;
   } else {
-    text = t`Status discovery is off for this printer. An admin can turn it on through the admin API.`;
-    link = howTo ? (
-      <a href={howTo} target="_blank" rel="noopener noreferrer" className={HINT_LINK}>
-        {t`How to turn on status discovery`}
-      </a>
-    ) : null;
+    text = t`Status discovery is off for this printer. An admin can switch it on in the printer settings.`;
+    link = <SettingsLink />;
   }
   return (
     <span className="flex min-w-0 flex-col items-start text-small text-ink-2">
