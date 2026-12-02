@@ -32,7 +32,12 @@ def _factory():
     return _engine_module.async_session
 
 
-async def _insert_admin_key(*, enabled: bool = True, expires_in: timedelta | None = None) -> None:
+async def _insert_admin_key(
+    *,
+    enabled: bool = True,
+    expires_in: timedelta | None = None,
+    scopes: list[str] | None = None,
+) -> None:
     plaintext = f"lh_pat_{uuid4().hex}"
     async with _factory()() as s:
         s.add(
@@ -40,7 +45,7 @@ async def _insert_admin_key(*, enabled: bool = True, expires_in: timedelta | Non
                 name=f"admin-{uuid4().hex[:6]}",
                 key_hash=bcrypt.hashpw(plaintext.encode(), bcrypt.gensalt(rounds=4)).decode(),
                 key_prefix=plaintext[:16],
-                scopes=["admin"],
+                scopes=scopes if scopes is not None else ["admin"],
                 enabled=enabled,
                 expires_at=(datetime.now(UTC) + expires_in) if expires_in else None,
             )
@@ -240,6 +245,17 @@ async def test_first_run_is_true_until_an_enabled_admin_key_exists(api_client_wi
     await _insert_admin_key(expires_in=timedelta(seconds=-60))  # nor does an expired one
     assert await _first_run(api_client_with_seed) is True
     await _insert_admin_key()
+    assert await _first_run(api_client_with_seed) is False
+
+
+async def test_first_run_ignores_non_admin_keys_and_honours_a_future_expiry(
+    api_client_with_seed,
+) -> None:
+    """Many print keys do not close first run; an admin key that expires later does."""
+    for _ in range(25):
+        await _insert_admin_key(scopes=["print"])
+    assert await _first_run(api_client_with_seed) is True
+    await _insert_admin_key(scopes=["print", "admin"], expires_in=timedelta(hours=1))
     assert await _first_run(api_client_with_seed) is False
 
 
