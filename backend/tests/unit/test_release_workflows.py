@@ -740,7 +740,7 @@ def test_release_sbom_job() -> None:
 
 
 # Keyless cosign signing (#311). Pins re-resolved on 2026-11-14.
-_COSIGN_INSTALLER = "sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532"
+_COSIGN_INSTALLER = "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab"
 _DIGEST_CHECK = "^sha256:[0-9a-f]{64}$"
 # The refs that are signed; the certificate identity in docs/supply-chain.md ends with the same
 # group (test_licence_metadata.COSIGN_IDENTITY_REGEXP).
@@ -828,7 +828,7 @@ def test_cleanup_keeps_signature_children() -> None:
     # version treats it as a child of its image (src/utils.ts:50-54 parentDigestFromReferrerTag,
     # src/package-repo.ts:193-203, src/manifest-analyzer.ts:133-151). A new SHA must re-check them.
     assert (
-        prune[0]["uses"] == "dataaxiom/ghcr-cleanup-action@d52806a0dc70b430571a37da1fde39733ffd640f"
+        prune[0]["uses"] == "dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b"
     )
     assert prune[0]["with"]["delete-orphaned-images"] is True
 
