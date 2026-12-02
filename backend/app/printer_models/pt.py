@@ -339,6 +339,10 @@ class PTD600Driver(PTP750WDriver):
     """
 
     model_id = "PT-D600"
+    # Set on purpose, not inherited: the hub has printed on a real PT-D600 (a contributor's test,
+    # the printer then set up as PT-P750W, which sends the same bytes). What no hardware has run
+    # yet is this driver itself (model id, PJL recognition, the full cut): covered by tests only.
+    untested: ClassVar[bool] = False
     half_cut_supported: ClassVar[bool] = False
     pjl_signatures: ClassVar[list[str]] = ["PT-D600"]
     snmp_model_oid_value_substr = "PT-D600"

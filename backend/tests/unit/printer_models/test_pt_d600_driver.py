@@ -44,3 +44,9 @@ def test_registry_tells_the_d600_and_the_p750w_apart() -> None:
 def test_only_the_d600_has_a_full_cutter_only() -> None:
     assert PTD600Driver.half_cut_supported is False
     assert PTP750WDriver.half_cut_supported is True
+
+
+def test_untested_is_declared_on_the_d600_itself() -> None:
+    # Not inherited from the PT-P750W driver: a later change there must not flip it silently.
+    assert "untested" in vars(PTD600Driver)
+    assert PTD600Driver.untested is False
