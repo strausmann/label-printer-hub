@@ -187,6 +187,17 @@ Feature, fix and other topic PRs are squash-merged. The squash commit message **
 
 **Side-effects must be in the PR description.** If a PR primarily fixes A but also changes B, list both in the description. Reviewers shouldn't have to discover changes by reading the diff line by line.
 
+## Decisions and ADRs
+
+Architecture decision records (ADRs) and the decision register belong to the project owner. **Do not add or edit files under `docs/decisions/`**, and do not add `D<n>` labels to code; a pull request that does is asked to drop them.
+
+If your change makes a choice between alternatives that code, behaviour, an API, data, security or a process then follows (a rule, a precedence, an accepted risk, a field disclosed on purpose, a validator policy, a deliberately deferred option):
+
+1. In the **Decision** section of the pull request template tick "This PR needs a decision" and fill in the decision in one sentence, the alternatives (one line each), what it affects and whether it replaces an earlier decision. Otherwise tick "No decision needed".
+2. Leave the record to the maintainer. The maintainer sets the label `status:decision-needed` on the PR and removes it only once the ADR (and register row) is committed, as a commit on your branch or in a follow-up PR before the milestone closes. The PR is not merged while the label is set.
+
+Implementation details, bug fixes that add no new rule, and wording need no decision. The mechanics (superseding instead of amending, statuses, numbering, the milestone end check) are for the owner and are in [How we record decisions](docs/decisions/README.md#how-we-record-decisions).
+
 ## Triage
 
 Issues opened from a form get the labels the form names (for example `area:sheets`). People outside the project cannot set labels themselves, so a maintainer sets the rest while triaging: the type label comes from what the reporter chose, not from the reporter. For the *Sheet type dimensions* form it comes from the `kind` field: "Dimensions are wrong" gets `type:bug`, "Dimensions are confirmed" gets `type:feedback`. For the *Printer compatibility report* form (label `printer-report`) the maintainer adds the `hardware:*` label from the "Kind of printer" field; a report that shows a real defect gets its own `type:bug` issue, linked from the report.
