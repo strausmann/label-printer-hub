@@ -1193,6 +1193,10 @@ class ValidateHighlightsTest(unittest.TestCase):
             ("Inline `<details>` too.", "<details>"),
             ("```\ncode with <details>\n```", "<details>"),
             ("    <pre>", "<pre>"),
+            # An HTML block starts at "<pre" and whitespace or the line end; no ">" is needed.
+            ("<pre", "<pre>"),
+            ('<pre class="unfinished', "<pre>"),
+            ("</details", "</details>"),
         ):
             self.assertIn(f"raw_html ({tag})", ri.validate_highlights(notes(after=after)), after)
 

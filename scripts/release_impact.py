@@ -360,10 +360,11 @@ def _fence_scan(lines: list[str]) -> tuple[list[bool], str | None]:
     return mask, fence
 
 
-# An HTML start or end tag as CommonMark reads raw HTML: a name right after "<" or "</", then
-# attributes (quoted values may hold "<" and ">") or nothing. An autolink (<https://…>) has ":"
-# after the name, and "a < b" or "<3" has no name, so neither matches.
-_TAG_RE = re.compile(r"</?([A-Za-z][A-Za-z0-9-]*)(?:\s(?:\"[^\"]*\"|'[^']*'|[^<>\"'])*?)?\s*/?>")
+# The start of an HTML start or end tag: "<" or "</" and a tag name, then whitespace, "/", ">"
+# or the line end. CommonMark starts an HTML block there without waiting for the closing ">"
+# (``<pre`` alone runs to the end of the notes), so only the start is matched. An autolink
+# (<https://…>) has ":" after the name, and "a < b" or "<3" has no name, so neither matches.
+_TAG_RE = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?=[\s/>]|$)", re.MULTILINE)
 
 
 def _unclosed(lines: list[str], open_fence: str | None) -> list[str]:
@@ -392,8 +393,7 @@ def _unclosed(lines: list[str], open_fence: str | None) -> list[str]:
     if re.search(r"<!(?!--)", text):
         reasons.append("raw_html (<!)")
     for match in _TAG_RE.finditer(text):
-        name = match.group(1).lower()
-        reasons.append(f"raw_html (<{'/' if match.group(0)[1] == '/' else ''}{name}>)")
+        reasons.append(f"raw_html (<{match.group(1)}{match.group(2).lower()}>)")
     return reasons
 
 
