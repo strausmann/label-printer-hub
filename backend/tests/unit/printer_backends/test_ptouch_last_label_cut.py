@@ -129,3 +129,41 @@ def test_with_auto_cut_off_a_single_label_stays_uncut() -> None:
 
     assert _auto_cut(data) == [False]
     assert _half_cut(data) == [False]
+
+
+def _library_stream(count: int, *, high_resolution: bool) -> tuple[bytes, bytes]:
+    """What ``print_multi(half_cut=True)`` writes, and the page-number-cuts command."""
+    import ptouch
+
+    ModelRegistry.ensure_discovered()
+    printer_cls = ModelRegistry.find_by_model_id(_MODEL).ptouch_class  # type: ignore[union-attr]
+    capture = _CaptureConnection()
+    printer = printer_cls(connection=capture, high_resolution=high_resolution)
+    labels = [ptouch.Label(image=img, tape=ptouch.Tape12mm) for img in _images(count)]
+    printer.print_multi(labels, high_resolution=high_resolution, half_cut=True)
+    return bytes(capture.buf), printer._cmd_page_number_cuts(pages=1)
+
+
+@pytest.mark.parametrize("high_resolution", [False, True])
+def test_only_the_last_page_differs_from_the_library_stream(high_resolution: bool) -> None:
+    """Pages 1..n-1 are the library's bytes; the last page differs in its mode bytes only.
+
+    The last page carries auto cut on (``ESC i M``), half cut off (``ESC i K``) and the
+    page-number-cuts command (``ESC i A``) that goes with auto cut.
+    """
+    ours = _render(3, half_cut=True, high_resolution=high_resolution)
+    theirs, page_number_cuts = _library_stream(3, high_resolution=high_resolution)
+
+    ours_pages, theirs_pages = _pages(ours), _pages(theirs)
+    assert ours.split(_PAGE_START)[0] == theirs.split(_PAGE_START)[0]
+    assert ours_pages[:2] == theirs_pages[:2]
+
+    last = ours_pages[2]
+    assert page_number_cuts in last
+    last = last.replace(page_number_cuts, b"", 1)
+    for command in (b"\x1b\x69\x4d", b"\x1b\x69\x4b"):
+        ours_mode = re.search(re.escape(command) + b"(.)", last, re.DOTALL)
+        theirs_mode = re.search(re.escape(command) + b"(.)", theirs_pages[2], re.DOTALL)
+        assert ours_mode and theirs_mode
+        last = last.replace(ours_mode.group(0), theirs_mode.group(0), 1)
+    assert last == theirs_pages[2]
