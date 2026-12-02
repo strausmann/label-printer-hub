@@ -751,6 +751,30 @@ class PurgeRequest(_Body):
         le=PURGE_LIMIT_MAX,
         description="At most this many sheets per call, oldest discard first.",
     )
+    codes: (
+        Annotated[
+            list[Annotated[str, Field(min_length=1, max_length=64)]],
+            Field(min_length=1, max_length=PURGE_LIMIT_MAX),
+        ]
+        | None
+    ) = Field(
+        default=None,
+        description=(
+            "Only these sheets, as a dry run listed them: each is purged only while it still "
+            "matches (discarded more than `older_than_days` ago); every other code is answered "
+            "in `skipped`. Without it, the oldest matching sheets are purged."
+        ),
+    )
+
+
+class PurgeSkip(BaseModel):
+    code: str
+    reason: Literal["not_found", "not_discarded", "discarded_recently"] = Field(
+        description=(
+            "`not_found`: no such sheet (or purged meanwhile); `not_discarded`: the sheet is "
+            "active; `discarded_recently`: discarded less than `older_than_days` ago."
+        )
+    )
 
 
 class PurgeResult(BaseModel):
@@ -759,6 +783,10 @@ class PurgeResult(BaseModel):
     )
     dry_run: bool
     more: bool = Field(description="Further sheets match: call again to purge them.")
+    skipped: list[PurgeSkip] = Field(
+        default_factory=list,
+        description="The named `codes` that were not purged, in the order given, with why.",
+    )
 
 
 class SheetSummary(BaseModel):

@@ -68,7 +68,7 @@ async def test_purge_dry_run_lists_without_deleting() -> None:
         resp = await _purge(rig, admin, older_than_days=30)
 
         assert resp.status_code == 200, resp.text
-        assert resp.json() == {"codes": [code], "dry_run": True, "more": False}
+        assert resp.json() == {"codes": [code], "dry_run": True, "more": False, "skipped": []}
         assert await _codes() == [code]
         assert await _count(SheetCell) == 3
 
@@ -84,7 +84,12 @@ async def test_purge_deletes_old_discarded_sheets_and_cells() -> None:
         resp = await _purge(rig, admin, older_than_days=30, dry_run=False)
 
         assert resp.status_code == 200, resp.text
-        assert resp.json() == {"codes": [older, old], "dry_run": False, "more": False}
+        assert resp.json() == {
+            "codes": [older, old],
+            "dry_run": False,
+            "more": False,
+            "skipped": [],
+        }
         assert await _codes() == []
         assert await _count(SheetCell) == 0
         gone = await rig.client.get(f"/api/v1/sheets/{old}", headers=rig.reader)
@@ -115,12 +120,27 @@ async def test_purge_stops_at_limit_and_reports_more() -> None:
         admin = await _admin()
 
         dry = await _purge(rig, admin, older_than_days=30, limit=2)
-        assert dry.json() == {"codes": [codes[1], codes[2]], "dry_run": True, "more": True}
+        assert dry.json() == {
+            "codes": [codes[1], codes[2]],
+            "dry_run": True,
+            "more": True,
+            "skipped": [],
+        }
 
         first = await _purge(rig, admin, older_than_days=30, limit=2, dry_run=False)
-        assert first.json() == {"codes": [codes[1], codes[2]], "dry_run": False, "more": True}
+        assert first.json() == {
+            "codes": [codes[1], codes[2]],
+            "dry_run": False,
+            "more": True,
+            "skipped": [],
+        }
         second = await _purge(rig, admin, older_than_days=30, limit=2, dry_run=False)
-        assert second.json() == {"codes": [codes[0]], "dry_run": False, "more": False}
+        assert second.json() == {
+            "codes": [codes[0]],
+            "dry_run": False,
+            "more": False,
+            "skipped": [],
+        }
 
 
 async def test_purge_request_is_bounded() -> None:
@@ -186,7 +206,7 @@ async def test_purge_twice_reports_empty_the_second_time(production_engine) -> N
         assert sorted(got[0] + got[1]) == codes
         assert not set(got[0]) & set(got[1])
         again = await _purge(rig, admin, older_than_days=30, dry_run=False)
-        assert again.json() == {"codes": [], "dry_run": False, "more": False}
+        assert again.json() == {"codes": [], "dry_run": False, "more": False, "skipped": []}
         assert await _codes() == [] and await _count(SheetCell) == 0
 
 
@@ -247,3 +267,66 @@ async def test_purge_db_error_rolls_back(monkeypatch: pytest.MonkeyPatch) -> Non
         assert "disk" not in resp.text
         assert await _codes() == [code]
         assert await _count(SheetCell) == 3
+
+
+# ---------------------------------------------- the codes the confirmation showed (review F10)
+
+
+async def test_purge_of_named_codes_deletes_only_those() -> None:
+    """Whole-branch review 1.8.0, F10: the confirmation sends the codes its dry run showed; the
+    server deletes only those, and only while they still match, never "the oldest N"."""
+    async with running() as rig:
+        shown, unseen = await _sheet(used=1), await _sheet(used=1)
+        await _discarded(shown, 40)
+        await _discarded(unseen, 50)  # older: a plain purge with limit=1 would take this one
+        admin = await _admin()
+
+        resp = await _purge(rig, admin, older_than_days=30, dry_run=False, codes=[shown])
+
+        assert resp.status_code == 200, resp.text
+        assert resp.json() == {"codes": [shown], "dry_run": False, "more": False, "skipped": []}
+        assert await _codes() == [unseen]
+
+
+async def test_a_named_code_that_no_longer_matches_stays() -> None:
+    """A sheet that is active again, or discarded too recently, since the dry run is skipped with
+    its reason, and so is an unknown code; a code named twice counts once."""
+    async with running() as rig:
+        back, recent, gone = await _sheet(used=1), await _sheet(used=1), await _sheet(used=1)
+        for code in (back, recent, gone):
+            await _discarded(code, 40)
+        admin = await _admin()
+        dry = await _purge(rig, admin, older_than_days=30, codes=[back, recent, gone])
+        assert dry.json()["codes"] == sorted([back, recent, gone])
+        async with _factory()() as s:  # what changed between the dry run and the confirmation
+            rows = {r.code: r for r in (await s.execute(select(Sheet))).scalars()}
+            rows[back].state = "active"
+            rows[recent].discarded_at = datetime.now(UTC) - timedelta(days=5)
+            await s.commit()
+
+        resp = await _purge(
+            rig,
+            admin,
+            older_than_days=30,
+            dry_run=False,
+            codes=[back, recent, gone, "NOPE-0001", gone],
+        )
+
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["codes"] == [gone]
+        assert body["skipped"] == [
+            {"code": back, "reason": "not_discarded"},
+            {"code": recent, "reason": "discarded_recently"},
+            {"code": "NOPE-0001", "reason": "not_found"},
+        ]
+        assert await _codes() == sorted([back, recent])
+
+
+async def test_named_codes_are_bounded() -> None:
+    async with running() as rig:
+        admin = await _admin()
+        too_many = await _purge(rig, admin, older_than_days=30, codes=["A-1"] * 1001)
+        empty = await _purge(rig, admin, older_than_days=30, codes=[])
+        long_code = await _purge(rig, admin, older_than_days=30, codes=["X" * 65])
+        assert (too_many.status_code, empty.status_code, long_code.status_code) == (422, 422, 422)

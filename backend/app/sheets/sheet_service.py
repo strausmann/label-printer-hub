@@ -16,7 +16,8 @@ version (D14), never of the type's current one.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -710,6 +711,7 @@ async def list_sheets(
 class PurgeOutcome:
     codes: list[str]
     more: bool
+    skipped: list[tuple[str, str]] = field(default_factory=list)
 
 
 async def purge_discarded(
@@ -718,6 +720,7 @@ async def purge_discarded(
     older_than_days: int,
     limit: int,
     dry_run: bool,
+    codes: Sequence[str] | None = None,
 ) -> PurgeOutcome:
     """Delete up to ``limit`` sheets discarded more than ``older_than_days`` ago (#204, S5).
 
@@ -725,20 +728,67 @@ async def purge_discarded(
     further sheets match. A dry run lists the same codes and deletes nothing. The prefix
     counters are not touched, so a purged code is never issued again. Jobs that name a purged
     sheet keep their payload.
+
+    ``codes`` (the confirmation of a dry run, whole-branch review 1.8.0, F10): only these
+    sheets, each only while it still matches, decided inside the write transaction; the others
+    come back in ``skipped`` with the reason, in the order given (a code named twice counts once).
     """
     if not 1 <= limit <= limits.PURGE_LIMIT_MAX:
         raise InvalidFieldError("limit", "out of range")
     cutoff = _now() - timedelta(days=older_than_days)
     if dry_run:
-        found, more = await repo.purge_candidates(session, discarded_before=cutoff, limit=limit)
-        return PurgeOutcome(codes=[code for _sid, code in found], more=more)
+        return await _purge_selection(session, cutoff, limit, codes)
     async with write_transaction(session):
-        found, more = await repo.purge_candidates(session, discarded_before=cutoff, limit=limit)
-        await repo.delete_sheets(session, [sid for sid, _code in found])
+        out = await _purge_selection(session, cutoff, limit, codes)
+        await repo.delete_sheets(session, out.sheet_ids)
         await session.commit()
-    if found:
-        logger.info("%d discarded sheets purged", len(found))
-    return PurgeOutcome(codes=[code for _sid, code in found], more=more)
+    if out.codes:
+        logger.info("%d discarded sheets purged", len(out.codes))
+    return PurgeOutcome(codes=out.codes, more=out.more, skipped=out.skipped)
+
+
+@dataclass
+class _Selection(PurgeOutcome):
+    sheet_ids: list[UUID] = field(default_factory=list)
+
+
+async def _purge_selection(
+    session: AsyncSession, cutoff: datetime, limit: int, codes: Sequence[str] | None
+) -> _Selection:
+    """The sheets a purge takes, oldest discard first, and the named codes it leaves."""
+    if codes is None:
+        found, more = await repo.purge_candidates(session, discarded_before=cutoff, limit=limit)
+        return _Selection(
+            codes=[c for _sid, c in found], more=more, sheet_ids=[s for s, _c in found]
+        )
+    named = list(dict.fromkeys(codes))
+    state = await repo.purge_state_of(session, named)
+    taken: list[tuple[datetime, str, UUID]] = []
+    skipped: list[tuple[str, str]] = []
+    for code in named:
+        row = state.get(code)
+        if row is None:
+            skipped.append((code, "not_found"))
+            continue
+        sid, sheet_state, discarded_at = row
+        if sheet_state != "discarded" or discarded_at is None:
+            skipped.append((code, "not_discarded"))
+        elif _aware(discarded_at) >= cutoff:
+            skipped.append((code, "discarded_recently"))
+        else:
+            taken.append((_aware(discarded_at), code, sid))
+    taken.sort()
+    return _Selection(
+        codes=[c for _at, c, _sid in taken[:limit]],
+        more=len(taken) > limit,
+        skipped=skipped,
+        sheet_ids=[sid for _at, _c, sid in taken[:limit]],
+    )
+
+
+def _aware(at: datetime) -> datetime:
+    """SQLite hands back naive UTC timestamps."""
+    return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
 
 
 async def find_cells(session: AsyncSession, *, source: str, ref: str) -> list[CellHit]:
