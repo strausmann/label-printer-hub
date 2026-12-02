@@ -64,6 +64,7 @@ Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/docum
 | [0032](0032-integration-plugins-and-layout-engine.md) | Integrations are entry-point plugins; a label is a content type drawn by the layout engine | Accepted |
 | [0033](0033-server-computed-qr-payloads-and-internal-addresses.md) | Printed QR payloads are computed by the server; internal addresses stay with admins | Proposed |
 | [0034](0034-database-migrations-and-the-way-back.md) | Database migrations and the way back | Proposed |
+| [0035](0035-cut-between-labels.md) | The cut between labels follows the printer's setting | Accepted |
 
 The [decision register](register.md) lists the short `D<n>` labels cited in code.
 
