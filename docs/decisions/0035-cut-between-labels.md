@@ -8,53 +8,48 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 - **Status:** Accepted
 - **Date:** 2026-12-02
 - **Deciders:** maintainer
-
-## Context
-
-A P-touch printer can cut between two labels of a run in two ways: a full cut, or a half cut that keeps the labels on one strip. The printer form has had a setting for it since 1.7: **Half cut by default** (`cut_defaults.half_cut`, Settings › Printers). No print path read it. The batch route (the cart) half-cut every batch on a PT printer, whatever the setting said; the single print and the webhook labels never half-cut unless the request asked. A printer with the setting off, which is the default of a new printer, still got half cuts in its batches ([#456](https://github.com/strausmann/labelyard/pull/456)).
-
-A model with a full cutter only, the PT-D600, makes it worse. A half cut sent to it switches the auto cut off, so a batch comes out as one uncut strip.
-
-The decision register had D11, "No global part-size or half-cut setting in the foundation". That was right for the foundation; the per-printer setting that followed was never wired to a print.
+- **Decision labels:** D39
+- **Applies to:** `backend/app/services/cut_resolution.py`, `backend/app/api/routes/batch.py`, `PrintService` (`backend/app/services/print_service.py`), `PrintOptions.half_cut` (`backend/app/schemas/print_request.py`)
+- **Related:** D11 (its half-cut part is superseded through D39; D11 is a register row, not an ADR)
 
 ## Decision
 
-**The cut between the labels of a print is one rule, written once, and every tape route uses it.**
-
 1. An explicit value in the API request wins (`half_cut_override` of a batch, `options.half_cut` of a print).
-2. Else the printer's **Half cut by default**.
+2. Else the printer's **Half cut by default** (`cut_defaults.half_cut`).
 3. Else a full cut.
 4. Never a half cut where the backend or the driver has no half cutter (QL printers, the PT-D600), whatever the request or the setting says.
 5. The printer's default cuts between labels, so a print of one label is cut fully. An explicit value is taken as asked.
-6. A stored job keeps the cut resolved when it was submitted. A retry, a reprint and a restart recovery replay it and never decide again from the current setting.
-7. In a batch the last label always ends with a full cut when auto cut is on; half cuts only fall between labels. On a PT printer our own backend enforces this, not the `ptouch` library's `print_multi`, which gives the last label the same flags as the others ([#479](https://github.com/strausmann/labelyard/pull/479)).
+6. A stored job keeps the cut resolved when it was submitted. From rendering on, a retry, a reprint and a restart recovery replay the stored value and never decide again from the current setting. A Grocy label that failed before it was rendered has no stored value and is decided afresh.
+7. In a batch the last label always ends with a full cut when auto cut is on; half cuts fall only between labels. On a PT printer our own backend enforces this, not the `ptouch` library's `print_multi`, which gives the last label the same flags as the others ([#479](https://github.com/strausmann/labelyard/pull/479)).
+8. One function, `resolve_half_cut`, carries rules 1 to 5 for every tape route; no route has its own `if`.
 
-One function, `resolve_half_cut` in `backend/app/services/cut_resolution.py`, carries the rule. The batch route, the print service (single print, webhook labels, the deferred Grocy label) and the retry path call it; no route has its own `if`.
+## Context
 
-## Options considered
+The setting existed, but no print path read it: the batch route half-cut every batch on a PT printer, and the single print and the webhook never read it either. A model with a full cutter only makes a half cut harmful, because it switches the auto cut off and the batch comes out as one uncut strip.
 
-### Option A — one resolver for every route (what we picked)
-- Pros: the setting does what its label promises on every print; the rule is in one place and a new route cannot forget it.
-- Cons: a behaviour change for printers whose batches were half-cut by accident.
+## Rejected alternatives
 
-### Option B — fix the batch route only
-- Pros: the smallest change.
-- Cons: the setting promises a default for every print. The single print and the webhook would keep ignoring it, and the next route would repeat the bug.
-
-### Option C — a cut choice per job in the web UI and per template now
-- Pros: the most control.
-- Cons: a UI and layout change of its own. Deferred to 1.9.0 ([#477](https://github.com/strausmann/labelyard/issues/477)); the API can override per print today.
+- Fix the batch route only: the setting promises a default for every print, and the next route would repeat the bug.
+- A cut choice per job in the web UI and per template now: deferred to [#477](https://github.com/strausmann/labelyard/issues/477).
 
 ## Consequences
 
-- **Behaviour change.** A batch on a PT printer with the setting off is now cut fully. With the setting on, a batch of several labels, and a print of several labels from any route that submits more than one, gets half cuts as before.
-- The webhook and Grocy labels are single labels and stay fully cut; they follow the setting as soon as a route submits several.
-- `PrintOptions.half_cut` is `null` by default; the OpenAPI description says so. An explicit `true` or `false` behaves as before, except that it is now ignored on a printer without a half cutter.
-- The web UI cannot choose per print yet. The form help text says the default applies to every print and the API can override it.
-- Supersedes the half-cut part of D11. D11's register row stays untouched; the new row D39 carries the supersession.
+- A batch on a PT printer with the setting off is now cut fully; with the setting on, a batch of several labels gets half cuts as before. This is the only behaviour change today.
+- Webhook and Grocy labels are single labels and stay fully cut; they follow the setting once a route submits several labels.
+- `PrintOptions.half_cut` is `null` unless set; `true` and `false` act as before, except that they are ignored on a printer without a half cutter.
+- The web UI cannot choose per print yet; the form help text says so.
+
+## Enforced by
+
+- `backend/tests/unit/services/test_cut_resolution.py::test_resolve_half_cut`
+- `backend/tests/unit/services/test_cut_resolution.py::test_a_stored_job_is_not_decided_again_from_the_current_setting`
+- `backend/tests/integration/test_batch_half_cut_default.py`
+- the ptouch last-label test of [#479](https://github.com/strausmann/labelyard/pull/479) (rule 7)
+
+## Revisit when
+
+A per-job cut choice in the web UI or a cut field on templates is built ([#477](https://github.com/strausmann/labelyard/issues/477)).
 
 ## References
 
-- Pull request: [#456](https://github.com/strausmann/labelyard/pull/456)
-- Follow-up: [#477](https://github.com/strausmann/labelyard/issues/477) (per job and per template, 1.9.0)
-- Register: D11, D39
+- [#456](https://github.com/strausmann/labelyard/pull/456), [#457](https://github.com/strausmann/labelyard/pull/457) (the PT-D600 driver), [#479](https://github.com/strausmann/labelyard/pull/479), [#477](https://github.com/strausmann/labelyard/issues/477)
