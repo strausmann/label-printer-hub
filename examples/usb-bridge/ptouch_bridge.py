@@ -26,6 +26,7 @@ import contextlib
 import errno
 import logging
 import os
+import select
 import socket
 import threading
 import time
@@ -54,6 +55,8 @@ RAW_JOB_DEADLINE_S = float(os.environ.get("PTB_JOB_DEADLINE_S", "120"))  # one j
 # Pages sent but not reported as printed count as "printing"; a page the printer never reports
 # (power cut) stops counting after this long without any notification.
 PRINTING_STALE_S = 120.0
+# The longest the printer's reader waits for a client to take an answer (status blocks: 32 bytes).
+SINK_SEND_TIMEOUT_S = 2.0
 STATUS_MAX_AGE_S = 1.0
 STATUS_TIMEOUT_S = 1.5
 
@@ -238,9 +241,8 @@ class Printer:
 
     def on_data(self, data: bytes) -> None:
         sink = self.sink
-        if sink is not None:
-            with contextlib.suppress(OSError):
-                sink.sendall(data)
+        if sink is not None and not self._send_to_sink(sink, data):
+            self._drop_sink(sink)
         self._buf += data
         while True:
             i = self._buf.find(STATUS_HEAD)
@@ -252,6 +254,37 @@ class Printer:
                 return
             block, self._buf = self._buf[i : i + 32], self._buf[i + 32 :]
             self.on_status(block)
+
+    def _send_to_sink(self, sink: socket.socket, data: bytes) -> bool:
+        """Send *data* to the client without waiting for it longer than SINK_SEND_TIMEOUT_S in
+        total. This runs on the thread that reads the printer, which must not stall behind a
+        client that does not read. ``False``: the client is gone or too slow."""
+        deadline = time.monotonic() + SINK_SEND_TIMEOUT_S
+        view = memoryview(data)
+        while view:
+            try:
+                view = view[sink.send(view, socket.MSG_DONTWAIT) :]
+            except (BlockingIOError, InterruptedError):
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return False
+                try:
+                    select.select([], [sink], [], left)
+                except (OSError, ValueError):
+                    return False
+            except OSError:
+                return False
+        return True
+
+    def _drop_sink(self, sink: socket.socket) -> None:
+        """End the session of a client that cannot take the printer's answers: its reader wakes
+        up with an end of stream and releases the printer."""
+        log.warning("client does not read the printer's answers: connection dropped")
+        with self.cond:
+            if self.sink is sink:
+                self.sink = None
+        with contextlib.suppress(OSError):
+            sink.shutdown(socket.SHUT_RDWR)
 
     def on_status(self, b: bytes) -> None:
         kind, phase = b[18], b[19]

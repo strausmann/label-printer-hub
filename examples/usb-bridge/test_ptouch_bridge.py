@@ -7,6 +7,7 @@ Run from the repository root: ``python3 -m unittest discover -s examples/usb-bri
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import os
 import socket
@@ -382,6 +383,46 @@ class RawSessionLimitsTest(unittest.TestCase):
 
         self.run_session(send)
         self.assertEqual(os.read(self.sink_r, 65536)[: len(job)], job)
+
+
+class SlowPeerTest(unittest.TestCase):
+    def test_a_peer_that_does_not_read_is_dropped_not_waited_for(self) -> None:
+        saved = ptb.SINK_SEND_TIMEOUT_S
+        ptb.SINK_SEND_TIMEOUT_S = 0.2
+        self.addCleanup(setattr, ptb, "SINK_SEND_TIMEOUT_S", saved)
+        printer = ptb.Printer()
+        server, client = connected_pair()
+        self.addCleanup(client.close)
+        self.addCleanup(server.close)
+        client.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
+        server.setblocking(False)
+        for _ in range(8):  # the kernel opens a little room after a pause: fill again
+            with contextlib.suppress(BlockingIOError):
+                while True:
+                    server.send(b"x")  # fill the buffer to the last byte: the peer never reads
+            time.sleep(0.1)
+        server.setblocking(True)
+        printer.sink = server
+        start = time.monotonic()
+        printer.on_data(status_block(kind=0x06, phase=0x00))
+        self.assertLess(time.monotonic() - start, 1.5)
+        self.assertIsNone(printer.sink)
+        client.settimeout(1)
+        with contextlib.suppress(OSError):  # drain, then the dropped peer sees the end
+            while client.recv(65536):
+                pass
+
+    def test_a_reading_peer_gets_the_status_block(self) -> None:
+        printer = ptb.Printer()
+        server, client = connected_pair()
+        self.addCleanup(client.close)
+        self.addCleanup(server.close)
+        printer.sink = server
+        printer.on_data(status_block())
+        client.settimeout(1)
+        self.assertEqual(len(client.recv(64)), 32)
+        self.assertIs(printer.sink, server)
 
 
 if __name__ == "__main__":
