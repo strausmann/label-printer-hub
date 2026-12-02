@@ -778,9 +778,15 @@ async def _purge_selection(
         else:
             taken.append((_aware(discarded_at), code, sid))
     taken.sort()
+    chosen = {c for _at, c, _sid in taken[:limit]}
+    # ``more``: some matching sheet stays after this call, named or not (Codex P2 on #469), so a
+    # confirmation of one batch of a larger purge still leads to the next dry run.
+    others, _ = await repo.purge_candidates(
+        session, discarded_before=cutoff, limit=min(len(chosen) + 1, limits.PURGE_LIMIT_MAX + 1)
+    )
     return _Selection(
         codes=[c for _at, c, _sid in taken[:limit]],
-        more=len(taken) > limit,
+        more=any(c not in chosen for _sid, c in others),
         skipped=skipped,
         sheet_ids=[sid for _at, _c, sid in taken[:limit]],
     )

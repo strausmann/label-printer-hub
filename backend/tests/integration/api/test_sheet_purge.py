@@ -284,8 +284,11 @@ async def test_purge_of_named_codes_deletes_only_those() -> None:
         resp = await _purge(rig, admin, older_than_days=30, dry_run=False, codes=[shown])
 
         assert resp.status_code == 200, resp.text
-        assert resp.json() == {"codes": [shown], "dry_run": False, "more": False, "skipped": []}
+        # Codex P2: ``more`` still says the unnamed sheet matches, so the dialog checks again.
+        assert resp.json() == {"codes": [shown], "dry_run": False, "more": True, "skipped": []}
         assert await _codes() == [unseen]
+        last = await _purge(rig, admin, older_than_days=30, dry_run=False, codes=[unseen])
+        assert last.json() == {"codes": [unseen], "dry_run": False, "more": False, "skipped": []}
 
 
 async def test_a_named_code_that_no_longer_matches_stays() -> None:
