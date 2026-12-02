@@ -76,7 +76,7 @@ No record is needed for implementation details, a bug fix that introduces no new
 
 ### When the owner records it
 
-A pull request that needs a decision carries its description in the PR text (the choice, the alternatives, why). When the owner accepts the PR, the owner writes the ADR and the register row, either as a maintainer commit on the PR branch or in a follow-up PR **before the milestone closes** (see the end check below). A decision without a record at merge time is a decision nobody can find again, so the end check lists every one that is still missing.
+A pull request that needs a decision carries its description in the PR text (the choice, the alternatives, why). When the owner accepts the PR, the owner writes the ADR and the register row, either as a maintainer commit on the PR branch or in a follow-up PR **before the milestone closes** (see the end check below). A pull request that needs a decision carries the label `status:decision-needed` (set by the owner, removed only once the ADR is committed) and is **not merged before its ADR exists**. This is a rule for the owner, not a CI gate. A decision without a record at merge time is a decision nobody can find again, so the end check lists every one that is still missing.
 
 ### Never amend a merged ADR — supersede it
 

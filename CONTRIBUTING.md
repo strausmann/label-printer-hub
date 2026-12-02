@@ -193,8 +193,8 @@ Architecture decision records (ADRs) and the decision register belong to the pro
 
 If your change makes a choice between alternatives that code, behaviour, an API, data, security or a process then follows (a rule, a precedence, an accepted risk, a field disclosed on purpose, a validator policy, a deliberately deferred option):
 
-1. Fill in the **Decision** section of the pull request template: what you chose, which alternatives you considered, and why. Write "none" if the change follows existing decisions.
-2. Leave the record to the maintainer. When the PR is accepted, the maintainer writes the ADR and register row, as a commit on your branch or in a follow-up PR before the milestone closes.
+1. In the **Decision** section of the pull request template tick "This PR needs a decision" and fill in the decision in one sentence, the alternatives (one line each), what it affects and whether it replaces an earlier decision. Otherwise tick "No decision needed".
+2. Leave the record to the maintainer. The maintainer sets the label `status:decision-needed` on the PR and removes it only once the ADR (and register row) is committed, as a commit on your branch or in a follow-up PR before the milestone closes. The PR is not merged while the label is set.
 
 Implementation details, bug fixes that add no new rule, and wording need no decision. The mechanics (superseding instead of amending, statuses, numbering, the milestone end check) are for the owner and are in [How we record decisions](docs/decisions/README.md#how-we-record-decisions).
 

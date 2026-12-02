@@ -75,7 +75,19 @@ Closes #
 
 ## Decision
 
-<!-- Does this change need a decision record? Describe the decision and the alternatives here; the maintainer records it. Do not add or edit files under docs/decisions/. Write "none" if the change follows existing decisions. See CONTRIBUTING.md, "Decisions and ADRs". -->
+<!-- Tick exactly one. See CONTRIBUTING.md, "Decisions and ADRs". Do not add or edit files under docs/decisions/. -->
+
+- [ ] No decision needed (the change follows existing decisions)
+- [ ] This PR needs a decision
+
+If it needs one, fill in:
+
+- **The decision, in one sentence:**
+- **Alternatives considered** (one line each):
+- **What it affects** (modules, paths, API):
+- **Replaces an earlier decision?** (name the ADR if you know it, otherwise "no"):
+
+The maintainer records the decision as an ADR (and register row) when accepting this PR, before it is merged — contributors do not write ADRs.
 
 ## Migration / breaking change notes
 
