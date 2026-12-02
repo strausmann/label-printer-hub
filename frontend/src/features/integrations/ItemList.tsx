@@ -10,6 +10,7 @@ import { Button } from "react-aria-components";
 import { FIELD } from "../../shell/SignIn";
 import { tapeMmOfStatus, useDebounced, useLabelLayout } from "../layout/ql";
 import { usePrinters, usePrinterStatus, usePrinterStatuses } from "../printers/api";
+import { tapeWidthOf } from "../printers/model";
 import { contentTypesFor, defaultContentTypeFor, useContentTypeLabel } from "../lookup/apps";
 import { clampCopies, MAX_COPIES, useCart, type ContentType, type LookupApp } from "../lookup/cart";
 import { ItemPreview } from "../lookup/ItemPreview";
@@ -51,6 +52,8 @@ export function ItemList({ app }: { app: LookupApp }) {
   const pagePrinter = printer?.backend === "ipp";
   const status = usePrinterStatus(printer?.id ?? "", !!printer && !pagePrinter);
   const tapeMm = tapeMmOfStatus(printer ? status.data : null);
+  // The printer answered and named no tape: the 12 mm of `tapeMmOfStatus` is a guess, and the preview says so.
+  const tapeAssumed = !!printer && !pagePrinter && status.isSuccess && tapeWidthOf(status.data) === null;
   const layout = useLabelLayout(printer, tapeMm);
   // What the added labels carry, as the item view picks it for one item (#383); the cart can change each line. Until
   // the user picks one, it follows the printer and tape like the item view (the spool label on a QL with a DK width).
@@ -214,7 +217,11 @@ export function ItemList({ app }: { app: LookupApp }) {
                 layout={contentType === "spool_swatch" ? undefined : layout.options}
               />
               <p className="text-small text-ink-2">
-                {printer ? t`For ${printer.name}, ${tapeMm} mm tape.` : t`No printer chosen yet: drawn for ${tapeMm} mm tape.`}
+                {printer
+                  ? tapeAssumed
+                    ? t`${printer.name} reports no tape: drawn for ${tapeMm} mm tape.`
+                    : t`For ${printer.name}, ${tapeMm} mm tape.`
+                  : t`No printer chosen yet: drawn for ${tapeMm} mm tape.`}
               </p>
             </>
           ) : (

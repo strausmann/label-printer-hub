@@ -269,6 +269,30 @@ describe("CartPage checks and previews", () => {
   });
 });
 
+describe("previews on a tape printer that reports no tape", () => {
+  const cartRoutes = (tape: Record<string, unknown>) => ({
+    "GET /api/v1/printers": [PRINTER_A],
+    [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id, tape),
+    "GET /api/v1/lookup/snipeit/42": { app: "snipeit", id: "42", name: "Cordless drill", url: null, extra: {} },
+    "GET /api/v1/lookup/spoolman/7": { app: "spoolman", id: "7", name: "PLA red", url: null, extra: {} },
+    "POST /api/v1/render/preview": () => pngResponse(),
+    "POST /api/v1/render/check": { results: [] },
+  });
+
+  it("says the width of the preview is assumed", async () => {
+    mockApi(cartRoutes({ tape_loaded: null, tape_width_mm: null }));
+    await renderApp({ path: "/cart" });
+    expect(await screen.findByText("Workshop PT-P750W reports no tape: previews are drawn for 12 mm tape.")).toBeVisible();
+  });
+
+  it("says nothing of the kind when the tape is known", async () => {
+    mockApi(cartRoutes({ tape_loaded: "12mm", tape_width_mm: 12 }));
+    await renderApp({ path: "/cart" });
+    await screen.findByRole("img", { name: "Label preview" });
+    expect(screen.queryByText(/reports no tape/)).toBeNull();
+  });
+});
+
 describe("spool labels in the cart (#346)", () => {
   const SWATCH = { spool_id: 7, language: "en", vendor: "TecBears", title: "PETG", color_name: "Orange", color_hexes: ["FF5F00"] };
   const spoolLine = (id: string) => ({ app: "spoolman", id, name: `Spool ${id}`, content_type: "spool_swatch", copies: 1 });

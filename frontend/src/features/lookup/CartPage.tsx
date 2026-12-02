@@ -10,6 +10,7 @@ import { useSession } from "../../app/session";
 import { FIELD, PRIMARY_BUTTON } from "../../shell/SignIn";
 import { LayoutPicker } from "../layout/LayoutPicker";
 import { tapeMmOfStatus, useLabelLayout, type LayoutOptions } from "../layout/ql";
+import { tapeWidthOf } from "../printers/model";
 import { usePrinters, usePrinterStatus, usePrinterStatuses } from "../printers/api";
 import { notePrintError } from "../printers/coverRefusals";
 import { HINT } from "../settings/controls";
@@ -27,7 +28,7 @@ import { SheetSection } from "../sheets/print/SheetSection";
 const cartApi = getRouteApi("/cart");
 
 /** One preview per content type: the labels of one type look alike, so the batch is shown by its different layouts. */
-function CartPreviews({ items, tapeMm, layout }: { items: CartItem[]; tapeMm: number; layout: LayoutOptions | undefined }) {
+function CartPreviews({ items, tapeMm, layout, assumedFor }: { items: CartItem[]; tapeMm: number; layout: LayoutOptions | undefined; assumedFor?: string }) {
   const { t } = useLingui();
   const { shown, hiddenTypes } = distinctPreviews(items);
   return (
@@ -36,6 +37,7 @@ function CartPreviews({ items, tapeMm, layout }: { items: CartItem[]; tapeMm: nu
       {shown.map((item) => (
         <ItemPreview key={item.content_type} item={item} tapeMm={tapeMm} layout={layout} />
       ))}
+      {assumedFor !== undefined && <p className="text-small text-ink-2">{t`${assumedFor} reports no tape: previews are drawn for ${tapeMm} mm tape.`}</p>}
       {hiddenTypes > 0 && <p className="text-small text-ink-2">{plural(hiddenTypes, { one: "# more layout is not shown.", other: "# more layouts are not shown." })}</p>}
     </div>
   );
@@ -229,7 +231,7 @@ export function CartPage() {
             )}
             {/* Every tape printer shows what its labels will look like, a P-touch too (#383); a page printer has its sheet. */}
             {selected && !pagePrinter && cart.items.length > 0 && (
-              <CartPreviews items={cart.items} tapeMm={tapeMm} layout={layout.options} />
+              <CartPreviews items={cart.items} tapeMm={tapeMm} layout={layout.options} assumedFor={status.isSuccess && tapeWidthOf(status.data) === null ? selected.name : undefined} />
             )}
             {failing.length > 0 && (
               <p role="status" className="m-0 font-bold text-bad">

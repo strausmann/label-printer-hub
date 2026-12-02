@@ -232,6 +232,14 @@ describe("spool list preview", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_swatch"));
   });
 
+  it("says the width is assumed when the printer reports no tape", async () => {
+    mockApi(previewRoutes(PRINTER_A, { tape_loaded: null, tape_width_mm: null }));
+    await renderApp({ path: "/integrations/spoolman" });
+    const preview = await screen.findByRole("complementary", { name: "Preview" });
+    expect(await within(preview).findByText("Workshop PT-P750W reports no tape: drawn for 12 mm tape.")).toBeVisible();
+    expect(within(preview).queryByText("For Workshop PT-P750W, 12 mm tape.")).toBeNull();
+  });
+
   it("says so for a page printer instead of drawing tape", async () => {
     const { calls } = mockApi(previewRoutes({ ...PRINTER_A, backend: "ipp" }));
     await renderApp({ path: "/integrations/spoolman" });

@@ -245,6 +245,11 @@ msgstr "{0} von {MAX_ZONES} Bereichen"
 msgid "{0} of {total} entries"
 msgstr "{0} von {total} Einträgen"
 
+#. placeholder {0}: printer.name
+#: src/features/integrations/ItemList.tsx
+msgid "{0} reports no tape: drawn for {tapeMm} mm tape."
+msgstr "{0} meldet kein Band: gezeichnet für {tapeMm}-mm-Band."
+
 #: src/features/printers/PrinterDetail.tsx
 #: src/features/sheets/print/PrinterRow.tsx
 msgid "{ahead, plural, one {# job from another computer ahead} other {# jobs from other computers ahead}}"
@@ -257,6 +262,10 @@ msgstr "{appName} ist noch nicht eingerichtet, deshalb gibt es nichts nachzuschl
 #: src/features/archive/MarginPlacement.tsx
 msgid "{areas, plural, one {# area} other {# areas}}"
 msgstr "{areas, plural, one {# Bereich} other {# Bereiche}}"
+
+#: src/features/lookup/CartPage.tsx
+msgid "{assumedFor} reports no tape: previews are drawn for {tapeMm} mm tape."
+msgstr "{assumedFor} meldet kein Band: Die Vorschauen sind für {tapeMm}-mm-Band gezeichnet."
 
 #: src/features/archive/MarginPlacement.tsx
 msgid "{band}, {along} mm from the left"
