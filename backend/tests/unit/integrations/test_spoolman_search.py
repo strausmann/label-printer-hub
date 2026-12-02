@@ -393,6 +393,35 @@ async def test_searches_at_the_same_time_share_one_scan(clock: Clock) -> None:
 
 
 @respx.mock
+async def test_a_scan_never_mixes_two_spoolman_addresses(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(spoolman_plugin, "SCAN_PAGE", 2)
+    plugin = bound(SpoolmanPlugin)
+    old_pages = [spool(13), spool(12, "Bambu Lab", "PLA Old")]
+    new_all = [spool(99, "Other", "PLA New A", "PLA"), spool(98, "Other", "PLA New B", "PLA")]
+
+    # Page 1 of the old address is read, then the address changes; the second request goes to the
+    # new one. The old page must not be kept next to the new ones.
+    first_page = httpx.Response(200, json=old_pages, headers={"x-total-count": "6"})
+    calls = {"n": 0}
+
+    def old(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        plugin._base_url = "https://other-spoolman.example"  # changes after the first page
+        return first_page
+
+    respx.get(LIST_URL).mock(side_effect=old)
+    other = respx.get("https://other-spoolman.example/api/v1/spool").mock(
+        return_value=httpx.Response(200, json=new_all, headers={"x-total-count": "2"})
+    )
+    found = await plugin.search("pla", offset=0, limit=50)
+    assert ids(found) == ["99", "98"]  # only what the new address answered
+    assert other.call_count >= 1
+    assert calls["n"] == 1
+
+
+@respx.mock
 async def test_a_full_blank_page_without_a_total_offers_more() -> None:
     respx.get(LIST_URL).mock(return_value=httpx.Response(200, json=[spool(2), spool(1)]))
     found = await bound(SpoolmanPlugin).search("", offset=10, limit=2)

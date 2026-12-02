@@ -55,6 +55,10 @@ SCAN_TTL_S = 30.0
 _clock = time.monotonic
 
 
+class _ConfigChangedError(Exception):
+    """The Spoolman address changed while a scan was reading its pages."""
+
+
 @dataclass(frozen=True)
 class _Scan:
     """The newest spools of one Spoolman address, read at one moment."""
@@ -275,24 +279,32 @@ class SpoolmanPlugin(StoreBoundPlugin):
         a changed configuration reads again.
         """
         async with self._scan_lock:
-            base = self._base_url
-            scan = self._scan
-            if scan and scan.base_url == base and _clock() - scan.taken_at < SCAN_TTL_S:
+            for _attempt in range(2):
+                base = self._base_url
+                scan = self._scan
+                if scan and scan.base_url == base and _clock() - scan.taken_at < SCAN_TTL_S:
+                    return scan
+                self._scan = None
+                try:
+                    self._scan = scan = await self._read_scan(base)
+                except _ConfigChangedError:
+                    continue  # the pages came from two addresses: read again from the new one
                 return scan
-            self._scan = None
-            self._scan = scan = await self._read_scan(base)
-            return scan
+            raise RuntimeError("The Spoolman address kept changing while its spools were read")
 
     async def _read_scan(self, base: str) -> _Scan:
-        """Reads the listing page by page, newest first, up to :data:`SCAN_MAX` spools."""
+        """Reads the listing page by page, newest first, up to :data:`SCAN_MAX` spools.
+
+        Every page must come from ``base``: a scan never mixes two Spoolman addresses.
+        """
         page_size = min(SCAN_PAGE, SCAN_MAX)
         found: list[tuple[Mapping[str, Any], int]] = []
         scanned, truncated = 0, False
         while True:
-            spools, total, full = await self._list(offset=scanned, limit=page_size)
+            spools, total, full = await self._list(offset=scanned, limit=page_size, base=base)
             found.extend((s, i) for s in spools if (i := _spool_id(s)) is not None)
             scanned += len(spools)
-            # Without a total, a full page means there may be more: only a short one is the end.
+            # Without a total, a full page means there may be more: only a short one ends.
             more = full if total is None else scanned < total
             if not spools or not more:
                 break
@@ -302,17 +314,19 @@ class SpoolmanPlugin(StoreBoundPlugin):
         return _Scan(base, _clock(), tuple(found), truncated)
 
     async def _list(
-        self, *, offset: int, limit: int
+        self, *, offset: int, limit: int, base: str | None = None
     ) -> tuple[list[Mapping[str, Any]], int | None, bool]:
         """One page of Spoolman's spool listing, newest first.
 
         Returns the spools, how many spools there are (``None`` when Spoolman did not say) and
-        whether the page was full.
+        whether the page was full. With ``base``, the page must have been read from that address.
         """
-        response, _base = await self._get(
+        response, used = await self._get(
             f"/api/v1/spool?sort=id:desc&limit={limit}&offset={offset}",
             lambda _key: {"Accept": "application/json"},
         )
+        if base is not None and used != base:
+            raise _ConfigChangedError
         response.raise_for_status()
         payload = await read_json_bounded(response)
         if not isinstance(payload, list):
