@@ -3238,6 +3238,14 @@ msgstr "Kept in the history with who restored it."
 msgid "Kept only in this browser. Print adds the label to the cart."
 msgstr "Kept only in this browser. Print adds the label to the cart."
 
+#: src/features/sheets/PurgeDialog.tsx
+msgid "Kept, as it no longer matches: {keptCodes}"
+msgstr "Kept, as it no longer matches: {keptCodes}"
+
+#: src/features/sheets/PurgeDialog.tsx
+msgid "Kept, as they no longer match: {keptCodes}"
+msgstr "Kept, as they no longer match: {keptCodes}"
+
 #: src/features/archive/ArchivePage.tsx
 #: src/features/archive/TypeForm.tsx
 #: src/features/settings/AccessKeys.tsx
