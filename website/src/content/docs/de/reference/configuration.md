@@ -39,7 +39,7 @@ Datenbankverbindung. Der Standard legt die SQLite-Datei im Volume `/data` ab; be
 
 Standard: leer
 
-Einmalschlüssel (mindestens 32 Zeichen), mit dem du dich anmeldest, solange es noch keinen Admin-Schlüssel gibt, um den ersten anzulegen. Leer schaltet ihn ab; sobald ein aktiver Admin-Schlüssel existiert, wird er abgelehnt.
+Einmalschlüssel (mindestens 32 Zeichen), mit dem du dich anmeldest, solange es noch keinen Admin-Schlüssel gibt, um den ersten anzulegen. Leer schaltet ihn ab; sobald ein aktiver Admin-Schlüssel existiert, wird er abgelehnt. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht.
 
 Geheim: wird nie protokolliert oder angezeigt.
 
@@ -79,7 +79,7 @@ Auch in der Weboberfläche einstellbar; ein hier gesetzter Wert gewinnt und sper
 
 Standard: leer
 
-Gemeinsamer Schlüssel für die eingehenden Webhooks von Spoolman und Grocy, gesendet im Header `X-API-Key`. Mindestens 32 Zeichen (`openssl rand -hex 32`). Leer beantwortet jeden Webhook-Aufruf mit 503.
+Gemeinsamer Schlüssel für die eingehenden Webhooks von Spoolman und Grocy, gesendet im Header `X-API-Key`. Mindestens 32 Zeichen (`openssl rand -hex 32`). Leer beantwortet jeden Webhook-Aufruf mit 503. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht, und die Weboberfläche speichert ihn nicht.
 
 Geheim: wird nie protokolliert oder angezeigt.
 
@@ -319,7 +319,7 @@ Header, in dem der SSO-Proxy das Vertrauens-Token mitschickt.
 
 Standard: leer
 
-Gemeinsames Geheimnis, das der Proxy im Vertrauens-Header schickt. Nur damit zählt der Benutzer-Header, sodass sich kein Nachbarcontainer als Benutzer ausgeben kann. Leer schaltet die Anmeldung über den Proxy ab.
+Gemeinsames Geheimnis, das der Proxy im Vertrauens-Header schickt. Nur damit zählt der Benutzer-Header, sodass sich kein Nachbarcontainer als Benutzer ausgeben kann. Leer schaltet die Anmeldung über den Proxy ab. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht.
 
 ### `LABELYARD_JOB_RETENTION_DAYS`
 
