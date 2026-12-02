@@ -4,8 +4,9 @@
 """A half-cut batch on a PT printer ends with a full cut after the last label.
 
 ``ptouch`` 1.1.0 ``print_multi(half_cut=True)`` prints every label, the last one included, with
-the auto-cut bit off and the half-cut bit on, so the strip is never cut loose. The tests read the
-bytes ``_ptouch_print_multi`` sends and check the two mode commands of every page:
+the auto-cut bit off and the half-cut bit on, so the last page carries no full-cut command.
+The tests read the bytes ``_ptouch_print_multi`` sends and check the two mode commands of
+every page:
 
 * ``ESC i M`` (``1b 69 4d <mode>``): bit 6 = auto cut.
 * ``ESC i K`` (``1b 69 4b <mode>``): bit 2 = half cut.
