@@ -367,10 +367,14 @@ _VOID_ELEMENTS: Final = frozenset(
 )  # fmt: skip
 # An HTML start or end tag as CommonMark reads raw HTML: a name right after "<" or "</",
 # then attributes or nothing. An autolink (<https://…>) has ":" after the name and no match.
-# The attributes are matched lazily so the slash of a self-closing tag stays in group 3.
-_TAG_RE = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?:\s[^<>]*?)?\s*(/?)>")
-# A code span may cross a line break (CommonMark), so "." also matches a newline here.
-_CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1).)+?\1", re.DOTALL)
+# Quoted attribute values may hold "<" and ">"; the attributes are matched lazily so the
+# slash of a self-closing tag stays in group 3.
+_TAG_RE = re.compile(
+    r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?:\s(?:\"[^\"]*\"|'[^']*'|[^<>\"'])*?)?\s*(/?)>"
+)
+# A code span may cross a line break (CommonMark) but not a block boundary: no blank line and
+# no line that starts with "<" (an HTML block interrupts a paragraph) inside the span.
+_CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1)(?!\n[ \t]*(?:\n|<)).)+?\1", re.DOTALL)
 
 
 def _unclosed(lines: list[str], fenced: list[bool], open_fence: str | None) -> list[str]:

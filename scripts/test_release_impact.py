@@ -1172,6 +1172,13 @@ class ValidateHighlightsTest(unittest.TestCase):
             ("<pre>\ntext", "unclosed_html (<pre>)"),
             ("<div>\n<details>\n\nx\n\n</div>", "unclosed_html (<details>)"),
             ("Some </details> text.", "unclosed_html (</details>)"),
+            ('<details title="Size < 10">\n\nHidden.', "unclosed_html (<details>)"),
+            ("<details title='a > b'>\n\nHidden.", "unclosed_html (<details>)"),
+            (  # backticks in separate blocks form no code span around the element
+                "A stray ` in prose.\n\n<details>\n<summary>More</summary>\n\nAnother stray `.",
+                "unclosed_html (<details>)",
+            ),
+            ("A stray ` in prose\n<details>\nanother stray `.", "unclosed_html (<details>)"),
         ):
             self.assertIn(reason, ri.validate_highlights(notes(after=after)), after)
 
