@@ -421,6 +421,76 @@ async def test_a_scan_never_mixes_two_spoolman_addresses(
     assert calls["n"] == 1
 
 
+class Slow:
+    """A listing that answers its first pages and then hangs."""
+
+    def __init__(self, spools: list[dict[str, Any]], answers: int) -> None:
+        self.spools, self.answers, self.calls = spools, answers, 0
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.calls += 1
+        if self.calls > self.answers:
+            await asyncio.sleep(30)
+        params = request.url.params
+        offset, limit = int(params["offset"]), int(params["limit"])
+        return httpx.Response(
+            200,
+            json=self.spools[offset : offset + limit],
+            headers={"x-total-count": str(len(self.spools))},
+        )
+
+
+@respx.mock
+async def test_a_slow_spoolman_answers_with_the_pages_read_so_far(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(spoolman_plugin, "SCAN_PAGE", 2)
+    monkeypatch.setattr(spoolman_plugin, "SCAN_BUDGET_S", 0.05)
+    slow = Slow(SPOOLS, answers=2)
+    respx.get(LIST_URL).mock(side_effect=slow)
+    found = await bound(SpoolmanPlugin).search("pla", offset=0, limit=50)
+    assert ids(found) == ["12", "11", "10"]  # the first two pages (spools 13, 12, 11, 10)
+    assert found.truncated is True
+    assert slow.calls == 3
+
+
+@respx.mock
+async def test_a_partial_scan_is_kept_like_a_whole_one(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Kept, so a slow Spoolman is not asked again by every keystroke; the answer says truncated.
+    monkeypatch.setattr(spoolman_plugin, "SCAN_PAGE", 2)
+    monkeypatch.setattr(spoolman_plugin, "SCAN_BUDGET_S", 0.05)
+    slow = Slow(SPOOLS, answers=2)
+    respx.get(LIST_URL).mock(side_effect=slow)
+    plugin = bound(SpoolmanPlugin)
+    await plugin.search("pla", offset=0, limit=50)
+    again = await plugin.search("bambu", offset=0, limit=50)
+    assert ids(again) == ["12", "11"]
+    assert again.truncated is True
+    assert slow.calls == 3
+
+
+@respx.mock
+async def test_a_deadline_before_the_first_page_is_an_error(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(spoolman_plugin, "SCAN_BUDGET_S", 0.05)
+    respx.get(LIST_URL).mock(side_effect=Slow(SPOOLS, answers=0))
+    with pytest.raises(TimeoutError):
+        await bound(SpoolmanPlugin).search("pla", offset=0, limit=50)
+
+
+@respx.mock
+async def test_the_callers_own_cancellation_is_not_swallowed(clock: Clock) -> None:
+    respx.get(LIST_URL).mock(side_effect=Slow(SPOOLS, answers=0))
+    task = asyncio.create_task(bound(SpoolmanPlugin).search("pla", offset=0, limit=50))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
 @respx.mock
 async def test_a_full_blank_page_without_a_total_offers_more() -> None:
     respx.get(LIST_URL).mock(return_value=httpx.Response(200, json=[spool(2), spool(1)]))

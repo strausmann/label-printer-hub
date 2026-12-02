@@ -50,6 +50,9 @@ SCAN_PAGE = 250
 SCAN_MAX = 2000
 #: How long one scan serves later searches (and "show more") before Spoolman is read again.
 SCAN_TTL_S = 30.0
+#: How long one scan may read before it answers with the pages it has. Below
+#: ``LOOKUP_DEADLINE_S`` (15 s), so a slow Spoolman with a big collection still gets an answer.
+SCAN_BUDGET_S = 10.0
 
 #: The clock of the scan cache (seam for tests).
 _clock = time.monotonic
@@ -295,22 +298,33 @@ class SpoolmanPlugin(StoreBoundPlugin):
     async def _read_scan(self, base: str) -> _Scan:
         """Reads the listing page by page, newest first, up to :data:`SCAN_MAX` spools.
 
-        Every page must come from ``base``: a scan never mixes two Spoolman addresses.
+        Every page must come from ``base``. When :data:`SCAN_BUDGET_S` runs out after at least one
+        page, the pages read are the scan and it is marked truncated: it is kept like a whole one,
+        so a slow Spoolman is not asked again by every keystroke, and the answer says it is partial.
         """
         page_size = min(SCAN_PAGE, SCAN_MAX)
         found: list[tuple[Mapping[str, Any], int]] = []
-        scanned, truncated = 0, False
-        while True:
-            spools, total, full = await self._list(offset=scanned, limit=page_size, base=base)
-            found.extend((s, i) for s in spools if (i := _spool_id(s)) is not None)
-            scanned += len(spools)
-            # Without a total, a full page means there may be more: only a short one ends.
-            more = full if total is None else scanned < total
-            if not spools or not more:
-                break
-            if scanned >= SCAN_MAX:
-                truncated = True
-                break
+        scanned, truncated, pages = 0, False, 0
+        try:
+            async with asyncio.timeout(SCAN_BUDGET_S):
+                while True:
+                    spools, total, full = await self._list(
+                        offset=scanned, limit=page_size, base=base
+                    )
+                    pages += 1
+                    found.extend((s, i) for s in spools if (i := _spool_id(s)) is not None)
+                    scanned += len(spools)
+                    # Without a total, a full page means there may be more: only a short one ends.
+                    more = full if total is None else scanned < total
+                    if not spools or not more:
+                        break
+                    if scanned >= SCAN_MAX:
+                        truncated = True
+                        break
+        except TimeoutError:
+            if pages == 0:
+                raise
+            truncated = True
         return _Scan(base, _clock(), tuple(found), truncated)
 
     async def _list(
