@@ -10,6 +10,7 @@ cut off, so a batch would come out as one uncut strip.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import ptouch
@@ -101,3 +102,49 @@ async def test_print_images_on_p750w_keeps_the_half_cut(
     backend = PTouchBackend(host="192.0.2.10", model_id="PT-P750W")
     await backend.print_images([Image.new("1", (200, 128))], tape_24, half_cut=True)
     assert captured["half_cut"] is True
+
+
+async def test_a_d600_batch_with_half_cut_on_sends_no_half_cut_and_cuts_every_label(
+    monkeypatch: pytest.MonkeyPatch, idle_24: None, tape_24: TapeSpec
+) -> None:
+    """The last-label full cut of the half-cut batch helper is for models that half cut: the
+    PT-D600 never gets that path, its batch goes through print_multi with half_cut off, and the
+    bytes carry no half-cut bit (ESC i K bit 2) and the auto-cut bit on every page."""
+    from app.printer_backends.ptouch_raw import _ptouch_render
+
+    sent: dict[str, Any] = {}
+
+    def fake_print_multi(
+        _host: str,
+        _port: int,
+        images: list[Image.Image],
+        tape_mm: int,
+        *,
+        model_id: str,
+        auto_cut: bool,
+        high_resolution: bool,
+        half_cut: bool,
+        **_kw: Any,
+    ) -> None:
+        sent["half_cut"] = half_cut
+        sent["data"] = _ptouch_render(
+            images,
+            tape_mm,
+            model_id=model_id,
+            auto_cut=auto_cut,
+            high_resolution=high_resolution,
+            half_cut=half_cut,
+            multi=True,
+        )
+
+    monkeypatch.setattr("app.printer_backends.ptouch_backend._ptouch_print_multi", fake_print_multi)
+    backend = PTouchBackend(host="192.0.2.10", model_id="PT-D600")
+    images = [Image.new("1", (200, 128), color=1) for _ in range(3)]
+    await backend.print_images(images, tape_24, half_cut=True)
+
+    assert sent["half_cut"] is False
+    data = sent["data"]
+    half = [bool(m[0] & (1 << 2)) for m in re.findall(rb"\x1b\x69\x4b(.)", data, re.DOTALL)]
+    auto = [bool(m[0] & (1 << 6)) for m in re.findall(rb"\x1b\x69\x4d(.)", data, re.DOTALL)]
+    assert half == [False, False, False]
+    assert auto == [True, True, True]
