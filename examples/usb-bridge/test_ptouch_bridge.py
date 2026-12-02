@@ -8,6 +8,7 @@ Run from the repository root: ``python3 -m unittest discover -s examples/usb-bri
 from __future__ import annotations
 
 import contextlib
+import errno
 import importlib
 import os
 import socket
@@ -575,6 +576,51 @@ class StartupWarningTest(unittest.TestCase):
     def test_a_specific_address_logs_nothing(self) -> None:
         with self.assertNoLogs("ptouch-bridge", level="WARNING"):
             ptb.warn_if_exposed("192.0.2.30")
+
+
+class PartialWriteTest(unittest.TestCase):
+    """A write that stops halfway: the printer never got the print command at the end."""
+
+    class HalfWritePrinter(ptb.Printer):
+        def __init__(self) -> None:
+            super().__init__()
+            self.fd = 1  # "connected"; write() is replaced below
+            self.writes: list[bytes] = []
+
+        def write(self, data: bytes, deadline: float | None = None) -> None:  # noqa: ARG002
+            self.writes.append(bytes(data))
+            if len(self.writes) == 1:  # the job: half of it goes through
+                raise ptb.PrinterWriteError(
+                    errno.ETIMEDOUT, "printer does not accept data", len(data) // 2
+                )
+
+    def run_job(self, job: bytes) -> PartialWriteTest.HalfWritePrinter:
+        printer = self.HalfWritePrinter()
+        server, client = connected_pair()
+        self.addCleanup(client.close)
+        client.sendall(job)
+        client.shutdown(socket.SHUT_WR)
+        printer.handle_raw(server, ("192.0.2.9", 1))
+        return printer
+
+    def test_the_printer_is_reset_and_the_unsent_page_is_not_counted(self) -> None:
+        job = b"Z" * 200 + b"\x1a"  # ends with a print command, the write stops halfway
+        printer = self.run_job(job)
+        self.assertEqual(printer.writes[1:], [ptb.RESET])
+        self.assertEqual(printer.outstanding, 0)
+        with printer.cond:
+            self.assertFalse(printer._printing_locked())
+
+    def test_a_job_that_was_written_whole_is_not_reset(self) -> None:
+        printer = self.HalfWritePrinter()
+        printer.write = lambda data, _deadline=None: printer.writes.append(bytes(data))  # type: ignore[method-assign]
+        server, client = connected_pair()
+        self.addCleanup(client.close)
+        client.sendall(b"Z" * 200 + b"\x1a")
+        client.shutdown(socket.SHUT_WR)
+        printer.handle_raw(server, ("192.0.2.9", 1))
+        self.assertEqual(len(printer.writes), 1)
+        self.assertEqual(printer.outstanding, 1)  # the page is on its way
 
 
 if __name__ == "__main__":

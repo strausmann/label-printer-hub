@@ -23,6 +23,7 @@ below). Tested with a PT-D600. See https://labelyard.app/install/printers/ for t
 from __future__ import annotations
 
 import contextlib
+import copy
 import errno
 import logging
 import os
@@ -149,6 +150,14 @@ class CommandStream:
 # --------------------------------------------------------------------------- printer side
 
 
+class PrinterWriteError(OSError):
+    """A write to the printer stopped; ``written`` bytes of it had reached the device."""
+
+    def __init__(self, err: int, message: str, written: int) -> None:
+        super().__init__(err, message)
+        self.written = written
+
+
 class Printer:
     """Sole owner of the usblp device: the kernel lets only one process open it."""
 
@@ -230,8 +239,16 @@ class Printer:
                 except BlockingIOError:
                     left = deadline - time.monotonic()
                     if left <= 0:
-                        raise OSError(errno.ETIMEDOUT, "printer does not accept data") from None
+                        raise PrinterWriteError(
+                            errno.ETIMEDOUT, "printer does not accept data", len(data) - len(view)
+                        ) from None
                     select.select([], [self.fd], [], min(left, 1.0))
+                except OSError as exc:
+                    raise PrinterWriteError(
+                        exc.errno or errno.EIO,
+                        exc.strerror or "write failed",
+                        len(data) - len(view),
+                    ) from exc
 
     def read_some(self, fd: int, timeout: float = 0.5) -> bytes:
         """Up to 1024 bytes from the printer; ``b""`` when it has nothing to say within *timeout*
@@ -422,6 +439,20 @@ class Printer:
 
     # ---- raw sessions
 
+    def _unsend_pages(
+        self, stream: CommandStream, before: CommandStream, data: bytes, written: int
+    ) -> None:
+        """Take back the pages of the part of *data* that never reached the printer, so that the
+        counters (and with them the SNMP status) say what is really on its way."""
+        sent = copy.copy(before)
+        sent._on_page = None
+        sent.feed(data[:written])
+        unsent = stream.pages - sent.pages
+        if unsent > 0:
+            stream.pages = sent.pages
+            with self.cond:
+                self.outstanding = max(0, self.outstanding - unsent)
+
     def handle_raw(self, conn: socket.socket, addr: tuple[str, int]) -> None:
         peer = addr[0]
         conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -429,7 +460,7 @@ class Printer:
             log.warning("%s: printer busy, connection refused", peer)
             conn.close()
             return
-        total, last = 0, b""
+        total, last, aborted = 0, b"", False
         stream = CommandStream(on_page=self.page_sent)
         try:
             if not self.connected:
@@ -464,21 +495,28 @@ class Printer:
                     break
                 if not data:
                     break
-                total, last = total + len(data), data[-1:]
+                # Only what reached the printer counts: a write that stops halfway leaves the
+                # printer without the end of the job, however the chunk ended.
+                before = copy.copy(stream)
                 stream.feed(data)
                 try:
                     self.write(data, deadline)
                 except OSError as exc:
+                    written = exc.written if isinstance(exc, PrinterWriteError) else 0
+                    aborted = True
+                    total, last = total + written, data[:written][-1:] or last
+                    self._unsend_pages(stream, before, data, written)
                     log.warning("%s: write to printer failed: %s", peer, exc.strerror)
                     break
+                total, last = total + len(data), data[-1:]
         finally:
-            job = total > 64 and last in (b"\x1a", b"\x0c")
+            job = not aborted and total > 64 and last in (b"\x1a", b"\x0c")
             with self.cond:
                 self.sink, self.session_active = None, False
                 if job and stream.lost and not stream.pages:
                     self.outstanding = max(self.outstanding, 1)  # pages unknown: at least one
                     self.last_note = time.monotonic()
-            if total > 64 and not job:
+            if (total > 64 and not job) or (aborted and total):
                 # An incomplete job leaves the printer waiting for raster data: reset it.
                 log.warning("%s: job ended without a print command, printer reset", peer)
                 with contextlib.suppress(OSError):
