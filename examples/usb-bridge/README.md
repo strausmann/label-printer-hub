@@ -59,6 +59,8 @@ anyone who knows the SNMP community (`public` unless `PTB_COMMUNITY` is changed)
   its first byte must arrive within `PTB_FIRST_BYTE_TIMEOUT_S` (default 10 s). At most
   `PTB_MAX_CONNECTIONS` (default 4) connections are served at once; further ones are closed.
   Raise the deadline if a very large batch needs longer.
+- The single SNMP thread waits up to 1.5 s for the printer's status reply, so a flood of SNMP
+  requests delays the hub's own status polls: another reason to isolate the bridge.
 
 ## After installing the unit
 

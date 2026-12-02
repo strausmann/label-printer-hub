@@ -440,6 +440,9 @@ class Printer:
             deadline = time.monotonic() + RAW_JOB_DEADLINE_S
             while True:
                 left = deadline - time.monotonic()
+                # Redundant on purpose with settimeout(min(wait, left)) below: that call already ends
+                # the wait at the deadline, this check stops the loop when a chunk arrives after it.
+                # Covered by RawSessionLimitsTest.test_a_slow_drip_client_ends_at_the_job_deadline.
                 if left <= 0:
                     log.warning(
                         "%s: job not finished in %.0f s, connection closed",
@@ -448,7 +451,7 @@ class Printer:
                     )
                     break
                 wait = RAW_FIRST_BYTE_TIMEOUT_S if not total else RAW_IDLE_TIMEOUT_S
-                conn.settimeout(min(wait, left))
+                conn.settimeout(min(wait, left))  # the same deadline again; same test as above
                 try:
                     data = conn.recv(65536)
                 except TimeoutError:
