@@ -54,10 +54,18 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
+    # Per-test time limit, so a test that waits for an event that never comes fails with a stack
+    # trace instead of holding the CI job; MIT.
+    "pytest-timeout>=2.3",
     "respx>=0.21",
     "ruff>=0.8",
     "mypy>=1.13",
     "types-PyYAML>=6.0",
+    # Decodes the QR of rendered labels in tests (#247); Apache-2.0, compatible with AGPL-3.0.
+    "zxing-cpp==3.1.1",
+    # Property tests of the sheet-code placement around preprint zones (#246); MPL-2.0, compatible
+    # with AGPL-3.0-or-later.
+    "hypothesis==6.170.17",
 ]
 
 [project.scripts]
@@ -84,8 +92,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
-# The bundled PDF font and its licence ship inside the wheel/sdist.
-include = ["app/page_render/fonts/*"]
+# The bundled PDF font and its licence ship inside the wheel/sdist, and so does the sheet-type
+# catalog (ADR 0028): its documents, sidecar, index and presets are data, not modules.
+include = ["app/page_render/fonts/*", "app/catalog/**/*.json"]
 
 [tool.ruff]
 line-length = 100
@@ -133,6 +142,13 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# No async fixture in the suite uses a wider scope than its own; "function" is also the
+# pytest-asyncio default to come, so setting it changes nothing today and silences the warning.
+asyncio_default_fixture_loop_scope = "function"
+# The slowest test takes about 75 s on a CI runner (2026-12-01); 300 s leaves four times that.
+# "thread" dumps the stacks of all threads, which also shows where an asyncio test hangs.
+timeout = 300
+timeout_method = "thread"
 addopts = [
     "--strict-markers",
     "--strict-config",
@@ -142,6 +158,7 @@ markers = [
     "hardware: requires real Brother printer hardware (skipped by default; opt in with --hardware)",
     "slow: flush-timing integration tests; excluded from fast CI run (opt in with -m slow)",
     "swatch_reference: drawn ink widths of the swatch label against the committed reference; run only in the swatch-text-metrics CI job (#346)",
+    "fresh_install: an integration test that starts on an empty database, without the 1.7.x seed the other integration tests start from (#335)",
 ]
 
 [tool.coverage.run]

@@ -15,6 +15,7 @@ import logging
 from collections.abc import Awaitable
 from typing import Protocol
 
+from app.integrations.links import bound_settings, printed_label
 from app.printer_backends.exceptions import (
     ContentTypeDataMismatchError,
     QrPayloadTooLongError,
@@ -29,9 +30,15 @@ from app.schemas.render_check import (
     RenderCheckResult,
 )
 from app.schemas.tape_geometry import TAPE_GEOMETRY
-from app.services.errors import AppLookupNotFoundError, IntegrationNotConfiguredError
+from app.services.errors import (
+    LOOKUP_TIMEOUT_CODE,
+    LOOKUP_TIMEOUT_MESSAGE,
+    AppLookupNotFoundError,
+    IntegrationNotConfiguredError,
+    LookupDeadlineError,
+)
 from app.services.layout_engine import LayoutEngine
-from app.services.lookup_gate import lookup_gate
+from app.services.lookup_gate import BatchDeadline, lookup_gate
 from app.services.lookup_service import LookupFailedError, UnknownAppError
 from app.services.ql_layout import resolve_layout
 from app.services.spool_swatch import SWATCH_TAPES
@@ -84,12 +91,20 @@ async def check_items(request: RenderCheckRequest, lookups: _Lookups) -> RenderC
 
     engine = LayoutEngine()
     gate = lookup_gate()
+    deadline = BatchDeadline()  # one deadline over every lookup of the request (#405)
+
+    async def _gated(app: str, identifier: str) -> LabelData:
+        async with gate:
+            found = await lookups.lookup(app, identifier)
+        # ADR 0033: checked with the code a print carries (it can be longer than the internal one).
+        return printed_label(app, identifier, found, bound_settings())
 
     async def _checked(key: _Key) -> _Verdict:
         app, identifier, content_type = key
         try:
-            async with gate:
-                data = await lookups.lookup(app, identifier)
+            data = await deadline.run(_gated(app, identifier))
+        except LookupDeadlineError:
+            return (LOOKUP_TIMEOUT_CODE, LOOKUP_TIMEOUT_MESSAGE, None)
         except UnknownAppError:  # before LookupFailedError: it is the subclass
             return ("integration_unknown_app", "The requested integration is not available.", None)
         except LookupFailedError:

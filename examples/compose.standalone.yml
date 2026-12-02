@@ -8,11 +8,14 @@
 # Use only on a trusted LAN. First admin access: set LABELYARD_BOOTSTRAP_ADMIN_KEY
 # (32+ characters) for the first sign-in, or create a key inside the container:
 #   docker compose exec labelyard labelyard admin create-key --scope admin --name first-admin
+# The image serves HTTP with the h11 parser and bounds request data that stays incomplete across
+# several reads to 16 KiB; a complete header block in one read is not limited by that. A reverse
+# proxy stays recommended for anything beyond a trusted LAN.
 # ============================================================================
 
 services:
   labelyard:
-    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.6.0}
+    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.8.0}
     container_name: labelyard
     user: "1000:1000"
     ports:

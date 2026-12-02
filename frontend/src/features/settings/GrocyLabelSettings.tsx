@@ -8,6 +8,7 @@ import { Button } from "react-aria-components";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
 import { StatusBadge } from "../../shell/StatusBadge";
 import { useSheetTypes, type SheetTypeRead } from "../archive/api";
+import { NoTypesInstalled } from "../archive/NoTypesInstalled";
 import { useContentTypeLabel } from "../lookup/apps";
 import { typeLabel } from "../sheets/typeLabel";
 import type { ContentType } from "../lookup/cart";
@@ -28,6 +29,7 @@ import {
   grocyPrinterKey,
   grocySheetTypeKey,
   grocyTargetIssues,
+  isLoopbackUrl,
   isPagePrinter,
   labelPrinterOptions,
   type GrocyLabelType,
@@ -106,6 +108,7 @@ function LabelTarget({
           placeholder={t`Choose a sheet type`}
         />
       ) : null}
+      {page && types !== null && types.length === 0 ? <NoTypesInstalled /> : null}
     </div>
   );
 }
@@ -135,6 +138,10 @@ function ConfigBlock({ publicUrl }: { publicUrl: string }) {
       </p>
       {publicUrl.trim() === "" ? (
         <p className={HINT}>{t`No public URL is set for this hub, so the address starts with <public-url>. Set LABELYARD_PUBLIC_URL in the container.`}</p>
+      ) : isLoopbackUrl(publicUrl) ? (
+        <p className={HINT}>
+          {t`This address points to the hub's own machine (localhost), which Grocy's server cannot reach. Replace the part before /api/v1/ with an address Grocy reaches: the hub's address in your network, or its container name when both run in the same Docker network.`}
+        </p>
       ) : null}
       {/* A long line scrolls inside the block; the keyboard reaches it to scroll it. */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}

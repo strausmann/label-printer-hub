@@ -14,6 +14,14 @@ export type SheetPrintRequest = components["schemas"]["SheetPrintRequest"];
 export const sheetsListKey = ["sheets", "list"] as const;
 export const sheetsKey = (filters: object = {}) => ["sheets", "list", filters] as const;
 export const sheetKey = (code: string) => ["sheets", "detail", code] as const;
+/** The label stored on one cell (#248): inside the sheet's key, so a `sheet.updated` reads it again. */
+export const cellLabelKey = (code: string, cell: number) => [...sheetKey(code), "cell", cell] as const;
+/**
+ * The drawing of one cell's label. It sits OUTSIDE the sheet's key: a render costs a render slot, and a change of
+ * the sheet does not change what one cell holds. `stamp` (when the cell was printed or last changed) draws anew
+ * when the cell itself changes.
+ */
+export const cellPreviewKey = (code: string, cell: number, stamp: string | null) => ["cell-preview", code, cell, stamp] as const;
 export const nextCodeKey = (typeKey: string) => ["sheets", "next-code", typeKey] as const;
 export const marginCheckKey = (typeKey: string, printer: string, tray: string | null) =>
   ["sheets", "margin-check", typeKey, printer, tray] as const;

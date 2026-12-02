@@ -11,6 +11,7 @@ POST /api/v1/jobs/{id}/cancel       — cancel a QUEUED job (409 for any other s
 POST /api/v1/jobs/{id}/pause        — 501 placeholder (safe mid-print pause not yet implemented)
 POST /api/v1/jobs/{id}/resume       — 501 placeholder
 POST /api/v1/jobs/{id}/retry        — clone a FAILED job into a fresh QUEUED job
+POST /api/v1/jobs/{id}/release-cells — settle the reserved cells of a job that is not running
 
 Design notes
 ------------
@@ -52,10 +53,12 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.identity_hold import ensure_not_held
+from app.api.job_views import job_read
 from app.api.routes.sheet_common import actor
 from app.auth.dependencies import AuthContext
 from app.auth.ownership import may_see, owner_only
-from app.auth.scope_deps import require_print, require_read
+from app.auth.scope_deps import require_admin, require_print, require_read
+from app.calibration import history
 from app.db import engine as db_engine
 from app.db.session import get_session
 from app.models.job import Job, JobState, is_page_payload
@@ -65,7 +68,7 @@ from app.repositories import printers as printers_repo
 from app.repositories import sheet_types as types_repo
 from app.schemas.content_type import ContentType
 from app.schemas.grocy_label import grocycode_ref, is_grocycode
-from app.schemas.job import JobRead
+from app.schemas.job import CellsReleased, JobRead
 from app.schemas.print_request import RawLabelData
 from app.schemas.problem import ProblemDetail
 from app.services.page_jobs import IDENTITY_HELD_KINDS, PagePayload
@@ -79,9 +82,11 @@ from app.sheets.errors import (
     SheetApiError,
     SheetDiscardedError,
     SheetPrinterDisabledError,
+    SheetPurgedError,
     SheetTypeArchivedError,
 )
 from app.sheets.grocy_sheet import is_deferred_sheet
+from app.sheets.outcome import release_job_cells
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 
@@ -89,6 +94,7 @@ router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 ReadAuthDep = Annotated[AuthContext, Depends(require_read)]
 PrintAuthDep = Annotated[AuthContext, Depends(require_print)]
+AdminAuthDep = Annotated[AuthContext, Depends(require_admin)]
 
 # Query parameter type aliases (Annotated avoids B008 on Query() in arg defaults)
 StateQuery = Annotated[
@@ -109,6 +115,17 @@ OrderQuery = Annotated[
         description=(
             "Sort by creation time: ``oldest`` first (default) or ``newest`` first. With "
             "``newest`` and a ``limit`` the latest jobs come back, not the first ones."
+        )
+    ),
+]
+CalibrationQuery = Annotated[
+    UUID | None,
+    Query(
+        description=(
+            "Only the jobs printed with this calibration history entry "
+            "(`GET /api/v1/printers/{id}/calibration/{tray}/history`): those that name it in "
+            "`payload.calibration_history_id`, and jobs from before 1.8.0 whose calibration "
+            "snapshot has the entry's values and that were created before the tray's next entry."
         )
     ),
 ]
@@ -173,6 +190,7 @@ async def _get_job_or_404(
     ),
 )
 async def list_jobs(
+    request: Request,
     session: SessionDep,
     _auth: ReadAuthDep,
     state: StateQuery = None,
@@ -180,6 +198,7 @@ async def list_jobs(
     since: SinceQuery = None,
     limit: LimitQuery = 50,
     order: OrderQuery = "oldest",
+    calibration: CalibrationQuery = None,
 ) -> list[JobRead]:
     """Return jobs matching the given filters."""
     # Per-printer ACL: restrict to the caller's printers (empty list = all).
@@ -201,8 +220,9 @@ async def list_jobs(
         allowed_printer_ids=allowed,
         api_key_id=owner,
         order=order,
+        where=None if calibration is None else await history.jobs_filter(session, calibration),
     )
-    return [JobRead.model_validate(r, from_attributes=True) for r in rows]
+    return [job_read(r, _auth, request) for r in rows]
 
 
 # ---------------------------------------------------------------------------
@@ -221,13 +241,14 @@ async def list_jobs(
     ),
 )
 async def get_job(
+    request: Request,
     job_id: UUID,
     session: SessionDep,
     _auth: ReadAuthDep,
 ) -> JobRead:
     """Return a single job by ID."""
     job = await _get_job_or_404(session, job_id, _auth)
-    return JobRead.model_validate(job, from_attributes=True)
+    return job_read(job, _auth, request)
 
 
 # ---------------------------------------------------------------------------
@@ -273,7 +294,7 @@ async def cancel_job(
     if job_state != JobState.QUEUED.value and not at_printer:
         raise _cancel_conflict(job_state)
     if tracked and queue is not None:
-        return await _cancel_tracked(session, job, queue, job_id)
+        return await _cancel_tracked(request, _auth, session, job, queue, job_id)
     # The queue does not hold the job (a deferred Grocy job before its hand-off, #281). The
     # write is guarded: if the task handed the job to the queue since ``has_job`` above, the
     # row is not touched and the cancel goes through the queue (review I-1). The hand-off
@@ -284,7 +305,7 @@ async def cancel_job(
     while cancelled is None:
         if queue is not None and queue.has_job(job_id):
             await session.refresh(job)
-            return await _cancel_tracked(session, job, queue, job_id)
+            return await _cancel_tracked(request, _auth, session, job, queue, job_id)
         await session.refresh(job)
         if job.state != JobState.QUEUED.value:
             raise _cancel_conflict(job.state)
@@ -306,14 +327,19 @@ async def cancel_job(
         from_state=JobState.QUEUED.value,
         to_state=JobState.CANCELLED.value,
     )
-    return JobRead.model_validate(cancelled, from_attributes=True)
+    return job_read(cancelled, _auth, request)
 
 
 _HAND_OFF_WAIT_S = 1.0
 
 
 async def _cancel_tracked(
-    session: AsyncSession, job: Job, queue: Any, job_id: UUID
+    request: Request,
+    auth: AuthContext | None,
+    session: AsyncSession,
+    job: Job,
+    queue: Any,
+    job_id: UUID,
 ) -> JobRead | JSONResponse:
     # The queue transitions the in-memory job (the state the worker gates on)
     # and persists the cancellation.  False = the worker took the job first
@@ -322,7 +348,7 @@ async def _cancel_tracked(
         live = await queue.get(job_id)
         raise _cancel_conflict(live.state.value)
     await session.refresh(job)
-    read = JobRead.model_validate(job, from_attributes=True)
+    read = job_read(job, auth, request)
     # Requested at the printer, not yet final. The row may still say ``queued``: the worker
     # moved the page job to PRINTING in memory and has not written it yet (265-07).
     requested = job.state == JobState.PRINTING.value or (
@@ -348,6 +374,67 @@ def _cancel_conflict(job_state: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
         detail=problem.model_dump(exclude_none=True),
+    )
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/jobs/{id}/release-cells
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/{job_id}/release-cells",
+    response_model=CellsReleased,
+    summary="Release the cells of a page job that is not running",
+    description=(
+        "Settles the `reserved` sheet cells of a page job whose outcome never reached them (#298). "
+        "A cell that may have printed becomes `unconfirmed` (settle it on the sheet); only a cell "
+        "that certainly did not print is freed; the cells of a completed job become `used`. The "
+        "state is the queue's in-memory job when it holds one, else the job row: a job the queue "
+        "would still print, or holds at the printer, answers 409 `job_running`. Cells of a job "
+        "with no row and no queue entry answer 409 `job_pending` while a print is being "
+        "submitted: they may be that print's, which saves its job after it reserved them. A "
+        "`queued` row "
+        "whose cells are freed ends `cancelled` (error `cells_released`), so it never prints onto "
+        "them. Recorded on the "
+        "job as `result.cells_released`; a second call changes nothing. A job with no row, no "
+        "cells and not in the queue answers 404. Needs admin scope."
+    ),
+    responses={
+        403: {"description": "Not an admin key."},
+        404: {"description": "The job is unknown and holds no cells."},
+        409: {
+            "description": (
+                "`job_running`: the queue still runs the job. `job_pending`: a print is being "
+                "submitted and may own cells of a job that has no row yet."
+            )
+        },
+    },
+)
+async def release_cells(
+    request: Request,
+    job_id: UUID,
+    session: SessionDep,
+    auth: AdminAuthDep,
+) -> CellsReleased:
+    """Release the reserved cells of a job that is not running (admin)."""
+    # A known job answers 404 like every job route for a printer the key may not use. A job
+    # without a row can still hold cells (retention purged it, T5-1): the service decides.
+    if await jobs_repo.get(session, job_id) is not None:
+        await _get_job_or_404(session, job_id, auth)
+    await session.commit()  # end the read before the service takes the write lock
+    try:
+        report = await release_job_cells(
+            db_engine.async_session,
+            getattr(request.app.state, "print_queue", None),
+            getattr(request.app.state, "event_bus", None),
+            job_id,
+            actor=actor(auth),
+        )
+    except SheetApiError as exc:
+        raise exc.to_http() from None
+    return CellsReleased(
+        job_id=job_id, freed=report.freed, unconfirmed=report.unconfirmed, used=report.used
     )
 
 
@@ -458,7 +545,8 @@ async def resume_job(
         "``cells_taken`` (with the cell numbers) when a cell is no longer free, 409 "
         "``printer_disabled`` for a disabled printer (a calibration page too), 422 "
         "``tray_unknown`` when the tray was removed or disabled since, and 409 "
-        "``sheet_discarded`` for a discarded sheet; nothing is reserved or created in any of "
+        "``sheet_discarded`` for a discarded sheet, 409 ``sheet_purged`` "
+        "(``error_detail.sheet_code``) for a purged one; nothing is reserved or created in any of "
         "these cases.  A page with the sheet code on the back is re-sent from its payload "
         "(same strip, date and turn) while its sheet is active and still has its code on the "
         "back, else 409 ``sheet_discarded`` or ``id_placement_mismatch``; the job never marks "
@@ -535,7 +623,7 @@ async def retry_job(
                 "Printer is not available to the print queue",
                 f"Printer {job.printer_id} is not known to the print queue",
             ) from exc
-    return JobRead.model_validate(new_job, from_attributes=True)
+    return job_read(new_job, _auth, request)
 
 
 def _is_unfinished_deferred(payload: dict[str, Any]) -> bool:
@@ -600,7 +688,7 @@ async def _retry_deferred_job(
             "Printer is not available to the print queue",
             f"Job {new_id} could not be read back",
         )
-    return JobRead.model_validate(new_job, from_attributes=True)
+    return job_read(new_job, auth, request)
 
 
 _SHEET_LABEL_GONE = (
@@ -665,7 +753,7 @@ async def _retry_deferred_sheet(
     new_job = await jobs_repo.get(session, new_id)
     if new_job is None:  # pragma: no cover - the row is inserted before ``accept`` returns
         raise _printer_unavailable(job.printer_id)
-    return JobRead.model_validate(new_job, from_attributes=True)
+    return job_read(new_job, auth, request)
 
 
 async def _retry_page_job(
@@ -673,10 +761,10 @@ async def _retry_page_job(
 ) -> JobRead:
     """Re-submit a page job through the queue (it renders at send time).
 
-    A calibration page and a test page are re-sent from their payload. Retry means "the same
-    page again": the stored payload carries the calibration snapshot and the date of the first
-    submit, and both are kept on purpose. After the admin has corrected the values, a new check
-    print is a new calibration-page request.
+    A calibration page, a probe page and a test page are re-sent from their payload. Retry means
+    "the same page again": the stored payload carries the calibration snapshot and the date of the
+    first submit, and both are kept on purpose. After the admin has corrected the values, a new
+    check print is a new calibration-page request.
 
     A sheet page goes to ``print_service.retry_sheet_page``: the same cells, a new job, a fresh
     snapshot. A ``done`` sheet page is not retried (its labels came out).
@@ -691,7 +779,13 @@ async def _retry_page_job(
         ensure_not_held(queue, job.printer_id)  # #231 (a test page is never held)
     if kind == "sheet_page":
         return await _retry_sheet_page(request, session, queue, job, auth)
-    if kind not in ("calibration_page", "test_page", "sheet_back_page", "tray_loading_page"):
+    if kind not in (
+        "calibration_page",
+        "test_page",
+        "sheet_back_page",
+        "tray_loading_page",
+        "probe_page",
+    ):
         raise PageJobNotRetryableError().to_http()
     if kind == "sheet_back_page":
         await _ensure_back_side_sheet(session, job.payload)  # R-350-6
@@ -712,7 +806,7 @@ async def _retry_page_job(
         raise exc.to_http() from exc
     except KeyError as exc:
         raise _printer_unavailable(job.printer_id) from exc
-    return await _read_new_job(session, new_id, job.printer_id)
+    return await _read_new_job(request, auth, session, new_id, job.printer_id)
 
 
 async def _retry_sheet_page(
@@ -741,7 +835,7 @@ async def _retry_sheet_page(
         raise exc.to_http() from None
     except ValueError as exc:  # the stored payload does not describe a sheet page
         raise _stored_page_invalid() from exc
-    return await _read_new_job(session, new_id, job.printer_id)
+    return await _read_new_job(request, auth, session, new_id, job.printer_id)
 
 
 async def _ensure_back_side_sheet(session: AsyncSession, payload: dict[str, Any]) -> None:
@@ -757,7 +851,10 @@ async def _ensure_back_side_sheet(session: AsyncSession, payload: dict[str, Any]
     except ValueError:
         raise _stored_page_invalid() from None
     sheet = await session.get(Sheet, sheet_id)
-    if sheet is None or sheet.state == "discarded":
+    if sheet is None:  # #204: purged; the job keeps its payload
+        code = detail.get("sheet_code") if isinstance(detail, dict) else None
+        raise SheetPurgedError(str(code or "")).to_http()
+    if sheet.state == "discarded":
         raise SheetDiscardedError().to_http()
     if sheet.id_placement != "back_side" and sheet.back_side_state is None:
         raise IdPlacementMismatchError().to_http()
@@ -772,11 +869,17 @@ def _stored_page_invalid() -> HTTPException:
     )
 
 
-async def _read_new_job(session: AsyncSession, new_id: UUID, printer_id: UUID) -> JobRead:
+async def _read_new_job(
+    request: Request,
+    auth: AuthContext | None,
+    session: AsyncSession,
+    new_id: UUID,
+    printer_id: UUID,
+) -> JobRead:
     new_job = await jobs_repo.get(session, new_id)
     if new_job is None:  # pragma: no cover - the queue persisted it before returning
         raise _printer_unavailable(printer_id)
-    return JobRead.model_validate(new_job, from_attributes=True)
+    return job_read(new_job, auth, request)
 
 
 def _printer_unavailable(printer_id: UUID) -> HTTPException:

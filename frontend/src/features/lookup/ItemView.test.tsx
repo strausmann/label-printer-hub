@@ -45,6 +45,23 @@ describe("ItemView", () => {
     expect(screen.getByRole("link", { name: "Open Settings › Integrations" })).toHaveAttribute("href", "/settings/integrations");
   });
 
+  it("an integration that does not answer is named, with where to check (newcomer walkthrough)", async () => {
+    const failed = respond(502, { detail: { error_code: "integration_lookup_failed", error_message: "The integration failed or could not be reached." } });
+    mockApi({ "GET /api/v1/lookup/grocy/1": failed });
+    await renderApp({ path: "/product/1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Grocy did not answer, or refused the request. Check its address and API key under Settings › Integrations, then try again.",
+    );
+    expect(screen.getByRole("link", { name: "Open Settings › Integrations" })).toHaveAttribute("href", "/settings/integrations");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  it("a hub that cannot be reached says so", async () => {
+    mockApi({ "GET /api/v1/lookup/grocy/1": () => Promise.reject(new TypeError("Failed to fetch")) });
+    await renderApp({ path: "/product/1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server cannot be reached.");
+  });
+
   it("an unknown item reads Not found in the app, with the id in the mono font", async () => {
     mockApi({ "GET /api/v1/lookup/spoolman/9": respond(404, { type: "about:blank", title: "Not Found", detail: "spool 9 not found" }) });
     await renderApp({ path: "/spool/9" });
@@ -77,7 +94,9 @@ describe("ItemView", () => {
     const { calls } = mockApi(routes());
     await renderApp({ path: "/asset/42" });
     await screen.findByRole("heading", { level: 1, name: "Cordless drill" });
-    expect(screen.getByRole("link", { name: "Open in Snipe-IT" })).toHaveAttribute("href", "https://assets.example.invalid/snipeit/42");
+    const open = screen.getByRole("link", { name: "Open in Snipe-IT" });
+    expect(open).toHaveAttribute("href", "https://assets.example.invalid/snipeit/42");
+    expect(open.parentElement).toHaveTextContent("assets.example.invalid"); // the host stands next to the link (#204)
     expect(await screen.findByRole("img", { name: "Label preview" })).toBeVisible();
     const picker = screen.getByRole("combobox", { name: "Printer" });
     expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual(["Workshop PT-P750W · Tape printer · Ready", "Office QL-820NWB · Tape printer"]);
@@ -108,6 +127,14 @@ describe("ItemView", () => {
     await screen.findByRole("img", { name: "Label preview" });
     await userEvent.click(screen.getByRole("button", { name: "Print now" }));
     await waitFor(() => expect(within(picker).getAllByRole("option")[0]).toHaveTextContent("Workshop PT-P750W · Tape printer · Problem"));
+  });
+
+  it("no open link without url", async () => {
+    mockApi(routes("snipeit", "42", { "GET /api/v1/lookup/snipeit/42": item("snipeit", "42", { url: null }) }));
+    await renderApp({ path: "/asset/42" });
+    await screen.findByRole("heading", { level: 1, name: "Cordless drill" });
+    // By text, not by role: an anchor without an href has no link role and would hide a leftover "Open in".
+    expect(screen.queryByText(/Open in/)).toBeNull();
   });
 
   it("does not turn a script URL from the integration into a link", async () => {
@@ -157,14 +184,22 @@ describe("ItemView", () => {
     expect(alert).not.toHaveTextContent("0000-uuid");
   });
 
-  it("Add to cart stores the item and shows the cart link", async () => {
+  it("Add to cart stores the item", async () => {
     mockApi(routes());
     await renderApp({ path: "/asset/42" });
     await userEvent.click(within(await screen.findByRole("region", { name: "Print" })).getByRole("button", { name: "Add to cart" }));
     expect(JSON.parse(localStorage.getItem(CART_KEY)!)).toEqual([
       { app: "snipeit", id: "42", name: "Cordless drill", content_type: "qr_two_lines", copies: 1 },
     ]);
-    expect(await screen.findByRole("link", { name: "Cart (1)" })).toHaveAttribute("href", "/cart");
+  });
+
+  // #407: the top-bar cart button is the only way to the cart.
+  it("item view has no cart text link", async () => {
+    mockApi(routes());
+    await renderApp({ path: "/asset/42" });
+    await userEvent.click(within(await screen.findByRole("region", { name: "Print" })).getByRole("button", { name: "Add to cart" }));
+    await screen.findByRole("link", { name: "Cart, 1 item" });
+    expect(within(screen.getByRole("main")).queryByRole("link", { name: /^Cart/ })).toBeNull();
   });
 
   it("remembers the printer the person picked", async () => {
@@ -206,7 +241,8 @@ describe("the spool label of a Spoolman item (#346)", () => {
     await renderApp({ path: "/spool/7" });
     await screen.findByRole("img", { name: "Label preview" });
     const body = previews(calls).at(-1)!;
-    expect(body).toMatchObject({ content_type: "spool_swatch", tape_mm: 62, data: { swatch: SWATCH, qr_payload: "https://spoolman.example.invalid/spool/show/7" } });
+    expect(body).toMatchObject({ content_type: "spool_swatch", tape_mm: 62, data: { swatch: SWATCH }, item: { app: "spoolman", id: "7" } });
+    expect(body.data).not.toHaveProperty("qr_payload"); // #247: the hub draws the printed code
     expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_swatch");
   });
 

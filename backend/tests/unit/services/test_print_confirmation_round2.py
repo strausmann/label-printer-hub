@@ -95,7 +95,9 @@ class _Printer:
 
         monkeypatch.setattr("app.printer_backends.brother_ql_backend.query_preflight", preflight)
         monkeypatch.setattr("app.printer_backends.brother_ql_backend._helpers_send", send)
-        self.backend = BrotherQLBackend(host="192.0.2.60", ipp_transport=transport)
+        self.backend = BrotherQLBackend(
+            host="192.0.2.60", model_id="QL-820NWB", ipp_transport=transport
+        )
         self.queue_printer = QL820NWBDriver(backend=self.backend).make_queue_printer(
             TapeRegistry(), printer_id=uuid4()
         )
@@ -245,7 +247,7 @@ async def test_a_label_that_finishes_during_the_cancel_counts_as_printed(
 def _spec_29() -> Any:
     from app.services.status_block import MediaType
 
-    return TapeRegistry.lookup_ql(29, MediaType.CONTINUOUS_LENGTH_TAPE)
+    return TapeRegistry.lookup_ql("QL-820NWB", 29, MediaType.CONTINUOUS_LENGTH_TAPE)
 
 
 # ---------------------------------------------------------------------------- edge: printed == N

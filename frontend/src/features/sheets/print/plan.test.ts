@@ -27,6 +27,15 @@ describe("expandItems", () => {
     expect(countItems([line("grocy", "7", 2), line("snipeit", "42", 1)])).toBe(3);
   });
 
+  it("a raw line (a cell printed again, #248) goes out as its data, with source, ref and purpose, once per copy", () => {
+    const raw = { title: "Kallax", secondary: [], items: [{ item: "A — Screws", qr_payload: null }] };
+    const items = expandItems([{ raw, source: "api", ref: "K-1", purpose: null, id: "cell-2", name: "Kallax", content_type: "qr_with_listing", copies: 2 }]);
+    expect(items).toEqual([
+      { content_type: "qr_with_listing", source: "api", ref: "K-1", data: raw },
+      { content_type: "qr_with_listing", source: "api", ref: "K-1", data: raw },
+    ]);
+  });
+
   it("the limit is the server's 500 items", () => {
     expect(MAX_ITEMS).toBe(500);
   });

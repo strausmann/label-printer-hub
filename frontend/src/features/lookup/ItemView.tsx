@@ -31,6 +31,7 @@ import { PrinterPicker, usePrinterChoice } from "./PrinterPicker";
 import { SheetSection } from "../sheets/print/SheetSection";
 import { notePrintError } from "../printers/coverRefusals";
 import { unsupportedRoll } from "../printers/roll";
+import { linkHost } from "../archive/search";
 
 const lookupRoute = getRouteApi("/lookup/$app/$id");
 
@@ -99,9 +100,21 @@ function Item({ app, id }: { app: LookupApp; id: string }) {
         </div>
       );
     }
+    // The cause in words (newcomer walkthrough of 1.8.0-rc.1): the integration, the hub, or neither known.
+    const lookupFailed = error instanceof ApiError && error.code === "integration_lookup_failed";
+    const cause = lookupFailed
+      ? t`${name} did not answer, or refused the request. Check its address and API key under Settings › Integrations, then try again.`
+      : error instanceof ApiError && error.status === 0 && error.code === "network_error"
+        ? t`The server cannot be reached.`
+        : t`The item could not be loaded.`;
     return (
       <div className="flex flex-col gap-3">
-        <p role="alert">{t`The item could not be loaded.`}</p>
+        <p role="alert">{cause}</p>
+        {lookupFailed ? (
+          <Link to="/settings/integrations" className="w-fit text-link underline underline-offset-2">
+            {t`Open Settings › Integrations`}
+          </Link>
+        ) : null}
         <Button className="w-fit text-link underline underline-offset-2" onPress={() => void lookup.refetch()}>
           {t`Try again`}
         </Button>
@@ -145,7 +158,6 @@ function ItemDetail({ item }: { item: LookupResult }) {
   const printerName = selected?.name ?? "";
   const href = safeHref(item.url);
   const title = item.name ?? item.id;
-  const inCart = cart.items.length;
   const asItem = { app: item.app, id: item.id, name: title, content_type: contentType, copies };
 
   return (
@@ -157,17 +169,15 @@ function ItemDetail({ item }: { item: LookupResult }) {
             <span>{appName}</span>
             <code className="text-ink">{item.id}</code>
             {href && (
-              <a href={href} target="_blank" rel="noopener noreferrer" className="text-link underline underline-offset-2">
-                {t`Open in ${appName}`}
-              </a>
+              <>
+                <a href={href} target="_blank" rel="noopener noreferrer" className="text-link underline underline-offset-2">
+                  {t`Open in ${appName}`}
+                </a>
+                {linkHost(href) ? <span className="font-mono text-small text-ink-2 [overflow-wrap:anywhere]">{linkHost(href)}</span> : null}
+              </>
             )}
           </p>
         </div>
-        {inCart > 0 && (
-          <Link to="/cart" className="press inline-flex h-11 items-center text-link underline underline-offset-2">
-            {t`Cart (${inCart})`}
-          </Link>
-        )}
       </header>
 
       <div className={pagePrinter ? "grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]" : "grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"}>
@@ -203,6 +213,7 @@ function ItemDetail({ item }: { item: LookupResult }) {
               preset={layout.choice.preset}
               onOrientation={layout.setOrientation}
               onPreset={layout.setPreset}
+              widthMm={tapeMm}
             />
           )}
           <label className="flex flex-col gap-1.5">

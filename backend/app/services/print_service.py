@@ -26,6 +26,7 @@ from uuid import UUID, uuid4
 
 from PIL import Image
 
+from app.integrations.links import bound_settings, printed_label
 from app.models.job import Job, JobState
 from app.printer_backends.exceptions import (
     ConflictingOrientationError,
@@ -45,7 +46,7 @@ from app.schemas.label_layout import LabelOrientation, LayoutDefault, QlLayoutPr
 from app.schemas.print_request import PrintOptions, PrintRequest, RawLabelData
 from app.schemas.tape_geometry import TAPE_GEOMETRY
 from app.services.layout_engine import LayoutEngine
-from app.services.lookup_gate import lookup_gate
+from app.services.lookup_gate import BatchDeadline, lookup_gate
 from app.services.print_error_codes import print_error_code
 from app.services.print_queue import DEFERRED_INTERRUPTED, MAX_LABELS_PER_TAPE_JOB
 from app.services.producers.print_queue_producer import publish_job_state_changed
@@ -234,6 +235,7 @@ class PrintService:
             api_key_id=api_key_id,
             source_ip=source_ip,
             detect_confirmation=True,
+            drawn_dpi=tape_band.dpi,  # M3: drawn at the model's pins, never scaled again
         )
 
     async def _loaded_tape_mm(self) -> tuple[int, dict[str, Any]]:
@@ -286,12 +288,16 @@ class PrintService:
         api_key_id: UUID | None,
         source_ip: str | None,
         detect_confirmation: bool = False,
+        drawn_dpi: int | None = None,
     ) -> UUID:
         """Persist the job, then hand its image to the queue.
 
         *detect_confirmation* (#393, the test print): the backend finds out how the printer
-        confirms a print and stores it with the printer.
+        confirms a print and stores it with the printer. *drawn_dpi* (the test label): the
+        resolution the image was drawn at, when it is not the 180 dpi of the layout engine; a
+        P-touch backend then scales it by that, not by its height (whole-branch review, M3).
         """
+        drawn = {"drawn_dpi": drawn_dpi} if drawn_dpi is not None else {}
         # Audit run 27: a label longer than the tape allows is refused here, before it is
         # stored or queued (422 ``tape_label_too_long``); the send checks again.
         await self._check_label_lengths(
@@ -299,6 +305,7 @@ class PrintService:
             tape_mm=tape_mm,
             high_resolution=options.high_resolution,
             orientation=str(orientation),
+            **drawn,
         )
         job_id = uuid4()
         job = Job(
@@ -322,6 +329,7 @@ class PrintService:
             # The QL backend rotates on this flag only (#258); PT adapters ignore it.
             orientation=str(orientation),
             **({"detect_confirmation": True} if detect_confirmation else {}),
+            **drawn,
         )
         return job_id
 
@@ -643,13 +651,15 @@ class PrintService:
         if self._lookup_service is None:
             msg = "lookup_service is required for lookup-based PrintRequest"
             raise RuntimeError(msg)
-        return cast(
+        found = cast(
             LabelData,
             await self._lookup_service.lookup(
                 request.lookup.app,
                 request.lookup.identifier,
             ),
         )
+        # ADR 0033: the printed code follows the integration's web address once it is set.
+        return printed_label(request.lookup.app, request.lookup.identifier, found, bound_settings())
 
     async def submit_batch_job(
         self,
@@ -726,12 +736,19 @@ class PrintService:
 
         # 2. Resolve LabelData ONCE per item, then render via LayoutEngine
         lookups = lookup_gate()  # shared with every other batch and render check
+        deadline = BatchDeadline()  # one deadline over every lookup of the batch (#405)
+
+        async def _gated(req: PrintRequest) -> LabelData:
+            async with lookups:
+                return await self._resolve_label_data(req)
 
         async def _prepare_one(
             req: PrintRequest, opts: PrintOptions
         ) -> tuple[Image.Image, dict[str, Any]]:
-            async with lookups:
-                label_data = await self._resolve_label_data(req)
+            if req.lookup is None:
+                label_data = await _gated(req)
+            else:
+                label_data = await deadline.run(_gated(req))
             image = await asyncio.to_thread(
                 functools.partial(
                     self._engine.render,

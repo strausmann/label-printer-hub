@@ -389,10 +389,18 @@ def test_release_version_output_chain_is_wired() -> None:
     keep the run green, which is #183 again.
     """
     releaserc = json.loads((REPO_ROOT / ".releaserc.json").read_text(encoding="utf-8"))
-    names = [p[0] if isinstance(p, list) else p for p in releaserc["plugins"]]
-    exec_cfg = next(p[1] for p in releaserc["plugins"] if p[0] == "@semantic-release/exec")
+    plugins = [p if isinstance(p, list) else [p, {}] for p in releaserc["plugins"]]
+    names = [p[0] for p in plugins]
+    # The exec entry is the one with the publishCmd: there could be more than one exec entry.
+    publishing = [
+        i
+        for i, p in enumerate(plugins)
+        if p[0] == "@semantic-release/exec" and "publishCmd" in p[1]
+    ]
+    assert len(publishing) == 1
+    exec_cfg = plugins[publishing[0]][1]
     # publishCmd runs as soon as the release exists; it must come after the GitHub release.
-    assert names.index("@semantic-release/exec") > names.index("@semantic-release/github")
+    assert publishing[0] > names.index("@semantic-release/github")
     assert "successCmd" not in exec_cfg
     assert exec_cfg["publishCmd"] == 'echo "version=${nextRelease.version}" >> "$GITHUB_OUTPUT"'
 
@@ -407,6 +415,38 @@ def test_release_version_output_chain_is_wired() -> None:
     assert "needs.release.outputs.new-release-published" in images["if"]
     assert images["with"]["tag"] == "${{ needs.release.outputs.new-release-version }}"
     assert "release" in str(images["needs"])
+
+
+HIGHLIGHTS_PLUGIN = "./.github/release-tools/highlights-notes.mjs"
+
+
+def test_release_plugin_order_with_highlights() -> None:
+    """The highlights plugin wraps the notes generator in its place (#408, spec S13).
+
+    A second plugin before the generator would print the highlights above the version heading;
+    the plain generator next to the wrapper would print the notes twice.
+    """
+    releaserc = json.loads((REPO_ROOT / ".releaserc.json").read_text(encoding="utf-8"))
+    names = [p[0] if isinstance(p, list) else p for p in releaserc["plugins"]]
+    assert names == [
+        "@semantic-release/commit-analyzer",
+        HIGHLIGHTS_PLUGIN,
+        "@semantic-release/changelog",
+        "@semantic-release/github",
+        "@semantic-release/git",
+        "@semantic-release/exec",
+    ]
+    assert "@semantic-release/release-notes-generator" not in names
+    wrapper = releaserc["plugins"][1][1]
+    assert wrapper["preset"] == "conventionalcommits"
+    sections = [t["section"] for t in wrapper["presetConfig"]["types"] if not t.get("hidden")]
+    assert sections == ["Features", "Bug Fixes", "Performance", "Reverts"]
+    assert (REPO_ROOT / HIGHLIGHTS_PLUGIN).is_file()
+    pkg = json.loads(
+        (REPO_ROOT / ".github" / "release-tools" / "package.json").read_text(encoding="utf-8")
+    )
+    # The plugin imports the generator directly, so it is a direct, pinned dependency.
+    assert pkg["dependencies"]["@semantic-release/release-notes-generator"] == "14.1.1"
 
 
 # The semver check as a whole-string bash match: `printf | grep -Eq` tests every
@@ -591,9 +631,14 @@ def test_release_tools_steps_gate_on_the_scope_check() -> None:
         "npm ci --ignore-scripts",
         "release_dry_run.sh --all",
         "release_dry_run.sh --notes",
+        "node --test '.github/release-tools/*.test.mjs'",
+        "release_dry_run.sh --changelog",
+        "--highlights",
+        "scripts/fixtures/release-notes-valid.md",
     ):
         assert needed in runs, f"missing step: {needed}"
     assert "### Features" in runs
+    assert "### Highlights" in runs
     for step in heavy:
         assert step["if"] == "steps.scope.outputs.touched == 'true'", step.get("name")
     install = next(s for s in heavy if "npm ci" in str(s.get("run", "")))

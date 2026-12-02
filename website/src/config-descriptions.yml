@@ -8,14 +8,14 @@ database_url:
   en: 'Database connection. The default keeps the SQLite file in the `/data` volume; existing installs keep finding their data under this name.'
   de: 'Datenbankverbindung. Der Standard legt die SQLite-Datei im Volume `/data` ab; bestehende Installationen finden ihre Daten weiter unter diesem Namen.'
 secret_key:
-  en: "Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it, without it stored secrets cannot be read."
-  de: "Hauptschlüssel für die in der Datenbank gespeicherten Geheimnisse: base64url-Text aus genau 32 Bytes. Erzeuge ihn mit `openssl rand -base64 32 | tr '+/' '-_'` und bewahre ihn auf, ohne ihn lassen sich gespeicherte Geheimnisse nicht mehr lesen."
+  en: "Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it: without it stored secrets cannot be read, integrations cannot sign in and tape printers stay \"Not wired\" (their SNMP community is sealed with it)."
+  de: "Hauptschlüssel für die in der Datenbank gespeicherten Geheimnisse: base64url-Text aus genau 32 Bytes. Erzeuge ihn mit `openssl rand -base64 32 | tr '+/' '-_'` und bewahre ihn auf: ohne ihn lassen sich gespeicherte Geheimnisse nicht mehr lesen, Integrationen können sich nicht anmelden und Banddrucker bleiben „Nicht angebunden“ (ihre SNMP-Community ist damit verschlüsselt)."
 public_url:
   en: 'Any `http(s)` address, local ones included. Set it to the address people open the web UI at. With `https` the session cookies are `Secure` and `__Host-` prefixed; it is also the allowed `Origin` of state-changing requests.'
   de: 'Jede `http(s)`-Adresse, auch eine lokale. Trag die Adresse ein, unter der die Weboberfläche geöffnet wird. Bei `https` sind die Sitzungs-Cookies `Secure` und tragen das Präfix `__Host-`; außerdem ist sie der erlaubte `Origin` für ändernde Anfragen.'
 bootstrap_admin_key:
-  en: 'One-time key (32 characters or more) that signs you in while no admin key exists, so you can create the first one. Empty disables it; it is rejected as soon as an enabled admin key exists.'
-  de: 'Einmalschlüssel (mindestens 32 Zeichen), mit dem du dich anmeldest, solange es noch keinen Admin-Schlüssel gibt, um den ersten anzulegen. Leer schaltet ihn ab; sobald ein aktiver Admin-Schlüssel existiert, wird er abgelehnt.'
+  en: 'One-time key (32 characters or more) that signs you in while no admin key exists, so you can create the first one. Empty disables it; it is rejected as soon as an enabled admin key exists. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it.'
+  de: 'Einmalschlüssel (mindestens 32 Zeichen), mit dem du dich anmeldest, solange es noch keinen Admin-Schlüssel gibt, um den ersten anzulegen. Leer schaltet ihn ab; sobald ein aktiver Admin-Schlüssel existiert, wird er abgelehnt. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht.'
 web_dist_dir:
   en: 'Directory of the built web UI that the backend serves. The image sets it; change it only for a custom build.'
   de: 'Verzeichnis der gebauten Weboberfläche, die das Backend ausliefert. Das Image setzt es; ändere es nur für einen eigenen Build.'
@@ -29,14 +29,17 @@ paperless_timeout:
   en: 'Seconds to wait for Paperless-ngx.'
   de: 'Sekunden, die auf Paperless-ngx gewartet wird.'
 webhook_api_key:
-  en: 'Shared key for the inbound Spoolman and Grocy webhooks, sent as the `X-API-Key` header. At least 32 characters (`openssl rand -hex 32`). Empty answers every webhook call with 503.'
-  de: 'Gemeinsamer Schlüssel für die eingehenden Webhooks von Spoolman und Grocy, gesendet im Header `X-API-Key`. Mindestens 32 Zeichen (`openssl rand -hex 32`). Leer beantwortet jeden Webhook-Aufruf mit 503.'
+  en: 'Shared key for the inbound Spoolman and Grocy webhooks, sent as the `X-API-Key` header. At least 32 characters (`openssl rand -hex 32`). Empty answers every webhook call with 503. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it, and the web UI refuses to save it.'
+  de: 'Gemeinsamer Schlüssel für die eingehenden Webhooks von Spoolman und Grocy, gesendet im Header `X-API-Key`. Mindestens 32 Zeichen (`openssl rand -hex 32`). Leer beantwortet jeden Webhook-Aufruf mit 503. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht, und die Weboberfläche speichert ihn nicht.'
 webhook_limit_per_minute:
   en: 'Webhook calls per minute and webhook key, Spoolman and Grocy together. Above it the webhook answers `429` with `Retry-After`; neither app retries a refused call, so a bulk event must fit.'
   de: 'Webhook-Aufrufe pro Minute und Webhook-Schlüssel, Spoolman und Grocy zusammen. Darüber antwortet der Webhook mit `429` und `Retry-After`; keine der beiden Apps wiederholt einen abgewiesenen Aufruf, also muss ein Sammelereignis hineinpassen.'
 snipeit_url:
   en: 'Snipe-IT base address.'
   de: 'Basisadresse von Snipe-IT.'
+snipeit_web_url:
+  en: 'Public address of Snipe-IT that people open, for example `https://snipeit.example.com`. Links in the web UI and the QR codes printed for Snipe-IT items use it; empty: no link, and printed codes keep the base address. http or https, no user name or password, no query or fragment.'
+  de: 'Öffentliche Adresse von Snipe-IT, die Menschen öffnen, zum Beispiel `https://snipeit.example.com`. Links in der Weboberfläche und die QR-Codes, die für Snipe-IT-Einträge gedruckt werden, nutzen sie; leer: kein Link, gedruckte Codes behalten die Basisadresse. http oder https, ohne Benutzername und Passwort, ohne Abfrage und Fragment.'
 snipeit_api_key:
   en: 'Snipe-IT API token (bearer).'
   de: 'API-Token von Snipe-IT (Bearer).'
@@ -46,6 +49,9 @@ snipeit_timeout:
 grocy_url:
   en: 'Grocy base address.'
   de: 'Basisadresse von Grocy.'
+grocy_web_url:
+  en: 'Public address of Grocy that people open, for example `https://grocy.example.com`. Links in the web UI and the QR codes printed for Grocy items use it; empty: no link, and printed codes keep the base address. http or https, no user name or password, no query or fragment.'
+  de: 'Öffentliche Adresse von Grocy, die Menschen öffnen, zum Beispiel `https://grocy.example.com`. Links in der Weboberfläche und die QR-Codes, die für Grocy-Einträge gedruckt werden, nutzen sie; leer: kein Link, gedruckte Codes behalten die Basisadresse. http oder https, ohne Benutzername und Passwort, ohne Abfrage und Fragment.'
 grocy_api_key:
   en: 'Grocy API key.'
   de: 'API-Schlüssel von Grocy.'
@@ -55,12 +61,18 @@ grocy_timeout:
 spoolman_url:
   en: 'Spoolman base address. Spoolman needs no key.'
   de: 'Basisadresse von Spoolman. Spoolman braucht keinen Schlüssel.'
+spoolman_web_url:
+  en: 'Public address of Spoolman that people open, for example `https://spoolman.example.com`. Links in the web UI and the QR codes printed for Spoolman items use it; empty: no link, and printed codes keep the base address. http or https, no user name or password, no query or fragment.'
+  de: 'Öffentliche Adresse von Spoolman, die Menschen öffnen, zum Beispiel `https://spoolman.example.com`. Links in der Weboberfläche und die QR-Codes, die für Spoolman-Einträge gedruckt werden, nutzen sie; leer: kein Link, gedruckte Codes behalten die Basisadresse. http oder https, ohne Benutzername und Passwort, ohne Abfrage und Fragment.'
 spoolman_timeout:
   en: 'Seconds to wait for Spoolman.'
   de: 'Sekunden, die auf Spoolman gewartet wird.'
 spoolman_label_title_source:
   en: 'What the black bar of the spool label shows: `material` (default) or the filament `name`. The line under the bar shows the other one.'
   de: 'Was der schwarze Balken des Spulen-Etiketts zeigt: `material` (Standard) oder den Filamentnamen `name`. Die Zeile darunter zeigt jeweils das andere.'
+lookup_batch_deadline_s:
+  en: 'Seconds the integration lookups of one batch print, sheet print or render check may take together, at most `300` (default `30`). Waiting for the shared lookup bound counts. An item not looked up by then fails with `lookup-timeout` (`504` for a print, a per-item verdict for a render check); an integration error before it keeps its own code.'
+  de: 'Sekunden, die die Abfragen bei den Integrationen für einen Stapeldruck, einen Bogendruck oder eine Darstellungsprüfung zusammen brauchen dürfen, höchstens `300` (Standard `30`). Das Warten auf die gemeinsame Abfragegrenze zählt mit. Ein Eintrag, der bis dahin nicht abgefragt ist, scheitert mit `lookup-timeout` (`504` beim Drucken, ein Ergebnis je Eintrag bei der Darstellungsprüfung); ein Fehler der Integration davor behält seinen eigenen Code.'
 server_port:
   en: 'The port the container listens on. The start command and the container healthcheck read it, not the application itself; they take `LABELYARD_SERVER_PORT` (or its name from earlier releases, see [upgrades](/admin/upgrades/)), then `PORT`, and use `8000` when none is set. Change the published port in your compose file to match.'
   de: 'Der Port, auf dem der Container lauscht. Den liest der Startbefehl des Containers samt Healthcheck, nicht die Anwendung selbst; er nimmt `LABELYARD_SERVER_PORT` (oder den Namen aus früheren Versionen, siehe [Aktualisieren](/de/admin/upgrades/)), dann `PORT` und fällt auf `8000` zurück. Passe den veröffentlichten Port in deiner Compose-Datei entsprechend an.'
@@ -97,6 +109,9 @@ max_queued_runs_per_printer:
 max_queued_runs_per_key:
   en: 'Tape runs one API key has at once over all printers, held runs included. Above it a batch answers `429` `too-many-queued-runs`.'
   de: 'Bandläufe, die ein API-Schlüssel gleichzeitig über alle Drucker hat, zurückgehaltene Läufe eingeschlossen. Darüber antwortet ein Stapel mit `429` `too-many-queued-runs`.'
+render_max_concurrent:
+  en: 'Page renders at once in the whole hub (sheet previews, calibration pages, page jobs), `2` to `16`. Every owner (an API key, a signed-in browser session) keeps all slots but one free; signed-in users and page jobs without a key count as one group. With the default `2` all signed-in users share one slot: the session whose render is stuck gets `429` (`too-many-previews`), the others `503` (`render-unavailable`), API keys keep the other slot. From `3` signed-in users render side by side. A change applies once no render holds a slot.'
+  de: 'Wie viele Seiten der Hub gleichzeitig zeichnet (Bogenvorschauen, Kalibrierseiten, Seitenaufträge), `2` bis `16`. Jeder Besitzer (ein API-Schlüssel, eine angemeldete Browsersitzung) lässt alle Plätze bis auf einen frei; angemeldete Nutzer und Seitenaufträge ohne Schlüssel zählen als eine Gruppe. Mit dem Standard `2` teilen sich alle angemeldeten Nutzer einen Platz: Die Sitzung, deren Zeichnen hängt, erhält `429` (`too-many-previews`), die anderen `503` (`render-unavailable`), API-Schlüssel behalten den anderen Platz. Ab `3` zeichnen angemeldete Nutzer nebeneinander. Eine Änderung gilt, sobald kein Zeichenvorgang mehr einen Platz belegt.'
 render_timeout_s:
   en: 'Seconds one page may take to draw (sheet preview, page job), at most `600`. Past it the preview answers `504` `render-timeout` and the page job fails with `render_timeout`. The drawing thread cannot be stopped and keeps its render slot until it ends (readiness check `render_slots`).'
   de: 'Sekunden, die eine Seite zum Zeichnen brauchen darf (Bogenvorschau, Seitenauftrag), höchstens `600`. Danach antwortet die Vorschau mit `504` `render-timeout`, und der Seitenauftrag scheitert mit `render_timeout`. Der Zeichen-Thread lässt sich nicht anhalten und behält seinen Platz, bis er endet (Bereitschaftsprüfung `render_slots`).'
@@ -116,8 +131,8 @@ sso_trust_header:
   en: 'Header that carries the trust token from the SSO proxy.'
   de: 'Header, in dem der SSO-Proxy das Vertrauens-Token mitschickt.'
 sso_trust_token:
-  en: 'Shared secret the proxy sends in the trust header. Only with it does the user header count, so a neighbouring container cannot pose as a user. Empty disables sign-in through the proxy.'
-  de: 'Gemeinsames Geheimnis, das der Proxy im Vertrauens-Header schickt. Nur damit zählt der Benutzer-Header, sodass sich kein Nachbarcontainer als Benutzer ausgeben kann. Leer schaltet die Anmeldung über den Proxy ab.'
+  en: 'Shared secret the proxy sends in the trust header. Only with it does the user header count, so a neighbouring container cannot pose as a user. Empty disables sign-in through the proxy. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it.'
+  de: 'Gemeinsames Geheimnis, das der Proxy im Vertrauens-Header schickt. Nur damit zählt der Benutzer-Header, sodass sich kein Nachbarcontainer als Benutzer ausgeben kann. Leer schaltet die Anmeldung über den Proxy ab. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht.'
 job_retention_days:
   en: 'Days after which finished jobs (done, failed, cancelled) are deleted.'
   de: 'Tage, nach denen abgeschlossene Aufträge (fertig, fehlgeschlagen, abgebrochen) gelöscht werden.'

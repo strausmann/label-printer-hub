@@ -249,6 +249,20 @@ describe("deriveNotifications: printers", () => {
     expect(one(A, okStatus(A, { polled: false }))[0]).toMatchObject({ id: `printer:${A.id}:not_polled`, severity: "warning" });
   });
 
+  it("a printer the hub could not wire is an error, with the reason for its words (#401)", () => {
+    const stuck = { ...A, wiring: "not_wired" as const, wiring_reason: "discovery_failed" as const };
+    // Not wired is derived before any status: the printer is unusable whatever an old probe said.
+    for (const status of [okStatus(A), undefined]) {
+      const [entry] = one(stuck, status);
+      expect(entry).toMatchObject({ id: `printer:${A.id}:not_wired`, severity: "error", textKey: "printer.not_wired" });
+      expect(entry!.values.wiring).toBe("discovery_failed");
+    }
+  });
+
+  it("a disabled printer raises no notification", () => {
+    expect(one({ ...A, enabled: false, wiring: "disabled" as const }, undefined)).toEqual([]);
+  });
+
   it("a low or empty supply is a warning in the status's own words", () => {
     const st = pageStatus(PAGE.id, {
       markers: [
@@ -389,6 +403,19 @@ describe("deriveNotices", () => {
   it("an updated notice names the other sentence and keeps the stored code", () => {
     const [entry] = deriveNotices([notice("avery-zweckform-l4731rev", { kind: "sheet_type_updated", code: "L4731REV" })]);
     expect(entry).toMatchObject({ textKey: "sheet_type.updated", values: { code: "L4731REV" } });
+  });
+
+  it("a failed catalog step is a warning that opens the archive and names no type (#335)", () => {
+    const [entry] = deriveNotices([notice("", { id: "catalog-migration-failed", kind: "catalog_migration_failed", code: "" })]);
+    expect(entry).toEqual({
+      id: "catalog-migration-failed",
+      severity: "warning",
+      kind: "sheet_type",
+      textKey: "sheet_type.catalog_step_failed",
+      values: {},
+      at: minutesAgo(10),
+      target: { to: "/sheets/archive", params: {} },
+    });
   });
 
   it("notices are merged newest first and never cut by the job cap", () => {

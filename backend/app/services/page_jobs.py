@@ -11,7 +11,7 @@ Two small registries keyed by payload ``kind`` keep the runner generic:
 
 * the **renderer** turns a payload into PDF bytes (Plan 2 registers ``calibration_page``,
   Plan 3 ``sheet_page``, the test print ``test_page``, #350 ``sheet_back_page`` and
-  ``tray_loading_page``);
+  ``tray_loading_page``, #241 ``probe_page``);
 * the **outcome handler** is told how the job ended (``on_started``, ``on_completed``,
   ``on_ended``, ``on_unknown``); the default handler does nothing.
 
@@ -40,7 +40,12 @@ if TYPE_CHECKING:
 _log = logging.getLogger(__name__)
 
 PageKind = Literal[
-    "sheet_page", "calibration_page", "test_page", "sheet_back_page", "tray_loading_page"
+    "sheet_page",
+    "calibration_page",
+    "test_page",
+    "sheet_back_page",
+    "tray_loading_page",
+    "probe_page",
 ]
 PAGE_KINDS: tuple[PageKind, ...] = (
     "sheet_page",
@@ -48,17 +53,21 @@ PAGE_KINDS: tuple[PageKind, ...] = (
     "test_page",
     "sheet_back_page",
     "tray_loading_page",
+    "probe_page",
 )
+"""``probe_page`` (#241) is new in 1.8.0: 1.7.x refuses the kind, so the downgrade migration
+P1 (``20261121p1``) removes its job rows."""
 
 
 IDENTITY_MISMATCH_CODE = "printer-identity-mismatch"
 """Error code and problem type of a job refused or failed because the device behind its printer
 changed (#231)."""
 IDENTITY_HELD_KINDS: frozenset[str] = frozenset(
-    {"sheet_page", "calibration_page", "sheet_back_page"}
+    {"sheet_page", "calibration_page", "sheet_back_page", "probe_page"}
 )
 """Page job kinds held while the device behind the printer is flagged as swapped. The test page
-and the tray loading page are not: they are how an operator checks the printer (R-350-10)."""
+and the tray loading page are not: they are how an operator checks the printer (R-350-10). The
+probe page is (design 7.3): it prints with a stored calibration, wrong for another device."""
 
 
 class CalibrationSnapshot(BaseModel):
@@ -94,6 +103,11 @@ class PagePayload(BaseModel):
     render_dpi: int
     job_name: str
     calibration: CalibrationSnapshot | None = None
+    # The calibration history entry ``calibration`` stands for (#336, S7): here and not in the
+    # snapshot, whose ``extra="forbid"`` a 1.7.x hub enforces; 1.7.x ignores this key. Set by
+    # the code that copies ``snapshot()`` into a payload; no foreign key (retention drops old
+    # entries), so readers must tolerate an id that no longer resolves.
+    calibration_history_id: UUID | None = None
     detail: dict[str, Any] = {}
     # The job this one repeats (a retry); set by the retry route, never copied from the source.
     # No foreign key: the source job may have been cleaned up since, so readers must tolerate
@@ -237,6 +251,42 @@ async def notify_ended(
         )
     except Exception:
         _log.exception("Page outcome handler on_ended failed for job %s", job_id)
+
+
+# ---------------------------------------------------------------------------- media source
+
+
+class MediaSourceListener(Protocol):
+    """Wants to hear which tray a finished IPP page job was printed from (#336).
+
+    ``wants`` decides, from the payload alone, whether the runner asks the printer at all (one
+    extra Get-Job-Attributes after the job ended). ``record`` gets the printer's answer: the
+    source it named (bounded printer text, never interpreted) or ``None`` when it named none. It
+    is not called when the question failed (unreachable, timeout, an unusable answer).
+    """
+
+    def wants(self, payload: PagePayload) -> bool: ...
+
+    async def record(
+        self, job_id: UUID, payload: PagePayload, media_source: str | None
+    ) -> None: ...
+
+
+_MEDIA_SOURCE_LISTENERS: dict[str, MediaSourceListener] = {}
+
+
+def register_media_source_listener(kind: PageKind, listener: MediaSourceListener) -> None:
+    _MEDIA_SOURCE_LISTENERS[kind] = listener
+
+
+def unregister_media_source_listener(kind: PageKind, listener: MediaSourceListener) -> None:
+    """Remove ``listener`` if it is still the one registered."""
+    if _MEDIA_SOURCE_LISTENERS.get(kind) is listener:
+        del _MEDIA_SOURCE_LISTENERS[kind]
+
+
+def media_source_listener(kind: str) -> MediaSourceListener | None:
+    return _MEDIA_SOURCE_LISTENERS.get(kind)
 
 
 # ---------------------------------------------------------------------------- jobs, printers

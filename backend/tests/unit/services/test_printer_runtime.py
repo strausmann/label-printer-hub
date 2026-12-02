@@ -135,7 +135,7 @@ def _tape(
         connection={
             "host": "192.0.2.10",
             "port": 9100,
-            "snmp": {"discover": discover, "community": "public"},
+            "snmp": {"discover": discover},  # no stored community: ``public`` (#412)
         },
         enabled=True,
         created_at=created_at or datetime.now(UTC),
@@ -904,7 +904,7 @@ def test_wiring_key_changes_when_community_changes() -> None:
             "connection": {
                 "host": "192.0.2.10",
                 "port": 9100,
-                "snmp": {"discover": True, "community": "other"},
+                "snmp": {"discover": True, "community_sealed": "v1.other.token"},
             }
         }
     )
@@ -914,7 +914,7 @@ def test_wiring_key_changes_when_community_changes() -> None:
             "connection": {
                 "host": "192.0.2.10",
                 "port": 9100,
-                "snmp": {"discover": False, "community": "public"},
+                "snmp": {"discover": False},
             }
         }
     )

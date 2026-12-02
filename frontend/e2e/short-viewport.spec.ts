@@ -404,6 +404,290 @@ test.describe("short viewport (on-screen keyboard)", () => {
         await page.keyboard.press("Escape");
       });
 
+      test("purge dialog days field and footer in view", async () => {
+        await prepare(mode);
+        await page.goto("/sheets");
+        await page.getByRole("button", { name: "Purge discarded sheets" }).click();
+        const dialog = dialogOf(page);
+        await expect(dialog).toBeVisible();
+        const days = dialog.getByLabel("Discarded more than (days) ago");
+        await days.click();
+        await keyboard(mode);
+        await page.keyboard.press("End");
+        await page.keyboard.type("0");
+        await expectInSight(page, frameOf(dialog), "the dialog");
+        await days.scrollIntoViewIfNeeded();
+        await expectInSight(page, days, "the days field");
+        const check = buttonIn(dialog, "Check what would go");
+        await check.scrollIntoViewIfNeeded();
+        await expectInSight(page, check, "the Check button");
+        await buttonIn(dialog, "Cancel").scrollIntoViewIfNeeded();
+        await expectInSight(page, buttonIn(dialog, "Cancel"), "the Cancel button");
+        await page.keyboard.press("Escape");
+      });
+
+      test("catalog search list stays inside the viewport", async () => {
+        await prepare(mode);
+        await page.goto("/sheets/archive?tab=catalog");
+        const field = page.getByRole("textbox", { name: "Search" });
+        await field.click();
+        await keyboard(mode);
+        await page.keyboard.type("avery");
+        await expectInSight(page, field, "the search field");
+        const list = page.getByTestId("catalog-results");
+        await expect(list).toBeVisible();
+        // The list is never taller than what is visible above the keyboard, and scrolls inside itself.
+        await expect
+          .poll(async () => {
+            const box = await list.boundingBox();
+            const view = await visible(page);
+            return box !== null && box.height <= view.bottom - view.top + 1;
+          }, { message: "the result list fits the visible height" })
+          .toBe(true);
+        expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight), "the list scrolls inside").toBe(true);
+        expect(await list.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
+      });
+
+      test("remove unused dialog footer stays in view", async () => {
+        await prepare(mode);
+        await page.goto("/sheets/archive");
+        await page.getByRole("button", { name: "Remove unused types" }).click();
+        const dialog = dialogOf(page);
+        await expect(dialog).toBeVisible();
+        const filter = dialog.getByLabel("Filter");
+        await filter.click();
+        await keyboard(mode);
+        await page.keyboard.type("a");
+        await expectInSight(page, frameOf(dialog), "the dialog");
+        // The buttons sit in a sticky footer: in sight without scrolling the list.
+        await expectInSightOnceSettled(page, buttonIn(dialog, "Cancel"), "the Cancel button");
+        await expectInSightOnceSettled(page, dialog.locator("button").filter({ hasText: /^Remove \d+ types?$/ }), "the Remove button");
+        await page.keyboard.press("Escape");
+      });
+
+      test("Calibration readings: focused reading, its direction picker and Fit stay in view; live fit moves below", async () => {
+        await prepare(mode);
+        const printers = (await (await page.request.get("/api/v1/printers")).json()) as Array<{ id: string; name: string }>;
+        const printer = printers.find((p) => p.name === "Office page printer")!.id;
+        await page.goto(`/calibration?printer=${printer}&tray=main-tray&type=avery-zweckform-l4736rev&view=readings`);
+        // Three readings, so the live fit has something to show; then the keyboard opens on the third card's field.
+        for (const [crossing, value] of [["S1 · Z1", "0,2"], ["S3 · Z1", "0,3"]] as const) {
+          await page.getByRole("textbox", { name: `Across at ${crossing} (mm)` }).fill(value);
+          await page.getByRole("textbox", { name: `Down at ${crossing} (mm)` }).fill("0,1");
+        }
+        await page.getByRole("textbox", { name: "Down at S1 · Z11 (mm)" }).fill("0,1");
+        const field = page.getByRole("textbox", { name: "Across at S1 · Z11 (mm)" });
+        await field.click();
+        await keyboard(mode);
+        await page.keyboard.type("0,4");
+        const picker = page.getByRole("radiogroup", { name: "Across at S1 · Z11: where the ink lies" });
+        const fit = page.getByRole("button", { name: "Fit", exact: true });
+        await expectInSightOnceSettled(page, field, "the focused reading");
+        await expectInSightOnceSettled(page, picker, "its direction picker");
+        await expectInSightOnceSettled(page, fit, "the Fit button");
+        // Nothing sits on top of them: not the top bar, not the tab bar.
+        const header = (await page.locator("header").first().boundingBox())!;
+        expect((await picker.boundingBox())!.y, "the picker is below the top bar").toBeGreaterThanOrEqual(header.y + header.height - 1);
+        const tabbar = page.locator("[data-tabbar]");
+        if (await tabbar.isVisible()) {
+          const bar = (await tabbar.boundingBox())!;
+          const view = await visible(page);
+          // The Scan disc stands above the bar's top edge: the Fit button ends above the disc.
+          const disc = (await tabbar.locator("a").nth(2).locator("span").first().boundingBox())!;
+          const fitBox = (await fit.boundingBox())!;
+          if (bar.y < view.bottom) expect(fitBox.y + fitBox.height, "Fit ends above the tab bar and its Scan disc").toBeLessThanOrEqual(Math.min(bar.y, disc.y) + 1);
+        }
+        // The live fit does not push the field out: on a phone it sits below the readings.
+        const live = page.getByRole("heading", { name: "Live fit" });
+        await expect(page.getByRole("table", { name: "Result of the fit" })).toBeAttached();
+        if (isPhone(mode)) expect((await live.boundingBox())!.y, "the live fit is below the reading").toBeGreaterThan((await field.boundingBox())!.y);
+        await field.blur();
+      });
+
+      test("restore dialog footer stays in view", async () => {
+        await prepare(mode);
+        // Two saves on the page printer's main tray: the older one offers "Restore these values" (#336, M7).
+        const printers = (await (await page.request.get("/api/v1/printers")).json()) as Array<{ id: string; name: string }>;
+        const printer = printers.find((p) => p.name === "Office page printer")!.id;
+        const path = `/api/v1/printers/${printer}/calibration/main-tray`;
+        const put = (offset: number) =>
+          page.evaluate(
+            async ([url, body]) => {
+              const session = await (await fetch("/api/v1/auth/session")).json();
+              const response = await fetch(url as string, {
+                method: body ? "PUT" : "DELETE",
+                headers: { "X-CSRF-Token": session.csrf_token, ...(body ? { "Content-Type": "application/json" } : {}) },
+                body: body ? JSON.stringify(body) : undefined,
+              });
+              return response.status;
+            },
+            [path, offset === 0 ? null : { offset_x_mm: offset, offset_y_mm: -0.66, scale_x: 1.00012, scale_y: 0.99992, rotation_deg: 0.021 }] as const,
+          );
+        try {
+          expect(await put(0.41)).toBe(200);
+          expect(await put(0.38)).toBe(200);
+          await page.goto(`/calibration?printer=${printer}&tray=main-tray&view=history`);
+          await page.getByRole("button", { name: /^Restore these values/ }).first().click();
+          const dialog = dialogOf(page);
+          await expect(dialog).toBeVisible();
+          const note = dialog.getByRole("textbox", { name: "Note (optional)" });
+          await note.click();
+          await keyboard(mode);
+          await page.keyboard.type("Back to the values of 11-15");
+          await expectInSight(page, frameOf(dialog), "the dialog");
+          await expectInSightOnceSettled(page, note, "the note field");
+          // The buttons sit in a sticky footer: in sight without scrolling.
+          await expectInSightOnceSettled(page, buttonIn(dialog, "Cancel"), "the Cancel button");
+          await expectInSightOnceSettled(page, buttonIn(dialog, "Use these values"), "the Use these values button");
+          await buttonIn(dialog, "Cancel").click();
+          await expect(dialog).toHaveCount(0);
+        } finally {
+          await put(0);
+        }
+      });
+
+      test("probe dialog footer in view", async () => {
+        await prepare(mode);
+        await page.goto("/sheets/archive?type=avery-zweckform-l4736rev");
+        await page.getByRole("button", { name: "Probe print on plain paper" }).click();
+        const dialog = dialogOf(page);
+        await expect(dialog).toBeVisible();
+        // The dialog has no text field: the keyboard stands for any short visible area (a keyboard left open, a landscape phone).
+        await dialog.getByRole("checkbox", { name: "Measurement sheet: add a millimetre grid, no correction" }).focus();
+        await keyboard(mode);
+        await expectInSight(page, frameOf(dialog), "the dialog");
+        // Download and Print sit in a sticky footer: in sight without scrolling.
+        await expectInSightOnceSettled(page, buttonIn(dialog, "Print probe page"), "the Print probe page button");
+        await expectInSightOnceSettled(page, dialog.getByRole("link", { name: "Download PDF" }), "the Download PDF link");
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+      });
+
+      test("verdict select opens upward with the keyboard open", async () => {
+        await prepare(mode);
+        await page.goto("/sheets/archive?type=avery-zweckform-l4736rev");
+        // Exact: "Catalog" contains "log".
+        await page.getByRole("tab", { name: "Log", exact: true }).click();
+        await page.getByRole("button", { name: "Add a note" }).click();
+        const dialog = dialogOf(page);
+        await expect(dialog).toBeVisible();
+        const note = dialog.getByRole("textbox", { name: "Note" });
+        await note.click();
+        await keyboard(mode);
+        await page.keyboard.type("Feeds differently");
+        await expectInSight(page, frameOf(dialog), "the dialog");
+        await expectInSightOnceSettled(page, note, "the note field");
+        // The note sits under the verdict: with the keyboard up, the room is above the verdict, so its list opens upward
+        // (mockup M12, note view). Bring the verdict down to the keyboard first, as typing in the note leaves it.
+        const verdict = dialog.getByRole("button", { name: /Verdict$/ });
+        const frame = frameOf(dialog);
+        const view = await visible(page);
+        const placed = await verdict.boundingBox();
+        await frame.evaluate((el, dy) => el.scrollBy(0, dy), placed!.y + placed!.height - (view.bottom - 120));
+        await verdict.click();
+        const list = page.locator('[role="listbox"]');
+        await expect(list).toBeVisible();
+        const first = page.locator('[role="option"]').first();
+        await expectInSightOnceSettled(page, first, "the first verdict");
+        await expectInSightOnceSettled(page, list, "the verdict list");
+        await expectInSight(page, verdict, "the Verdict select");
+        // The list opens upward when about four options (44 px each, 12 px gap: useListRoom) do not fit between the select
+        // and the keyboard: the case of the mockup, and of every mode where the dialog scrolls the select down to the
+        // keyboard. Where they fit (the 1280 x 500 dialog does not scroll) it opens below. Never over the select.
+        const box = (await verdict.boundingBox())!;
+        const roomBelow = view.bottom - (box.y + box.height);
+        const fitsBelow = roomBelow >= 4 * 44 + 12;
+        if (mode.visible) expect(fitsBelow, "the select sits by the keyboard").toBe(false);
+        const listBox = async () => (await list.boundingBox())!;
+        if (!fitsBelow) {
+          await expect.poll(async () => (await listBox()).y + (await listBox()).height, { message: "the list ends above the select" }).toBeLessThanOrEqual(box.y + 1);
+        } else {
+          await expect.poll(async () => (await listBox()).y, { message: "the list starts below the select" }).toBeGreaterThanOrEqual(box.y + box.height - 1);
+        }
+        await page.keyboard.press("Escape");
+        await expect(list).toHaveCount(0);
+        await buttonIn(dialog, "Cancel").click();
+        await expect(dialog).toHaveCount(0);
+      });
+
+      test("zone editor fields and sticky Save stay in view", async () => {
+        await prepare(mode);
+        await page.goto("/sheets/archive?type=avery-zweckform-l4736rev");
+        await page.getByRole("button", { name: "Edit details" }).click();
+        await page.getByRole("button", { name: "Add area" }).click();
+        const dialog = dialogOf(page);
+        await expect(dialog).toBeVisible();
+        const height = dialog.getByRole("textbox", { name: "Height" });
+        await height.click();
+        await keyboard(mode);
+        await page.keyboard.type("6,5");
+        await expectInSight(page, frameOf(dialog), "the dialog");
+        // The four numbers sit in two columns: with the last one focused, the first one is in sight too.
+        await height.scrollIntoViewIfNeeded();
+        await expectInSight(page, height, "the Height field");
+        await expectInSightOnceSettled(page, dialog.getByRole("textbox", { name: "Width" }), "the Width field");
+        // Save and Cancel sit in a sticky footer: in sight without scrolling.
+        await expectInSightOnceSettled(page, buttonIn(dialog, "Save area"), "the Save area button");
+        await expectInSightOnceSettled(page, buttonIn(dialog, "Cancel"), "the Cancel button");
+        await buttonIn(dialog, "Cancel").click();
+        await expect(dialog).toHaveCount(0);
+      });
+
+      test("ID offset stepper stays in view", async () => {
+        await prepare(mode);
+        await page.goto("/sheets/archive?type=avery-zweckform-l4736rev");
+        await page.getByRole("tab", { name: "Sheet code" }).click();
+        const field = page.getByRole("textbox", { name: "Offset from that end" });
+        await field.click();
+        await keyboard(mode);
+        await page.keyboard.press("End");
+        await page.keyboard.type("5");
+        // The browser scrolls the focused field into the visible area; the stand-in for a "covered" keyboard does not, so the
+        // test does it, with the stepper the field sits in: the − and + buttons are on the field's own row, one box with it.
+        await field.evaluate((el) => el.closest("[data-stepper]")!.scrollIntoView({ block: "start" }));
+        await expectInSight(page, field, "the offset field");
+        await expectInSight(page, page.getByRole("button", { name: "Increase the offset by 0.5 mm" }), "the + button");
+        await expectInSight(page, page.getByRole("button", { name: "Decrease the offset by 0.5 mm" }), "the − button");
+        await expect(field).toBeFocused();
+        // Save position can be brought into sight, except where the stand-in keyboard covers a tablet page: there the
+        // button sits in the last 51 px of the layout viewport at the page's maximum scroll, and only a real browser's
+        // panning of the visual viewport reaches it (the stand-in cannot pan; review of #441, finding 4).
+        if (!(mode.visible && mode.width >= 1024)) {
+          const save = page.getByRole("button", { name: "Save position" });
+          await save.scrollIntoViewIfNeeded();
+          await expectInSight(page, save, "the Save position button");
+        }
+      });
+
+      test("Sheet code: the chosen card, the other choices and a row's tray picker stay reachable", async () => {
+        await prepare(mode);
+        await page.goto("/sheets/archive?type=avery-zweckform-l4736rev");
+        await page.getByRole("tab", { name: "Sheet code" }).click();
+        const field = page.getByRole("textbox", { name: "Offset from that end" });
+        await field.click();
+        await keyboard(mode);
+        const card = page.getByRole("group", { name: "In the margin" });
+        await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
+        await expectInSight(page, card, "the chosen card");
+        const back = page.getByRole("button", { name: "Back of the liner" });
+        await back.evaluate((el) => el.scrollIntoView({ block: "start" }));
+        await expectInSight(page, back, "the Back of the liner choice");
+        await expectInSight(page, page.getByRole("button", { name: "A label cell" }), "the A label cell choice");
+        // The first printer row's tray picker: its trigger, and then its first tray, in sight. Not in the covered tablet
+        // mode: the printer list ends the page, and at the page's maximum scroll the stand-in keyboard (which cannot pan
+        // the visual viewport the way a real browser does) still covers the picker's last pixels (as finding 4 of the
+        // #441 review for Save position).
+        if (!(mode.visible && mode.width >= 1024)) {
+          const row = page.getByRole("list", { name: "Printers" }).getByRole("listitem").first();
+          const picker = row.getByRole("button", { name: / Check on tray$/ });
+          await picker.evaluate((el) => el.scrollIntoView({ block: "start" }));
+          await expectInSight(page, picker, "the tray picker");
+          await picker.click();
+          await expectInSightOnceSettled(page, page.locator('[role="option"]').first(), "the first tray");
+          await page.keyboard.press("Escape");
+        }
+      });
+
       /** #350: the add dialog with the 3490 type (its code goes on the back), handed over to the activation steps. */
       async function openActivation() {
         const dialog = await openAddSheet();
@@ -465,6 +749,62 @@ test.describe("short viewport (on-screen keyboard)", () => {
         await page.keyboard.press("Escape");
       });
 
+      test("release confirmation footer in view", async () => {
+        // #298: a failed page job that still holds the 69 free cells of the 189-cell L4731-0001 (stubbed: the seed has
+        // no such job). The confirmation names them all, so on a short screen the dialog is taller than what is
+        // visible and only the sticky footer keeps Release and Cancel in reach.
+        await prepare(mode);
+        const code = "L4731-0001";
+        const jobId = "e2e00000-0000-4000-8000-000000000298";
+        const held = Array.from({ length: 69 }, (_, i) => i + 121);
+        const printers = (await (await page.request.get("/api/v1/printers")).json()) as Array<{ id: string; backend: string }>;
+        const printerId = printers.find((p) => p.backend === "ipp")!.id;
+        await page.route(`**/api/v1/jobs/${jobId}`, (route) =>
+          route.fulfill({
+            json: {
+              id: jobId,
+              printer_id: printerId,
+              template_key: null,
+              state: "failed",
+              payload: { kind: "sheet_page", detail: { sheet_code: code, cells: held.map((cell) => ({ cell })), job_summary: { sheet_code: code, cell_count: held.length } } },
+              result: { started: true },
+              error: "ipp_aborted: the printer aborted the job",
+              created_at: "2026-11-30T10:00:00Z",
+              updated_at: "2026-11-30T10:05:00Z",
+              started_at: "2026-11-30T10:01:00Z",
+              finished_at: "2026-11-30T10:05:00Z",
+            },
+          }),
+        );
+        await page.route(`**/api/v1/sheets/${code}`, async (route) => {
+          const sheet = (await (await route.fetch()).json()) as { cells: Array<Record<string, unknown>> };
+          const extra = held.map((cell) => ({ cell, state: "reserved", source: "hub", ref: null, purpose: null, marked_by_hand: false, is_id_cell: false, job_id: jobId, updated_at: "2026-11-30T10:00:00Z", printed_at: null, summary: null }));
+          await route.fulfill({ json: { ...sheet, cells: [...sheet.cells, ...extra] } });
+        });
+        try {
+          await page.goto(`/jobs/${jobId}`);
+          await page.getByRole("button", { name: "Release the cells" }).click();
+          const dialog = dialogOf(page);
+          await expect(dialog).toBeVisible();
+          await expect(dialog.getByText(new RegExp(`^Release cells 121, 122, .*, 189 on sheet ${code}\\?$`))).toBeVisible();
+          await keyboard(mode);
+          await expectInSight(page, frameOf(dialog), "the dialog");
+          if (isPhone(mode)) {
+            // The dialog is taller than the visible area: without the sticky footer the buttons would be below it.
+            const frame = frameOf(dialog);
+            expect(await frame.evaluate((el) => el.scrollHeight > el.clientHeight + 40), "the dialog scrolls inside").toBe(true);
+          }
+          // The buttons sit in a sticky footer: in sight without scrolling the list of cells.
+          await expectInSightOnceSettled(page, buttonIn(dialog, "Release"), "the Release button");
+          await expectInSightOnceSettled(page, buttonIn(dialog, "Cancel"), "the Cancel button");
+          await buttonIn(dialog, "Cancel").click();
+          await expect(dialog).toBeHidden();
+        } finally {
+          await page.unroute(`**/api/v1/jobs/${jobId}`);
+          await page.unroute(`**/api/v1/sheets/${code}`);
+        }
+      });
+
       test("Printer form: the community field and the Save button can be brought into sight (inline form, page scrolls)", async () => {
         await prepare(mode);
         await page.goto("/settings/printers");
@@ -481,6 +821,26 @@ test.describe("short viewport (on-screen keyboard)", () => {
         const save = form.getByRole("button", { name: "Create printer" });
         await save.evaluate((el) => el.scrollIntoView({ block: "start" }));
         await expectInSight(page, save, "the Create printer button");
+      });
+
+      test("web_url field stays in view with the keyboard open", async () => {
+        await prepare(mode);
+        await page.goto("/settings/integrations");
+        // Spoolman has no web address in the e2e hub, so its field is empty and editable (Snipe-IT's comes from the container).
+        const card = page.getByRole("group", { name: "Spoolman" });
+        const field = card.getByRole("textbox", { name: "Public web address" });
+        await field.click();
+        await keyboard(mode);
+        await page.keyboard.type("https://spools.example.invalid");
+        // The browser scrolls the focused field into the visible area; the stand-in for a "covered" keyboard does not, so the
+        // test does it: the page must be able to scroll far enough for the field (and then the button) to reach the top.
+        await field.evaluate((el) => el.scrollIntoView({ block: "start" }));
+        await expectInSight(page, field, "the public web address field");
+        // The explanation sits under the field and the Save button below it: both can be brought into sight.
+        const save = card.getByRole("button", { name: "Save" });
+        await save.evaluate((el) => el.scrollIntoView({ block: "start" }));
+        await expectInSight(page, save, "the Save button of the Spoolman card");
+        // Nothing was saved: the next test loads the page again with the stored values.
       });
 
       test("Grocy labels: a printer list and the Save button can be brought into sight (inline panel, page scrolls)", async () => {

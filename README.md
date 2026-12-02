@@ -150,6 +150,17 @@ The catalogue of sheet types: search by product code, filter by page size, vendo
   </picture>
 </p>
 
+### Sheet code in the margin
+
+A sheet type says where in the margin its sheet code goes: the band, the end it starts from and the offset, in steps of 0.5 mm. Areas the vendor printed on the front of the sheet, a logo or a product line, are entered in **Edit details** or taken from a vendor preset; the hub keeps the code, its QR code and the feed mark out of them. The type page shows, per page printer, whether the code fits and why not, and checks it again on another tray of that printer.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sheet-code-dark.png">
+    <img src="docs/screenshots/sheet-code-light.png" alt="The sheet code of a type: band, start and offset, a list of the page printers with fits or does not fit, and the sheet front with the code outlined.">
+  </picture>
+</p>
+
 ### Sheet code on the back
 
 Where the sheet code goes is a setting of the sheet type: the margin, a reserved cell, or the back of the liner. A sheet without a usable margin, such as Avery Zweckform 3490, gets its code on the back: the hub asks you to turn the sheet over, prints the code into a free strip of the vendor print and asks you to check it before the code counts as printed.
@@ -192,6 +203,17 @@ Grocy can send its own labels (products, stock entries, chores, batteries and re
   </picture>
 </p>
 
+### Public web address of an integration
+
+Snipe-IT, Grocy and Spoolman each have a **Public web address** under **Settings > Integrations**: the address people open, which is often not the one the hub uses. The "Open in …" link on an item and, once it is set, the QR codes on printed labels use it. Without it no link is shown and printed codes stay as they are.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/web-address-dark.png">
+    <img src="docs/screenshots/web-address-light.png" alt="The Snipe-IT card on the integrations page: the public web address, the badge Links shown, and the host the links open on.">
+  </picture>
+</p>
+
 ### Spoolman spool labels
 
 A Spoolman spool prints as a **Spool label**: vendor and colour codes, the material on a black bar, the filament name, print settings, spool data and a QR code back to the spool. It is made for the L4737REV sheet cell and for 62 mm QL endless tape, and drops parts in a fixed order on smaller cells. The bar can show the filament name instead of the material, and the keys of Spoolman's extra fields are settings ([details](https://labelyard.app/integrations/spoolman/)).
@@ -221,7 +243,7 @@ What comes next, by release. Each release is a [GitHub milestone](https://github
 
 | Release | Main content |
 |---|---|
-| [1.8.0](https://github.com/strausmann/labelyard/milestone/8) | Sheets and calibration: the sheet ID placed around the vendor's **preprinted keep-out zones**, a **sheet-type catalog** (a fresh install starts empty and adds types with one click), calibration runs with a print number and cell QR codes, check passes and a history you can restore, a probe print and a measurement sheet, a print record per cell, freeing the cells of a failed job, limits for the sheet archive; a public web URL for integration links; the **Brother QL-1110NWB** with 102 mm DK rolls; written highlights in the release notes |
+| [1.8.0](https://github.com/strausmann/labelyard/milestone/8) | Sheets and calibration: the sheet ID placed around the vendor's **preprinted keep-out zones**, a **sheet-type catalog** (a fresh install starts empty and adds types with one click), calibration runs with a print number and cell QR codes, check passes and a history you can restore, a probe print and a measurement sheet, a print record per cell, freeing the cells of a failed job, limits for the sheet archive; a public web URL for integration links; the **Brother QL-1110NWB** with DK rolls from 12 to 102 mm; written highlights in the release notes |
 | [1.9.0](https://github.com/strausmann/labelyard/milestone/9) | **Calibration from photos of the calibration page**; a **print inbox** other apps can fill (including Fridge Assistant); **Kept**; integrations: free-text search and search across all of them, item details before printing, links into the apps, a list per integration with bulk printing, Snipe-IT locations and new assets, **Paperless-ngx** ASN labels on sheets, Grocy pantry stickers and built-in layouts, Spoolman labels from its own label editor, automatic labels for new spools, colour samples and authentication; rolls and tapes registered by QR code with their consumption; a settings page with a tab per integration |
 | [1.10.0](https://github.com/strausmann/labelyard/milestone/10) | Printers and printing: every DK width and die-cut DK labels, black and red on DK-22251, 36 mm TZe tape, the **DYMO LabelWriter 550** family, the Brother PT-E550W and PT-P710BT, detection by IP address, a printer test kit, printer status in the print panel, a **redesigned tape label layout**, printing a ready-made label image, job priorities and pausing, chunked batches and queue limits |
 | [1.11.0](https://github.com/strausmann/labelyard/milestone/11) | A **label designer** in the browser, e-mail and browser notifications, notices about new and security releases, API key details with refused calls, a device diagnostics page, monitoring through SNMP, a hardened image with a CVE scan, regular privacy checks, an in-browser demo on labelyard.app |
@@ -234,13 +256,20 @@ The printer protocols follow the [Brother PT-E550W/P750W/P710BT Raster Command R
 |---|---|---|
 | Brother PT-P750W | Tape printer (TZe) | Printing and status on the device |
 | Brother QL-820NWB | Label printer (DK rolls) | Printing, status and confirmed completion on the device |
+| Brother QL-1110NWB | Label printer (continuous DK rolls from 12 to 102 mm) | Not tested yet: driven like the QL-820NWB, a test on the device is pending ([#259](https://github.com/strausmann/labelyard/issues/259)) |
 | HP LaserJet CP1525N | Page printer (IPP) | Status over IPP, sheet printing onto a started L4736REV sheet and the calibration check print on the device |
+
+On the QL-1110NWB a label on 102 mm continuous tape runs across the roll by default, with the same three arrangements as on 62 mm, drawn larger:
+
+<p align="center">
+  <img src="docs/screenshots/ql102-across-compact.png" width="582" alt="A label on 102 mm tape, laid across the roll with the Compact arrangement: QR code on the left, asset tag, title and two detail lines beside it (rendered by the hub, not printed)">
+</p>
 
 Other Brother PT and QL models that share the command reference will likely work; other IPP printers should, since the hub uses only standard IPP operations. Tested another device, or one of these further? Please tell us with a [printer compatibility report](https://github.com/strausmann/labelyard/issues/new?template=printer-compatibility.yml) — works, partly works or not at all.
 
 ## Supported label sheets
 
-The hub ships with these sheet types. Avery Zweckform 3490, 6121, L4731REV and L4737REV are verified on real sheets. The measurements of the others come from the [gLabels templates](https://github.com/j-evins/glabels-qt) and are marked *unverified* until someone confirms them on a real sheet; please confirm or correct them with the [sheet type dimensions form](https://github.com/strausmann/labelyard/issues/new?template=sheet-type-feedback.yml) — the sheet archive in the hub opens it with the stored values filled in. Any other sheet can be added in the sheet archive (**New type**) or imported as JSON.
+The hub's catalog holds these sheet types; a fresh installation starts without any and adds them with one click in the sheet archive (**Catalog** tab). Avery Zweckform 3490, 6121, L4731REV and L4737REV are verified on real sheets. The measurements of the others come from the [gLabels templates](https://github.com/j-evins/glabels-qt) and are marked *unverified* until someone confirms them on a real sheet; please confirm or correct them with the [sheet type dimensions form](https://github.com/strausmann/labelyard/issues/new?template=sheet-type-feedback.yml) — the sheet archive in the hub opens it with the stored values filled in. Any other sheet can be added in the sheet archive (**New type**) or imported as JSON.
 
 <details>
 <summary>39 sheet types (A4 and US Letter)</summary>

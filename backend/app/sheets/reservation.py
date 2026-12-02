@@ -36,6 +36,7 @@ from app.printer_backends.ipp.attributes import Margins
 from app.repositories import sheets as repo
 from app.repositories.write_lock import write_transaction
 from app.services.event_bus import EventBus
+from app.sheets.cell_label import cell_label_record
 from app.sheets.errors import (
     CellOutOfRangeError,
     CellsTakenError,
@@ -47,9 +48,13 @@ from app.sheets.errors import (
     SheetTypeMismatchError,
 )
 from app.sheets.events import SheetTouched, publish_touched
+from app.sheets.free_rects import Rect
 from app.sheets.geometry import cell_count
+from app.sheets.naming import sheet_type_label
 from app.sheets.planner import (
     FeedMarkPlacement,
+    FeedMarkWait,
+    IdPendingReason,
     MarginContext,
     MarginPlacement,
     PlacementIn,
@@ -59,6 +64,7 @@ from app.sheets.planner import (
     decide_margin_and_mark,
     plan,
 )
+from app.sheets.preprint_service import margin_rules
 from app.sheets.sheet_service import (
     HUB_SOURCE,
     ID_CELL_PURPOSE,
@@ -122,6 +128,29 @@ class ItemMeta:
     source: str
     purpose: str
     ref: str | None
+    # #248: what the cell will show, stored on it at reservation (``cell_label``). ``None`` only
+    # in callers that reserve without a label (tests of the reservation alone).
+    content_type: str | None = None
+    label_data: dict[str, Any] | None = None
+    # A retry renders the stored cells as they are: their drawn content type and whether it was
+    # mapped stay, whatever the sheet type allows now. ``None`` for a new print.
+    drawn: tuple[str, bool] | None = None
+
+
+def stored_label(meta: ItemMeta, allow_qr: bool) -> dict[str, Any] | None:
+    """The ``sheet_cells.label`` of a cell reserved for ``meta`` on a type with ``allow_qr``
+    (#248): built by the same function as the size check of ``check_item_fits``."""
+    if meta.content_type is None or meta.label_data is None:
+        return None
+    return cell_label_record(
+        source=meta.source,
+        purpose=meta.purpose,
+        ref=meta.ref,
+        content_type=meta.content_type,
+        label_data=meta.label_data,
+        allow_qr=allow_qr,
+        drawn=meta.drawn,
+    )
 
 
 @dataclass
@@ -148,6 +177,11 @@ class ReservedPage:
     feed_mark: FeedMarkPlacement | None = None
     # The sheet's code goes on the back and is not confirmed yet (#350).
     back_side_pending: bool = False
+    # The waiting signal (#403): response-only, never stored with the job.
+    id_pending: bool = False
+    id_pending_reason: IdPendingReason | None = None
+    feed_mark_pending: bool = False
+    feed_mark_reason: FeedMarkWait | None = None
 
 
 @dataclass
@@ -209,22 +243,60 @@ async def _in_flight_many(
     a reservation without a job row yet, queued or printing payloads, the payloads of jobs that
     still own unconfirmed cells of the sheet, and those of finished jobs whose cells are not
     settled yet (R10-4). A sheet with an unattached reservation answers at once."""
+    return {
+        sid: flags for sid, (flags, _, _) in (await _in_flight_details(session, sheet_ids)).items()
+    }
+
+
+def _in_flight_boxes(payloads: Sequence[dict[str, Any]], sheet_id: UUID) -> tuple[Rect, ...]:
+    """The boxes of the margin codes and feed marks the sheet's in-flight pages carry (#246):
+    what their stored pages say (``printed_margin_rect``, ``printed_mark_rect``)."""
+    from app.sheets.sheet_page import printed_margin_rect, printed_mark_rect  # heavy renderer
+
+    boxes: list[Rect] = []
+    for payload in payloads:
+        detail = payload.get("detail")
+        if payload.get("kind") != "sheet_page" or not isinstance(detail, dict):
+            continue
+        if str(detail.get("sheet_id")) != str(sheet_id):
+            continue
+        for stored in (printed_margin_rect(detail), printed_mark_rect(detail)):
+            box = _rect_or_none(stored)
+            if box is not None:
+                boxes.append(box)
+    return tuple(boxes)
+
+
+async def _in_flight_details(
+    session: AsyncSession, sheet_ids: Sequence[UUID]
+) -> dict[UUID, tuple[tuple[bool, bool], tuple[Rect, ...], bool]]:
+    """``_in_flight_many`` with the boxes those pages carry (``_in_flight_boxes``) and whether
+    the margin ID is in flight only through jobs that own unconfirmed cells (``SheetView.
+    margin_id_unconfirmed``, #403). A sheet with an unattached reservation has no stored page yet:
+    both in flight, no box known, not unconfirmed."""
     unattached = await repo.unattached_reservation_sheets(session, sheet_ids)
     rest = [sid for sid in sheet_ids if sid not in unattached]
-    payloads: list[dict[str, Any]] = []
+    on_the_way: list[dict[str, Any]] = []
+    unconfirmed: list[dict[str, Any]] = []
     if rest:
-        payloads = [
+        on_the_way = [
             *await repo.active_job_payloads(session, rest),
-            *await repo.unconfirmed_job_payloads(session, rest),
             *await repo.unsettled_job_payloads(session, rest),
         ]
+        unconfirmed = await repo.unconfirmed_job_payloads(session, rest)
+    payloads = [*on_the_way, *unconfirmed]
     return {
         sid: (
-            (True, True)
+            ((True, True), (), False)
             if sid in unattached
             else (
-                _active_sheet_page_carries(payloads, sid, "margin_id"),
-                _active_sheet_page_carries(payloads, sid, "feed_mark"),
+                (
+                    _active_sheet_page_carries(payloads, sid, "margin_id"),
+                    _active_sheet_page_carries(payloads, sid, "feed_mark"),
+                ),
+                _in_flight_boxes(payloads, sid),
+                _active_sheet_page_carries(unconfirmed, sid, "margin_id")
+                and not _active_sheet_page_carries(on_the_way, sid, "margin_id"),
             )
         )
         for sid in sheet_ids
@@ -248,7 +320,8 @@ async def load_sheet_views(session: AsyncSession, codes: Sequence[str]) -> dict[
         session, list({s.type_version_id for s in sheets.values()})
     )
     cells = await repo.cells_of_many(session, ids)
-    flags = await _in_flight_many(session, ids)
+    flags = await _in_flight_details(session, ids)
+    rules = await margin_rules(session, types.values())
     geometries = {vid: version_geometry(v) for vid, v in versions.items()}
     views: dict[str, SheetView] = {}
     for code, sheet in sheets.items():
@@ -257,7 +330,7 @@ async def load_sheet_views(session: AsyncSession, codes: Sequence[str]) -> dict[
         if sheet_type is None or version is None:  # foreign keys make this unreachable
             raise SheetNotFoundError()
         rows = cells[sheet.id]
-        margin_in_flight, mark_in_flight = flags[sheet.id]
+        (margin_in_flight, mark_in_flight), in_flight_boxes, margin_unconfirmed = flags[sheet.id]
         views[code] = SheetView(
             code=sheet.code,
             type_key=sheet_type.key,
@@ -274,8 +347,35 @@ async def load_sheet_views(session: AsyncSession, codes: Sequence[str]) -> dict[
             feed_mark_printed=sheet.feed_mark_printed,
             feed_mark_in_flight=mark_in_flight,  # every placement
             id_cell_no=sheet.id_cell_no,
+            margin_rule=rules[sheet_type.id],
+            type_label=sheet_type_label(
+                sheet_type.vendor, sheet_type.product_codes, sheet_type.key
+            ),
+            printed_margin_rect=_rect_or_none(sheet.margin_id_rect),
+            earlier_margin_rects=_earlier_rects(sheet.margin_id_rect),
+            printed_mark_rect=_rect_or_none(sheet.feed_mark_rect),
+            in_flight_boxes=in_flight_boxes,
+            margin_id_unconfirmed=sheet.id_placement == "margin" and margin_unconfirmed,
+            hub_cell_state=next((c.state for c in rows if c.source == HUB_SOURCE), None),
         )
     return views
+
+
+def _earlier_rects(stored: Any) -> tuple[Rect, ...]:
+    """The earlier margin codes of ``Sheet.margin_id_rect`` (``merged_margin_rect``)."""
+    earlier = stored.get("earlier") if isinstance(stored, dict) else None
+    if not isinstance(earlier, list):
+        return ()
+    return tuple(r for r in map(_rect_or_none, earlier) if r is not None)
+
+
+def _rect_or_none(stored: Any) -> Rect | None:
+    """A rectangle recorded on a sheet or a stored page (``{"x", "y", "w", "h"}``) as a ``Rect``;
+    anything unreadable counts as not recorded."""
+    try:
+        return Rect(int(stored["x"]), int(stored["y"]), int(stored["w"]), int(stored["h"]))
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 async def load_sheet_view(session: AsyncSession, code: str) -> SheetView:
@@ -318,6 +418,8 @@ async def _create_sheet_view(batch: NewSheetBatch, new: NewSheetIn, actor: str) 
         feed_mark_printed=False,
         feed_mark_in_flight=False,
         id_cell_no=new.id_cell,
+        margin_rule=(await margin_rules(batch._session, [sheet_type]))[sheet_type.id],
+        type_label=sheet_type_label(sheet_type.vendor, sheet_type.product_codes, sheet_type.key),
     )
 
 
@@ -444,6 +546,11 @@ async def _attempt(
                     "marked_by_hand": False,
                     "updated_at": now,
                     "updated_by": actor,
+                    # #248: what the cell will show, from the item it is reserved for
+                    "label": None
+                    if a.item_index is None
+                    else stored_label(items[a.item_index], page.sheet.allow_qr),
+                    "printed_at": None,
                 }
                 for a in assignments
             )
@@ -463,6 +570,10 @@ async def _attempt(
                     back_side_pending=(
                         page.sheet.id_placement == "back_side" and not page.sheet.id_printed
                     ),
+                    id_pending=page.id_pending,
+                    id_pending_reason=page.id_pending_reason,
+                    feed_mark_pending=page.feed_mark_pending,
+                    feed_mark_reason=page.feed_mark_reason,
                 )
             )
             t = touched.setdefault(
@@ -609,6 +720,10 @@ async def reserve_exact(
                     marked_by_hand=False,
                     updated_at=now,
                     updated_by=actor,
+                    # #248: the label of the failed job's cell, as its payload stored it
+                    label=None
+                    if a.item_index is None
+                    else stored_label(cells[a.item_index][1], view.allow_qr),
                 )
                 for a in assignments
             )
@@ -641,6 +756,10 @@ async def reserve_exact(
         id_not_printed=decision.id_not_printed,
         feed_mark=decision.feed_mark,
         back_side_pending=view.id_placement == "back_side" and not view.id_printed,
+        id_pending=decision.id_pending,
+        id_pending_reason=decision.id_pending_reason,
+        feed_mark_pending=decision.feed_mark_pending,
+        feed_mark_reason=decision.feed_mark_reason,
     )
 
 
@@ -666,7 +785,7 @@ async def release(session: AsyncSession, job_id: UUID, *, bus: EventBus | None =
                 if sheet is None
                 else await session.get(SheetTypeVersion, sheet.type_version_id)
             )
-            if sheet is None or version is None:  # foreign keys make this unreachable
+            if sheet is None or version is None:  # a sheet purged since (#204); the version is a FK
                 continue
             total = cell_count(version_geometry(version))
             remaining = len(await repo.cells_of(session, sheet_id))

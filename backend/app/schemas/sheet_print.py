@@ -27,6 +27,7 @@ from app.schemas.print_request import (
     RawLabelData,
     RawListingItem,
 )
+from app.schemas.sheets import MarginRectMm
 from app.sheets.exchange import GeometryMm
 from app.sheets.naming import KEY_PATTERN
 
@@ -187,6 +188,13 @@ class PreviewCell(BaseModel):
     hw_margin: bool = Field(
         description="New cells only: may be cut off by this printer's hardware margins."
     )
+    qr_withheld: bool = Field(
+        default=False,
+        description=(
+            "New cells only: the picture carries a stand-in code, not the one that prints. The "
+            "key may not print and the integration has no web address (#247)."
+        ),
+    )
 
 
 class PreviewPage(BaseModel):
@@ -202,6 +210,46 @@ class PreviewPage(BaseModel):
     id_not_printed: bool = Field(description="No margin band is deep enough: no ID on this page.")
     feed_mark: bool = Field(description="The feed-direction mark is printed on this page.")
     load_hint: str | None = Field(description="How to load the tray, if the printer has a hint.")
+    margin_id_rect: MarginRectMm | None = Field(
+        default=None,
+        description="The rectangle the margin code takes on this page; the job stores the same.",
+    )
+    feed_mark_end: Literal["top_right", "top_left", "bottom"] | None = Field(
+        default=None,
+        description=(
+            "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, "
+            "a free place in the bottom band, clear of the preprinted areas; `null` if it is not "
+            "printed."
+        ),
+    )
+    id_pending: bool = Field(
+        default=False,
+        description=(
+            "The sheet code is not printed yet and not on this page because another job carries "
+            "it (a margin code in flight, an ID cell `reserved` or `unconfirmed`). "
+            "`id_not_printed` is for no room; the two are never both true."
+        ),
+    )
+    id_pending_reason: Literal["in_flight", "unconfirmed"] | None = Field(
+        default=None,
+        description=(
+            "Why the sheet code waits: `in_flight`, a page still in the queue carries it; "
+            "`unconfirmed`, a page that has ended owns unconfirmed cells, and the code waits "
+            "until they are resolved. `null` when `id_pending` is false."
+        ),
+    )
+    feed_mark_pending: bool = Field(
+        default=False,
+        description="The feed-direction mark is due but not on this page (see `feed_mark_reason`).",
+    )
+    feed_mark_reason: Literal["in_flight", "no_free_place"] | None = Field(
+        default=None,
+        description=(
+            "Why the mark is not on this page: `in_flight`, another job carries it; "
+            "`no_free_place`, neither end of the top band nor a place in the bottom band is free. "
+            "It stays due for a later page. `null` when the mark is printed or not due."
+        ),
+    )
 
 
 class ReprintHint(BaseModel):
@@ -276,6 +324,34 @@ class PrintedPage(BaseModel):
         description=(
             "The sheet's code goes on the back of the liner and is not confirmed yet: offer "
             "`POST /api/v1/sheets/{code}/back-side`."
+        ),
+    )
+    id_pending: bool = Field(
+        default=False,
+        description=(
+            "The sheet code is not printed yet and not on this page because another job carries "
+            "it (a margin code in flight, an ID cell `reserved` or `unconfirmed`). "
+            "`id_not_printed` is for no room; the two are never both true."
+        ),
+    )
+    id_pending_reason: Literal["in_flight", "unconfirmed"] | None = Field(
+        default=None,
+        description=(
+            "Why the sheet code waits: `in_flight`, a page still in the queue carries it; "
+            "`unconfirmed`, a page that has ended owns unconfirmed cells, and the code waits "
+            "until they are resolved. `null` when `id_pending` is false."
+        ),
+    )
+    feed_mark_pending: bool = Field(
+        default=False,
+        description="The feed-direction mark is due but not on this page (see `feed_mark_reason`).",
+    )
+    feed_mark_reason: Literal["in_flight", "no_free_place"] | None = Field(
+        default=None,
+        description=(
+            "Why the mark is not on this page: `in_flight`, another job carries it; "
+            "`no_free_place`, neither end of the top band nor a place in the bottom band is free. "
+            "It stays due for a later page. `null` when the mark is printed or not due."
         ),
     )
 

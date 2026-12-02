@@ -50,10 +50,26 @@ class SheetTypeNotFoundError(SheetApiError):
     message = "Sheet type not found."
 
 
+class CatalogEntryNotFoundError(SheetApiError):
+    """No catalog entry (or preset) under this key ships in the image (ADR 0028)."""
+
+    status = 404
+    error_code = "catalog_entry_not_found"
+    message = "Catalog entry not found."
+
+
 class SheetTypeVersionNotFoundError(SheetApiError):
     status = 404
     error_code = "sheet_type_version_not_found"
     message = "Sheet type version not found."
+
+
+class NewerVersionInUseError(SheetApiError):
+    """A version is restored only while no sheet is pinned to a newer one (#336 point 4)."""
+
+    status = 409
+    error_code = "newer_version_in_use"
+    message = "A sheet uses a newer version of this type; the version cannot be restored."
 
 
 class SheetTypeArchivedError(SheetApiError):
@@ -66,6 +82,14 @@ class TypeExistsError(SheetApiError):
     status = 409
     error_code = "type_exists"
     message = "A sheet type with this key already exists."
+
+
+class TypeKeyReservedError(SheetApiError):
+    """The key is a static path segment under ``/api/v1/sheet-types/`` (``facets``, …)."""
+
+    status = 422
+    error_code = "type_key_reserved"
+    message = "This sheet type key is reserved by the API; choose another key."
 
 
 class PrefixTakenError(SheetApiError):
@@ -89,8 +113,66 @@ class SheetTypeInUseError(SheetApiError):
     error_code = "type_in_use"
     message = "Sheet type cannot be deleted."
 
-    def __init__(self, reason: str) -> None:
-        super().__init__(detail={"reason": reason})
+    def __init__(self, reason: str, **extra: Any) -> None:
+        super().__init__(detail={"reason": reason, **extra})
+
+
+class TypeNotUnusedError(SheetApiError):
+    """``delete-unused`` named types that are not in state ``unused`` (spec 6.1.5)."""
+
+    status = 409
+    error_code = "not_unused"
+    message = "Some of these sheet types are not unused; nothing was deleted."
+
+    def __init__(self, keys: list[str]) -> None:
+        super().__init__(detail={"keys": keys})
+
+
+class TypeLocallyEditedError(SheetApiError):
+    """The type differs from what the catalog installed; its update is not applied (6.1.3)."""
+
+    status = 409
+    error_code = "locally_edited"
+    message = "This sheet type was edited here; the catalog update is not applied."
+
+
+class BackingDesignDiffersError(SheetApiError):
+    """The local backing design of the entry's key differs and its state is not a shipped one.
+
+    Only for a design no other type links and that the written type does not prove (an unedited
+    catalog type linking a design proves its state); a design linked by a type that cannot follow
+    gives ``backing_design_shared`` (ADR 0028).
+    """
+
+    status = 409
+    error_code = "backing_design_differs"
+    message = "The local backing design of this key differs from the catalog's."
+
+    def __init__(self, design: str) -> None:
+        super().__init__(detail={"design": design})
+
+
+class BackingDesignSharedError(SheetApiError):
+    """Other types link the backing design the write would change, and they cannot follow.
+
+    Each of them must be an unedited catalog type whose newest catalog entry carries the same
+    new design; ``types`` names the ones that are not (ADR 0028).
+    """
+
+    status = 409
+    error_code = "backing_design_shared"
+    message = "Other sheet types use this backing design and cannot take the catalog's change."
+
+    def __init__(self, design: str, types: list[str]) -> None:
+        super().__init__(detail={"design": design, "types": types})
+
+
+class NoCatalogUpdateError(SheetApiError):
+    """The catalog has no newer revision for this type, or the type is not from the catalog."""
+
+    status = 409
+    error_code = "no_update"
+    message = "The catalog has no update for this sheet type."
 
 
 class InvalidGeometryError(SheetApiError):
@@ -102,6 +184,16 @@ class InvalidGeometryError(SheetApiError):
             f"Invalid geometry: {field}: {reason}.",
             detail={"field": field, "reason": reason},
         )
+
+
+class CornerRadiusTooLargeError(InvalidGeometryError):
+    """``corner_radius`` is larger than half the shorter label side (#204 note 4): its own code,
+    the detail of ``invalid_geometry`` (``field`` ``corner_radius``)."""
+
+    error_code = "corner_radius_too_large"
+
+    def __init__(self, limit: int) -> None:
+        super().__init__("corner_radius", f"larger than half the shorter label side ({limit})")
 
 
 class InvalidFieldError(InvalidGeometryError):
@@ -139,6 +231,57 @@ class SheetBusyError(SheetApiError):
     status = 409
     error_code = "sheet_busy"
     message = "Sheet is in use by a running job."
+
+
+class JobRunningError(SheetApiError):
+    """The release of a job's cells (#298) while the queue still holds the job as runnable or
+    at the printer: its own outcome settles them."""
+
+    status = 409
+    error_code = "job_running"
+    message = "The job is still running; its cells are settled when it ends."
+
+
+class JobPendingError(SheetApiError):
+    """The release of the cells of a job that has no row and no queue entry while a print is being
+    submitted (#298, C26): the cells may be that print's, which is about to queue its job."""
+
+    status = 409
+    error_code = "job_pending"
+    message = (
+        "A print is being submitted right now; its job may own these cells. Try again shortly."
+    )
+
+
+class JobNotFoundError(SheetApiError):
+    """A release of the cells of a job that has no row, is not in the queue and holds no cells."""
+
+    status = 404
+    error_code = "job_not_found"
+    message = "Job not found."
+
+
+class SheetLimitReachedError(SheetApiError):
+    """A new sheet would exceed ``sheets.max_active`` (``hub``) or ``sheets.max_active_per_type``
+    (``type``); only active sheets count, so discarding one frees room (#204)."""
+
+    status = 409
+    error_code = "sheet_limit_reached"
+    message = "The limit of active sheets is reached. Discard a sheet to make room."
+
+    def __init__(self, cap: int, scope: str) -> None:
+        super().__init__(detail={"cap": cap, "scope": scope})
+
+
+class SheetPurgedError(SheetApiError):
+    """A job names a sheet that was purged (#204): the job keeps its payload, the sheet is gone."""
+
+    status = 409
+    error_code = "sheet_purged"
+    message = "The sheet of this job was purged."
+
+    def __init__(self, sheet_code: str) -> None:
+        super().__init__(detail={"sheet_code": sheet_code})
 
 
 class CellsTakenError(SheetApiError):
@@ -408,6 +551,32 @@ class CalibrationGridTooLargeError(SheetApiError):
         super().__init__(detail={"cells": cells, "max_cells": max_cells})
 
 
+class CalibrationQrTooLargeError(SheetApiError):
+    """A page code needs a QR version whose modules would be below 0.25 mm (design 7.2).
+
+    The payload is never shortened to fit: the page job is refused instead. ``version_needed`` is
+    ``None`` when no QR version (1 to 40) holds the payload.
+    """
+
+    status = 422
+    error_code = "calibration_qr_too_large"
+    message = "The run code of this calibration page does not fit its QR symbol."
+
+    def __init__(self, length: int, version_needed: int | None, max_version: int) -> None:
+        super().__init__(
+            detail={"length": length, "version_needed": version_needed, "max_version": max_version}
+        )
+
+
+class CheckSheetFullError(SheetApiError):
+    """``check_sheet: next`` found no open check sheet of the printer, tray and sheet type
+    version with a free pass (design 7.2): every pass is printed, or no sheet was started."""
+
+    status = 409
+    error_code = "check_sheet_full"
+    message = "There is no check sheet with a free pass. Start a new sheet."
+
+
 # ---------------------------------------------------------------------------- sheet printing
 
 
@@ -464,6 +633,37 @@ class ItemContentMismatchError(SheetApiError):
 
     def __init__(self, item_index: int, missing_fields: tuple[str, ...]) -> None:
         super().__init__(detail={"item_index": item_index, "missing_fields": list(missing_fields)})
+
+
+class CellLabelTooLargeError(SheetApiError):
+    """#248: the label an item would leave on its cell is larger than the hub keeps per cell
+    (``cell_label.CELL_LABEL_MAX_BYTES`` as compact JSON). Refused where ``check_item_fits``
+    runs, before anything is reserved; no value is echoed."""
+
+    status = 422
+    error_code = "cell_label_too_large"
+    message = "An item's label is too large to keep on its sheet cell."
+
+    def __init__(self, item_index: int, max_bytes: int) -> None:
+        super().__init__(detail={"item_index": item_index, "max_bytes": max_bytes})
+
+
+class CellPreviewUnavailableError(SheetApiError):
+    """#248: the stored label cannot be drawn into its cell (its code no longer fits even at the
+    print resolution, or the data its content type needs is missing). Nothing echoes a value."""
+
+    status = 422
+    error_code = "cell_preview_unavailable"
+    message = "The stored label of this cell cannot be drawn as a preview."
+
+
+class CellLabelNotRecordedError(SheetApiError):
+    """#248: the cell has no stored label to draw (free, marked by hand, the sheet ID label, or
+    printed before 1.8.0)."""
+
+    status = 404
+    error_code = "cell_label_not_recorded"
+    message = "No label is recorded for this cell."
 
 
 class IdCellContentMismatchError(SheetApiError):
@@ -568,6 +768,91 @@ class BackingDesignPageSizeMismatchError(SheetApiError):
     status = 422
     error_code = "backing_design_page_size_mismatch"
     message = "The backing design is for another page size."
+
+
+class PreprintPresetNotFoundError(SheetApiError):
+    status = 404
+    error_code = "preprint_preset_not_found"
+    message = "Preprint preset not found."
+
+
+class PreprintPresetExistsError(SheetApiError):
+    status = 409
+    error_code = "preprint_preset_exists"
+    message = "A preprint preset with this key already exists."
+
+
+class PreprintPresetInUseError(SheetApiError):
+    """A preset some sheet type still links is not deleted (#246)."""
+
+    status = 409
+    error_code = "preset_in_use"
+    message = "The preprint preset is used by a sheet type."
+
+    def __init__(self, types_in_use: int) -> None:
+        super().__init__(detail={"types_in_use": types_in_use})
+
+
+class PreprintPresetDiffersError(SheetApiError):
+    """The local preprint preset of the entry's key differs and cannot take the catalog's state.
+
+    A catalog write brings the preset to the entry's state only when the written type is the one
+    unedited catalog type that links it (its fields hash proves the preset's state). A preset no
+    type links, or one other types link (``types`` names them), is left as it is (#246).
+    """
+
+    status = 409
+    error_code = "preprint_preset_differs"
+    message = "The local preprint preset of this key differs from the catalog's."
+
+    def __init__(self, preset: str, types: list[str]) -> None:
+        super().__init__(detail={"preset": preset, "types": types})
+
+
+class PreprintPresetPageSizeMismatchError(SheetApiError):
+    """The preset's page size differs from the sheet type's current version (#246)."""
+
+    status = 422
+    error_code = "preprint_preset_page_size_mismatch"
+    message = "The preprint preset is for another page size."
+
+
+class PreprintZoneOffPageError(SheetApiError):
+    """A keep-out zone reaches outside the page (#246); ``field`` names it (``zones.0``)."""
+
+    status = 422
+    error_code = "preprint_zone_off_page"
+    message = "A preprinted area reaches outside the page."
+
+    def __init__(self, field: str) -> None:
+        super().__init__(detail={"field": field})
+
+
+class PreprintZoneOverlapsCellError(SheetApiError):
+    """A keep-out zone covers a label cell (#246): a label there would print on the preprint."""
+
+    status = 422
+    error_code = "preprint_zone_overlaps_cell"
+    message = "A preprinted area covers a label cell."
+
+    def __init__(self, field: str) -> None:
+        super().__init__(detail={"field": field})
+
+
+class IdPositionOffPageError(SheetApiError):
+    """The sheet code's minimal box (4 x 10 mm) at the chosen position leaves the page (#246)."""
+
+    status = 422
+    error_code = "id_position_off_page"
+    message = "The sheet code position lies outside the page."
+
+
+class IdPositionOverlapsCellError(SheetApiError):
+    """The sheet code's minimal box (4 x 10 mm) at the chosen position covers a label cell."""
+
+    status = 422
+    error_code = "id_position_overlaps_cell"
+    message = "The sheet code position covers a label cell."
 
 
 class BackStripDoesNotFitError(SheetApiError):

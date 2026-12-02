@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
 import type { components } from "../../api/schema.gen";
 import type { Job } from "../printers/api";
+import { sheetKey } from "../sheets/keys";
 
 export type { Job };
 
@@ -12,15 +13,18 @@ export type { Job };
  * Every key starts with `["jobs"]`, the prefix the live-event hook invalidates, so a job
  * event refreshes the list and the open job without any extra wiring.
  */
-export const jobsListKey = (state: string | null) => ["jobs", "list", state ?? "all"] as const;
+export const jobsListKey = (state: string | null, calibration?: string) =>
+  calibration ? (["jobs", "list", state ?? "all", { calibration }] as const) : (["jobs", "list", state ?? "all"] as const);
 export const jobKey = (id: string) => ["jobs", id] as const;
 
 export const JOB_LIMIT = 100;
 
-export function useJobs(state: string | null) {
+/** `calibration`: only the jobs printed with that calibration history entry (#336). */
+export function useJobs(state: string | null, calibration?: string) {
   const query = new URLSearchParams({ limit: String(JOB_LIMIT) });
   if (state) query.set("state", state);
-  return useQuery({ queryKey: jobsListKey(state), queryFn: () => apiFetch<Job[]>(`/api/v1/jobs?${query}`) });
+  if (calibration) query.set("calibration", calibration);
+  return useQuery({ queryKey: jobsListKey(state, calibration), queryFn: () => apiFetch<Job[]>(`/api/v1/jobs?${query}`) });
 }
 
 export const useJob = (id: string, enabled = true) =>
@@ -91,6 +95,23 @@ export function useDiscardBatch() {
 /** Tape batches that wait for an action (#277). Under `["jobs"]`: every job event refreshes it. */
 export const heldRunsKey = ["jobs", "held-runs"] as const;
 export const useHeldRuns = () => useQuery({ queryKey: heldRunsKey, queryFn: () => apiFetch<TapeRunRead[]>("/api/v1/batches/runs/held") });
+
+export type CellsReleased = components["schemas"]["CellsReleased"];
+
+/**
+ * Releases the reserved cells of a page job that is not running (#298, admin). The job (its record) and the sheet
+ * (its cells) are read again either way: a 409 means the state changed since they were shown.
+ */
+export function useReleaseCells(sheetCode: string | null) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<CellsReleased>(`/api/v1/jobs/${encodeURIComponent(id)}/release-cells`, { method: "POST" }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["jobs"] });
+      if (sheetCode) void client.invalidateQueries({ queryKey: sheetKey(sheetCode) });
+    },
+  });
+}
 
 export function useCancelJobById() {
   const refresh = useRefreshJobs();

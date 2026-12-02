@@ -25,8 +25,9 @@ from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
+from app.config import get_settings, is_placeholder_secret
 from app.models.app_setting import AppSetting
+from app.render_limits import MAX_CONCURRENT_RENDERS_LIMIT, MIN_CONCURRENT_RENDERS
 from app.schemas.settings_api import SettingView
 from app.security.secret_box import SecretBox, UndecryptableSecret, secret_box_from_settings
 from app.settings_store.registry import (
@@ -37,6 +38,8 @@ from app.settings_store.registry import (
     integration_secret_key,
     integration_url_key,
 )
+from app.sheets.limits import MAX_ACTIVE_LIMIT
+from app.sheets.text import check_http_url
 
 _log = logging.getLogger(__name__)
 
@@ -90,6 +93,9 @@ def _strip_userinfo(url: str) -> str:
         return ""
 
 
+_SHEET_CAP_KEYS = frozenset({"sheets.max_active", "sheets.max_active_per_type"})
+
+
 def _validate(d: SettingDef, value: Any) -> Any:
     """Return the normalised value or raise; the message never contains the value."""
 
@@ -106,6 +112,14 @@ def _validate(d: SettingDef, value: Any) -> Any:
             raise bad("expected an integer")
         if d.key == "jobs.retention_days" and not 1 <= value <= 3650:
             raise bad("must be between 1 and 3650")
+        if d.key == "render.max_concurrent" and not (
+            MIN_CONCURRENT_RENDERS <= value <= MAX_CONCURRENT_RENDERS_LIMIT
+        ):
+            raise bad(
+                f"must be between {MIN_CONCURRENT_RENDERS} and {MAX_CONCURRENT_RENDERS_LIMIT}"
+            )
+        if d.key in _SHEET_CAP_KEYS and not 1 <= value <= MAX_ACTIVE_LIMIT:
+            raise bad(f"must be between 1 and {MAX_ACTIVE_LIMIT}")
         return value
     if kind == "float":
         if isinstance(value, bool) or not isinstance(value, int | float):
@@ -121,6 +135,8 @@ def _validate(d: SettingDef, value: Any) -> Any:
             raise bad("must be printable ASCII")
         if d.key == "access.webhook_api_key":
             value = value.strip()
+            if is_placeholder_secret(value):
+                raise bad("is the placeholder from .env.example; generate a key instead")
             if value and len(value) < 32:
                 raise bad("must be empty or at least 32 characters")
         return value
@@ -142,8 +158,17 @@ def _validate(d: SettingDef, value: Any) -> Any:
             raise bad("must be an http(s) URL")
         if parts.username is not None or parts.password is not None:
             raise bad("credentials in the URL are not allowed")
+        if d.key.endswith(".web_url") and ("?" in text or "#" in text):
+            # #247: a web address is a base; links append the item's path, query and fragment.
+            raise bad("a web address has no query or fragment")
         if any(c.isspace() for c in text):
             raise bad("not a valid URL")
+        if d.key.endswith(".web_url"):
+            # #204 note 2: a web address people open must not hide a look-alike host.
+            try:
+                check_http_url(text)
+            except ValueError as exc:
+                raise bad(str(exc)) from None
         return _norm_url(text)
     # str
     if len(text) > 256:

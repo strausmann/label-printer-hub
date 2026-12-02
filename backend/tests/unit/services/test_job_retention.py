@@ -92,6 +92,23 @@ def test_forget_job_only_drops_terminal_jobs() -> None:
     assert queue.has_job(waiting.id)
 
 
+@pytest.mark.parametrize("state", list(JobState))
+def test_held_state_is_the_in_memory_state(state: JobState) -> None:
+    """``held_state`` (#298): what the queue holds a job as, by its id in either form."""
+    queue = _queue()
+    job = _track(queue, state)
+    assert queue.held_state(job.id) is state
+    assert queue.held_state(UUID(job.id)) is state
+
+
+def test_held_state_of_an_untracked_job_is_none() -> None:
+    queue = _queue()
+    done = _track(queue, JobState.COMPLETED, ended_s_ago=0)
+    assert queue.held_state(uuid4()) is None
+    queue.forget_job(UUID(done.id))
+    assert queue.held_state(done.id) is None
+
+
 def test_labels_of_a_held_run_are_not_forgotten() -> None:
     """A stopped run reprints from its labels: they stay while the run does."""
     queue = _queue()

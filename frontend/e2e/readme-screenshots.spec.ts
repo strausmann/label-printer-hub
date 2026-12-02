@@ -23,12 +23,14 @@ import { signInWith } from "./fixtures";
  *   phone-menu      (phone only, no website shot) the menu open as admin
  *   phone-search    (phone only, no website shot) the search dialog with a sheet code typed
  *   sheet-archive   sheet-archive
+ *   sheet-code      (desktop only, no website shot) a type's sheet code: its position in the margin and where it fits per printer (#246)
  *   calibration     calibration
  *   calibration-guide  (phone only) the reading guide of step 2, opened
  *   print-dialog    print-dialog
  *   cart-sheet      cart-sheet
  *   cart-check      cart-check
  *   grocy-labels    grocy-labels
+ *   web-address     (desktop only, no website shot) the integrations with the Public web address callout and the Snipe-IT card (#247)
  *   notifications   notifications
  *   spool-label     (desktop only, no website shot) the spool label of a Spoolman item on the QL with 62 mm tape
  *   activate-back-side  (desktop only, no website shot) a 3490 sheet's code on the back: the first step
@@ -259,10 +261,25 @@ const VIEWS: View[] = [
     },
   },
   {
+    name: "sheet-code",
+    phone: false,
+    only: "desktop",
+    site: false,
+    open: async (page) => {
+      await page.goto("/sheets/archive?type=avery-zweckform-l4736rev");
+      await page.getByRole("tab", { name: "Sheet code" }).click();
+      await expect(page.getByRole("list", { name: "Printers" }).getByRole("listitem").first()).toBeVisible();
+      await expect(page.getByRole("img", { name: /^Sheet front with/ }).locator("[data-id-rect]")).toHaveCount(1);
+      // The new part in the frame: the position, the printers and (sticky beside them) the chosen place.
+      await page.getByRole("heading", { name: "Position in the margin" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
     name: "calibration",
     phone: false,
     open: async (page, text) => {
-      await page.goto(`/calibration?printer=${await id(page, "Office page printer")}&tray=main-tray`);
+      // Step 1 with the schematic; a tray with a stored correction would open on Result.
+      await page.goto(`/calibration?printer=${await id(page, "Office page printer")}&tray=main-tray&view=print`);
       await expect(page.getByRole("heading", { level: 1, name: text.calibration })).toBeVisible();
       await expect(page.getByRole("img", { name: text.calibrationPage })).toBeVisible();
     },
@@ -274,7 +291,8 @@ const VIEWS: View[] = [
     phone: true,
     only: "phone",
     open: async (page, text) => {
-      await page.goto(`/calibration?printer=${await id(page, "Office page printer")}&tray=main-tray`);
+      // The guide sits on the Readings tab (mockups M7, M8).
+      await page.goto(`/calibration?printer=${await id(page, "Office page printer")}&tray=main-tray&view=readings`);
       await expect(page.getByRole("heading", { level: 1, name: text.calibration })).toBeVisible();
       const trigger = page.getByRole("button", { name: text.guide });
       await trigger.click();
@@ -328,6 +346,22 @@ const VIEWS: View[] = [
       await expect(panel).toBeVisible();
       // Bring the panel's top below the sticky top bar.
       await panel.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 88));
+    },
+  },
+  {
+    // #247: the Snipe-IT card with the public web address the e2e hub gets from the container (locked), the badge that says
+    // links are shown, and the host they open on.
+    name: "web-address",
+    phone: false,
+    only: "desktop",
+    site: false,
+    open: async (page) => {
+      await page.goto("/settings/integrations");
+      const card = page.getByRole("group", { name: "Snipe-IT" });
+      await expect(card.getByRole("textbox", { name: "Public web address" })).toHaveValue("https://assets.example.invalid");
+      await expect(card.getByText("Links shown")).toBeVisible();
+      // Bring the callout above the cards below the sticky top bar: it and the cards fill the view.
+      await page.getByRole("note").first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 88));
     },
   },
   {

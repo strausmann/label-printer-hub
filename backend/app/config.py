@@ -60,6 +60,12 @@ from app.config_legacy import (
     LegacyPrefixEnvSource,
     PrefixFilteredDotEnvSource,
 )
+from app.render_limits import (
+    DEFAULT_MAX_CONCURRENT_RENDERS,
+    MAX_CONCURRENT_RENDERS_LIMIT,
+    MIN_CONCURRENT_RENDERS,
+)
+from app.services.errors import DEFAULT_LOOKUP_BATCH_DEADLINE_S
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
@@ -72,6 +78,68 @@ MAX_HELD_RUNS_PER_KEY_PER_PRINTER = 2
 """Security review 3: held tape runs one API key keeps on one printer (its share of
 ``MAX_HELD_RUNS_PER_PRINTER``); a third discards that key's oldest. All callers without a key
 (browser sessions, SSO) count as one key."""
+
+
+def is_placeholder_secret(value: str) -> bool:
+    """Whether *value* is a placeholder from the examples, never a real secret.
+
+    ``examples/.env.example`` ships ``CHANGE_ME`` values; one of them was long enough to pass the
+    length check of the webhook key, so a copied ``.env`` opened the webhooks with a key published
+    in the repository. Any value that starts with ``CHANGE_ME`` (any case) is a placeholder.
+    """
+    return value.strip().upper().startswith("CHANGE_ME")
+
+
+def _placeholder_message(env_name: str, how: str) -> str:
+    """Why a placeholder is refused; never repeats the value."""
+    return (
+        f"{env_name} still holds the placeholder from .env.example. "
+        f"Set a real value ({how}) or leave it empty."
+    )
+
+
+def check_secret_key(text: str) -> bytes:
+    """The D5 key rule: base64url text that decodes to exactly 32 bytes (AES-256).
+
+    Returns the raw key. ``Settings`` and ``load_secret_key`` both use it, so a migration
+    refuses exactly what the hub refuses. The messages never contain the value.
+    """
+    text = text.strip()
+    try:
+        raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("LABELYARD_SECRET_KEY must be base64url text") from exc
+    if len(raw) != 32:
+        raise ValueError(
+            "LABELYARD_SECRET_KEY must decode to exactly 32 bytes "
+            "(generate with: python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
+        )
+    return raw
+
+
+def _settings_sources(
+    settings_cls: type[BaseSettings],
+    init_settings: PydanticBaseSettingsSource,
+    env_settings: PydanticBaseSettingsSource,
+    dotenv_settings: PydanticBaseSettingsSource,
+    file_secret_settings: PydanticBaseSettingsSource,
+) -> tuple[PydanticBaseSettingsSource, ...]:
+    """Order: init, LABELYARD_ env/.env, PRINTER_HUB_ env/.env, secrets.
+
+    The two ``.env`` readers are rebuilt with the same file settings as the default one
+    (so ``Settings(_env_file=...)`` keeps working) but filter the other prefix's keys.
+    """
+    assert isinstance(dotenv_settings, DotEnvSettingsSource)
+    env_file = dotenv_settings.env_file
+    encoding = dotenv_settings.env_file_encoding
+    return (
+        init_settings,
+        env_settings,
+        PrefixFilteredDotEnvSource(settings_cls, env_file=env_file, env_file_encoding=encoding),
+        LegacyPrefixEnvSource(settings_cls),
+        LegacyPrefixDotEnvSource(settings_cls, env_file=env_file, env_file_encoding=encoding),
+        file_secret_settings,
+    )
 
 
 class Settings(BaseSettings):
@@ -121,20 +189,30 @@ class Settings(BaseSettings):
 
     # Snipe-IT integration (optional)
     snipeit_url: str = ""
+    snipeit_web_url: str = ""
     snipeit_api_key: SecretStr = SecretStr("")
     snipeit_timeout: float = 5.0
 
     # Grocy integration (optional)
     grocy_url: str = ""
+    grocy_web_url: str = ""
     grocy_api_key: SecretStr = SecretStr("")
     grocy_timeout: float = 5.0
 
     # Spoolman integration (no API key needed)
     spoolman_url: str = ""
+    spoolman_web_url: str = ""
     spoolman_timeout: float = 5.0
     spoolman_label_title_source: Literal["material", "name"] = "material"
     """What the swatch label's black bar shows (#346): the filament's ``material`` (default)
     or its ``name``; the colour line under it shows the other one."""
+
+    lookup_batch_deadline_s: float = Field(
+        default=DEFAULT_LOOKUP_BATCH_DEADLINE_S, gt=0, le=300, allow_inf_nan=False
+    )
+    """Seconds the integration lookups of one batch print, sheet print or render check may take
+    together (#405); an item not looked up by then fails with ``lookup-timeout``. At most 300
+    (the settings store's bound for numbers); ``inf`` and ``nan`` are refused."""
 
     # Server
     server_port: int = 8000
@@ -182,6 +260,15 @@ class Settings(BaseSettings):
     # ``too-many-queued-runs``.
     max_queued_runs_per_printer: int = Field(default=5, gt=0)
     max_queued_runs_per_key: int = Field(default=20, gt=0)
+
+    render_max_concurrent: int = Field(
+        default=DEFAULT_MAX_CONCURRENT_RENDERS,
+        ge=MIN_CONCURRENT_RENDERS,
+        le=MAX_CONCURRENT_RENDERS_LIMIT,
+    )
+    """#405: page renders at once, process-wide (sheet previews, calibration pages, page jobs), 2
+    to 16. Every owner keeps all slots but one; with the default 2 every caller without a key
+    shares one slot, from 3 two signed-in users render side by side."""
 
     render_timeout_s: float = Field(default=60.0, gt=0, le=600, allow_inf_nan=False)
     """#293: seconds one page may take to draw (sheet preview page, page job). Past it the
@@ -239,21 +326,9 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Order: init, LABELYARD_ env/.env, PRINTER_HUB_ env/.env, secrets.
-
-        The two ``.env`` readers are rebuilt with the same file settings as the default one
-        (so ``Settings(_env_file=...)`` keeps working) but filter the other prefix's keys.
-        """
-        assert isinstance(dotenv_settings, DotEnvSettingsSource)
-        env_file = dotenv_settings.env_file
-        encoding = dotenv_settings.env_file_encoding
-        return (
-            init_settings,
-            env_settings,
-            PrefixFilteredDotEnvSource(settings_cls, env_file=env_file, env_file_encoding=encoding),
-            LegacyPrefixEnvSource(settings_cls),
-            LegacyPrefixDotEnvSource(settings_cls, env_file=env_file, env_file_encoding=encoding),
-            file_secret_settings,
+        """Order: init, LABELYARD_ env/.env, PRINTER_HUB_ env/.env, secrets (see below)."""
+        return _settings_sources(
+            settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
         )
 
     @field_validator("secret_key")
@@ -261,15 +336,7 @@ class Settings(BaseSettings):
     def validate_secret_key(cls, v: SecretStr) -> SecretStr:
         """Require base64url text that decodes to exactly 32 bytes (AES-256)."""
         text = v.get_secret_value().strip()
-        try:
-            raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
-        except (binascii.Error, ValueError) as exc:
-            raise ValueError("LABELYARD_SECRET_KEY must be base64url text") from exc
-        if len(raw) != 32:
-            raise ValueError(
-                "LABELYARD_SECRET_KEY must decode to exactly 32 bytes "
-                "(generate with: python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
-            )
+        check_secret_key(text)
         return SecretStr(text)
 
     @field_validator("bootstrap_admin_key")
@@ -277,6 +344,10 @@ class Settings(BaseSettings):
     def validate_bootstrap_key(cls, v: SecretStr) -> SecretStr:
         """Empty disables bootstrap; otherwise at least 32 non-whitespace characters."""
         value = v.get_secret_value().strip()
+        if is_placeholder_secret(value):
+            raise ValueError(
+                _placeholder_message("LABELYARD_BOOTSTRAP_ADMIN_KEY", "openssl rand -hex 32")
+            )
         if value and len(value) < 32:
             raise ValueError("bootstrap_admin_key must be empty or at least 32 characters")
         return SecretStr(value)
@@ -305,11 +376,25 @@ class Settings(BaseSettings):
         if not secret:
             return v
         stripped = secret.strip()
+        if is_placeholder_secret(stripped):
+            raise ValueError(
+                _placeholder_message("LABELYARD_WEBHOOK_API_KEY", "openssl rand -hex 32")
+            )
         if len(stripped) < 32:
             raise ValueError(
                 "LABELYARD_WEBHOOK_API_KEY must be at least 32 non-whitespace characters"
             )
         return SecretStr(stripped)
+
+    @field_validator("sso_trust_token")
+    @classmethod
+    def refuse_placeholder_trust_token(cls, v: str) -> str:
+        """A published placeholder would let anyone who sends the trust header pass as the proxy."""
+        if is_placeholder_secret(v):
+            raise ValueError(
+                _placeholder_message("LABELYARD_SSO_TRUST_TOKEN", "openssl rand -hex 32")
+            )
+        return v
 
 
 @lru_cache
@@ -320,3 +405,43 @@ def get_settings() -> Settings:
     mutating environment variables.
     """
     return Settings()  # type: ignore[call-arg]  # required fields come from the environment
+
+
+class _SecretKeySettings(BaseSettings):
+    """Only ``secret_key``, from the same sources as ``Settings`` (``load_secret_key``).
+
+    ``extra="ignore"``: the other ``LABELYARD_`` keys of a ``.env`` belong to ``Settings``.
+    """
+
+    model_config = SettingsConfigDict(
+        env_prefix=ENV_PREFIX, env_ignore_empty=True, env_file=".env", extra="ignore"
+    )
+
+    secret_key: SecretStr | None = None
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return _settings_sources(
+            settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
+        )
+
+
+def load_secret_key() -> bytes:
+    """The raw D5 key (``LABELYARD_SECRET_KEY``) without building the full ``Settings``.
+
+    For the data migrations (#412): an unrelated missing setting (``LABELYARD_PUBLIC_URL``) must
+    not stop them, and no ``get_settings()`` cache is involved. Same env prefix, legacy prefix
+    and ``.env`` sources as ``Settings``; the same rule (``check_secret_key``). Raises
+    ``ValueError`` when the key is missing or malformed, never with the value in the message.
+    """
+    value = _SecretKeySettings().secret_key
+    if value is None or not value.get_secret_value().strip():
+        raise ValueError("LABELYARD_SECRET_KEY is not set")
+    return check_secret_key(value.get_secret_value())

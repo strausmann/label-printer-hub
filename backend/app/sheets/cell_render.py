@@ -44,7 +44,7 @@ from app.schemas.label_data import LabelData
 from app.services.fonts import load_truetype
 from app.services.layout_engine import REQUIRED_FIELDS
 from app.services.spool_swatch import SHEET_METRICS, layout_for_box, render_swatch
-from app.sheets.geometry import Geometry, cell_origin
+from app.sheets.geometry import Geometry, cell_origin, max_corner_radius
 from app.sheets.text import sanitise_text
 
 __all__ = [
@@ -137,7 +137,8 @@ def content_box(g: Geometry, n: int) -> BoxHmm:
 
     Rectangles are inset by ``1.0 mm + 0.3 x corner_radius`` per side (unknown radius counts as
     2.0 mm, inset 1.6 mm); round cells use the square inscribed in the circle, inset by 1.0 mm,
-    centred in the cell.
+    centred in the cell. A stored radius above half the shorter label side (a type from before
+    the bound of #204) counts as exactly that half.
     """
     ox, oy = cell_origin(g, n)
     if g.shape == "round":
@@ -146,7 +147,7 @@ def content_box(g: Geometry, n: int) -> BoxHmm:
     inset = (
         _UNKNOWN_RADIUS_INSET_HMM
         if g.corner_radius is None
-        else _BASE_INSET_HMM + round(_RADIUS_FACTOR * g.corner_radius)
+        else _BASE_INSET_HMM + round(_RADIUS_FACTOR * min(g.corner_radius, max_corner_radius(g)))
     )
     # A label no larger than twice its inset has no room inside: an empty box, never a negative
     # one (``box_fits_a_line`` then refuses it).
@@ -294,13 +295,14 @@ def build_qr_preview(
     return canvas
 
 
-def _box_px(box_w_mm: float, box_h_mm: float, dpi: int) -> tuple[int, int]:
+def box_px(box_w_mm: float, box_h_mm: float, dpi: int) -> tuple[int, int]:
+    """The pixel size of a content box of ``box_w_mm`` x ``box_h_mm`` at ``dpi``."""
     return max(1, round(box_w_mm / 25.4 * dpi)), max(1, round(box_h_mm / 25.4 * dpi))
 
 
 def qr_edge_px(box_w_mm: float, box_h_mm: float, dpi: int) -> int:
     """Edge of the QR square in a box: the shorter side of the rendered image, in pixels."""
-    return min(_box_px(box_w_mm, box_h_mm, dpi))
+    return min(box_px(box_w_mm, box_h_mm, dpi))
 
 
 def qr_fits(payload: str, box_w_mm: float, box_h_mm: float, dpi: int) -> bool:
@@ -419,7 +421,7 @@ class RasterCellRenderer:
             raise ContentTypeDataMismatchError(
                 content_type=str(content_type), missing_fields=("label_size",)
             )
-        width, height = _box_px(box_w_mm, box_h_mm, dpi)
+        width, height = box_px(box_w_mm, box_h_mm, dpi)
         if content_type is ContentType.SPOOL_SWATCH:
             return _swatch_cell(box_w_mm, box_h_mm, width, height, dpi, data, qr_mask)
         canvas = Image.new("1", (width, height), 1)

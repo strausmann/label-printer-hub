@@ -50,6 +50,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.routes.sheet_common import actor
 from app.auth.dependencies import AuthContext, check_printer_access
 from app.auth.scope_deps import require_admin
 from app.db.session import get_session
@@ -59,8 +60,16 @@ from app.models.printer_tray import PrinterTray
 from app.printer_backends.ipp.attributes import ProbeSummary
 from app.schemas._datetime import serialize_datetime_utc
 from app.schemas.label_layout import LayoutDefault, parse_layout_defaults
-from app.schemas.printer import CONNECTION_READ_DOC
+from app.schemas.printer import (
+    CONNECTION_READ_DOC,
+    WIRING_AT_DOC,
+    WIRING_DOC,
+    WIRING_REASON_DOC,
+    WiringReason,
+    WiringState,
+)
 from app.schemas.printer_admin import IppConnection, PrinterCreatePayload, PrinterUpdatePayload
+from app.security.secret_box import SecretBox
 from app.services.event_bus import BusEvent, EventBus
 from app.services.printer_admin_service import (
     ConnectionKindMismatchError,
@@ -79,6 +88,7 @@ from app.services.printer_admin_service import (
     probe_ipp,
     snmp_view,
 )
+from app.services.snmp_secret import default_box
 from app.sheets.errors import SheetApiError
 
 router = APIRouter(prefix="/api/v1/admin/printers", tags=["admin"])
@@ -140,6 +150,9 @@ class PrinterRead(BaseModel):
         default=None, description="The differing device a flagged swap is about; null otherwise"
     )
     observed_kind: str | None = Field(default=None, description="serial | ipp_uuid | mac")
+    wiring: WiringState = Field(default="wired", description=WIRING_DOC)
+    wiring_reason: WiringReason | None = Field(default=None, description=WIRING_REASON_DOC)
+    wiring_at: str | None = Field(default=None, description=WIRING_AT_DOC)
 
 
 class IdentityResolve(BaseModel):
@@ -176,6 +189,7 @@ def _service(session: AsyncSession, auth: AuthContext, request: Request) -> Prin
         session,
         audit_user=_audit_user(auth),
         ipp_transport_factory=_ipp_transport_factory(request),
+        history_actor=actor(auth),
     )
 
 
@@ -192,10 +206,19 @@ def _tray_read(tray: PrinterTray) -> TrayRead:
 async def _read(
     svc: PrinterAdminService,
     printer: Printer,
+    request: Request,
     identities: dict[UUID, PrinterIdentity] | None = None,
+    box: SecretBox | None = None,
 ) -> PrinterRead:
-    """The admin view; a list passes ``identities`` (one query) instead of one read per row."""
-    view = _row_to_read(printer)
+    """The admin view; a list passes ``identities`` (one query) instead of one read per row,
+    and one D5 ``box`` for every row's ``community_set`` (#412)."""
+    view = _row_to_read(printer, box)
+    runtime = getattr(request.app.state, "printer_runtime", None)
+    if runtime is not None:  # #401: whether the running hub could wire it
+        view.wiring, view.wiring_reason = runtime.wiring_of(printer.id, enabled=printer.enabled)
+        failed_at = runtime.wiring_failed_at(printer.id)
+        if view.wiring == "not_wired" and failed_at is not None:
+            view.wiring_at = serialize_datetime_utc(failed_at, None)
     if is_page_printer(printer):
         view.trays = [_tray_read(t) for t in await svc.list_trays(printer.id)]
     # Explicit, never from_attributes: the identity is inventory data for admins (#231).
@@ -212,7 +235,7 @@ async def _read(
     return view
 
 
-def _row_to_read(printer: Printer) -> PrinterRead:
+def _row_to_read(printer: Printer, box: SecretBox | None = None) -> PrinterRead:
     """Konvertiert eine Printer-DB-Row in das API-Response-Schema."""
     return PrinterRead(
         id=printer.id,
@@ -220,7 +243,7 @@ def _row_to_read(printer: Printer) -> PrinterRead:
         slug=printer.slug,
         model=printer.model,
         backend=printer.backend,
-        connection=snmp_view(printer.connection or {}),  # never the community (#296)
+        connection=snmp_view(printer.connection or {}, printer_id=printer.id, box=box),  # D36
         queue={"timeout_s": printer.queue_timeout_s},
         cut_defaults={"half_cut": printer.cut_defaults_half_cut},
         layout_defaults={
@@ -296,14 +319,16 @@ def _audit_user(auth: AuthContext) -> str:
     ),
 )
 async def list_printers(
+    request: Request,
     session: SessionDep,
     _auth: AdminAuthDep,
     include_disabled: bool = False,
 ) -> list[PrinterRead]:
-    svc = PrinterAdminService(session, audit_user=_audit_user(_auth))
+    svc = PrinterAdminService(session, audit_user=_audit_user(_auth), history_actor=actor(_auth))
     printers = await svc.list_printers(include_disabled=include_disabled)
     identities = await svc.get_identities([p.id for p in printers])
-    return [await _read(svc, p, identities) for p in printers]
+    box = default_box()  # one D5 box for the whole list (#412)
+    return [await _read(svc, p, request, identities, box) for p in printers]
 
 
 @router.post(
@@ -349,7 +374,7 @@ async def create_printer(
         ) from exc
     await _apply_live(request, printer.id)  # before the event: see _apply_live
     _publish_changed(request, printer, "created")
-    return await _read(svc, printer)
+    return await _read(svc, printer, request)
 
 
 @router.post(
@@ -390,10 +415,11 @@ async def probe_ipp_printer(
 )
 async def get_printer(
     slug: str,
+    request: Request,
     session: SessionDep,
     _auth: AdminAuthDep,
 ) -> PrinterRead:
-    svc = PrinterAdminService(session, audit_user=_audit_user(_auth))
+    svc = PrinterAdminService(session, audit_user=_audit_user(_auth), history_actor=actor(_auth))
     printer = await svc.get_printer(slug)
     if printer is None:
         raise HTTPException(
@@ -403,7 +429,7 @@ async def get_printer(
                 "error_message": f"Drucker mit Slug {slug!r} nicht gefunden.",
             },
         )
-    return await _read(svc, printer)
+    return await _read(svc, printer, request)
 
 
 @router.put(
@@ -474,7 +500,7 @@ async def update_printer(
         ) from exc
     await _apply_live(request, printer.id)  # before the event: see _apply_live
     _publish_changed(request, printer, "updated")
-    return await _read(svc, printer)
+    return await _read(svc, printer, request)
 
 
 @router.post(
@@ -496,7 +522,7 @@ async def disable_printer(
     session: SessionDep,
     _auth: AdminAuthDep,
 ) -> PrinterRead:
-    svc = PrinterAdminService(session, audit_user=_audit_user(_auth))
+    svc = PrinterAdminService(session, audit_user=_audit_user(_auth), history_actor=actor(_auth))
     try:
         printer = await svc.disable_printer(slug)
     except PrinterNotFoundBySlugError as exc:
@@ -517,7 +543,7 @@ async def disable_printer(
         ) from exc
     await _apply_live(request, printer.id)  # before the event: see _apply_live
     _publish_changed(request, printer, "disabled")
-    return await _read(svc, printer)
+    return await _read(svc, printer, request)
 
 
 @router.post(
@@ -537,7 +563,7 @@ async def enable_printer(
     session: SessionDep,
     _auth: AdminAuthDep,
 ) -> PrinterRead:
-    svc = PrinterAdminService(session, audit_user=_audit_user(_auth))
+    svc = PrinterAdminService(session, audit_user=_audit_user(_auth), history_actor=actor(_auth))
     try:
         printer = await svc.enable_printer(slug)
     except PrinterNotFoundBySlugError as exc:
@@ -558,7 +584,7 @@ async def enable_printer(
         ) from exc
     await _apply_live(request, printer.id)  # before the event: see _apply_live
     _publish_changed(request, printer, "enabled")
-    return await _read(svc, printer)
+    return await _read(svc, printer, request)
 
 
 @router.post(
@@ -584,7 +610,7 @@ async def resolve_identity(
     # No-op for every key that can reach this admin route (an admin key is never restricted,
     # #283); kept as defence in depth.
     check_printer_access(_auth, printer_id)
-    svc = PrinterAdminService(session, audit_user=_audit_user(_auth))
+    svc = PrinterAdminService(session, audit_user=_audit_user(_auth), history_actor=actor(_auth))
     try:
         printer = await svc.resolve_identity(
             printer_id,
@@ -626,4 +652,4 @@ async def resolve_identity(
     if runtime is not None:
         await runtime.resync_identity_hold(printer.id)
     _publish_changed(request, printer, "updated")
-    return await _read(svc, printer)
+    return await _read(svc, printer, request)

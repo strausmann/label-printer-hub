@@ -67,12 +67,11 @@ describe("one age rule for the card and the detail page (263-28)", () => {
     else expect(screen.queryByText(/Last status/)).toBeNull();
   });
 
-  // #296: the printer form has no switch for status discovery yet, so the hint must not send anyone there.
-  const TAPE_HINT = "Status discovery is off for this printer. An admin can turn it on through the admin API.";
-  const HOW_TO = "How to turn on status discovery";
-  const DOCS = "https://github.com/strausmann/labelyard/blob/main/website/src/content/docs/install/getting-started.md#turn-on-status-discovery";
+  // The printer form has the switch for status discovery (#296): the hint sends an admin there, not to the admin API.
+  const TAPE_HINT = "Status discovery is off for this printer. An admin can switch it on in the printer settings.";
+  const SETTINGS = "Open the printer settings";
 
-  it("not monitored names what is true today: text on the card, the admin API how-to for an admin on the detail page", async () => {
+  it("not monitored names what is true today: text on the card, the printer settings for an admin on the detail page", async () => {
     mockApi({ "GET /api/v1/printers": [PRINTER_A], ...detailRoutes({ online: null, polled: false, tape_loaded: null, note: "Not polled" }), "GET /api/v1/jobs": [] });
     const list = await renderApp({ path: "/printers" });
     const card = (await screen.findByRole("link", { name: /Workshop PT-P750W/ })) as HTMLElement;
@@ -83,24 +82,14 @@ describe("one age rule for the card and the detail page (263-28)", () => {
 
     const detail = await renderApp({ path: `/printers/${PRINTER_A.id}` });
     expect(await screen.findByText(TAPE_HINT)).toBeVisible();
-    expect(screen.getByRole("link", { name: HOW_TO })).toHaveAttribute("href", DOCS);
-    expect(screen.queryByRole("link", { name: "Open the printer settings" })).toBeNull();
-    expect(screen.queryByText(/in the printer settings/)).toBeNull();
+    expect(screen.getByRole("link", { name: SETTINGS })).toHaveAttribute("href", "/settings/printers");
+    expect(screen.queryByText(/admin API/)).toBeNull();
     detail.unmount();
 
-    // A key below admin cannot use the admin API: the hint stays, the link goes.
+    // A key below admin cannot change the printer: the hint stays, the link goes.
     await renderApp({ path: `/printers/${PRINTER_A.id}`, session: { ...SIGNED_IN, scope: "print" } });
     expect(await screen.findByText(TAPE_HINT)).toBeVisible();
-    expect(screen.queryByRole("link", { name: HOW_TO })).toBeNull();
-  });
-
-  it("the how-to link points at the docs of the running version", async () => {
-    mockApi({ "GET /api/v1/printers": [PRINTER_A], ...detailRoutes({ online: null, polled: false, tape_loaded: null }), "GET /api/v1/jobs": [] });
-    await renderApp({ path: `/printers/${PRINTER_A.id}`, info: { source_url: "https://example.invalid/fork/tree/v1.5.1" } });
-    expect(await screen.findByRole("link", { name: HOW_TO })).toHaveAttribute(
-      "href",
-      "https://example.invalid/fork/blob/v1.5.1/website/src/content/docs/install/getting-started.md#turn-on-status-discovery",
-    );
+    expect(screen.queryByRole("link", { name: SETTINGS })).toBeNull();
   });
 
   it("an unpolled page printer is not about status discovery: an admin checks its address", async () => {

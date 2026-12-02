@@ -85,6 +85,7 @@ class ScopeTest(unittest.TestCase):
             "scripts/release_impact.py",
             "scripts/release_tools_scope.sh",
             "scripts/test_release_impact.py",
+            "scripts/fixtures/release-notes-valid.md",
         ]
         for name in listed:
             with self.subTest(path=name):

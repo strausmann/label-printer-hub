@@ -22,6 +22,10 @@ jobs:
   python:
     name: Python — lint, type, test
     runs-on: ubuntu-24.04
+    # Twice the normal duration of this job (38–52 min on the runs of 2026-12-01): a hung test
+    # fails the job instead of holding it until GitHub's six-hour limit. The per-test limit is
+    # `timeout` in backend/pyproject.toml.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -135,7 +139,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: always() && hashFiles('backend/coverage.xml', 'coverage.xml') != ''
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: backend/coverage.xml,coverage.xml
@@ -144,7 +148,7 @@ jobs:
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && hashFiles('backend/junit.xml', 'junit.xml') != '' }}
-        uses: codecov/test-results-action@v1
+        uses: codecov/test-results-action@0fa95f0e1eeaafde2c782583b36b28ad0d8c77d3 # v1.2.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: backend/junit.xml,junit.xml
@@ -226,6 +230,11 @@ jobs:
 
       - name: Run the script tests
         run: '"$RUNNER_TEMP/scripttests/bin/python" -m unittest discover -s scripts -p "test_*.py" -v'
+
+      # The sheet-type catalog's index is generated from its documents and meta.json (ADR 0028);
+      # a document edited without regenerating the index fails here.
+      - name: Check the sheet-type catalog index
+        run: python3 scripts/catalog_index.py --check
 
   brand-guard:
     name: Brand guard — old product name
@@ -318,7 +327,7 @@ jobs:
 
       - name: Keep the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: |
@@ -335,10 +344,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build (no push)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: backend/Dockerfile

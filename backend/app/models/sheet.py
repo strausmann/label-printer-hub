@@ -45,6 +45,14 @@ class SheetType(SQLModel, table=True):
             "id_placement IN ('auto','margin','back_side','cell')",
             name="ck_sheet_types_id_placement",
         ),
+        CheckConstraint(
+            "id_margin_band IN ('auto','top','bottom','left','right')",
+            name="ck_sheet_types_id_margin_band",
+        ),
+        CheckConstraint(
+            "id_margin_align IN ('start','end')", name="ck_sheet_types_id_margin_align"
+        ),
+        CheckConstraint("id_margin_offset_hmm >= 0", name="ck_sheet_types_id_margin_offset"),
     )
 
     id: UUID = Field(default_factory=uuid4, sa_column=Column(Uuid, primary_key=True))
@@ -73,6 +81,32 @@ class SheetType(SQLModel, table=True):
     id_cell: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))
     backing_design_id: UUID | None = Field(
         default=None, sa_column=Column(Uuid, ForeignKey("backing_designs.id"), nullable=True)
+    )
+    # Catalog provenance (ADR 0028, #335): the catalog entry this type is a copy of, the
+    # installed revision and the fields hash of the entry's type fields at install. ``None`` for
+    # a custom or imported type, and for a type installed from the catalog under a new key.
+    catalog_key: str | None = Field(default=None, sa_column=Column(String, nullable=True))
+    catalog_revision: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))
+    catalog_fields_hash: str | None = Field(default=None, sa_column=Column(String, nullable=True))
+    # Where the margin sheet code goes and what it keeps clear of (#246, ADR 0023 D33): the band
+    # (``auto`` is the choice of 1.7.x), the end it starts from, the offset along the band in
+    # hundredths of a millimetre (D16), the type's own keep-out zones on the front (``{"x", "y",
+    # "w", "h", "note"}``, at most 16) and a linked preprint preset, whose zones add to them.
+    id_margin_band: str = Field(
+        default="auto", sa_column=Column(String, nullable=False, server_default="auto")
+    )
+    id_margin_align: str = Field(
+        default="start", sa_column=Column(String, nullable=False, server_default="start")
+    )
+    id_margin_offset_hmm: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+    preprint_zones: list[dict[str, Any]] = Field(
+        default_factory=list,
+        sa_column=Column(JSON, nullable=False, server_default="[]"),
+    )
+    preprint_preset_id: UUID | None = Field(
+        default=None, sa_column=Column(Uuid, ForeignKey("preprint_presets.id"), nullable=True)
     )
 
 
@@ -156,6 +190,17 @@ class Sheet(SQLModel, table=True):
         sa_column=Column(Boolean, nullable=False, server_default=false()),
     )
     note: str | None = Field(default=None, sa_column=Column(String, nullable=True))
+    # #246: where the printed margin code sits (``{"x", "y", "w", "h"}`` in hmm, page
+    # coordinates), recorded with ``id_printed``; a feed mark printed later keeps it free.
+    # ``None`` for a code printed by 1.7.x or not printed in the margin.
+    margin_id_rect: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
+    # Likewise the printed feed mark's box (``{"x", "y", "w", "h"}``), with
+    # ``feed_mark_printed``; ``None`` for a mark printed by 1.7.x (at the top band's right end).
+    feed_mark_rect: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
     created_at: datetime = Field(default_factory=_now, sa_column=_dt())
     created_by: str | None = Field(default=None, sa_column=Column(String, nullable=True))
     last_used_at: datetime | None = Field(default=None, sa_column=_dt(nullable=True))
@@ -184,6 +229,12 @@ class SheetCell(SQLModel, table=True):
     marked_by_hand: bool = Field(default=False, sa_column=Column(Boolean, nullable=False))
     updated_at: datetime = Field(default_factory=_now, sa_column=_dt())
     updated_by: str | None = Field(default=None, sa_column=Column(String, nullable=True))
+    # #248: what the hub printed into the cell, written at reservation (``cell_label``): source,
+    # ref, purpose, content type, the whole label data and the layout; at most 4 KiB as compact
+    # JSON. ``None`` for a hand mark, the sheet ID label and every cell printed before 1.8.0.
+    label: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON, nullable=True))
+    # When the cell turned ``used`` by a print (the job's end, or the resolve by hand).
+    printed_at: datetime | None = Field(default=None, sa_column=_dt(nullable=True))
 
 
 class SheetWriteLock(SQLModel, table=True):

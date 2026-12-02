@@ -8,6 +8,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.render_limits import DEFAULT_MAX_CONCURRENT_RENDERS
+from app.services.errors import DEFAULT_LOOKUP_BATCH_DEADLINE_S
+from app.sheets.limits import DEFAULT_MAX_ACTIVE, DEFAULT_MAX_ACTIVE_PER_TYPE
+
 Kind = Literal["str", "int", "float", "bool", "url", "secret", "enum"]
 
 
@@ -21,9 +25,18 @@ class SettingDef:
 
 
 def _integration(
-    name: str, *, secret: str | None, secret_env: str | None, timeout: float = 5.0
+    name: str,
+    *,
+    secret: str | None,
+    secret_env: str | None,
+    timeout: float = 5.0,
+    web: bool = False,
 ) -> list[SettingDef]:
     defs = [SettingDef(f"integrations.{name}.url", "url", "", f"{name}_url")]
+    if web:
+        # #247, ADR 0033: the address people open and scan; lookup links and printed codes use
+        # it. Only the integrations whose items are looked up and printed have one.
+        defs.append(SettingDef(f"integrations.{name}.web_url", "url", "", f"{name}_web_url"))
     if secret is not None:
         defs.append(SettingDef(f"integrations.{name}.{secret}", "secret", "", secret_env))
     defs.append(SettingDef(f"integrations.{name}.timeout", "float", timeout, f"{name}_timeout"))
@@ -116,14 +129,28 @@ _DEFS: list[SettingDef] = [
     SettingDef("general.time_zone", "str", "UTC", None),
     # D4: shown read-only, always taken from the environment.
     SettingDef("general.public_url", "url", "", "public_url"),
-    *_integration("snipeit", secret="api_key", secret_env="snipeit_api_key"),
-    *_integration("grocy", secret="api_key", secret_env="grocy_api_key"),
+    *_integration("snipeit", secret="api_key", secret_env="snipeit_api_key", web=True),
+    *_integration("grocy", secret="api_key", secret_env="grocy_api_key", web=True),
     *_grocy_label(),
-    *_integration("spoolman", secret=None, secret_env=None),
+    *_integration("spoolman", secret=None, secret_env=None, web=True),
     *_spoolman_label(),
     *_integration("paperless", secret="token", secret_env="paperless_token"),
+    # #405: one deadline over the lookups of a batch, sheet print or render check.
+    SettingDef(
+        "integrations.lookup_batch_deadline_s",
+        "float",
+        DEFAULT_LOOKUP_BATCH_DEADLINE_S,
+        "lookup_batch_deadline_s",
+    ),
     SettingDef("access.webhook_api_key", "secret", "", "webhook_api_key"),
     SettingDef("jobs.retention_days", "int", 30, "job_retention_days"),
+    # #405: page renders at once (2 to 16); applies once no render holds a slot.
+    SettingDef(
+        "render.max_concurrent", "int", DEFAULT_MAX_CONCURRENT_RENDERS, "render_max_concurrent"
+    ),
+    # #204: caps on active sheets (1 to 10000), checked when a sheet is created.
+    SettingDef("sheets.max_active", "int", DEFAULT_MAX_ACTIVE, None),
+    SettingDef("sheets.max_active_per_type", "int", DEFAULT_MAX_ACTIVE_PER_TYPE, None),
 ]
 
 SETTINGS: dict[str, SettingDef] = {d.key: d for d in _DEFS}

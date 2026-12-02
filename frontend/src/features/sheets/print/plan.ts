@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { CartItem } from "../../lookup/cart";
+import type { CartItem, ContentType } from "../../lookup/cart";
 import type { SheetSummary } from "../api";
 import type { SheetPrintRequest } from "../keys";
 
@@ -10,6 +10,29 @@ export const MAX_ITEMS = 500;
 
 export type PlacementIn = SheetPrintRequest["placements"][number];
 export type SheetItem = SheetPrintRequest["items"][number];
+
+/** The raw data of a sheet item: what a stored cell label (#248) is printed again from. */
+export type RawLabelData = NonNullable<SheetItem["data"]>;
+
+/**
+ * A label printed again from what a cell stored (#248) that is not an integration item: it goes out as raw data, with
+ * its listing rows and its spool swatch, under its own source and ref. It is never put into the cart.
+ */
+export interface RawLine {
+  raw: RawLabelData;
+  source: string;
+  ref: string | null;
+  purpose: string | null;
+  /** Names the line in the dialog's key; not sent. */
+  id: string;
+  name: string;
+  content_type: ContentType;
+  copies: number;
+}
+
+/** One line of the print dialog: a cart line (an integration item, looked up again) or a raw label. */
+export type PrintLine = CartItem | RawLine;
+export const isCartLine = (line: PrintLine): line is CartItem => !("raw" in line);
 
 /** Where the labels go: a sheet that exists, or a new one of the chosen type. */
 export type Target = { kind: "sheet"; code: string } | { kind: "new" };
@@ -42,15 +65,22 @@ export type Verdict =
   | { kind: "full" }
   | { kind: "other_type"; typeKey: string };
 
-export const countItems = (lines: readonly CartItem[]): number => lines.reduce((sum, l) => sum + l.copies, 0);
+export const countItems = (lines: readonly PrintLine[]): number => lines.reduce((sum, l) => sum + l.copies, 0);
 
 /** A sheet item has no copies: every copy of a cart line is an item of its own (C20). */
-export function expandItems(lines: readonly CartItem[]): SheetItem[] {
+export function expandItems(lines: readonly PrintLine[]): SheetItem[] {
   return lines.flatMap((line) =>
-    Array.from({ length: line.copies }, () => ({
-      content_type: line.content_type,
-      lookup: { app: line.app, identifier: line.id },
-    })),
+    Array.from({ length: line.copies }, (): SheetItem =>
+      isCartLine(line)
+        ? { content_type: line.content_type, lookup: { app: line.app, identifier: line.id } }
+        : {
+            content_type: line.content_type,
+            source: line.source,
+            ...(line.ref !== null ? { ref: line.ref } : {}),
+            ...(line.purpose !== null ? { purpose: line.purpose } : {}),
+            data: line.raw,
+          },
+    ),
   );
 }
 
