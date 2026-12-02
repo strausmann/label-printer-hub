@@ -2204,8 +2204,8 @@ msgid "custom"
 msgstr "custom"
 
 #: src/features/settings/PrinterForm.tsx
-msgid "Cuts the tape but leaves the backing, so a strip of labels stays together. A print can still override it."
-msgstr "Cuts the tape but leaves the backing, so a strip of labels stays together. A print can still override it."
+msgid "Cuts the tape but leaves the backing, so a strip of labels stays together. Applies to every print with several labels on this printer. The API can override it per print; the web interface cannot yet."
+msgstr "Cuts the tape but leaves the backing, so a strip of labels stays together. Applies to every print with several labels on this printer. The API can override it per print; the web interface cannot yet."
 
 #: src/shell/ThemeSwitch.tsx
 msgctxt "the chosen theme, after the word Theme"

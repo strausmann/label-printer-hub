@@ -268,7 +268,7 @@ export function PrinterForm({
           label={t`Half cut by default`}
           isSelected={halfCut}
           onChange={setHalfCut}
-          description={t`Cuts the tape but leaves the backing, so a strip of labels stays together. A print can still override it.`}
+          description={t`Cuts the tape but leaves the backing, so a strip of labels stays together. Applies to every print with several labels on this printer. The API can override it per print; the web interface cannot yet.`}
         />
       )}
       {isQl && layoutWidth !== null ? (
