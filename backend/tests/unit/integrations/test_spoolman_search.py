@@ -390,3 +390,12 @@ async def test_searches_at_the_same_time_share_one_scan(clock: Clock) -> None:
     )
     assert [ids(f) for f in found] == [["12", "11", "10"], ["3"], ["12", "11"]]
     assert route.call_count == 1
+
+
+@respx.mock
+async def test_a_full_blank_page_without_a_total_offers_more() -> None:
+    respx.get(LIST_URL).mock(return_value=httpx.Response(200, json=[spool(2), spool(1)]))
+    found = await bound(SpoolmanPlugin).search("", offset=10, limit=2)
+    assert found.total == 13  # the full page may be followed by more: one beyond what is read
+    short = await bound(SpoolmanPlugin).search("", offset=10, limit=3)
+    assert short.total == 12  # a short page is the end

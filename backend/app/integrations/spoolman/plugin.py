@@ -245,9 +245,12 @@ class SpoolmanPlugin(StoreBoundPlugin):
         self._require_configured()
         terms = _terms(query)
         if not terms:
-            spools, total, _full = await self._list(offset=offset, limit=limit)
+            spools, total, full = await self._list(offset=offset, limit=limit)
             hits = tuple(_hit(s, i) for s in spools if (i := _spool_id(s)) is not None)
-            return SearchHits(hits=hits, total=offset + len(spools) if total is None else total)
+            if total is None:
+                # No total: a full page may be followed by more, so the list can offer "show more".
+                total = offset + len(spools) + (1 if full else 0)
+            return SearchHits(hits=hits, total=total)
 
         scan = await self._scanned()
         matched = [
