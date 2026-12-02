@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import importlib
 import os
+import socket
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from typing import Any, ClassVar
@@ -269,6 +272,55 @@ class SnmpSendFailureTest(unittest.TestCase):
             for _ in range(3):
                 ptb.answer_snmp(sock, self.packet, ("255.255.255.255", 5000), self.printer)
         self.assertEqual(len(logs.records), 1)
+
+
+def connected_pair() -> tuple[socket.socket, socket.socket]:
+    return socket.socketpair()
+
+
+class ConnectionLimitTest(unittest.TestCase):
+    def test_excess_connections_are_closed_at_once(self) -> None:
+        slots = threading.BoundedSemaphore(2)
+        release = threading.Event()
+        started: list[int] = []
+
+        def handler(conn: socket.socket, _addr: Any) -> None:
+            started.append(1)
+            release.wait(5)
+            conn.close()
+
+        pairs = [connected_pair() for _ in range(3)]
+        try:
+            results = [ptb.dispatch_raw(c, ("192.0.2.9", 1), handler, slots) for c, _ in pairs]
+            self.assertEqual(results, [True, True, False])
+            pairs[2][1].settimeout(1)
+            self.assertEqual(pairs[2][1].recv(1), b"")  # the third was closed
+        finally:
+            release.set()
+            for c, d in pairs:
+                c.close()
+                d.close()
+
+    def test_a_finished_connection_frees_its_slot(self) -> None:
+        slots = threading.BoundedSemaphore(1)
+        done = threading.Event()
+
+        def handler(conn: socket.socket, _addr: Any) -> None:
+            conn.close()
+            done.set()
+
+        a, b = connected_pair()
+        self.assertTrue(ptb.dispatch_raw(a, ("192.0.2.9", 1), handler, slots))
+        self.assertTrue(done.wait(2))
+        for _ in range(200):  # the slot is released just after the handler returns
+            if slots.acquire(blocking=False):
+                slots.release()
+                break
+            time.sleep(0.01)
+        c, d = connected_pair()
+        self.assertTrue(ptb.dispatch_raw(c, ("192.0.2.9", 1), handler, slots))
+        for x in (b, d):
+            x.close()
 
 
 if __name__ == "__main__":

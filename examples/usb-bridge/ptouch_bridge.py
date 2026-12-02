@@ -45,6 +45,8 @@ NET_IF = os.environ.get("PTB_NET_IF", "wlan0")
 LABEL_COUNTER = os.environ.get("PTB_LABEL_COUNTER", "auto").strip().lower()
 STATE_DIR = os.environ.get("STATE_DIRECTORY", "/var/lib/ptouch-bridge")
 
+# Connections handled at once: the printer takes one job at a time, the others wait for it.
+MAX_CONNECTIONS = int(os.environ.get("PTB_MAX_CONNECTIONS", "4"))
 RAW_IDLE_TIMEOUT_S = 30.0
 # Pages sent but not reported as printed count as "printing"; a page the printer never reports
 # (power cut) stops counting after this long without any notification.
@@ -414,12 +416,38 @@ class Printer:
                 log.info("%s: %d bytes sent (%s)", peer, total, pages)
 
 
+def dispatch_raw(
+    conn: socket.socket,
+    addr: tuple[str, int],
+    handler: Callable[[socket.socket, tuple[str, int]], None],
+    slots: threading.BoundedSemaphore,
+) -> bool:
+    """Run *handler* for *conn* in its own thread, or close *conn* at once when all *slots* are
+    taken. Without the limit every connection costs a thread that waits for the printer, and a
+    flood of them exhausts a small computer."""
+    if not slots.acquire(blocking=False):
+        log.warning("%s: too many connections (%d), connection closed", addr[0], MAX_CONNECTIONS)
+        with contextlib.suppress(OSError):
+            conn.close()
+        return False
+
+    def run() -> None:
+        try:
+            handler(conn, addr)
+        finally:
+            slots.release()
+
+    threading.Thread(target=run, daemon=True).start()
+    return True
+
+
 def raw_server(printer: Printer) -> None:
     srv = socket.create_server((BIND, RAW_PORT), backlog=8)
     log.info("raw print port listening on %s:%d", BIND, RAW_PORT)
+    slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
     while True:
         conn, addr = srv.accept()
-        threading.Thread(target=printer.handle_raw, args=(conn, addr), daemon=True).start()
+        dispatch_raw(conn, addr, printer.handle_raw, slots)
 
 
 # --------------------------------------------------------------------------- SNMP (BER)
