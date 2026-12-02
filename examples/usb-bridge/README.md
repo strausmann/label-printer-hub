@@ -29,3 +29,27 @@ plugged into. Setup, settings and limits: <https://labelyard.app/install/printer
 The bridge answers a status question with the printer's reply to `ESC i S`; while a job prints it
 does not ask the printer and uses the notifications the printer sends by itself. When the printer
 is off or unplugged, it does not answer, so the hub shows the printer as offline.
+
+## Who can print
+
+The bridge has no sign-in. **Any host that can reach TCP port 9100 sends raw bytes to the printer**:
+print jobs, but also any other command the printer understands. Port 161 gives away the printer's
+model, serial number, the bridge's MAC address and the label counter to anyone who knows the SNMP
+community (`public` unless `PTB_COMMUNITY` is changed).
+
+- The bridge listens on all addresses (`PTB_BIND=0.0.0.0`) so that the hub, which runs on another
+  computer, reaches it without further setup. On a computer with more than one network, set
+  `PTB_BIND` to the address of the interface the hub uses, for example the one on the printer
+  network, or none of the others get an answer.
+- Let only the hub's host reach ports 9100 and 161, for example with a firewall on the bridge:
+
+  ```bash
+  sudo nft add rule inet filter input ip saddr != 192.0.2.20 tcp dport 9100 drop
+  sudo nft add rule inet filter input ip saddr != 192.0.2.20 udp dport 161 drop
+  ```
+
+  (`192.0.2.20` stands for the hub's address; the table and chain names depend on your setup.)
+- A client cannot hold the printer: a job must finish within `PTB_JOB_DEADLINE_S` (default 120 s) and
+  its first byte must arrive within `PTB_FIRST_BYTE_TIMEOUT_S` (default 10 s). At most
+  `PTB_MAX_CONNECTIONS` (default 4) connections are served at once; further ones are closed.
+  Raise the deadline if a very large batch needs longer.
