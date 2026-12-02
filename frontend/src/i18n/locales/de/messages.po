@@ -4827,8 +4827,8 @@ msgid "Only the jobs printed with one saved calibration."
 msgstr "Nur die Aufträge, die mit einer gespeicherten Kalibrierung gedruckt wurden."
 
 #: src/features/integrations/ItemList.tsx
-msgid "Only the newest items were searched. Add a word or an ID range to find older ones."
-msgstr "Nur die neuesten Einträge wurden durchsucht. Mit einem weiteren Wort oder einem ID-Bereich findest du ältere."
+msgid "Only the newest items were searched. To open an older one, enter its ID in the lookup field above."
+msgstr "Nur die neuesten Einträge wurden durchsucht. Einen älteren öffnest du, indem du oben im Suchfeld seine ID eingibst."
 
 #: src/features/printers/printErrorText.ts
 msgid "Only the spool label prints on {tapeMm} mm tape. Remove the other labels from the cart or load 62 mm tape."

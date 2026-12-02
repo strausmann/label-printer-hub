@@ -238,7 +238,10 @@ describe("spool list", () => {
   it("says so when the search read only the newest spools", async () => {
     mockApi({ "GET /api/v1/lookup/spoolman": listing(SPOOLS, { truncated: true }) });
     await renderApp({ path: "/integrations/spoolman" });
-    expect(await screen.findByText(/Only the newest items were searched/)).toBeVisible();
+    expect(await screen.findByText(/Only the newest items were searched\./)).toBeVisible();
+    // A word or an ID range cannot reach the older spools (the search reads the newest ones only): the hint points to the lookup by ID.
+    expect(screen.getByText(/enter its ID in the lookup field above/)).toBeVisible();
+    expect(screen.queryByText(/Add a word or an ID range/)).toBeNull();
   });
 
   it("says so when the list cannot be loaded", async () => {

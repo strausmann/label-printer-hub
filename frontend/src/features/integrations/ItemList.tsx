@@ -243,7 +243,7 @@ export function ItemList({ app }: { app: LookupApp }) {
             </ul>
           ) : null}
 
-          {truncated ? <p className="text-small text-ink-2">{t`Only the newest items were searched. Add a word or an ID range to find older ones.`}</p> : null}
+          {truncated ? <p className="text-small text-ink-2">{t`Only the newest items were searched. To open an older one, enter its ID in the lookup field above.`}</p> : null}
           {list.hasNextPage ? (
             <Button onPress={() => void list.fetchNextPage()} isDisabled={list.isFetchingNextPage} className={`${SECONDARY_BUTTON} self-start`}>
               {list.isFetchingNextPage ? t`Loading…` : t`Show more`}
