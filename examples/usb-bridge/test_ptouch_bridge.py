@@ -639,5 +639,83 @@ class PartialWriteTest(unittest.TestCase):
         self.assertEqual(printer.outstanding, 1)  # the page is on its way
 
 
+INIT = b"\x1b@" + b"\x1b\x69\x7a" + b"\x00" * 10  # ESC @, ESC i z (print information)
+PRINT = b"\x1a"
+
+
+class JobStateTest(unittest.TestCase):
+    """Whether a job is complete is read from the parser, never from the last byte received."""
+
+    # (name, bytes, incomplete)
+    CASES: ClassVar[list[tuple[str, bytes, bool]]] = [
+        ("complete print command", INIT + b"G\x02\x00ab" + PRINT, False),
+        ("print without feed", INIT + b"G\x02\x00ab" + b"\x0c", False),
+        ("raster line ending in 0x1a, no print command", INIT + b"G\x03\x00ab\x1a", True),
+        ("raster payload cut at 0x1a", INIT + b"G\x10\x00\x1a", True),
+        ("raster payload cut at 0x0c", INIT + b"G\x10\x00\x0c", True),
+        ("truncated raster header", INIT + b"G\x10", True),
+        ("rasters but no print command", INIT + b"G\x02\x00ab", True),
+        ("init only", b"\x1b@", False),
+        ("status request only", b"\x1biS", False),
+    ]
+
+    def test_the_parser_state_of_each_ending(self) -> None:
+        for name, data, incomplete in self.CASES:
+            with self.subTest(name):
+                stream = ptb.CommandStream()
+                stream.feed(data)
+                self.assertEqual(stream.incomplete, incomplete)
+
+    def test_a_job_fed_in_pieces_is_judged_alike(self) -> None:
+        for name, data, incomplete in self.CASES:
+            with self.subTest(name):
+                stream = ptb.CommandStream()
+                for i in range(len(data)):
+                    stream.feed(data[i : i + 1])
+                self.assertEqual(stream.incomplete, incomplete)
+
+
+class ResetOnEndTest(unittest.TestCase):
+    """The printer is reset exactly when a session ends in the middle of a job."""
+
+    class Recording(ptb.Printer):
+        def __init__(self) -> None:
+            super().__init__()
+            self.fd = 1
+            self.writes: list[bytes] = []
+
+        def write(self, data: bytes, deadline: float | None = None) -> None:  # noqa: ARG002
+            self.writes.append(bytes(data))
+
+    def session(self, data: bytes, *, silent: bool) -> list[bytes]:
+        saved = (ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S)
+        ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S = 0.3, 0.3, 5
+        self.addCleanup(self._restore, saved)
+        printer = self.Recording()
+        server, client = connected_pair()
+        self.addCleanup(client.close)
+        client.sendall(data)
+        if not silent:
+            client.shutdown(socket.SHUT_WR)  # the client disconnects
+        printer.handle_raw(server, ("192.0.2.9", 1))  # silent: it ends by the idle timeout
+        return printer.writes[1:]
+
+    @staticmethod
+    def _restore(saved: tuple[float, float, float]) -> None:
+        ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S = saved
+
+    def test_reset_exactly_when_the_job_is_incomplete_after_a_disconnect(self) -> None:
+        for name, data, incomplete in JobStateTest.CASES:
+            with self.subTest(name):
+                self.assertEqual(
+                    self.session(data, silent=False), [ptb.RESET] if incomplete else []
+                )
+
+    def test_reset_exactly_when_the_job_is_incomplete_after_a_timeout(self) -> None:
+        for name, data, incomplete in JobStateTest.CASES:
+            with self.subTest(name):
+                self.assertEqual(self.session(data, silent=True), [ptb.RESET] if incomplete else [])
+
+
 if __name__ == "__main__":
     unittest.main()

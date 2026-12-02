@@ -99,8 +99,17 @@ class CommandStream:
     def __init__(self, on_page: Callable[[], None] | None = None) -> None:
         self._on_page = on_page
         self._buf = b""
+        self._open = False  # raster data or print information seen, no print command since
         self.lost = False
         self.pages = 0
+
+    @property
+    def incomplete(self) -> bool:
+        """The stream ends in the middle of a job: raster data or print information came in and no
+        print command has closed it, or a raster command is cut off. Read from the parser, never
+        from the last byte (a raster data byte can be 0x1a or 0x0c). An unparseable stream
+        (``lost``) cannot be judged and counts as complete: a reset would destroy a valid job."""
+        return not self.lost and (self._open or self._buf[:1] in (b"G", b"g"))
 
     def feed(self, data: bytes) -> None:
         if self.lost:
@@ -120,8 +129,13 @@ class CommandStream:
                 break
             if buf[i] in (0x0C, 0x1A):  # print, print and feed: one page
                 self.pages += 1
+                self._open = False
                 if self._on_page is not None:
                     self._on_page()
+            elif buf[i] in (0x47, 0x67, 0x5A) or buf[i : i + 3] == b"\x1b\x69\x7a":
+                self._open = True  # raster line, empty line, print information: a job has begun
+            elif buf[i : i + 2] == b"\x1b@":
+                self._open = False  # initialize: nothing pending
             i += length
         self._buf = buf[i:]
 
@@ -460,7 +474,7 @@ class Printer:
             log.warning("%s: printer busy, connection refused", peer)
             conn.close()
             return
-        total, last, aborted = 0, b"", False
+        total, aborted = 0, False
         stream = CommandStream(on_page=self.page_sent)
         try:
             if not self.connected:
@@ -504,19 +518,20 @@ class Printer:
                 except OSError as exc:
                     written = exc.written if isinstance(exc, PrinterWriteError) else 0
                     aborted = True
-                    total, last = total + written, data[:written][-1:] or last
+                    total += written
                     self._unsend_pages(stream, before, data, written)
                     log.warning("%s: write to printer failed: %s", peer, exc.strerror)
                     break
-                total, last = total + len(data), data[-1:]
+                total += len(data)
         finally:
-            job = not aborted and total > 64 and last in (b"\x1a", b"\x0c")
+            # Whether the job is complete is read from the parser (CommandStream.incomplete), not
+            # from the last byte received: a raster data byte can look like a print command.
             with self.cond:
                 self.sink, self.session_active = None, False
-                if job and stream.lost and not stream.pages:
+                if stream.lost and not stream.pages and not aborted and total > 64:
                     self.outstanding = max(self.outstanding, 1)  # pages unknown: at least one
                     self.last_note = time.monotonic()
-            if (total > 64 and not job) or (aborted and total):
+            if stream.incomplete or (aborted and total):
                 # An incomplete job leaves the printer waiting for raster data: reset it.
                 log.warning("%s: job ended without a print command, printer reset", peer)
                 with contextlib.suppress(OSError):
@@ -525,7 +540,7 @@ class Printer:
             with contextlib.suppress(OSError):
                 conn.close()
             if total:
-                pages = f"{stream.pages} page(s)" if stream.pages else ("job" if job else "no job")
+                pages = f"{stream.pages} page(s)" if stream.pages else "no page"
                 log.info("%s: %d bytes sent (%s)", peer, total, pages)
 
 
