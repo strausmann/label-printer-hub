@@ -67,8 +67,16 @@ def test_constructor_rejects_unknown_model() -> None:
         for d in (e if isinstance(e, type) else type(e) for e in ModelRegistry.all())
         if d.backend == "ptouch"
     )
-    # The registry's six P-touch drivers (#413), not a map of the backend.
-    assert known == ["PT-E550W", "PT-P750W", "PT-P900", "PT-P900W", "PT-P910BT", "PT-P950NW"]
+    # The registry's seven P-touch drivers (#413, PT-D600), not a map of the backend.
+    assert known == [
+        "PT-D600",
+        "PT-E550W",
+        "PT-P750W",
+        "PT-P900",
+        "PT-P900W",
+        "PT-P910BT",
+        "PT-P950NW",
+    ]
     with pytest.raises(ValueError) as exc:
         PTouchBackend(host="x", model_id="Imaginary-9000")
     assert str(exc.value) == f"Unknown printer_model 'Imaginary-9000'; known: {known}"

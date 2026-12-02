@@ -15,8 +15,9 @@ from typing import Any
 import ptouch
 import pytest
 from app.models.tape import TapeSpec
-from app.printer_backends.ptouch_backend import _PTOUCH_PRINTER_CLASSES, PTouchBackend
+from app.printer_backends.ptouch_backend import PTouchBackend
 from app.printer_backends.snmp_helper import PreflightStatus
+from app.printer_models.pt import PTD600Driver
 from app.services.status_block import MediaType
 from PIL import Image
 
@@ -44,7 +45,7 @@ def idle_24(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_d600_prints_through_the_p750w_class() -> None:
-    assert _PTOUCH_PRINTER_CLASSES["PT-D600"] is ptouch.PTP750W
+    assert PTD600Driver.ptouch_class is ptouch.PTP750W
     assert PTouchBackend(host="192.0.2.10", model_id="PT-D600").dpi == 180
 
 
