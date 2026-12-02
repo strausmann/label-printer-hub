@@ -216,6 +216,11 @@ class _Context:
     marker_hosts: tuple[re.Pattern[str], ...]
 
 
+#: What may stand before an internal host for it to count: the start of the text or any
+#: character that cannot be part of a host name (``/``, ``@``, ``?``, ``#``, ``,``, …), so a host
+#: that only contains the internal one (``my-host``, ``sub.host``) never counts (re-review R1).
+_HOST_START = r"(?<![\w.-])"
+
 #: What may follow an internal host for it to count: a port, a path, query or fragment, a
 #: query separator, punctuation that ends a URL in text, whitespace, or the end.
 _HOST_END = r"(?=[:/?#\\&,;\"')\s]|$)"
@@ -225,11 +230,11 @@ def _build_context(settings: SettingsLike) -> _Context:
     """Read the bases once and derive what betrays them: the base itself, and its host in any
     spelling.
 
-    The host counts wherever it follows ``//``, ``@`` (user info) or starts a query value (after
-    ``?``, ``&`` or ``=``, so ``?next=host:9283/x`` without a scheme counts too), with or without
-    a port, a trailing dot or the brackets of an IPv6 address. It is left out when the
-    integration's web address uses the same host, and the base altogether when it is the web
-    address itself: it is public then.
+    The host counts wherever the character before it cannot be part of a host name (``//``,
+    ``@`` user info, a query value, a fragment, a comma list, a path segment; ``_HOST_START``),
+    with or without a port, a trailing dot or the brackets of an IPv6 address. It is left out
+    when the integration's web address uses the same host, and the base altogether when it is
+    the web address itself: it is public then.
     """
     bases = {
         name: (_internal_base(name, settings), _web_base(name, settings)) for name in INTEGRATIONS
@@ -249,7 +254,7 @@ def _build_context(settings: SettingsLike) -> _Context:
         for form in _host_forms(host):
             # An IPv6 host stands in brackets in a URL (``urlsplit`` drops them).
             marker_hosts.append(
-                re.compile(r"(?://|@|[?&=])\[?" + re.escape(form) + r"\]?\.?" + _HOST_END)
+                re.compile(_HOST_START + r"\[?" + re.escape(form) + r"\]?\.?" + _HOST_END)
             )
     return _Context(bases, tuple(marker_bases), tuple(marker_hosts))
 

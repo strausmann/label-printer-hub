@@ -574,3 +574,34 @@ def test_a_bare_internal_host_in_a_query_value_is_found(separator: str, value: s
 def test_a_public_host_in_a_query_value_stays(value: str) -> None:
     payload = f"{GROCY_WEB}/x?next={value}"
     assert redact_for(_auth("read"), "grocy", payload, _settings(grocy=GROCY_WEB)) == payload
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "#grocy.internal.example.invalid:9283/y",  # a fragment
+        "?next=a,grocy.internal.example.invalid/y",  # a comma list
+        "/go/grocy.internal.example.invalid:9283/y",  # a path segment
+        "?next=x;grocy.internal.example.invalid",  # a ; separator
+        "/go/(grocy.internal.example.invalid)",  # in brackets
+    ],
+)
+def test_a_bare_internal_host_after_any_non_host_character_is_found(tail: str) -> None:
+    """Re-review of #469, R1: not a list of separators but a boundary. The internal host counts
+    wherever the character before it cannot be part of a host name."""
+    payload = f"{GROCY_WEB}/x{tail}"
+    assert redact_for(_auth("read"), "grocy", payload, _settings(grocy=GROCY_WEB)) is None
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "/go/my-grocy.internal.example.invalid/y",  # another host that ends with it
+        "/go/sub.grocy.internal.example.invalid/y",  # a subdomain is another host
+        "#xgrocy.internal.example.invalid",  # a longer label
+        "/grocy.internal.example.invalid.public.example.invalid/y",  # a longer public host
+    ],
+)
+def test_a_host_that_only_contains_the_internal_one_stays(tail: str) -> None:
+    payload = f"{GROCY_WEB}/x{tail}"
+    assert redact_for(_auth("read"), "grocy", payload, _settings(grocy=GROCY_WEB)) == payload

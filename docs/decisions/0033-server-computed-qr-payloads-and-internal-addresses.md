@@ -67,8 +67,9 @@ addresses are only answered to admin callers.
   addresses: a payload stored under an earlier base, or of an integration that was cleared since,
   is `null`. A payload of any other label (`manual`, `hub`) that carries no internal base of any
   integration, and a Grocy code, is answered unchanged. An internal host is recognised in every
-  spelling (case, trailing dot, user info, port, percent-encoding, IDNA, and without a scheme at
-  the start of a query value, as in `?next=host:9283/x`), and the longer of two
+  spelling (case, trailing dot, user info, port, percent-encoding, IDNA, and without a scheme
+  wherever the character before it cannot belong to a host name, as in `?next=host:9283/x`,
+  `#host`, `a,host` or `/go/host/`), and the longer of two
   matching prefixes decides whether a payload is public or internal. The stored row is never
   changed; an admin sees it as stored.
 - **Two rules, on purpose.** Job answers are redacted for every scope below `admin`, print keys
