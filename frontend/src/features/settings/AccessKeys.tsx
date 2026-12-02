@@ -10,7 +10,7 @@ import { StatusBadge } from "../../shell/StatusBadge";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
 import { useAdminPrinters, useApiKeyAdmin, useApiKeys, useSaveSettings, type ApiKey, type SettingView } from "./api";
 import { KeyPrinterChoice } from "./KeyPrinterChoice";
-import { createBody, printerNames, restrictionOf, type Restriction } from "./keyPrinters";
+import { createBody, onlyKnownPrinters, printerNames, restrictionOf, type Restriction } from "./keyPrinters";
 import { CheckboxChoices, ModalDialog, TextInput } from "./controls";
 import { useSettingsDraft } from "./draft";
 import { SaveFeedback, useErrorText } from "./feedback";
@@ -179,11 +179,14 @@ function EditPrinters({ apiKey, onDone }: { apiKey: ApiKey; onDone: () => void }
   const { t } = useLingui();
   const errorText = useErrorText();
   const admin = useApiKeyAdmin();
-  const [value, setValue] = useState<Restriction>(restrictionOf(apiKey.allowed_printer_ids));
+  const printers = useAdminPrinters();
+  const [chosen, setChosen] = useState<Restriction>(restrictionOf(apiKey.allowed_printer_ids));
+  // What the tick list shows is what is warned about and what is saved: ids of deleted printers drop out.
+  const value = onlyKnownPrinters(chosen, printers.data);
   const empty = value.mode === "only" && value.ids.length === 0;
   return (
     <div className="flex basis-full flex-col gap-3">
-      <KeyPrinterChoice value={value} onChange={setValue} admin={false} />
+      <KeyPrinterChoice value={value} onChange={setChosen} admin={false} />
       <div className="flex flex-wrap gap-3">
         <Button
           isDisabled={empty || admin.setPrinters.isPending}

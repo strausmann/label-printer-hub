@@ -718,6 +718,15 @@ describe("AccessKeys", () => {
       await waitFor(() => expect(within(kept).queryByRole("button", { name: "Save printers" })).toBeNull());
     });
 
+    it("a key that only lists a deleted printer shows the warning and cannot be saved as it is", async () => {
+      mockApi(routes({ "GET /api/v1/admin/api-keys": [KEY_ADMIN, { ...KEY_KEPT, allowed_printer_ids: ["deleted-printer-id"] }] }));
+      await renderApp({ path: "/settings/access" });
+      const kept = (await screen.findByText("Kept")).closest("li") as HTMLElement;
+      await userEvent.click(within(kept).getByRole("button", { name: "Printers for Kept" }));
+      expect(await within(kept).findByText("Tick at least one printer.")).toBeVisible();
+      expect(within(kept).getByRole("button", { name: "Save printers" })).toBeDisabled();
+    });
+
     it("cancelling sends nothing", async () => {
       const { calls } = mockApi(routes());
       await renderApp({ path: "/settings/access" });

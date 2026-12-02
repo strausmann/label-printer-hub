@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import { createBody, printerNames, restrictionOf } from "./keyPrinters";
+import { createBody, onlyKnownPrinters, printerNames, restrictionOf } from "./keyPrinters";
 
 const P = [
   { id: "p1", name: "Kitchen QL" },
@@ -37,5 +37,20 @@ describe("printerNames", () => {
 
   it("uses the id while the printers are not known yet", () => {
     expect(printerNames(["p1"], undefined, "x")).toBe("p1");
+  });
+});
+
+describe("onlyKnownPrinters", () => {
+  it("drops the ids of printers that were deleted", () => {
+    expect(onlyKnownPrinters({ mode: "only", ids: ["gone", "p2"] }, P)).toEqual({ mode: "only", ids: ["p2"] });
+  });
+
+  it("leaves an empty list empty when every listed printer is gone, so the warning shows", () => {
+    expect(onlyKnownPrinters({ mode: "only", ids: ["gone"] }, P)).toEqual({ mode: "only", ids: [] });
+  });
+
+  it("keeps the choice as it is while the printers are not known yet", () => {
+    const value = { mode: "only" as const, ids: ["gone"] };
+    expect(onlyKnownPrinters(value, undefined)).toBe(value);
   });
 });

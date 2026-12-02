@@ -25,3 +25,13 @@ export function printerNames(ids: readonly string[], printers: readonly { id: st
   if (!printers) return ids.join(", ");
   return ids.map((id) => printers.find((p) => p.id === id)?.name ?? unknown).join(", ");
 }
+
+/**
+ * The choice without the ids of printers that no longer exist. The tick list shows only existing printers, so an id of a
+ * deleted one would stay hidden, be saved again and hide the "tick at least one printer" warning. While the printers are
+ * not known yet the choice is returned as it is.
+ */
+export function onlyKnownPrinters(restriction: Restriction, printers: readonly { id: string }[] | undefined): Restriction {
+  if (!printers) return restriction;
+  return { ...restriction, ids: restriction.ids.filter((id) => printers.some((p) => p.id === id)) };
+}
