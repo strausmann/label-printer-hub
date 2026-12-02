@@ -119,7 +119,7 @@ function PrinterDetail({ printer }: { printer: Printer }) {
           <PauseResumeButton printer={printer} />
         </div>
       </header>
-      <TestPrintFeedback mutation={testPrint} />
+      <TestPrintFeedback mutation={testPrint} printer={printer} />
       <WiringSections printer={printer} />
       {mismatch && <IdentityMismatchBanner printer={printer} onSettled={() => setSettledNotice(true)} />}
       {settledNotice && !mismatch && <SettledNotice />}

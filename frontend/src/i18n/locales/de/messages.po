@@ -14,6 +14,7 @@ msgstr "„Öffnen in“ erscheint, sobald für {sourceName} eine öffentliche W
 #: src/features/calibration/guide/ReadingGuide.tsx
 #: src/features/calibration/guide/StillOff.tsx
 #: src/features/calibration/SuggestionCard.tsx
+#: src/features/printers/TestPrintButton.tsx
 msgid "(opens in a new tab)"
 msgstr "(öffnet in einem neuen Tab)"
 
@@ -2972,6 +2973,10 @@ msgstr "Wie es das Papier nimmt"
 #: src/features/settings/sections.tsx
 msgid "How long finished jobs stay in the history."
 msgstr "Wie lange abgeschlossene Aufträge im Verlauf bleiben."
+
+#: src/features/printers/TestPrintButton.tsx
+msgid "How to connect a printer"
+msgstr "Anleitung: Drucker anschließen"
 
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "How to read one crossing"
@@ -6049,6 +6054,10 @@ msgstr "mitgeliefert"
 msgid "Selected cell"
 msgstr "Gewählte Zelle"
 
+#: src/features/printers/TestPrintButton.tsx
+msgid "Sending the test print. The hub checks the printer first; this can take a few seconds."
+msgstr "Der Testdruck wird gesendet. Der Hub prüft zuerst den Drucker; das kann ein paar Sekunden dauern."
+
 #: src/features/sheets/backSide/TrayLoadingTest.tsx
 msgid "Sending…"
 msgstr "Wird gesendet …"
@@ -7162,6 +7171,12 @@ msgstr "Der Hub kennt keinen Bogen {preselectedSheet}."
 #: src/features/printers/wiring.tsx
 msgid "the hub does not know this printer model"
 msgstr "der Hub kennt dieses Druckermodell nicht"
+
+#. placeholder {0}: address.host
+#. placeholder {1}: address.port
+#: src/features/printers/TestPrintButton.tsx
+msgid "The hub got no answer from {0} on port {1}. Check the address in the printer settings, and that the Docker host can reach this port."
+msgstr "Der Hub hat von {0} auf Port {1} keine Antwort bekommen. Prüfe die Adresse in den Druckereinstellungen und ob der Docker-Host diesen Port erreicht."
 
 #: src/features/sheets/CellPanel.tsx
 msgid "The hub is busy drawing other labels."
