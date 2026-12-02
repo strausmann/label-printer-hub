@@ -653,7 +653,10 @@ def margin_placement_beside_mark(
     if mark is not None:
         return first
     alone, _ = choose_feed_mark(g, hw=hw, dev=dev, text=mark_text, zones=zones)
-    if alone is None or alone.end == "bottom":  # a footer mark is not what shortening the ID frees
+    # ``alone`` is never a bottom-band mark here: ``mark`` above saw the same zones plus only a
+    # top-band rectangle, which cannot reach the bottom band's row, so a bottom place would have
+    # been found there too and returned.
+    if alone is None:
         return first
     second = margin_placement_with_reason(
         g, **common, keep_free_hmm=alone.width_hmm + MARGIN_TEXT_GAP_HMM
@@ -772,8 +775,8 @@ def choose_feed_mark(
     of ``taken`` (the margin ID's, grown by the text gap).
 
     When the zones alone leave neither end of the top band free (a sheet whose preprint fills
-    it, such as L4731REV and L4736REV) the mark goes into a free piece of the bottom band, between
-    the preprint blocks of the footer, under the same clearances (``end`` is ``bottom``). When a
+    it, such as L4731REV and L4736REV) the mark goes into a free piece of the bottom band, clear of
+    the preprint zones, under the same clearances (``end`` is ``bottom``). When a
     margin ID is what takes the top ends, the bottom band is not used (the ID is shortened
     instead, M5). With no place in either band the mark is not printed and the reason is
     ``no_free_place`` (spec 5.7).
@@ -1067,7 +1070,7 @@ def decide_margin_and_mark(
             # M5: an ID shortened with an ellipsis took the mark's end of the top band. Shorten
             # it further when that gives the mark its end; otherwise the ID keeps its length.
             alone, _ = place_mark(None)
-            if alone is not None and alone.end != "bottom":
+            if alone is not None:  # never a bottom mark: that one would have been found above
                 shorter = place_id(alone.width_hmm + MARGIN_TEXT_GAP_HMM)
                 if shorter is not None and shorter != placement:
                     mark, why = place_mark(shorter)
