@@ -364,6 +364,10 @@ def _fence_scan(lines: list[str]) -> tuple[list[bool], str | None]:
 # or the line end. CommonMark starts an HTML block there without waiting for the closing ">"
 # (``<pre`` alone runs to the end of the notes), so only the start is matched. An autolink
 # (<https://…>) has ":" after the name, and "a < b" or "<3" has no name, so neither matches.
+# A fence after indentation, quote markers or a list marker (but not at column 0).
+_NESTED_FENCE_RE = re.compile(
+    r"^(?=[ \t>]|(?:[-*+]|\d{1,9}[.)])[ \t])(?:[ \t]|>|(?:[-*+]|\d{1,9}[.)])[ \t])+(?:`{3,}|~{3,})"
+)
 _TAG_RE = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?=[\s/>]|$)", re.MULTILINE)
 
 
@@ -383,6 +387,11 @@ def _unclosed(lines: list[str], open_fence: str | None) -> list[str]:
     reasons: list[str] = []
     if open_fence is not None:
         reasons.append("unclosed_fence")
+    # A fence inside a list item or a quote ends with its container, which a line scan cannot
+    # see; it would pair a later top-level fence with it (review of #474). Only a fence at the
+    # very start of a line is allowed, so every fence the scan pairs is a top-level one.
+    if any(_NESTED_FENCE_RE.match(line) for line in lines):
+        reasons.append("fence_not_at_line_start")
     text = "\n".join(lines)
     if "<!--" in text:
         reasons.append("unclosed_comment")

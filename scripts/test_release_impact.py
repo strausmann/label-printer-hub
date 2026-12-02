@@ -1169,6 +1169,16 @@ class ValidateHighlightsTest(unittest.TestCase):
             ("<!-- open", "unclosed_comment"),
             ("Text <!-- open\nmore", "unclosed_comment"),
             ("<div>\n~~~\n<!-- open\n~~~\n</div>", "unclosed_comment"),
+            # A fence inside a list item or quote ends with its container, so the scan cannot
+            # pair fences across it; only fences at the start of a line are allowed.
+            (
+                "### Upgrade notes\n\n- Example:\n  ```\n  code\n\nOutside the list.\n\n```\ntext",
+                "fence_not_at_line_start",
+            ),
+            ("> ```\n> code", "fence_not_at_line_start"),
+            ("- ```\n  code", "fence_not_at_line_start"),
+            ("1. ~~~\n   code", "fence_not_at_line_start"),
+            ("   ```\n   code\n   ```", "fence_not_at_line_start"),
             # The other HTML blocks that run to their own end marker (CommonMark types 3 to 5).
             ("<?php open", "raw_html (<?)"),
             ("<![CDATA[ open", "raw_html (<!)"),
@@ -1204,6 +1214,8 @@ class ValidateHighlightsTest(unittest.TestCase):
         for after in (
             "```\nplain code\n```",
             "~~~\nplain code\n~~~",
+            "````\nA fence ``` inside a longer one\n````",
+            "A sentence that names ``` in passing.",
             "A link <https://labelyard.app> and an entity &lt;details&gt; stay text.",
             "Sizes 3 < 5 and 7 > 2, an arrow -> and a heart <3.",
             "![Screenshot](https://raw.githubusercontent.com/o/r/main/x.png)",
