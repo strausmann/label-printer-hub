@@ -14,6 +14,7 @@ import { MarkerList, noAnswerYet, NotMonitoredHint, ReasonLine, ReportedEmptyLin
 import { unsupportedRoll, useRollWords, type UnsupportedRoll } from "./roll";
 import { TapeSwatch } from "./TapeSwatch";
 import { WiringLines } from "./wiring";
+import { useViewDetail } from "./offlineDetail";
 
 /** One printer: name, state (shape + word), loaded tape, or supplies for a page printer. The whole card opens the detail page. */
 export function PrinterCard({
@@ -29,6 +30,7 @@ export function PrinterCard({
   const kinds = useKindLabel();
   const waitingOf = usePrinterWaiting();
   const view = describePrinter(printer, status, printing, waitingOf(printer.id, status));
+  const detailText = useViewDetail()(view);
   const page = isPagePrinter(printer, status);
   const unknown = statusIsUnknown(status);
   const age = staleAgeSeconds(status);
@@ -44,7 +46,7 @@ export function PrinterCard({
         <span className="text-small text-ink-2 [overflow-wrap:anywhere]">{printer.model}</span>
       </span>
       <StatusBadge state={view.badge} label={kinds[view.kind]} />
-      {view.detail && <span className="text-small text-ink-2">{view.detail}</span>}
+      {detailText && <span className="text-small text-ink-2">{detailText}</span>}
       <WiringLines printer={printer} />
       <FlagLine flags={view.flags} />
       <RollLine roll={view.roll} />

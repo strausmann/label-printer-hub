@@ -3957,6 +3957,10 @@ msgstr "no"
 msgid "No"
 msgstr "No"
 
+#: src/features/printers/offlineDetail.ts
+msgid "No answer over SNMP (UDP 161). Check that the printer is on, that the community in its status discovery is right and that SNMP is on in the printer."
+msgstr "No answer over SNMP (UDP 161). Check that the printer is on, that the community in its status discovery is right and that SNMP is on in the printer."
+
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrinterCard.tsx
 #: src/features/printers/PrinterDetail.tsx
@@ -7667,6 +7671,10 @@ msgstr "The printer did not answer its status request."
 #: src/features/printers/wiring.tsx
 msgid "the printer did not answer when the hub looked for it"
 msgstr "the printer did not answer when the hub looked for it"
+
+#: src/features/printers/offlineDetail.ts
+msgid "The printer did not answer. Check that it is on and that the hub can reach its address."
+msgstr "The printer did not answer. Check that it is on and that the hub can reach its address."
 
 #: src/features/printers/printErrorText.ts
 msgid "The printer did not confirm every label. Reprint the rest."

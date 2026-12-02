@@ -25,6 +25,7 @@ import { usePrinterWaiting } from "../printers/flags";
 import { unsupportedRoll } from "../printers/roll";
 import { TapeSwatch } from "../printers/TapeSwatch";
 import { WiringLines } from "../printers/wiring";
+import { useViewDetail } from "../printers/offlineDetail";
 
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -183,6 +184,7 @@ function AttentionItem({
   onDismiss: () => void;
 }) {
   const { t, i18n } = useLingui();
+  const viewDetail = useViewDetail();
   const kinds = useKindLabel();
   const stateOf = useJobStateBadge();
   const text = useEntryText();
@@ -215,13 +217,14 @@ function AttentionItem({
 
   if (entry.kind === "printer" && printer && !entry.id.endsWith(":material")) {
     const view = describePrinter(printer, status, busy.has(printer.id), waitingOf(printer.id, status));
+    const detailText = viewDetail(view);
     const lastAge = status?.last_probe_age_s;
     const ageWord = typeof lastAge === "number" ? formatAge(lastAge, i18n.locale) : "";
     return (
       <li className="flex flex-col items-start gap-2">
         <span className="font-bold">{printer.name}</span>
         <StatusBadge state={view.badge} label={kinds[view.kind]} />
-        {view.detail && <span className="text-small text-ink-2">{view.detail}</span>}
+        {detailText && <span className="text-small text-ink-2">{detailText}</span>}
         <WiringLines printer={printer} />
         <RollLine roll={view.roll} />
         {view.kind === "paused" && <PauseReason pause={printer.pause} />}
