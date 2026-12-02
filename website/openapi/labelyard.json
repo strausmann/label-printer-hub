@@ -4523,7 +4523,8 @@
               {
                 "enum": [
                   "top_right",
-                  "top_left"
+                  "top_left",
+                  "bottom"
                 ],
                 "type": "string"
               },
@@ -4531,7 +4532,7 @@
                 "type": "null"
               }
             ],
-            "description": "The end of the top band the feed mark takes, or `null`.",
+            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a gap between the preprint blocks of the bottom band; `null` if it is not printed.",
             "title": "Feed Mark End"
           },
           "feed_mark_reason": {
@@ -4544,7 +4545,7 @@
                 "type": "null"
               }
             ],
-            "description": "`no_free_place`: the top band has room, but no end free of zones and code.",
+            "description": "`no_free_place`: the top band has room, but no end free of zones and code, and the bottom band has no free gap either.",
             "title": "Feed Mark Reason"
           },
           "printable": {
@@ -5582,7 +5583,8 @@
               {
                 "enum": [
                   "top_right",
-                  "top_left"
+                  "top_left",
+                  "bottom"
                 ],
                 "type": "string"
               },
@@ -5590,7 +5592,7 @@
                 "type": "null"
               }
             ],
-            "description": "The end of the top band the feed mark takes, or `null`.",
+            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a gap between the preprint blocks of the bottom band; `null` if it is not printed.",
             "title": "Feed Mark End"
           },
           "feed_mark_pending": {

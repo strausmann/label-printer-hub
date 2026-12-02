@@ -61,6 +61,7 @@ __all__ = [
     "choose_feed_mark",
     "choose_margin_placement",
     "decide_margin_and_mark",
+    "feed_mark_box",
     "feed_mark_text",
     "grown_zones",
     "legacy_margin_box",
@@ -79,7 +80,7 @@ MarginBand = Literal["top", "bottom", "right", "left"]
 MarginCorner = Literal["top_left", "top_right", "bottom_left"]
 MarginBandRule = Literal["auto", "top", "bottom", "left", "right"]
 MarginContent = Literal["qr_code_type", "qr_code", "code"]
-FeedMarkEnd = Literal["top_right", "top_left"]
+FeedMarkEnd = Literal["top_right", "top_left", "bottom"]
 FeedMarkReason = Literal["no_free_place"]
 # Why a due feed mark is not on a page (#403, spec 5.6): another job carries it, or no zone-free
 # place is left after the ID.
@@ -108,6 +109,7 @@ MAX_MARGIN_ID_HMM: Final = 2000  # usable size cap, 20 mm (OC-52)
 VERTICAL_BAND_LEAD_HMM: Final = 200  # a side band must be 2 mm deeper to beat top or bottom
 _QUIET_MODULES: Final = 4
 _CAP_EM: Final = 0.72  # cap height as a fraction of the font size
+_DESCENDER_EM: Final = 0.25  # room under the baseline for descenders, as a fraction of the size
 
 FEED_MARK_TEXTS: Final[dict[str, str]] = {  # OC-55, ruling A-5; \u2013 is the en dash (RUF001)
     "en": "▲ Top \u2013 this edge first",
@@ -244,8 +246,9 @@ class MarginContext:
 
 @dataclass(frozen=True)
 class FeedMarkPlacement:
-    """The feed-direction mark: ``x_hmm`` is the left end of the text; ``end`` the end of the top
-    band it took (S15: the stored payload carries only ``x_hmm``)."""
+    """The feed-direction mark: ``x_hmm`` is the left end of the text; ``end`` where it went: an
+    end of the top band, or ``bottom``, a gap of the bottom band (S15: the stored payload carries
+    only ``x_hmm`` and the baseline)."""
 
     text: str
     x_hmm: int
@@ -650,7 +653,7 @@ def margin_placement_beside_mark(
     if mark is not None:
         return first
     alone, _ = choose_feed_mark(g, hw=hw, dev=dev, text=mark_text, zones=zones)
-    if alone is None:
+    if alone is None or alone.end == "bottom":  # a footer mark is not what shortening the ID frees
         return first
     second = margin_placement_with_reason(
         g, **common, keep_free_hmm=alone.width_hmm + MARGIN_TEXT_GAP_HMM
@@ -702,6 +705,56 @@ def choose_margin_placement(
     )[0]
 
 
+def feed_mark_box(x_hmm: int, baseline_y_hmm: int, size_pt: float, width_hmm: int) -> Rect:
+    """The box a feed mark in the bottom band takes: its text width, from the cap line down past
+    the descenders. One rule for the plan, the stored rectangle and the reprint."""
+    em = size_pt / PT_PER_MM * 100
+    cap = round(_CAP_EM * em)
+    return Rect(x_hmm, baseline_y_hmm - cap, width_hmm, cap + round(_DESCENDER_EM * em))
+
+
+def _free_runs(lo: int, hi: int, blocked: Sequence[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The pieces of ``lo..hi`` that no blocked interval covers, left to right."""
+    runs: list[tuple[int, int]] = []
+    at = lo
+    for b_lo, b_hi in sorted(blocked):
+        if b_lo > at:
+            runs.append((at, min(b_lo, hi)))
+        at = max(at, b_hi)
+        if at >= hi:
+            break
+    if at < hi:
+        runs.append((at, hi))
+    return [r for r in runs if r[1] > r[0]]
+
+
+def _bottom_feed_mark(
+    g: Geometry, *, hw: Margins | None, dev: Deviation, text: str, blocked: Sequence[Rect]
+) -> FeedMarkPlacement | None:
+    """The mark in the bottom band: the rightmost free piece of the band's length (between the
+    zones, the margin ID and the printable area's ends) that holds the text at 7 pt, shrinking
+    in 0.5 pt steps to 6 pt, centred in it and vertically in the band next to the grid."""
+    band = band_rect(g, "bottom", hw=hw, dev=dev)
+    if band.h < MIN_MARGIN_TEXT_HMM or band.w <= 0:
+        return None
+    usable = min(band.h, MAX_MARGIN_ID_HMM)
+    centre = band.y + usable / 2
+    size = FEED_MARK_PT
+    while size >= FEED_MARK_MIN_PT:
+        width = round(text_width_mm(text, size) * 100)
+        baseline = round(centre + _CAP_EM * size / PT_PER_MM * 100 / 2)
+        row = feed_mark_box(0, baseline, size, width)
+        covering = [(b.x, b.x2) for b in blocked if b.y < row.y2 and b.y2 > row.y]
+        pieces = [r for r in _free_runs(band.x, band.x2, covering) if r[1] - r[0] >= width]
+        if pieces:
+            lo, hi = pieces[-1]
+            return FeedMarkPlacement(
+                text, lo + (hi - lo - width) // 2, baseline, size, width, "bottom"
+            )
+        size -= 0.5
+    return None
+
+
 def choose_feed_mark(
     g: Geometry,
     *,
@@ -713,11 +766,17 @@ def choose_feed_mark(
 ) -> tuple[FeedMarkPlacement | None, FeedMarkReason | None]:
     """Where the feed-direction mark goes: the top band's right end, else its left end (#246).
 
-    Not printed when the top band is below 4 mm; never in another band. 7 pt, shrinking in
-    0.5 pt steps to 6 pt; never shortened, so it is dropped when 6 pt does not fit (OC-53/54);
-    the reason is then ``None``. An end is free when the mark's box overlaps no zone (grown like
-    the ID's) and no rectangle of ``taken`` (the margin ID's, grown by the text gap); with
-    neither end free the mark is not printed and the reason is ``no_free_place`` (spec 5.7).
+    Not printed when the top band is below 4 mm. 7 pt, shrinking in 0.5 pt steps to 6 pt; never
+    shortened, so it is dropped when 6 pt does not fit (OC-53/54); the reason is then ``None``.
+    An end is free when the mark's box overlaps no zone (grown like the ID's) and no rectangle
+    of ``taken`` (the margin ID's, grown by the text gap).
+
+    When the zones alone leave neither end of the top band free (a sheet whose preprint fills
+    it, such as L4731REV and L4736REV) the mark goes into a free piece of the bottom band, between
+    the preprint blocks of the footer, under the same clearances (``end`` is ``bottom``). When a
+    margin ID is what takes the top ends, the bottom band is not used (the ID is shortened
+    instead, M5). With no place in either band the mark is not printed and the reason is
+    ``no_free_place`` (spec 5.7).
     """
     depth = margin_bands_hmm(g, hw=hw, dev=dev)["top"]
     if depth < MIN_MARGIN_TEXT_HMM:
@@ -737,19 +796,29 @@ def choose_feed_mark(
     centre = g.margin_top - SAFETY_HMM - usable / 2
     baseline = round(centre + _CAP_EM * size / PT_PER_MM * 100 / 2)
     top = g.margin_top - SAFETY_HMM - usable
-    blocked = grown_zones(zones, dev) + [
-        t.grown(MARGIN_TEXT_GAP_HMM, MARGIN_TEXT_GAP_HMM) for t in taken
-    ]
+    zone_blocked = grown_zones(zones, dev)
+    blocked = zone_blocked + [t.grown(MARGIN_TEXT_GAP_HMM, MARGIN_TEXT_GAP_HMM) for t in taken]
     ends: tuple[tuple[FeedMarkEnd, int], ...] = (
         ("top_right", right_end - width),
         ("top_left", left_end),
     )
-    for end, x in ends:
-        if x + width > right_end or x < left_end:
-            continue
-        box = Rect(x, top, width, usable)
-        if not any(box.overlaps(b) for b in blocked):
-            return FeedMarkPlacement(text, x, baseline, size, width, end), None
+
+    def free_end(against: Sequence[Rect]) -> FeedMarkPlacement | None:
+        for end, x in ends:
+            if x + width > right_end or x < left_end:
+                continue
+            box = Rect(x, top, width, usable)
+            if not any(box.overlaps(b) for b in against):
+                return FeedMarkPlacement(text, x, baseline, size, width, end)
+        return None
+
+    found = free_end(blocked)
+    if found is not None:
+        return found, None
+    if free_end(zone_blocked) is None:  # the zones themselves leave no end: the footer
+        bottom = _bottom_feed_mark(g, hw=hw, dev=dev, text=text, blocked=blocked)
+        if bottom is not None:
+            return bottom, None
     return None, "no_free_place"
 
 
@@ -998,7 +1067,7 @@ def decide_margin_and_mark(
             # M5: an ID shortened with an ellipsis took the mark's end of the top band. Shorten
             # it further when that gives the mark its end; otherwise the ID keeps its length.
             alone, _ = place_mark(None)
-            if alone is not None:
+            if alone is not None and alone.end != "bottom":
                 shorter = place_id(alone.width_hmm + MARGIN_TEXT_GAP_HMM)
                 if shorter is not None and shorter != placement:
                     mark, why = place_mark(shorter)

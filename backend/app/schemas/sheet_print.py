@@ -214,8 +214,12 @@ class PreviewPage(BaseModel):
         default=None,
         description="The rectangle the margin code takes on this page; the job stores the same.",
     )
-    feed_mark_end: Literal["top_right", "top_left"] | None = Field(
-        default=None, description="The end of the top band the feed mark takes, or `null`."
+    feed_mark_end: Literal["top_right", "top_left", "bottom"] | None = Field(
+        default=None,
+        description=(
+            "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, "
+            "a gap between the preprint blocks of the bottom band; `null` if it is not printed."
+        ),
     )
     id_pending: bool = Field(
         default=False,

@@ -4141,12 +4141,12 @@ export interface components {
             feed_mark: boolean;
             /**
              * Feed Mark End
-             * @description The end of the top band the feed mark takes, or `null`.
+             * @description Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a gap between the preprint blocks of the bottom band; `null` if it is not printed.
              */
-            feed_mark_end?: ("top_right" | "top_left") | null;
+            feed_mark_end?: ("top_right" | "top_left" | "bottom") | null;
             /**
              * Feed Mark Reason
-             * @description `no_free_place`: the top band has room, but no end free of zones and code.
+             * @description `no_free_place`: the top band has room, but no end free of zones and code, and the bottom band has no free gap either.
              */
             feed_mark_reason?: "no_free_place" | null;
             /**
@@ -4598,9 +4598,9 @@ export interface components {
             feed_mark: boolean;
             /**
              * Feed Mark End
-             * @description The end of the top band the feed mark takes, or `null`.
+             * @description Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a gap between the preprint blocks of the bottom band; `null` if it is not printed.
              */
-            feed_mark_end?: ("top_right" | "top_left") | null;
+            feed_mark_end?: ("top_right" | "top_left" | "bottom") | null;
             /**
              * Feed Mark Pending
              * @description The feed-direction mark is due but not on this page (see `feed_mark_reason`).

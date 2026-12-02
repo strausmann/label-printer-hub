@@ -65,6 +65,7 @@ from app.sheets.planner import (
     MarginContent,
     MarginCorner,
     MarginPlacement,
+    feed_mark_box,
     margin_qr_allowed,
     margin_text_start_pt,
 )
@@ -243,8 +244,10 @@ def printed_margin_rect(detail: Any) -> dict[str, int] | None:
 def printed_mark_rect(detail: Any) -> dict[str, int] | None:
     """Where the feed mark of a stored ``sheet_page`` detail sits (#246): from its ``x_hmm`` (the
     stored decision, whichever end it took) the text's width, over the top band down to 1 mm
-    before the grid. ``None`` when the page carries no mark or the parts are not readable. Reads
-    only ``feed_mark`` and ``geometry`` (see ``printed_margin_rect``)."""
+    before the grid; for a mark in the bottom band (``feed_mark_end`` ``bottom``) the box of its
+    text (``feed_mark_box``). ``None`` when the page carries no mark or the parts are not
+    readable. Reads only ``feed_mark``, ``feed_mark_end`` and ``geometry`` (see
+    ``printed_margin_rect``)."""
     if not isinstance(detail, dict) or not detail.get("feed_mark"):
         return None
     try:
@@ -253,6 +256,9 @@ def printed_mark_rect(detail: Any) -> dict[str, int] | None:
     except (ValueError, TypeError, KeyError):
         return None
     width = round(text_width_mm(f.text, f.size_pt) * 100)
+    if detail.get("feed_mark_end") == "bottom":
+        box = feed_mark_box(f.x_hmm, f.baseline_y_hmm, f.size_pt, width)
+        return {"x": box.x, "y": box.y, "w": box.w, "h": box.h}
     return {"x": f.x_hmm, "y": 0, "w": width, "h": max(top, 0)}
 
 
@@ -313,7 +319,7 @@ class SheetPageDetail(BaseModel):
     margin_id_rect: MarginRect | None = None
     # Spec S15: which end of the top band the feed mark took; absent means ``top_right``. The
     # mark's payload itself is unchanged (``x_hmm`` carries the position).
-    feed_mark_end: Literal["top_right", "top_left"] | None = None
+    feed_mark_end: Literal["top_right", "top_left", "bottom"] | None = None
 
     @model_validator(mode="after")
     def _cells_valid(self) -> SheetPageDetail:
