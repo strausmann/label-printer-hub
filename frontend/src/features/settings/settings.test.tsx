@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp, SIGNED_IN, widenAppWaits } from "../../test-utils";
-import { ADMIN_PRINTER, KEY_ADMIN, KEY_KEPT, mockApi, PAGE_PRINTER, PRINTER_A, PRINTER_MODELS, respond, settingsList, SHEET_TYPE } from "../test-api";
+import { ADMIN_PRINTER, KEY_ADMIN, KEY_KEPT, mockApi, PAGE_PRINTER, PRINTER_A, PRINTER_MODELS, PT_D600_MODEL, respond, settingsList, SHEET_TYPE } from "../test-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -520,6 +520,33 @@ describe("Printers", () => {
         connection: { host: "192.0.2.10", port: 9100, snmp: { discover: false } },
       }),
     );
+  });
+
+  it("offers no half cut default for a model without a half cutter (PT-D600)", async () => {
+    const d600 = { ...ADMIN_PRINTER, model: "PT-D600", cut_defaults: { half_cut: true } };
+    const { calls } = mockApi({
+      "GET /api/v1/admin/printers": [d600],
+      "GET /api/v1/printer-models": [...PRINTER_MODELS, PT_D600_MODEL],
+      "PUT /api/v1/admin/printers/workshop-pt": d600,
+    });
+    await renderApp({ path: "/settings/printers" });
+    await userEvent.click(await screen.findByRole("button", { name: /^Edit / }));
+    await screen.findByText("Queue timeout (seconds)");
+    await waitFor(() => expect(screen.queryByRole("switch", { name: "Half cut by default" })).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Save printer" }));
+    await waitFor(() => expect(lastBody(calls, "PUT", "/api/v1/admin/printers/workshop-pt")).toBeDefined());
+    // The stored `true` is not sent back for a printer that cannot cut halfway.
+    expect(lastBody(calls, "PUT", "/api/v1/admin/printers/workshop-pt")).not.toHaveProperty("cut_defaults");
+  });
+
+  it("keeps the half cut default for a model that has a half cutter", async () => {
+    mockApi({
+      "GET /api/v1/admin/printers": [ADMIN_PRINTER],
+      "GET /api/v1/printer-models": PRINTER_MODELS,
+    });
+    await renderApp({ path: "/settings/printers" });
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Workshop PT-P750W" }));
+    expect(await screen.findByRole("switch", { name: "Half cut by default" })).toBeVisible();
   });
 
   it("shows why buttons are disabled while waiting, on the waiting printer's row only", async () => {

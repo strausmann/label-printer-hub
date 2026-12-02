@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../../test-utils";
-import { ADMIN_PRINTER, mockApi, PRINTER_MODELS, respond } from "../test-api";
+import { ADMIN_PRINTER, mockApi, PAGE_PRINTER, PRINTER_MODELS, respond } from "../test-api";
 import formSource from "./PrinterForm.tsx?raw";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -93,12 +93,20 @@ describe("model choice in the printer form", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
-  it("the edit form does not ask for the model list", async () => {
-    const { calls } = mockApi({ "GET /api/v1/admin/printers": [ADMIN_PRINTER], "GET /api/v1/printer-models": PRINTER_MODELS });
+  it("the edit form of a page printer does not ask for the model list", async () => {
+    const { calls } = mockApi({ "GET /api/v1/admin/printers": [PAGE_PRINTER], "GET /api/v1/printer-models": PRINTER_MODELS });
     await renderApp({ path: "/settings/printers" });
     await userEvent.click(await screen.findByRole("button", { name: /^Edit / }));
     expect(await screen.findByRole("form", { name: /^Edit / })).toBeVisible();
     expect(calls.some((c) => c.path === "/api/v1/printer-models")).toBe(false);
+  });
+
+  it("the edit form of a tape printer asks for the model list (does the model have a half cutter?)", async () => {
+    const { calls } = mockApi({ "GET /api/v1/admin/printers": [ADMIN_PRINTER], "GET /api/v1/printer-models": PRINTER_MODELS });
+    await renderApp({ path: "/settings/printers" });
+    await userEvent.click(await screen.findByRole("button", { name: /^Edit / }));
+    expect(await screen.findByRole("form", { name: /^Edit / })).toBeVisible();
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/printer-models")).toBe(true));
   });
 
   it("no hard-coded model list in the form", () => {
