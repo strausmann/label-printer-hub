@@ -26,6 +26,7 @@ from app.auth.scope_deps import require_admin, require_print, require_read
 from app.db import engine as db_engine
 from app.db.session import get_session
 from app.integrations.links import cell_link_for, preview_label_data, redact_label_data
+from app.models.printer import is_page_printer
 from app.models.sheet import SheetCell, SheetType
 from app.printer_backends.exceptions import ContentTypeDataMismatchError
 from app.schemas.sheets import (
@@ -57,7 +58,11 @@ from app.sheets import cell_label, exchange, print_service
 from app.sheets import sheet_service as ss
 from app.sheets import type_service as ts
 from app.sheets.cell_render import content_box
-from app.sheets.errors import CellLabelNotRecordedError, CellPreviewUnavailableError
+from app.sheets.errors import (
+    CellLabelNotRecordedError,
+    CellPreviewUnavailableError,
+    MediaKindMismatchError,
+)
 from app.sheets.geometry import hmm_to_mm
 from app.sheets.limits import LIST_PAGE_MAX
 from app.sheets.print_service import RenderTimeoutApiError, RenderUnavailableApiError
@@ -530,7 +535,12 @@ async def get_cell_preview(
         "the sheet stays and the error names it the same way."
     ),
     responses={
-        403: {"description": "These credentials may not use the printer."},
+        403: {
+            "description": (
+                "These credentials may not use the printer, or they are restricted to printers "
+                "and the request names none (`printer_not_allowed`)."
+            )
+        },
         404: {"description": "Sheet type or printer not found."},
         409: {
             "description": (
@@ -557,6 +567,7 @@ async def create_sheet(
     if body.id_placement == "back_side":
         return await _create_with_back_side(body, request, session, auth)
     with mapped():
+        await _check_paperless_printer(body, session, auth)
         sheet = await ss.create_sheet(
             session,
             type_key=body.type,
@@ -568,6 +579,31 @@ async def create_sheet(
             bus=_bus(request),
         )
         return _created(await ss.get_sheet(session, sheet.code), None)
+
+
+async def _check_paperless_printer(
+    body: SheetCreate, session: AsyncSession, auth: AuthContext
+) -> None:
+    """``margin`` and ``manual`` print nothing, but a printer-restricted key acts only through
+    its printers (audit run 31, R31-3): it names one it may use, an enabled page printer, so a key
+    for other printers (a tape printer, say) cannot fill the active-sheet caps. A printer named
+    by any caller is checked the same way."""
+    if body.printer is None:
+        if auth.allowed_printer_ids:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error_code": "printer_not_allowed",
+                    "error_message": (
+                        "These credentials are restricted to printers: name one of them "
+                        "(`printer`) to create a sheet."
+                    ),
+                },
+            )
+        return
+    printer = await usable_printer(session, auth, body.printer)
+    if not is_page_printer(printer):
+        raise MediaKindMismatchError()
 
 
 def _printer_required(body: SheetCreate) -> str:

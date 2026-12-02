@@ -316,9 +316,24 @@ _LIST_LINE_RE = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)")
 _ITEM_RE = re.compile(r"^[-*] ")
 
 
+def _comment_passes(text: str) -> list[str]:
+    """``text`` and every stage of removing its comments until none is left.
+
+    One pass is not enough: removing a comment can join its neighbours into a new one
+    (``<!-<!-- x -->- y -->``), so the passes repeat until the text stops changing (audit run 31,
+    R31-4). Each pass makes the text shorter, so the loop ends.
+    """
+    stages = [text]
+    while True:
+        stripped = _COMMENT_RE.sub("", stages[-1])
+        if stripped == stages[-1]:
+            return stages
+        stages.append(stripped)
+
+
 def strip_comments(text: str) -> str:
     """The text without its HTML comments, with no run of more than one blank line left behind."""
-    body = _COMMENT_RE.sub("", text)
+    body = _comment_passes(text)[-1]
     return re.sub(r"\n{3,}", "\n\n", body)
 
 
@@ -419,15 +434,21 @@ def _dedupe(values: list[str]) -> list[str]:
 def validate_highlights(text: str, *, template: bool = False) -> list[str]:
     """Every rule of release-notes/TEMPLATE.md that ``text`` violates, in rule order.
 
-    The licence-marker check reads the raw text (the marker is itself a comment); every other
-    rule runs on the text without its HTML comments. ``template=True`` is only for
-    release-notes/TEMPLATE.md: it relaxes the item count to "at least one" and nothing else.
+    The licence-marker check reads the raw text and every stage of the comment removal (the
+    marker is itself a comment); every other rule runs on the text without its HTML comments.
+    ``template=True`` is only for release-notes/TEMPLATE.md: it relaxes the item count to "at
+    least one" and nothing else.
     The file content is only read, never executed.
     """
     if not text.strip():
         return ["empty"]
-    licence = LICENCE_MARKER in text or _LICENCE_HEADING_RE.search(text) is not None
-    body = strip_comments(text)
+    # The marker counts in the raw text and in every stage of the comment removal, so a marker
+    # that only appears once a comment inside it is gone is refused too (R31-4).
+    stages = _comment_passes(text)
+    licence = any(
+        LICENCE_MARKER in stage or _LICENCE_HEADING_RE.search(stage) is not None for stage in stages
+    )
+    body = re.sub(r"\n{3,}", "\n\n", stages[-1])
     if not body.strip():
         return ["empty"]
     lines = body.split("\n")

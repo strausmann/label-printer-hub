@@ -2540,6 +2540,34 @@ def _place_new_id_with_reason(
     )
 
 
+def _place_new_id_and_mark(
+    geometry: Geometry,
+    rule: MarginRule,
+    facts: PrinterFacts,
+    deviation: Any,
+    scan: Callable[[str], str],
+    code: str,
+    type_label: str,
+    language: str | None,
+) -> tuple[
+    tuple[MarginPlacement | None, IdPlacementReason | None],
+    tuple[FeedMarkPlacement | None, FeedMarkReason | None],
+]:
+    """``margin_check``'s two decisions: the new sheet's margin ID, then its feed mark beside it."""
+    placement, id_reason = _place_new_id_with_reason(
+        geometry, rule, facts, deviation, scan, code, type_label, language
+    )
+    mark = choose_feed_mark(
+        geometry,
+        hw=facts.margins_hmm,
+        dev=deviation,
+        text=feed_mark_text(language),
+        zones=rule.zones,
+        taken=() if placement is None else (placement.rect,),
+    )
+    return (placement, id_reason), mark
+
+
 async def _type_and_geometry(
     session: AsyncSession, type_key: str
 ) -> tuple[SheetType, Geometry, MarginRule]:
@@ -2580,16 +2608,10 @@ async def margin_check(
     scan = scan_payload_builder(str(get_settings().public_url))
     code = await ss.peek_next_code(session, sheet_type.key)
     label = sheet_type_label(sheet_type.vendor, sheet_type.product_codes, sheet_type.key)
-    placement, id_reason = _place_new_id_with_reason(
-        geometry, rule, facts, deviation, scan, code, label, language
-    )
-    mark, mark_reason = choose_feed_mark(
-        geometry,
-        hw=facts.margins_hmm,
-        dev=deviation,
-        text=feed_mark_text(language),
-        zones=rule.zones,
-        taken=() if placement is None else (placement.rect,),
+    # The planning runs in a worker thread, as on the print paths: keep-out zones make it the
+    # expensive part of this read (audit run 31, R31-1).
+    (placement, id_reason), (mark, mark_reason) = await asyncio.to_thread(
+        _place_new_id_and_mark, geometry, rule, facts, deviation, scan, code, label, language
     )
     bands = margin_bands_hmm(geometry, hw=facts.margins_hmm, dev=deviation)
     return MarginCheck(
@@ -2656,8 +2678,8 @@ async def id_placement_rows(
             await calibration_service.snapshot(session, printer.id, tray_key)
         )
         facts = await load_printer_facts(session, printer.id)
-        placement, reason = _place_new_id_with_reason(
-            geometry, rule, facts, deviation, scan, code, label, language
+        placement, reason = await asyncio.to_thread(
+            _place_new_id_with_reason, geometry, rule, facts, deviation, scan, code, label, language
         )
         offset = None
         if placement is not None:

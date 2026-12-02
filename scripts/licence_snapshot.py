@@ -13,6 +13,8 @@ is updated on purpose.
     licence_snapshot.py check  --backend B.json --frontend F.json [--snapshot S.json] [--strict]
     licence_snapshot.py update --backend B.json --frontend F.json [--snapshot S.json]
     licence_snapshot.py notes  --old OLD.json --new NEW.json
+    licence_snapshot.py attach --body NOTES.md --section SECTION.md --out NEW_NOTES.md
+    licence_snapshot.py verify --body NOTES.md --section SECTION.md
 
 ``check`` prints one line per difference (``name: OLD → NEW``; a new package is
 ``name: (new) → LICENCE``, a removed one ``name: LICENCE → (removed)``), appends the lines to
@@ -22,6 +24,9 @@ policy gate of the image build already judges every package the image carries (a
 a disallowed licence stops that build) and a moved dependency set is not a defect of a pull
 request. ``--strict`` also fails on new and removed packages; the weekly run uses it (the
 release only renders ``notes``). ``update`` rewrites the snapshot sorted by name. ``notes`` renders the difference between two snapshots as a release-notes section.
+
+``attach`` appends the section to the release notes behind ``LICENCE_MARKER`` (exit 3 when they
+already end with it), ``verify`` fails when the published notes do not end with it.
 
 Exit codes: 0 ok, 1 licences moved (or, with --strict, any difference) or snapshot missing, 2 unreadable input.
 """
@@ -38,6 +43,8 @@ from pathlib import Path
 DEFAULT_SNAPSHOT = Path(__file__).resolve().parent.parent / "licences" / "snapshot.json"
 NEW = "(new)"
 REMOVED = "(removed)"
+LICENCE_MARKER = "<!-- labelyard:licence-changes -->"
+"""The comment the release notes carry right before the licence section (release.yml)."""
 # Every line `check` prints starts with this, so a package name is never at the start of a
 # line. The runner trims leading whitespace and then looks for "::"; after this prefix the
 # first character is "-", which no trimming removes.
@@ -211,6 +218,40 @@ def cmd_notes(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ends_with_section(body: str, section: str) -> bool:
+    """Whether ``body`` ends with the block ``attach`` appends: the marker, then ``section``."""
+    block = f"{LICENCE_MARKER}\n{section}".rstrip("\n")
+    return body.rstrip("\n").endswith("\n" + block) or body.rstrip("\n") == block
+
+
+def cmd_attach(args: argparse.Namespace) -> int:
+    """Write the release notes with the licence section at their end to ``--out``.
+
+    Only the block this command appends counts as already there: the marker on its own line,
+    then exactly ``section``, at the very end of the notes. A marker anywhere else comes from
+    merged text (a commit subject, the highlights file) and never suppresses the section (audit
+    run 31, R31-4). Exit 3, and no ``--out``, when the block is already at the end (a re-run).
+    """
+    body = args.body.read_text(encoding="utf-8")
+    section = args.section.read_text(encoding="utf-8")
+    if _ends_with_section(body, section):
+        print("The notes already end with the licence changes")
+        return 3
+    notes = f"{body.rstrip(chr(10))}\n\n{LICENCE_MARKER}\n{section}"
+    args.out.write_text(notes, encoding="utf-8")
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    """Exit 1 unless the published notes end with the licence section ``attach`` appended."""
+    body = args.body.read_text(encoding="utf-8")
+    section = args.section.read_text(encoding="utf-8")
+    if _ends_with_section(body, section):
+        return 0
+    print("error: the licence changes are missing from the release notes", file=sys.stderr)
+    return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -230,6 +271,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--old", type=Path, required=True)
     p.add_argument("--new", type=Path, required=True)
     p.set_defaults(func=cmd_notes)
+    p = sub.add_parser("attach")
+    p.add_argument("--body", type=Path, required=True)
+    p.add_argument("--section", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.set_defaults(func=cmd_attach)
+    p = sub.add_parser("verify")
+    p.add_argument("--body", type=Path, required=True)
+    p.add_argument("--section", type=Path, required=True)
+    p.set_defaults(func=cmd_verify)
     return parser
 
 

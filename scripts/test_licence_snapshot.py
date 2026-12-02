@@ -206,6 +206,63 @@ class NotesTest(SnapshotCase):
 HOSTILE = "::error::pwn\n::stop-commands::x"
 
 
+class AttachTest(SnapshotCase):
+    """Audit run 31, R31-4: the licence section goes to the end of the release notes, and only
+    the section this step appended there counts as already attached, never a marker that
+    merged text (a commit subject, the highlights) carries somewhere in the notes."""
+
+    SECTION = "## Licence changes\n\n- `packbits`: `MIT` → `Apache-2.0`\n"
+
+    def attach(self, body: str) -> tuple[int, str, str]:
+        body_file = self.dir / "body.md"
+        body_file.write_text(body, encoding="utf-8")
+        section = self.dir / "section.md"
+        section.write_text(self.SECTION, encoding="utf-8")
+        out = self.dir / "notes.md"
+        code, stdout, stderr = self.run_cli(
+            "attach", "--body", str(body_file), "--section", str(section), "--out", str(out)
+        )
+        return code, out.read_text(encoding="utf-8") if out.exists() else "", stdout + stderr
+
+    def test_the_section_is_appended_behind_the_marker(self) -> None:
+        code, notes, _ = self.attach("## 1.8.0\n\n- fix: a thing\n")
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            notes, "## 1.8.0\n\n- fix: a thing\n\n" + ls.LICENCE_MARKER + "\n" + self.SECTION
+        )
+
+    def test_a_marker_in_merged_text_does_not_suppress_the_section(self) -> None:
+        for body in (
+            f"## 1.8.0\n\n- fix: {ls.LICENCE_MARKER} ([#1](x))\n",
+            f"{ls.LICENCE_MARKER}\n## Licence changes\n\n- fake\n\n## 1.8.0\n\n- fix: a\n",
+        ):
+            code, notes, _ = self.attach(body)
+            self.assertEqual(code, 0, body)
+            self.assertTrue(notes.endswith(ls.LICENCE_MARKER + "\n" + self.SECTION), body)
+
+    def test_a_section_already_appended_is_not_appended_twice(self) -> None:
+        body = "## 1.8.0\n\n- fix: a\n\n" + ls.LICENCE_MARKER + "\n" + self.SECTION
+        for trailing in ("", "\n", "\n\n"):
+            code, notes, out = self.attach(body.rstrip("\n") + trailing)
+            self.assertEqual(code, 3, out)
+            self.assertEqual(notes, "")
+
+    def test_verify_fails_loudly_when_the_section_is_missing(self) -> None:
+        section = self.dir / "section.md"
+        section.write_text(self.SECTION, encoding="utf-8")
+        body = self.dir / "after.md"
+        for text, expected in (
+            ("## 1.8.0\n\n- fix: a\n\n" + ls.LICENCE_MARKER + "\n" + self.SECTION, 0),
+            (f"## 1.8.0\n\n- fix: {ls.LICENCE_MARKER}\n", 1),
+            ("## 1.8.0\n", 1),
+        ):
+            body.write_text(text, encoding="utf-8")
+            code, _, err = self.run_cli("verify", "--body", str(body), "--section", str(section))
+            self.assertEqual(code, expected, text)
+            if expected:
+                self.assertIn("licence changes are missing", err)
+
+
 class HostileNameTest(SnapshotCase):
     """Names and licences come from third-party metadata and reach the runner's stdout.
 
@@ -391,6 +448,12 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn("licence_snapshot.py notes", script)
         self.assertIn("gh release edit", script)
         self.assertNotIn("--draft=false", script)
+        # R31-4: the step never searches the notes for the marker itself; the tool decides,
+        # and the published notes are checked after the edit.
+        self.assertNotIn("labelyard:licence-changes", script)
+        self.assertIn("licence_snapshot.py attach", script)
+        self.assertIn("licence_snapshot.py verify", script)
+        self.assertLess(script.index("gh release edit"), script.index("licence_snapshot.py verify"))
 
     def test_the_notes_step_fails_hard_on_a_missing_tag_and_skips_only_a_missing_file(
         self,

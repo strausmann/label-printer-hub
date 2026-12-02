@@ -10,6 +10,7 @@ key's printer restriction (``403 printer_not_allowed`` for another printer's cal
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -497,6 +498,23 @@ PageKindQuery = Literal["calibration_page", "check_page"]
             "description": "The key may not use this printer (`printer_not_allowed`)."
         },
         status.HTTP_422_UNPROCESSABLE_CONTENT: _PAGE_UNPROCESSABLE,
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "description": (
+                "A render of the key is stuck past the time limit (`too-many-previews`). The "
+                "body has the rate limit's shape (`retry_after_seconds`)."
+            )
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "description": (
+                "No render slot became free in time (`render-unavailable`). The layout measures "
+                "the page's text and shares the render slots with the downloads."
+            )
+        },
+        status.HTTP_504_GATEWAY_TIMEOUT: {
+            "description": (
+                "The layout took longer than `LABELYARD_RENDER_TIMEOUT_S` (`render-timeout`)."
+            )
+        },
     },
     summary="How a calibration or check page fits the printable area of a printer and tray",
 )
@@ -551,7 +569,13 @@ async def get_calibration_page_layout(
                 pass_crossings=[list(c) for c in sheet_passes[0]],
                 reserved_crossings=[list(c) for p in sheet_passes[1:] for c in p],
             )
-        layout = page.payload_layout(payload)
+        # No read transaction stays open while the page is laid out (#405), and the layout,
+        # which measures every text of the page, runs under the render slots in a thread like
+        # the downloads of the same page (audit run 31, R31-2).
+        await session.commit()
+        layout = await _render_download(
+            page.payload_layout, payload, label=f"page-layout:{printer_id}", auth=auth
+        )
     return PageLayoutSummary(
         page_codes=len(layout.page_codes),
         run_line_slots=len(layout.run_line_slots),
@@ -1006,13 +1030,13 @@ async def download_probe_page(
     )
 
 
-async def _render_download(
-    render: Any, payload: PagePayload, *, label: str, auth: AuthContext
-) -> bytes:
+async def _render_download[T](
+    render: Callable[[PagePayload], T], payload: PagePayload, *, label: str, auth: AuthContext
+) -> T:
     """Draw ``payload`` under the render slots (#358) and map their refusals to the answers the
-    download routes document (504, 503, 429)."""
+    download routes (and the page layout summary) document (504, 503, 429)."""
     try:
-        pdf: bytes = await render_slots.render_bounded(
+        pdf: T = await render_slots.render_bounded(
             render,
             payload,
             label=label,

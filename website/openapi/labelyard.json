@@ -8078,7 +8078,7 @@
                 "type": "null"
               }
             ],
-            "description": "Printer slug or UUID. Required for `cell` and `back_side`, ignored otherwise.",
+            "description": "Printer slug or UUID, an enabled page printer the credentials may use. Required for `cell` and `back_side`, and for every placement with credentials restricted to printers (`allowed_printer_ids`); for `margin` and `manual` it is only checked.",
             "title": "Printer"
           },
           "tray": {
@@ -15448,6 +15448,15 @@
           },
           "422": {
             "description": "The sheet type has no crossings to measure (`calibration_type_unsuitable`), or its grid has more than 2500 cells (`calibration_grid_too_large`, with `cells` and `max_cells`). Other errors of the type, printer and tray lookups carry their own codes."
+          },
+          "429": {
+            "description": "A render of the key is stuck past the time limit (`too-many-previews`). The body has the rate limit's shape (`retry_after_seconds`)."
+          },
+          "503": {
+            "description": "No render slot became free in time (`render-unavailable`). The layout measures the page's text and shares the render slots with the downloads."
+          },
+          "504": {
+            "description": "The layout took longer than `LABELYARD_RENDER_TIMEOUT_S` (`render-timeout`)."
           }
         },
         "security": [
@@ -19169,7 +19178,7 @@
                 }
               }
             },
-            "description": "These credentials may not use the printer."
+            "description": "These credentials may not use the printer, or they are restricted to printers and the request names none (`printer_not_allowed`)."
           },
           "404": {
             "content": {

@@ -1145,6 +1145,20 @@ class ValidateHighlightsTest(unittest.TestCase):
         text = notes(after=ri.LICENCE_MARKER)
         self.assertEqual(ri.validate_highlights(text), ["licence_marker"])
 
+    def test_refuses_a_licence_marker_split_by_another_comment(self) -> None:
+        """Audit run 31, R31-4: one pass of comment removal turned this into the marker."""
+        split = "<!-<!-- x -->- labelyard:licence-changes -->"
+        self.assertIn("licence_marker", ri.validate_highlights(notes(after=split)))
+        self.assertNotIn(ri.LICENCE_MARKER, ri.strip_comments(notes(after=split)))
+
+    def test_strip_comments_leaves_no_comment_that_nested_ones_build(self) -> None:
+        for text in (
+            "a <!-<!-- x -->- y --> b",
+            "a <!<!-- x -->-- y --> b",
+            "a <!-<!-<!-- x -->- y -->- z --> b",
+        ):
+            self.assertNotIn("<!--", ri.strip_comments(text), text)
+
     def test_refuses_licence_changes_heading(self) -> None:
         text = notes(after="## Licence changes\n\nSomething.")
         self.assertIn("licence_marker", ri.validate_highlights(text))

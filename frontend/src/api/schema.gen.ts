@@ -5754,7 +5754,7 @@ export interface components {
             note?: string | null;
             /**
              * Printer
-             * @description Printer slug or UUID. Required for `cell` and `back_side`, ignored otherwise.
+             * @description Printer slug or UUID, an enabled page printer the credentials may use. Required for `cell` and `back_side`, and for every placement with credentials restricted to printers (`allowed_printer_ids`); for `margin` and `manual` it is only checked.
              */
             printer?: string | null;
             /**
@@ -9658,6 +9658,27 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description A render of the key is stuck past the time limit (`too-many-previews`). The body has the rate limit's shape (`retry_after_seconds`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No render slot became free in time (`render-unavailable`). The layout measures the page's text and shares the render slots with the downloads. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The layout took longer than `LABELYARD_RENDER_TIMEOUT_S` (`render-timeout`). */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     download_calibration_page_api_v1_printers__printer_id__calibration__tray__page_pdf_get: {
@@ -11777,7 +11798,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetCreated"];
                 };
             };
-            /** @description These credentials may not use the printer. */
+            /** @description These credentials may not use the printer, or they are restricted to printers and the request names none (`printer_not_allowed`). */
             403: {
                 headers: {
                     [name: string]: unknown;

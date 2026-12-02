@@ -629,7 +629,11 @@ class SheetCreate(_Body):
     )
     printer: Annotated[str, Field(min_length=1, max_length=100)] | None = Field(
         default=None,
-        description="Printer slug or UUID. Required for `cell` and `back_side`, ignored otherwise.",
+        description=(
+            "Printer slug or UUID, an enabled page printer the credentials may use. Required "
+            "for `cell` and `back_side`, and for every placement with credentials restricted to "
+            "printers (`allowed_printer_ids`); for `margin` and `manual` it is only checked."
+        ),
     )
     tray: Annotated[str, Field(min_length=1, max_length=100)] | None = Field(
         default=None, description="Tray of the ID-only job; left out: the printer's default."
