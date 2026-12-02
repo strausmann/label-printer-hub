@@ -285,17 +285,19 @@ class Printer:
         deadline = time.monotonic() + SINK_SEND_TIMEOUT_S
         view = memoryview(data)
         while view:
+            # Wait for room with select(), not in send(): the session thread gives the socket a
+            # timeout, and with a timeout send() polls for it even with MSG_DONTWAIT.
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return False
             try:
+                _, writable, _ = select.select([], [sink], [], left)
+                if not writable:
+                    return False
                 view = view[sink.send(view, socket.MSG_DONTWAIT) :]
             except (BlockingIOError, InterruptedError):
-                left = deadline - time.monotonic()
-                if left <= 0:
-                    return False
-                try:
-                    select.select([], [sink], [], left)
-                except (OSError, ValueError):
-                    return False
-            except OSError:
+                continue  # the room was taken again: wait again, within the deadline
+            except (OSError, ValueError):
                 return False
         return True
 

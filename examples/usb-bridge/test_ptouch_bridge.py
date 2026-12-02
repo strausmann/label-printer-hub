@@ -402,10 +402,17 @@ class SlowPeerTest(unittest.TestCase):
                 while True:
                     server.send(b"x")  # fill the buffer to the last byte: the peer never reads
             time.sleep(0.1)
-        server.setblocking(True)
+        # The session thread gives its socket a timeout (30 s after data); send() then polls for
+        # up to that long even with MSG_DONTWAIT, and the reader must not wait for it.
+        server.settimeout(30)
         printer.sink = server
         start = time.monotonic()
-        printer.on_data(status_block(kind=0x06, phase=0x00))
+        reader = threading.Thread(
+            target=printer.on_data, args=(status_block(kind=0x06, phase=0x00),), daemon=True
+        )
+        reader.start()
+        reader.join(5)
+        self.assertFalse(reader.is_alive(), "the reader waited for the socket timeout")
         self.assertLess(time.monotonic() - start, 1.5)
         self.assertIsNone(printer.sink)
         client.settimeout(1)
