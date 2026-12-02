@@ -825,8 +825,11 @@ def test_cleanup_keeps_signature_children() -> None:
     ]
     assert len(prune) == 1
     # Guards only the pin: the GHCR signature tag `sha256-<digest>` survives because this action
-    # version treats it as a child of its image (src/utils.ts:50-54 parentDigestFromReferrerTag,
-    # src/package-repo.ts:193-203, src/manifest-analyzer.ts:133-151). A new SHA must re-check them.
+    # version treats it as a child of its image. Re-checked 2026-12-02 for v1.3.0
+    # (ac45a8c04b1eb4b27974ca79a0a74f344c93664b): src/utils.ts:89-94 parentDigestFromReferrerTag,
+    # src/package-repo.ts:290-301 rebuildReferrerIndex (called at :207), src/manifest-analyzer.ts:108
+    # initFilterSet (children/referrers removed at :137 and :217), and the orphan protection in
+    # src/image-validator.ts:205-262 (excludeTags + digestUsedBy). A new SHA must re-check them.
     assert (
         prune[0]["uses"] == "dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b"
     )
