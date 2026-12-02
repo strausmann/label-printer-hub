@@ -58,6 +58,8 @@ PRINTING_STALE_S = 120.0
 # The longest the printer's reader waits for a client to take an answer (status blocks: 32 bytes).
 SINK_SEND_TIMEOUT_S = 2.0
 STATUS_MAX_AGE_S = 1.0
+# A write that is not a job (status request, reset) gives up on a printer that takes no data.
+WRITE_TIMEOUT_S = 5.0
 STATUS_TIMEOUT_S = 1.5
 
 log = logging.getLogger("ptouch-bridge")
@@ -182,7 +184,7 @@ class Printer:
         if self.fd is not None:
             return self.fd
         try:
-            fd = os.open(DEVICE, os.O_RDWR | os.O_CLOEXEC)
+            fd = os.open(DEVICE, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
         except OSError as exc:
             if self._last_open_err != exc.errno:
                 log.warning("printer not available (%s: %s)", DEVICE, exc.strerror)
@@ -211,13 +213,34 @@ class Printer:
     def connected(self) -> bool:
         return self.fd is not None
 
-    def write(self, data: bytes) -> None:
+    def write(self, data: bytes, deadline: float | None = None) -> None:
+        """Write *data* to the printer, waiting for it to accept the bytes no longer than until
+        *deadline* (``time.monotonic()`` time; default WRITE_TIMEOUT_S from now). The device is
+        non-blocking: a printer that stops accepting data (out of tape mid-job, a crashed
+        firmware) must not hold ``write_lock``, and with it the whole bridge, forever."""
+        if deadline is None:
+            deadline = time.monotonic() + WRITE_TIMEOUT_S
         with self.write_lock:
             if self.fd is None:
                 raise OSError(errno.ENODEV, "printer not connected")
             view = memoryview(data)
             while view:
-                view = view[os.write(self.fd, view) :]
+                try:
+                    view = view[os.write(self.fd, view) :]
+                except BlockingIOError:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        raise OSError(errno.ETIMEDOUT, "printer does not accept data") from None
+                    select.select([], [self.fd], [], min(left, 1.0))
+
+    def read_some(self, fd: int, timeout: float = 0.5) -> bytes:
+        """Up to 1024 bytes from the printer; ``b""`` when it has nothing to say within *timeout*
+        (the non-blocking device answers EAGAIN, which is not an error)."""
+        try:
+            select.select([fd], [], [], timeout)
+            return os.read(fd, 1024)
+        except BlockingIOError:
+            return b""
 
     def reader_loop(self) -> None:
         while True:
@@ -226,7 +249,7 @@ class Printer:
                 time.sleep(2)
                 continue
             try:
-                data = os.read(fd, 1024)
+                data = self.read_some(fd)
             except OSError as exc:
                 log.warning("read from printer failed: %s", exc.strerror)
                 self._close()
@@ -438,7 +461,7 @@ class Printer:
                 total, last = total + len(data), data[-1:]
                 stream.feed(data)
                 try:
-                    self.write(data)
+                    self.write(data, deadline)
                 except OSError as exc:
                     log.warning("%s: write to printer failed: %s", peer, exc.strerror)
                     break

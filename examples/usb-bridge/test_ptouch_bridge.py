@@ -449,5 +449,110 @@ class ServiceUnitTest(unittest.TestCase):
         self.assertIn("180 usb", devices)
 
 
+def full_pipe() -> tuple[int, int]:
+    """(read end, write end) of a non-blocking pipe filled to the last byte: a printer that has
+    stopped accepting data. The read end is never read."""
+    r, w = os.pipe()
+    os.set_blocking(w, False)
+    with contextlib.suppress(BlockingIOError):
+        while True:
+            os.write(w, b"x" * 4096)
+    with contextlib.suppress(BlockingIOError):
+        while True:
+            os.write(w, b"x")
+    return r, w
+
+
+class StuckPrinterTest(unittest.TestCase):
+    """A printer that stops accepting data must not hold the locks forever."""
+
+    def setUp(self) -> None:
+        self.printer = ptb.Printer()
+        r, w = full_pipe()
+        self.addCleanup(os.close, r)
+        self.addCleanup(os.close, w)
+        self.printer.fd = w
+
+    def run_with_limit(self, target: Any, limit: float = 5.0) -> bool:
+        """True when *target* returned within *limit* seconds."""
+        t = threading.Thread(target=target, daemon=True)
+        t.start()
+        t.join(limit)
+        return not t.is_alive()
+
+    def test_write_gives_up_at_its_deadline(self) -> None:
+        errors: list[OSError] = []
+        start = time.monotonic()
+
+        def write() -> None:
+            try:
+                self.printer.write(b"y" * 64, deadline=start + 0.3)
+            except OSError as exc:
+                errors.append(exc)
+
+        self.assertTrue(self.run_with_limit(write))
+        self.assertEqual(len(errors), 1)
+        self.assertGreaterEqual(time.monotonic() - start, 0.25)  # it waited for the printer
+        self.assertFalse(self.printer.write_lock.locked())
+
+    def test_a_status_request_does_not_wait_forever_either(self) -> None:
+        saved = ptb.WRITE_TIMEOUT_S
+        ptb.WRITE_TIMEOUT_S = 0.3
+        self.addCleanup(setattr, ptb, "WRITE_TIMEOUT_S", saved)
+        self.assertTrue(self.run_with_limit(lambda: self.printer.current_status()))
+        self.assertFalse(self.printer.write_lock.locked())
+        self.assertFalse(self.printer.op_lock.locked())
+
+    def test_a_session_ends_at_the_job_deadline_and_frees_the_printer(self) -> None:
+        saved = (ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S)
+        ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S = 2, 2, 0.5
+        self.addCleanup(self._restore, saved)
+        server, client = connected_pair()
+        self.addCleanup(client.close)
+        client.sendall(raster_job(1))
+        self.assertTrue(
+            self.run_with_limit(lambda: self.printer.handle_raw(server, ("192.0.2.9", 1)), 8)
+        )
+        self.assertFalse(self.printer.op_lock.locked())
+        self.assertFalse(self.printer.write_lock.locked())
+
+    @staticmethod
+    def _restore(saved: tuple[float, float, float]) -> None:
+        ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S = saved
+
+
+class DeviceReadTest(unittest.TestCase):
+    def test_the_device_is_opened_non_blocking(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fifo = str(Path(tmp) / "lp0")
+            os.mkfifo(fifo)
+            saved = ptb.DEVICE
+            ptb.DEVICE = fifo
+            self.addCleanup(setattr, ptb, "DEVICE", saved)
+            printer = ptb.Printer()
+            fd = printer._ensure_open()
+            self.assertIsNotNone(fd)
+            self.addCleanup(os.close, fd)
+            self.assertFalse(os.get_blocking(fd))
+
+    def test_nothing_to_read_is_not_an_error(self) -> None:
+        r, w = os.pipe()
+        os.set_blocking(r, False)
+        self.addCleanup(os.close, r)
+        self.addCleanup(os.close, w)
+        printer = ptb.Printer()
+        start = time.monotonic()
+        self.assertEqual(printer.read_some(r, 0.2), b"")
+        self.assertLess(time.monotonic() - start, 1.5)
+
+    def test_data_is_returned(self) -> None:
+        r, w = os.pipe()
+        os.set_blocking(r, False)
+        self.addCleanup(os.close, r)
+        self.addCleanup(os.close, w)
+        os.write(w, b"abc")
+        self.assertEqual(ptb.Printer().read_some(r, 0.2), b"abc")
+
+
 if __name__ == "__main__":
     unittest.main()
