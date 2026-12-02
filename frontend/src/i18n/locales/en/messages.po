@@ -4748,6 +4748,10 @@ msgstr "Other types use the same backing design and cannot take the catalog's ch
 msgid "Other types use the same backing design and cannot take the catalog's change. Nothing was changed."
 msgstr "Other types use the same backing design and cannot take the catalog's change. Nothing was changed."
 
+#: src/features/archive/errors.ts
+msgid "Other types use the same preprint preset and cannot take the catalog's change: {types}. Nothing was changed."
+msgstr "Other types use the same preprint preset and cannot take the catalog's change: {types}. Nothing was changed."
+
 #: src/features/printers/flags.ts
 msgid "Output tray full"
 msgstr "Output tray full"
@@ -7551,6 +7555,10 @@ msgstr "The position lies outside what this printer can print."
 #: src/features/archive/TypeForm.tsx
 msgid "The prefix is fixed once sheets of this type exist."
 msgstr "The prefix is fixed once sheets of this type exist."
+
+#: src/features/archive/errors.ts
+msgid "The preprint preset of this type was changed here and differs from the catalog's. Nothing was changed."
+msgstr "The preprint preset of this type was changed here and differs from the catalog's. Nothing was changed."
 
 #: src/features/archive/MarginPlacement.tsx
 msgid "The preprinted areas leave no room for the code on this printer."

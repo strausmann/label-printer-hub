@@ -41,6 +41,7 @@ from sqlmodel import col
 from app.catalog import loader
 from app.models.app_setting import AppSetting
 from app.models.backing_design import BackingDesign
+from app.models.preprint_preset import PreprintPreset
 from app.models.sheet import SheetType, SheetTypeVersion
 from app.repositories.write_lock import write_transaction
 from app.seed import sheet_seed
@@ -77,25 +78,33 @@ class CatalogUpdateState:
 
 
 def is_locally_edited(
-    t: SheetType, current: SheetTypeVersion, design: BackingDesign | None
+    t: SheetType,
+    current: SheetTypeVersion,
+    design: BackingDesign | None,
+    preset: PreprintPreset | None = None,
 ) -> bool:
     """Whether a type differs from what the catalog installed (spec 6.1.3).
 
     Edited when its current version was not written by the catalog actor, or the fields hash of
     the type with its linked design embedded differs from the one stored at install. A type
     without provenance, or one whose fields no exchange document can carry
-    (``type_doc_of`` gives ``None``), counts as edited. ``design`` is the design ``t`` links to.
+    (``type_doc_of`` gives ``None``), counts as edited. ``design`` is the design ``t`` links to,
+    ``preset`` the preprint preset (#246): a preset the catalog installed with the type is part of
+    the stored hash, so only a preset linked or changed here makes the type edited.
     """
     if t.catalog_fields_hash is None:
         return True
     if current.created_by not in CATALOG_ACTORS:
         return True
-    doc = loader.type_doc_of(t, design)
+    doc = loader.type_doc_of(t, design, preset)
     return doc is None or loader.fields_hash(doc) != t.catalog_fields_hash
 
 
 def catalog_update_state(
-    t: SheetType, current: SheetTypeVersion, design: BackingDesign | None
+    t: SheetType,
+    current: SheetTypeVersion,
+    design: BackingDesign | None,
+    preset: PreprintPreset | None = None,
 ) -> CatalogUpdateState:
     """Whether the catalog offers ``t`` an update, or only says it has a newer version."""
     if t.catalog_key is None:
@@ -106,15 +115,15 @@ def catalog_update_state(
         return CatalogUpdateState(catalog_missing=True)
     if meta.revision <= (t.catalog_revision or 0):
         return CatalogUpdateState()
-    if is_locally_edited(t, current, design):
+    if is_locally_edited(t, current, design, preset):
         return CatalogUpdateState(catalog_newer=True)
     return CatalogUpdateState(update_available=True)
 
 
 async def provenance_inputs(
     session: AsyncSession, t: SheetType
-) -> tuple[SheetTypeVersion, BackingDesign | None]:
-    """The current version of ``t`` and the design it links to (the inputs of the checks)."""
+) -> tuple[SheetTypeVersion, BackingDesign | None, PreprintPreset | None]:
+    """The current version of ``t`` and the design and preset it links to (the check's inputs)."""
     current = (
         await session.execute(
             select(SheetTypeVersion)
@@ -128,7 +137,12 @@ async def provenance_inputs(
         if t.backing_design_id is not None
         else None
     )
-    return current, design
+    preset = (
+        await session.get(PreprintPreset, t.preprint_preset_id)
+        if t.preprint_preset_id is not None
+        else None
+    )
+    return current, design, preset
 
 
 async def _stamp(session: AsyncSession, report: CatalogMigrationReport) -> None:
@@ -142,12 +156,8 @@ async def _stamp(session: AsyncSession, report: CatalogMigrationReport) -> None:
         except CatalogEntryNotFoundError:
             logger.warning("seeded type %s has no catalog entry: no provenance", log_value(t.key))
             continue
-        design = (
-            await session.get(BackingDesign, t.backing_design_id)
-            if t.backing_design_id is not None
-            else None
-        )
-        doc = loader.type_doc_of(t, design)
+        _current, design, preset = await provenance_inputs(session, t)
+        doc = loader.type_doc_of(t, design, preset)
         own = None if doc is None else loader.fields_hash(doc)
         shipped = own is not None and meta.counts_as_unedited(own)
         t.catalog_key = t.key

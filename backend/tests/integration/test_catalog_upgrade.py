@@ -86,8 +86,8 @@ async def _types(factory: Factory) -> dict[str, SheetType]:
 async def _edited(factory: Factory, key: str) -> bool:
     async with factory() as s:
         t = await ts.get_type(s, key)
-        current, design = await provenance_inputs(s, t)
-        return is_locally_edited(t, current, design)
+        current, design, preset = await provenance_inputs(s, t)
+        return is_locally_edited(t, current, design, preset)
 
 
 async def _marker(factory: Factory) -> AppSetting | None:
@@ -149,14 +149,14 @@ async def test_upgraded_type_is_offered_a_newer_catalog_revision(
     await run_catalog_migration(factory)
     async with factory() as s:
         t = await ts.get_type(s, key)
-        current, design = await provenance_inputs(s, t)
-        state = catalog_update_state(t, current, design)
+        current, design, preset = await provenance_inputs(s, t)
+        state = catalog_update_state(t, current, design, preset)
         assert t.catalog_revision == 1
-        assert not is_locally_edited(t, current, design)
+        assert not is_locally_edited(t, current, design, preset)
         assert state.update_available and not state.catalog_newer
         edited = await ts.get_type(s, EDITED_KEY)
-        current, design = await provenance_inputs(s, edited)
-        assert not catalog_update_state(edited, current, design).update_available
+        current, design, preset = await provenance_inputs(s, edited)
+        assert not catalog_update_state(edited, current, design, preset).update_available
 
 
 async def test_upgraded_6121_is_unedited(upgraded: Build) -> None:
@@ -164,7 +164,7 @@ async def test_upgraded_6121_is_unedited(upgraded: Build) -> None:
     await run_catalog_migration(factory)
     async with factory() as s:
         t = await ts.get_type(s, K6121)
-        _current, design = await provenance_inputs(s, t)
+        _current, design, _preset = await provenance_inputs(s, t)
     assert design is not None and design.key == "avery-zweckform-ultragrip"
     assert not await _edited(factory, K6121)
 
@@ -194,7 +194,7 @@ async def test_adopted_6121_counts_as_edited(upgraded: Build) -> None:
     factory = await upgraded(prepare=own_6121)
     async with factory() as s:
         t = await ts.get_type(s, K6121)
-        current, _design = await provenance_inputs(s, t)
+        current, _design, _preset = await provenance_inputs(s, t)
         assert (t.origin, current.created_by) == ("seed", "user:admin")  # adopted by 1.7.x
     await run_catalog_migration(factory)
     t = (await _types(factory))[K6121]

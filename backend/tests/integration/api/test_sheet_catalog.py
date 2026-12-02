@@ -51,8 +51,8 @@ async def _install(client: Any, admin: dict[str, str], key: str, **body: Any) ->
 async def _unedited(key: str) -> bool:
     async with _factory()() as s:
         t = await ts.get_type(s, key)
-        current, design = await provenance_inputs(s, t)
-        return not is_locally_edited(t, current, design)
+        current, design, preset = await provenance_inputs(s, t)
+        return not is_locally_edited(t, current, design, preset)
 
 
 def _offer(monkeypatch: pytest.MonkeyPatch, key: str, revision: int, **changes: Any) -> None:

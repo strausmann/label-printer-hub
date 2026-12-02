@@ -793,6 +793,22 @@ class PreprintPresetInUseError(SheetApiError):
         super().__init__(detail={"types_in_use": types_in_use})
 
 
+class PreprintPresetDiffersError(SheetApiError):
+    """The local preprint preset of the entry's key differs and cannot take the catalog's state.
+
+    A catalog write brings the preset to the entry's state only when the written type is the one
+    unedited catalog type that links it (its fields hash proves the preset's state). A preset no
+    type links, or one other types link (``types`` names them), is left as it is (#246).
+    """
+
+    status = 409
+    error_code = "preprint_preset_differs"
+    message = "The local preprint preset of this key differs from the catalog's."
+
+    def __init__(self, preset: str, types: list[str]) -> None:
+        super().__init__(detail={"preset": preset, "types": types})
+
+
 class PreprintPresetPageSizeMismatchError(SheetApiError):
     """The preset's page size differs from the sheet type's current version (#246)."""
 

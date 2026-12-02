@@ -547,7 +547,7 @@ async def _apply_placement(session: AsyncSession, t: SheetType, doc: ExportDoc) 
 
     t.id_placement = doc.type.id_placement
     t.id_cell = doc.type.id_cell
-    await _apply_position(session, t, doc)
+    await apply_position(session, t, doc)
     wanted = doc.type.backing_design
     if wanted is None:
         await session.flush()
@@ -569,7 +569,7 @@ async def _apply_placement(session: AsyncSession, t: SheetType, doc: ExportDoc) 
     await session.flush()
 
 
-async def _apply_position(session: AsyncSession, t: SheetType, doc: ExportDoc) -> None:
+async def apply_position(session: AsyncSession, t: SheetType, doc: ExportDoc) -> None:
     """The version-3 keys of a created type (#246); checked by ``parse_import`` already.
 
     A preset key that exists here is linked as stored (the local zones win, like a backing

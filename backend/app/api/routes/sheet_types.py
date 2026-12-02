@@ -162,7 +162,9 @@ async def _type_read(
     hints = validate_geometry(normalise(geometry))
     linked = designs.get(t.backing_design_id)
     preset = presets.get(t.preprint_preset_id)
-    catalog = catalog_update_state(t, current, None if linked is None else linked[0])
+    catalog = catalog_update_state(
+        t, current, None if linked is None else linked[0], None if preset is None else preset[0]
+    )
     used = usage.get(t.id, NO_USAGE)
     read = SheetTypeRead(
         key=t.key,
@@ -717,7 +719,8 @@ async def unarchive_sheet_type(key: KeyPath, session: SessionDep, auth: AdminDep
     response_model=CatalogWriteRead,
     summary="Update a sheet type to its newer catalog revision",
     description=(
-        "Applies the catalog entry's type fields and backing design link; adds a geometry "
+        "Applies the catalog entry's type fields, backing design link, sheet code position and "
+        "preprint preset link; adds a geometry "
         "version only when the entry's geometry differs from the current one (sheets stay on "
         "their version). `409 locally_edited` when the type was edited here, `409 no_update` "
         "when the catalog has no higher revision or the type is not from the catalog. When the "
@@ -726,14 +729,16 @@ async def unarchive_sheet_type(key: KeyPath, session: SessionDep, auth: AdminDep
         "whose newest entry carries the same new design, else `409 backing_design_shared` "
         "(`error_detail.types`). A design that only this type links follows (the unedited type "
         "proves its state); one no type links follows while it still holds a shipped state, "
-        "else `409 backing_design_differs` (`error_detail.design`)."
+        "else `409 backing_design_differs` (`error_detail.design`). A local preprint preset of "
+        "the entry's key that differs follows when this type alone links it, else `409 "
+        "preprint_preset_differs` (`error_detail.preset`, `error_detail.types`)."
     ),
     responses={
         **_NOT_FOUND,
         409: {
             "description": (
-                "`locally_edited`, `no_update`, `backing_design_differs` or "
-                "`backing_design_shared`."
+                "`locally_edited`, `no_update`, `backing_design_differs`, "
+                "`backing_design_shared` or `preprint_preset_differs`."
             )
         },
         422: {"description": "When the entry adds a geometry version, " + _POSITION_REFUSALS + "."},

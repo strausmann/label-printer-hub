@@ -124,8 +124,8 @@ def _offer(monkeypatch: pytest.MonkeyPatch, key: str, revision: int, **changes: 
 
 async def _unedited(session: AsyncSession, key: str) -> bool:
     t = await ts.get_type(session, key)
-    current, design = await provenance_inputs(session, t)
-    return not is_locally_edited(t, current, design)
+    current, design, preset = await provenance_inputs(session, t)
+    return not is_locally_edited(t, current, design, preset)
 
 
 # ---------------------------------------------------------------------------
@@ -533,10 +533,10 @@ async def test_a_co_update_that_would_leave_a_sharing_type_edited_is_rolled_back
     _offer(monkeypatch, K3490, 2, backing_design=moved)
     real = cs.is_locally_edited
 
-    def edited_after(t: Any, current: Any, design: Any) -> bool:
+    def edited_after(t: Any, current: Any, design: Any, preset: Any = None) -> bool:
         if t.key == K3490 and t.catalog_revision == 2:
             return True  # a co-update that went wrong
-        return real(t, current, design)
+        return real(t, current, design, preset)
 
     monkeypatch.setattr(cs, "is_locally_edited", edited_after)
     with pytest.raises(TypeLocallyEditedError):
