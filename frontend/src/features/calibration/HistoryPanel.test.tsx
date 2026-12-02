@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SIGNED_IN } from "../../test-utils";
 import type { components } from "../../api/schema.gen";
-import { BASE, body, only, open, P, READ_SESSION, resetBetweenTests } from "./CalibrationPage.kit";
+import { respond } from "../test-api";
+import { BASE, body, none, only, open, P, READ_SESSION, resetBetweenTests, stored } from "./CalibrationPage.kit";
 
 vi.setConfig({ testTimeout: 15_000 });
 resetBetweenTests();
@@ -150,6 +151,37 @@ describe("the calibration page tabs (M7, M8)", () => {
     await openHistory();
     expect(screen.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
   });
+
+  it("a tab change is a step in the browser history: Back opens the tab before", async () => {
+    const { router } = await open({}, SIGNED_IN, `/calibration?printer=${P}&tray=main&view=print`);
+    await userEvent.click(await screen.findByRole("tab", { name: "Readings" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ view: "readings" }));
+    act(() => router.history.back());
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ view: "print" }));
+    expect(screen.getByRole("tab", { name: "Print page" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("an unknown view in the address opens the default tab and leaves the address", async () => {
+    const { router } = await open({}, SIGNED_IN, `/calibration?printer=${P}&tray=main&view=bogus`);
+    expect(await screen.findByRole("tab", { name: "Result" })).toHaveAttribute("aria-selected", "true");
+    expect(router.state.location.search).not.toHaveProperty("view");
+  });
+
+  it("the default tab stays when a correction appears after the page opened", async () => {
+    let saved = false;
+    const { queryClient } = await open(
+      { [`GET ${BASE}`]: () => respond(200, [stored, saved ? { ...stored, tray: "bypass" } : none]) },
+      SIGNED_IN,
+      `/calibration?printer=${P}&tray=bypass`,
+    );
+    expect(await screen.findByRole("tab", { name: "Print page" })).toHaveAttribute("aria-selected", "true");
+    // Another session saves a correction for this tray; the page learns it on the next refetch.
+    saved = true;
+    await act(() => queryClient.invalidateQueries());
+    await screen.findByRole("button", { name: "Print the check page (with correction)" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Print the check page (with correction)" })).toBeEnabled());
+    expect(screen.getByRole("tab", { name: "Print page" })).toHaveAttribute("aria-selected", "true");
+  });
 });
 
 describe("history (#336, M7)", () => {
@@ -175,6 +207,21 @@ describe("history (#336, M7)", () => {
     expect(within(items[3]!).getByText("Imported")).toBeVisible();
     expect(within(items[3]!).getByText("The correction this tray had when 1.8.0 was installed. It had no readings.")).toBeVisible();
     expect(screen.getByText("Showing 4 of 4 entries. The hub keeps the newest 500 per printer and tray.")).toBeVisible();
+  });
+
+  it("an entry saved between two pages shows once: the next page repeats nothing", async () => {
+    const at = (n: number) => entry({ id: `p${n}`, seq: 200 - n, created_at: "2026-11-21T10:00:00Z" });
+    // Page one holds the 50 newest; then a save elsewhere puts a new entry on top, so the second page (offset 50)
+    // starts with the last entry of page one again.
+    const page1 = Array.from({ length: 50 }, (_, i) => at(i));
+    const page2 = [at(49), at(50)];
+    const { list } = await openHistory({
+      [HISTORY_PATH]: (_init: RequestInit, url: URL) => (url.searchParams.get("offset") === "50" ? page2 : page1),
+    });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(50);
+    await userEvent.click(screen.getByRole("button", { name: "Show older entries" }));
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(51));
+    expect(within(list).getAllByTestId("seq").filter((seq) => seq.textContent === "151")).toHaveLength(1);
   });
 
   it("jobs count links to the jobs list filtered by the entry", async () => {

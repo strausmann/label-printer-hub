@@ -21,7 +21,7 @@
       }
     ],
     [
-      "@semantic-release/release-notes-generator",
+      "./.github/release-tools/highlights-notes.mjs",
       {
         "preset": "conventionalcommits",
         "presetConfig": {

@@ -362,3 +362,98 @@ async def test_a_roll_change_logs_what_the_printer_reports(
     assert "media_raw='29mm'" in lines[0].getMessage()
     assert "media_kind=continuous" in lines[0].getMessage()
     assert "198.51.100.1" not in lines[0].getMessage()
+
+
+# ---------------------------------------------------------------------------
+# Newcomer walkthrough (1.8.0-rc.1): an unreachable printer is not a crash
+# ---------------------------------------------------------------------------
+
+
+def _offline_producer() -> StatusProbeProducer:
+    producer = StatusProbeProducer(
+        bus=_make_bus(),
+        printer_id="p1",
+        host="192.0.2.20",
+        interval_s=30,
+        tape_change_producer=MagicMock(),
+    )
+    producer._mark_offline = AsyncMock()  # type: ignore[method-assign]
+    return producer
+
+
+@pytest.mark.asyncio
+async def test_snmp_timeout_logs_one_warning_line_without_traceback(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A printer that does not answer SNMP is a configuration matter, not a crash: one WARNING
+    line that says what to check, no ERROR, no traceback. Further failures in a row log DEBUG."""
+    from app.printer_backends.exceptions import SnmpQueryError
+
+    producer = _offline_producer()
+    with (
+        patch(
+            "app.services.producers.status_probe_producer.query_preflight",
+            new_callable=AsyncMock,
+            side_effect=SnmpQueryError("No SNMP response received before timeout"),
+        ),
+        caplog.at_level("DEBUG", logger="app.services.producers.status_probe_producer"),
+    ):
+        await producer._probe_once()
+        await producer._probe_once()
+
+    records = [r for r in caplog.records if r.name.endswith("status_probe_producer")]
+    warnings = [r for r in records if r.levelname == "WARNING"]
+    assert [r.levelname for r in records if r.levelno >= 30] == ["WARNING"]
+    (warning,) = warnings
+    assert warning.exc_info is None
+    message = warning.getMessage()
+    assert "p1" in message and "UDP 161" in message and "community" in message
+    assert "\n" not in message
+
+
+@pytest.mark.asyncio
+async def test_snmp_warning_comes_back_after_the_printer_answered_again(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.printer_backends.exceptions import SnmpQueryError
+
+    producer = _offline_producer()
+    answers: list[object] = [SnmpQueryError("x"), _status("idle"), SnmpQueryError("x")]
+
+    async def _next(*args: object, **kwargs: object) -> PreflightStatus:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer  # type: ignore[return-value]
+
+    producer._observe_identity = AsyncMock()  # type: ignore[method-assign]
+    producer._write_cache = AsyncMock()  # type: ignore[attr-defined]
+    with (
+        patch("app.services.producers.status_probe_producer.query_preflight", side_effect=_next),
+        caplog.at_level("WARNING", logger="app.services.producers.status_probe_producer"),
+    ):
+        for _ in range(3):
+            await producer._probe_once()
+
+    warnings = [
+        r for r in caplog.records if r.levelname == "WARNING" and "UDP 161" in r.getMessage()
+    ]
+    assert len(warnings) == 2
+
+
+@pytest.mark.asyncio
+async def test_an_unexpected_probe_error_still_logs_its_traceback(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    producer = _offline_producer()
+    with (
+        patch(
+            "app.services.producers.status_probe_producer.query_preflight",
+            new_callable=AsyncMock,
+            side_effect=RuntimeError("bug"),
+        ),
+        caplog.at_level("WARNING", logger="app.services.producers.status_probe_producer"),
+    ):
+        await producer._probe_once()
+    (record,) = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert record.exc_info is not None

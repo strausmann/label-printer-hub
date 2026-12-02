@@ -45,6 +45,23 @@ describe("ItemView", () => {
     expect(screen.getByRole("link", { name: "Open Settings › Integrations" })).toHaveAttribute("href", "/settings/integrations");
   });
 
+  it("an integration that does not answer is named, with where to check (newcomer walkthrough)", async () => {
+    const failed = respond(502, { detail: { error_code: "integration_lookup_failed", error_message: "The integration failed or could not be reached." } });
+    mockApi({ "GET /api/v1/lookup/grocy/1": failed });
+    await renderApp({ path: "/product/1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Grocy did not answer, or refused the request. Check its address and API key under Settings › Integrations, then try again.",
+    );
+    expect(screen.getByRole("link", { name: "Open Settings › Integrations" })).toHaveAttribute("href", "/settings/integrations");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  it("a hub that cannot be reached says so", async () => {
+    mockApi({ "GET /api/v1/lookup/grocy/1": () => Promise.reject(new TypeError("Failed to fetch")) });
+    await renderApp({ path: "/product/1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server cannot be reached.");
+  });
+
   it("an unknown item reads Not found in the app, with the id in the mono font", async () => {
     mockApi({ "GET /api/v1/lookup/spoolman/9": respond(404, { type: "about:blank", title: "Not Found", detail: "spool 9 not found" }) });
     await renderApp({ path: "/spool/9" });

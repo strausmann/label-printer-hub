@@ -84,6 +84,8 @@ export function useContentTypeLabel(): (type: ContentType) => string {
         return t`Code only, no QR code`;
       case "spool_swatch":
         return t`Spool label`;
+      case "qr_with_listing":
+        return t`QR code and a list`;
       default:
         return type;
     }

@@ -7,7 +7,7 @@ description: Was Labelyard schützt, was nicht, das Zugriffsprotokoll für Crowd
 
 - **Jeder API-Aufruf und jede Seite verlangt eine Anmeldung**, mit einem API-Schlüssel oder über einen vertrauenswürdigen SSO-Proxy (siehe [Benutzer und SSO](/de/admin/users-and-sso/)). Bereiche (`read`, `print`, `admin`) und Druckerlisten je Schlüssel begrenzen, was ein Schlüssel darf.
 - **Schlüssel werden als bcrypt-Hash gespeichert.** Im Klartext siehst du sie nur einmal, beim Anlegen.
-- **Gespeicherte Geheimnisse sind verschlüsselt**, mit `LABELYARD_SECRET_KEY` (32 Bytes), zum Beispiel die API-Schlüssel der Integrationen.
+- **Gespeicherte Geheimnisse sind verschlüsselt**, mit `LABELYARD_SECRET_KEY` (32 Bytes): die API-Schlüssel der Integrationen und die SNMP-Community der Banddrucker. Ohne den Schlüssel können sich Integrationen nicht anmelden, und Banddrucker bleiben „Nicht angebunden“.
 - **Geheimnisse bleiben aus Protokollen, Fehlermeldungen und Seiten heraus.** Die Weboberfläche zeigt ein gespeichertes Geheimnis als gespeichert an, nie seinen Wert.
 - **Browsersitzungen sind gegen CSRF geschützt.** Mit einer `https`-Adresse sind die Sitzungs-Cookies `Secure` und tragen das Präfix `__Host-`; ändernde Anfragen müssen vom eingestellten Origin kommen.
 - **Proxy-Header zählen nur mit dem Vertrauens-Token,** und weitergereichte Client-Adressen nur vom einen Proxy in `FORWARDED_ALLOW_IPS`.

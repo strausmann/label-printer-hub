@@ -6,11 +6,13 @@ import { useLingui } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { ApiError } from "../../api/client";
+import { useSession } from "../../app/session";
 import { useSheet } from "../sheets/api";
 import { PANEL, SECTION_HEADING } from "../ui";
 import type { Job } from "./api";
 import { pageInfoOf, TYPE_PAGE_KINDS } from "./model";
 import { usePageJobStatus } from "./pageJobText";
+import { ReleaseCells, ReleaseRecordLine, releaseRecordOf } from "./ReleaseCells";
 import { useTrayLabel, useTypeLabel } from "./useJobTitle";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -67,6 +69,7 @@ export function PageJobInfo({ job, cancelRequested, printer }: { job: Job; cance
   const code = page?.kind === "sheet_page" || page?.kind === "sheet_back_page" ? page.sheetCode : null;
   // Read for every sheet page: the cells to settle after a stop, and whether the sheet still exists (#204: purged).
   const sheet = useSheet(code ?? "");
+  const admin = useSession().scope === "admin";
   if (!page) return null;
   const purged = sheet.error instanceof ApiError && sheet.error.status === 404 && sheet.error.code === "sheet_not_found";
   const sheetLink = code ? (
@@ -84,6 +87,9 @@ export function PageJobInfo({ job, cancelRequested, printer }: { job: Job; cance
   );
   const unconfirmed = (SETTLED_BY_HAND.has(job.state) ? (sheet.data?.cells ?? []) : []).filter((c) => c.state === "unconfirmed" && c.job_id === job.id).map((c) => c.cell);
   const discarded = sheet.data?.state === "discarded";
+  // #298: cells the job still holds although its outcome never reached them; an admin may release them.
+  const reserved = (sheet.data?.cells ?? []).filter((c) => c.state === "reserved" && c.job_id === job.id).map((c) => c.cell);
+  const released = releaseRecordOf(job.result);
   const calibration = page.kind === "calibration_page";
   const probe = page.kind === "probe_page";
   const testPage = page.kind === "test_page" || page.kind === "tray_loading_page";
@@ -151,6 +157,10 @@ export function PageJobInfo({ job, cancelRequested, printer }: { job: Job; cance
             {discarded ? t`Open the sheet` : t`Settle the cells on the sheet`}
           </Link>
         </div>
+      )}
+      {released && <ReleaseRecordLine record={released} />}
+      {admin && reserved.length > 0 && code && !purged && (
+        <ReleaseCells jobId={job.id} jobState={job.state} sheetCode={code} cells={reserved} variant="job" />
       )}
     </section>
   );

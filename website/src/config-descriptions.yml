@@ -8,14 +8,14 @@ database_url:
   en: 'Database connection. The default keeps the SQLite file in the `/data` volume; existing installs keep finding their data under this name.'
   de: 'Datenbankverbindung. Der Standard legt die SQLite-Datei im Volume `/data` ab; bestehende Installationen finden ihre Daten weiter unter diesem Namen.'
 secret_key:
-  en: "Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it, without it stored secrets cannot be read."
-  de: "Hauptschlüssel für die in der Datenbank gespeicherten Geheimnisse: base64url-Text aus genau 32 Bytes. Erzeuge ihn mit `openssl rand -base64 32 | tr '+/' '-_'` und bewahre ihn auf, ohne ihn lassen sich gespeicherte Geheimnisse nicht mehr lesen."
+  en: "Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it: without it stored secrets cannot be read, integrations cannot sign in and tape printers stay \"Not wired\" (their SNMP community is sealed with it)."
+  de: "Hauptschlüssel für die in der Datenbank gespeicherten Geheimnisse: base64url-Text aus genau 32 Bytes. Erzeuge ihn mit `openssl rand -base64 32 | tr '+/' '-_'` und bewahre ihn auf: ohne ihn lassen sich gespeicherte Geheimnisse nicht mehr lesen, Integrationen können sich nicht anmelden und Banddrucker bleiben „Nicht angebunden“ (ihre SNMP-Community ist damit verschlüsselt)."
 public_url:
   en: 'Any `http(s)` address, local ones included. Set it to the address people open the web UI at. With `https` the session cookies are `Secure` and `__Host-` prefixed; it is also the allowed `Origin` of state-changing requests.'
   de: 'Jede `http(s)`-Adresse, auch eine lokale. Trag die Adresse ein, unter der die Weboberfläche geöffnet wird. Bei `https` sind die Sitzungs-Cookies `Secure` und tragen das Präfix `__Host-`; außerdem ist sie der erlaubte `Origin` für ändernde Anfragen.'
 bootstrap_admin_key:
-  en: 'One-time key (32 characters or more) that signs you in while no admin key exists, so you can create the first one. Empty disables it; it is rejected as soon as an enabled admin key exists.'
-  de: 'Einmalschlüssel (mindestens 32 Zeichen), mit dem du dich anmeldest, solange es noch keinen Admin-Schlüssel gibt, um den ersten anzulegen. Leer schaltet ihn ab; sobald ein aktiver Admin-Schlüssel existiert, wird er abgelehnt.'
+  en: 'One-time key (32 characters or more) that signs you in while no admin key exists, so you can create the first one. Empty disables it; it is rejected as soon as an enabled admin key exists. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it.'
+  de: 'Einmalschlüssel (mindestens 32 Zeichen), mit dem du dich anmeldest, solange es noch keinen Admin-Schlüssel gibt, um den ersten anzulegen. Leer schaltet ihn ab; sobald ein aktiver Admin-Schlüssel existiert, wird er abgelehnt. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht.'
 web_dist_dir:
   en: 'Directory of the built web UI that the backend serves. The image sets it; change it only for a custom build.'
   de: 'Verzeichnis der gebauten Weboberfläche, die das Backend ausliefert. Das Image setzt es; ändere es nur für einen eigenen Build.'
@@ -29,8 +29,8 @@ paperless_timeout:
   en: 'Seconds to wait for Paperless-ngx.'
   de: 'Sekunden, die auf Paperless-ngx gewartet wird.'
 webhook_api_key:
-  en: 'Shared key for the inbound Spoolman and Grocy webhooks, sent as the `X-API-Key` header. At least 32 characters (`openssl rand -hex 32`). Empty answers every webhook call with 503.'
-  de: 'Gemeinsamer Schlüssel für die eingehenden Webhooks von Spoolman und Grocy, gesendet im Header `X-API-Key`. Mindestens 32 Zeichen (`openssl rand -hex 32`). Leer beantwortet jeden Webhook-Aufruf mit 503.'
+  en: 'Shared key for the inbound Spoolman and Grocy webhooks, sent as the `X-API-Key` header. At least 32 characters (`openssl rand -hex 32`). Empty answers every webhook call with 503. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it, and the web UI refuses to save it.'
+  de: 'Gemeinsamer Schlüssel für die eingehenden Webhooks von Spoolman und Grocy, gesendet im Header `X-API-Key`. Mindestens 32 Zeichen (`openssl rand -hex 32`). Leer beantwortet jeden Webhook-Aufruf mit 503. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht, und die Weboberfläche speichert ihn nicht.'
 webhook_limit_per_minute:
   en: 'Webhook calls per minute and webhook key, Spoolman and Grocy together. Above it the webhook answers `429` with `Retry-After`; neither app retries a refused call, so a bulk event must fit.'
   de: 'Webhook-Aufrufe pro Minute und Webhook-Schlüssel, Spoolman und Grocy zusammen. Darüber antwortet der Webhook mit `429` und `Retry-After`; keine der beiden Apps wiederholt einen abgewiesenen Aufruf, also muss ein Sammelereignis hineinpassen.'
@@ -131,8 +131,8 @@ sso_trust_header:
   en: 'Header that carries the trust token from the SSO proxy.'
   de: 'Header, in dem der SSO-Proxy das Vertrauens-Token mitschickt.'
 sso_trust_token:
-  en: 'Shared secret the proxy sends in the trust header. Only with it does the user header count, so a neighbouring container cannot pose as a user. Empty disables sign-in through the proxy.'
-  de: 'Gemeinsames Geheimnis, das der Proxy im Vertrauens-Header schickt. Nur damit zählt der Benutzer-Header, sodass sich kein Nachbarcontainer als Benutzer ausgeben kann. Leer schaltet die Anmeldung über den Proxy ab.'
+  en: 'Shared secret the proxy sends in the trust header. Only with it does the user header count, so a neighbouring container cannot pose as a user. Empty disables sign-in through the proxy. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it.'
+  de: 'Gemeinsames Geheimnis, das der Proxy im Vertrauens-Header schickt. Nur damit zählt der Benutzer-Header, sodass sich kein Nachbarcontainer als Benutzer ausgeben kann. Leer schaltet die Anmeldung über den Proxy ab. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht.'
 job_retention_days:
   en: 'Days after which finished jobs (done, failed, cancelled) are deleted.'
   de: 'Tage, nach denen abgeschlossene Aufträge (fertig, fehlgeschlagen, abgebrochen) gelöscht werden.'

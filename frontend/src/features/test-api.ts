@@ -200,6 +200,36 @@ export const ADMIN_PRINTER = {
 /* Page-printer and sheet fixtures shared by the sheet screens (Plan 4). Typed against the API schema, so a drifting field fails the typecheck. */
 type Schemas = components["schemas"];
 
+const PT_TAPES = { backend: "ptouch", family: "pt", tape_widths_mm: [4, 6, 9, 12, 18, 24], max_tape_mm: 24, has_cutter: true, two_color: false } satisfies Partial<Schemas["PrinterModelRead"]>;
+/** `GET /api/v1/printer-models` (#413): the drivers the hub has, sorted by model id. */
+export const PRINTER_MODELS: Schemas["PrinterModelRead"][] = [
+  { ...PT_TAPES, model_id: "PT-E550W", untested: true, dpi: { x: 180, y: 180 } },
+  { ...PT_TAPES, model_id: "PT-P750W", untested: false, dpi: { x: 180, y: 180 } },
+  { ...PT_TAPES, model_id: "PT-P900W", untested: true, dpi: { x: 360, y: 360 } },
+  {
+    model_id: "QL-1110NWB",
+    backend: "brother_ql",
+    family: "ql",
+    tape_widths_mm: [12, 29, 38, 50, 54, 62, 102],
+    max_tape_mm: 102,
+    has_cutter: true,
+    two_color: false,
+    untested: true,
+    dpi: { x: 300, y: 300 },
+  },
+  {
+    model_id: "QL-820NWB",
+    backend: "brother_ql",
+    family: "ql",
+    tape_widths_mm: [12, 29, 38, 50, 54, 62],
+    max_tape_mm: 62,
+    has_cutter: true,
+    two_color: true,
+    untested: false,
+    dpi: { x: 300, y: 300 },
+  },
+];
+
 /** An IPP page printer: the other backend kind next to the tape printers above. */
 export const PAGE_PRINTER = {
   ...PRINTER_A,

@@ -99,14 +99,14 @@ describe("public web address of an integration (#247)", () => {
     expect(boxes[0]).toBe(within(card).getByRole("textbox", { name: "Address the hub uses" }));
     expect(boxes[0]).toHaveAttribute("readonly");
     expect(within(card).getByText("Set by LABELYARD_SNIPEIT_URL")).toBeVisible();
-    expect(within(card).getByText("Internal. Only admins see this address.")).toBeVisible();
+    expect(within(card).getByText("The base address of Snipe-IT, without /api, for example https://snipe-it.example.invalid. Internal. Only admins see this address.")).toBeVisible();
   });
 
   it("an unlocked internal address is still editable and carries the same hint", async () => {
     const { card } = await open({}, "en", "Grocy");
     const url = within(card).getByRole("textbox", { name: "Address the hub uses" });
     expect(url).not.toHaveAttribute("readonly");
-    expect(within(card).getByText("Internal. Only admins see this address.")).toBeVisible();
+    expect(within(card).getByText("The base address of Grocy, without /api, for example https://grocy.example.invalid. Internal. Only admins see this address.")).toBeVisible();
   });
 
   it("a locked web address keeps its explanation next to the lock note", async () => {

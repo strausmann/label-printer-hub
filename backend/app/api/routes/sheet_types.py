@@ -3,8 +3,9 @@
 
 """Sheet type API (spec 15): catalogue, own types, versions, export and import.
 
-Reads need ``read`` scope and are not limited by a key's printer restriction (OC-37); every
-write needs ``admin`` (OC-11). The routes stay thin: parse, call the service, map
+Reads need ``read`` scope and are not limited by a key's printer restriction (OC-37), except the
+log, whose entries of other printers a restricted key does not see (#351); every write needs
+``admin`` (OC-11). The routes stay thin: parse, call the service, map
 ``SheetApiError`` to the existing error shape.
 """
 
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from fastapi.responses import JSONResponse
@@ -57,7 +59,7 @@ from app.schemas.sheets import (
 )
 from app.seed.sheet_seed import shipped_source_urls
 from app.sheets import backing_design_service as bds
-from app.sheets import exchange, print_service
+from app.sheets import exchange, print_service, type_log
 from app.sheets import preprint_service as pps
 from app.sheets import type_service as ts
 from app.sheets.errors import ImportTooLargeError, SheetTypeVersionNotFoundError
@@ -80,6 +82,14 @@ _IMPORT_BODY = {
     }
 }
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Sheet type not found."}}
+#: The refusals of every route that adds a version (#246, whole-branch review 1.8.0, M9): the
+#: type's keep-out zones and its sheet code position must stay valid on the new geometry.
+_POSITION_REFUSALS = (
+    "a keep-out zone of the type or its preset, or the sheet code position, would leave the "
+    "new geometry's page or cover one of its cells (`preprint_zone_off_page`, "
+    "`preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; "
+    "`error_detail.field` names the zone or field)"
+)
 
 
 def _geometry(v: SheetTypeVersion) -> GeometryMm:
@@ -152,7 +162,9 @@ async def _type_read(
     hints = validate_geometry(normalise(geometry))
     linked = designs.get(t.backing_design_id)
     preset = presets.get(t.preprint_preset_id)
-    catalog = catalog_update_state(t, current, None if linked is None else linked[0])
+    catalog = catalog_update_state(
+        t, current, None if linked is None else linked[0], None if preset is None else preset[0]
+    )
     used = usage.get(t.id, NO_USAGE)
     read = SheetTypeRead(
         key=t.key,
@@ -316,6 +328,11 @@ async def sheet_type_facets(
     responses={
         200: {"model": ImportResponse, "description": "The same geometry exists already."},
         413: {"description": "Document larger than 64 KB."},
+        422: {
+            "description": (
+                "The document is invalid, or with `mode=new_version` " + _POSITION_REFUSALS + "."
+            )
+        },
     },
 )
 async def import_sheet_type(
@@ -419,6 +436,7 @@ async def get_sheet_type(key: KeyPath, session: SessionDep, _auth: ReadDep) -> S
     responses=_NOT_FOUND,
 )
 async def get_sheet_type_id_placement(
+    request: Request,
     key: KeyPath,
     session: SessionDep,
     auth: ReadDep,
@@ -432,8 +450,13 @@ async def get_sheet_type_id_placement(
             for p in (await session.execute(select(Printer).order_by(col(Printer.name)))).scalars()
             if p.enabled and is_page_printer(p) and (not allowed or str(p.id) in allowed)
         ]
+        language = request.app.state.settings_store.get("general.language")
         rows = await print_service.id_placement_rows(
-            session, type_key=key, printers=printers, tray=tray
+            session,
+            type_key=key,
+            printers=printers,
+            tray=tray,
+            language=None if language is None else str(language),
         )
     out: list[IdPlacementRow] = []
     for r in rows:
@@ -516,6 +539,13 @@ async def list_sheet_type_versions(
     responses={
         **_NOT_FOUND,
         409: {"description": "A sheet uses a newer version (`newer_version_in_use`)."},
+        422: {
+            "description": (
+                "The geometry is the newest version's (`invalid_geometry`), or "
+                + _POSITION_REFUSALS
+                + "."
+            )
+        },
     },
 )
 async def restore_sheet_type_version(
@@ -595,7 +625,16 @@ async def patch_sheet_type(
     response_model=VersionRead,
     status_code=status.HTTP_201_CREATED,
     summary="Add a version with new geometry",
-    responses=_NOT_FOUND,
+    responses={
+        **_NOT_FOUND,
+        422: {
+            "description": (
+                "The geometry is invalid or unchanged (`invalid_geometry`), or "
+                + _POSITION_REFUSALS
+                + "."
+            )
+        },
+    },
 )
 async def add_sheet_type_version(
     key: KeyPath, body: VersionCreate, session: SessionDep, auth: AdminDep
@@ -630,8 +669,10 @@ async def add_sheet_type_version(
             "description": (
                 "The run is not a check print of this type (`run_not_for_this_type`, "
                 "`run_not_a_check_print`), gives no suggestion (`suggestion_unavailable`), no "
-                "value was sent (request validation), or the "
-                "geometry is invalid or unchanged (`invalid_geometry`)."
+                "value was sent (request validation), the "
+                "geometry is invalid or unchanged (`invalid_geometry`), or "
+                + _POSITION_REFUSALS
+                + "."
             )
         },
     },
@@ -678,7 +719,8 @@ async def unarchive_sheet_type(key: KeyPath, session: SessionDep, auth: AdminDep
     response_model=CatalogWriteRead,
     summary="Update a sheet type to its newer catalog revision",
     description=(
-        "Applies the catalog entry's type fields and backing design link; adds a geometry "
+        "Applies the catalog entry's type fields, backing design link, sheet code position and "
+        "preprint preset link; adds a geometry "
         "version only when the entry's geometry differs from the current one (sheets stay on "
         "their version). `409 locally_edited` when the type was edited here, `409 no_update` "
         "when the catalog has no higher revision or the type is not from the catalog. When the "
@@ -687,16 +729,19 @@ async def unarchive_sheet_type(key: KeyPath, session: SessionDep, auth: AdminDep
         "whose newest entry carries the same new design, else `409 backing_design_shared` "
         "(`error_detail.types`). A design that only this type links follows (the unedited type "
         "proves its state); one no type links follows while it still holds a shipped state, "
-        "else `409 backing_design_differs` (`error_detail.design`)."
+        "else `409 backing_design_differs` (`error_detail.design`). A local preprint preset of "
+        "the entry's key that differs follows when this type alone links it, else `409 "
+        "preprint_preset_differs` (`error_detail.preset`, `error_detail.types`)."
     ),
     responses={
         **_NOT_FOUND,
         409: {
             "description": (
-                "`locally_edited`, `no_update`, `backing_design_differs` or "
-                "`backing_design_shared`."
+                "`locally_edited`, `no_update`, `backing_design_differs`, "
+                "`backing_design_shared` or `preprint_preset_differs`."
             )
         },
+        422: {"description": "When the entry adds a geometry version, " + _POSITION_REFUSALS + "."},
     },
 )
 async def catalog_update_sheet_type(
@@ -745,3 +790,112 @@ async def export_sheet_type(
         content=doc.to_json(),
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+# ---------------------------------------------------------------------------- the log (#351)
+
+_LOG_NOT_FOUND: dict[int | str, dict[str, Any]] = {
+    404: {"description": "Sheet type not found (`sheet_type_not_found`)."}
+}
+
+
+@router.get(
+    "/{key}/log",
+    response_model=list[type_log.SheetTypeLogRead],
+    summary="The log of a sheet type: checks, verdicts and changes, newest first",
+    description=(
+        'Every check print whose readings were entered (`check_print`), every "Mark as '
+        'verified" (`verified`), new version (`new_version`) and catalog update '
+        "(`catalog_update`), and the hand entries (`note`), each with its printer and tray, the "
+        "calibration history entry in effect (`correction`), the run, the readings per crossing, "
+        "a verdict and a note. The hub keeps the newest 500 entries per type. 50 per page "
+        "(`limit` up to 100, `offset`); a `Link` header names the next page. A key restricted to "
+        "some printers sees only the entries of those printers and the entries without a "
+        "printer. Internal only: the log is never part of an export, the catalog or a feedback "
+        "issue."
+    ),
+    responses=_LOG_NOT_FOUND,
+)
+async def list_sheet_type_log(
+    request: Request,
+    response: Response,
+    key: KeyPath,
+    session: SessionDep,
+    auth: ReadDep,
+    printer: Annotated[UUID | None, Query(description="Only entries of this printer.")] = None,
+    tray: Annotated[
+        str | None, Query(min_length=1, max_length=100, description="Only entries of this tray.")
+    ] = None,
+    kind: Annotated[
+        type_log.LogKind | None, Query(description="Only entries of this kind.")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=type_log.LIST_LIMIT_MAX)] = 50,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+) -> list[type_log.SheetTypeLogRead]:
+    with mapped():
+        entries, has_more = await type_log.list_entries(
+            session,
+            key,
+            allowed_printer_ids=auth.allowed_printer_ids,
+            printer_id=printer,
+            tray=tray,
+            kind=kind,
+            limit=limit,
+            offset=offset,
+        )
+    response.headers.update(next_link(request, limit=limit, offset=offset, has_more=has_more))
+    return entries
+
+
+@router.post(
+    "/{key}/log",
+    response_model=type_log.SheetTypeLogRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a note to the log of a sheet type",
+    description=(
+        "A hand entry (kind `note`) on the type's current version, optionally naming a printer "
+        "and tray, with a verdict (`fits`, `sheet_geometry`, `feed_variance`, `printer`, "
+        "`none`) and a note of at most 2000 characters (cleaned, line breaks kept)."
+    ),
+    responses={
+        404: {"description": "Sheet type or printer not found."},
+        422: {
+            "description": (
+                "The note is too long (`label_too_long`), `tray` came without `printer_id` "
+                "(`invalid_geometry`, `error_detail.field` is `tray`) or is no tray of that "
+                "printer (`tray_unknown`)."
+            )
+        },
+    },
+)
+async def add_sheet_type_log_note(
+    key: KeyPath, body: type_log.LogNoteCreate, session: SessionDep, auth: AdminDep
+) -> type_log.SheetTypeLogRead:
+    with mapped():
+        return await type_log.add_note(session, key, body, actor=actor(auth))
+
+
+@router.patch(
+    "/{key}/log/{entry_id}",
+    response_model=type_log.SheetTypeLogRead,
+    summary="Set the verdict and note of a log entry",
+    description=(
+        "Only `verdict` and `note` change; an omitted field stays, `note: null` clears it. "
+        "Everything else of the entry (kind, printer, readings, time) is kept as written."
+    ),
+    responses={
+        404: {"description": "Sheet type or entry not found (`sheet_type_log_not_found`)."},
+        422: {"description": "The note is too long (`label_too_long`)."},
+    },
+)
+async def patch_sheet_type_log_entry(
+    key: KeyPath,
+    entry_id: Annotated[UUID, Path(description="Log entry id.")],
+    body: type_log.LogEntryPatch,
+    session: SessionDep,
+    _auth: AdminDep,
+) -> type_log.SheetTypeLogRead:
+    with mapped():
+        return await type_log.patch_entry(
+            session, key, entry_id, body.model_dump(exclude_unset=True)
+        )

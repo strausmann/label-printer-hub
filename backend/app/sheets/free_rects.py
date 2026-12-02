@@ -65,20 +65,25 @@ def _subtract(lo: int, hi: int, cuts: Sequence[tuple[int, int]]) -> list[tuple[i
 def _intersect(
     first: Sequence[tuple[int, int]], second: Sequence[tuple[int, int]]
 ) -> list[tuple[int, int]]:
-    """The common parts of two sorted, disjoint interval lists."""
+    """The common parts of two sorted, disjoint interval lists, in one merge pass."""
     out: list[tuple[int, int]] = []
-    for a, b in first:
-        for c, d in second:
-            lo, hi = max(a, c), min(b, d)
-            if hi > lo:
-                out.append((lo, hi))
-    return sorted(out)
+    i = j = 0
+    while i < len(first) and j < len(second):
+        a, b = first[i]
+        c, d = second[j]
+        lo, hi = max(a, c), min(b, d)
+        if hi > lo:
+            out.append((lo, hi))
+        if b <= d:
+            i += 1
+        else:
+            j += 1
+    return out
 
 
-def _contains(outer: Rect, inner: Rect) -> bool:
-    return (
-        outer.x <= inner.x and outer.y <= inner.y and inner.x2 <= outer.x2 and inner.y2 <= outer.y2
-    )
+def _covered(free: Sequence[tuple[int, int]], lo: int, hi: int) -> bool:
+    """Whether ``[lo, hi]`` lies inside one interval of ``free``."""
+    return any(a <= lo and hi <= b for a, b in free)
 
 
 def _cut_along_x(band: Rect, zones: Sequence[Rect], min_depth: int) -> list[Rect]:
@@ -95,7 +100,14 @@ def _cut_along_x(band: Rect, zones: Sequence[Rect], min_depth: int) -> list[Rect
     # Every run of neighbouring slabs, on the intersection of their free intervals (Codex P2 on
     # #439): two slabs whose free intervals only overlap still give the rectangle over both on
     # the shared part. Every free rectangle of the band lies in some run, so the set is complete.
-    found: set[Rect] = set()
+    #
+    # Only the rectangles no other one contains are kept. Each interval of a run is a whole piece
+    # of the run's free part, so a rectangle of a wider run can only contain it with the same
+    # interval, and then so does the run one slab wider. A rectangle is therefore kept exactly
+    # when its interval is not free in the slab just before or just after its run. That check is
+    # linear; comparing every pair was quadratic in the rectangles found and let 32 imported
+    # zones hold the event loop for minutes (audit run 31, R31-1).
+    found: list[Rect] = []
     for lo in range(len(slabs)):
         shared = slabs[lo]
         for hi in range(lo, len(slabs)):
@@ -105,8 +117,11 @@ def _cut_along_x(band: Rect, zones: Sequence[Rect], min_depth: int) -> list[Rect
             if not deep:
                 break
             for a, b in deep:
-                found.add(Rect(edges[lo], a, edges[hi + 1] - edges[lo], b - a))
-    found = {r for r in found if not any(o != r and _contains(o, r) for o in found)}
+                if lo > 0 and _covered(slabs[lo - 1], a, b):
+                    continue
+                if hi + 1 < len(slabs) and _covered(slabs[hi + 1], a, b):
+                    continue
+                found.append(Rect(edges[lo], a, edges[hi + 1] - edges[lo], b - a))
     return sorted(found)
 
 

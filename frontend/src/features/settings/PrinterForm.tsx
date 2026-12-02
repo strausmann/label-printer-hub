@@ -6,17 +6,18 @@ import { useState } from "react";
 import { Button } from "react-aria-components";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
 import { LayoutPicker } from "../layout/LayoutPicker";
-import { layoutDefaultFor, QL_WIDE_MM, type LayoutChoice } from "../layout/ql";
+import { layoutDefaultFor, layoutWidthOf, type LayoutChoice } from "../layout/ql";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
-import { usePrinterAdmin, type AdminPrinter, type PrinterCreate } from "./api";
+import { usePrinterAdmin, usePrinterModels, type AdminPrinter, type PrinterCreate } from "./api";
+import { defaultModel, modelLabel } from "./modelLabel";
 import { SelectField, SwitchField, TextInput } from "./controls";
 import { ApiError } from "../../api/client";
 import { SaveFeedback, useErrorText } from "./feedback";
 import { snmpPayload, storedSnmp, supportsDiscovery, targetChanged, type SnmpProblem } from "./snmp";
 import { IppPrinterFields, trayPayload, trayProblem, useIppDraft, useTrayProblemText, useUriProblemText } from "./IppPrinterFields";
+import { docsUrl } from "../../shell/docsUrl";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
-const MODELS: Record<string, string[]> = { ptouch: ["PT-P750W"], brother_ql: ["QL-820NWB"] };
 
 const connectionOf = (printer: AdminPrinter | null) => (printer?.connection ?? {}) as { host?: string; port?: number; snmp?: unknown };
 /** The hub's refusal of a changed target without a community (R-296-5a). */
@@ -38,24 +39,37 @@ export function PrinterForm({
   /** Called when the form closes. What was saved applies at once; the hub needs no restart. */
   onDone: () => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const errorText = useErrorText();
   const uriText = useUriProblemText();
   const trayText = useTrayProblemText();
   const admin = usePrinterAdmin();
+  // The model choice comes from the drivers the hub has (#413); the form keeps no list of its own.
   const editing = printer !== null;
+  // Only a new printer chooses its model; editing shows the stored one. A QL printer also needs its model's rolls:
+  // the stored layout default is for the model's own roll (#259: 62 or 102 mm).
+  const modelsQuery = usePrinterModels(!editing || printer?.backend === "brother_ql");
+  const models = modelsQuery.data ?? [];
+  // A failed list is the reason no model can be chosen: the field says so, and as an invalid field it keeps the form
+  // from being sent, so "choose a model" never appears for it.
+  const modelsError = modelsQuery.isError ? t`The printer models could not be loaded.` : null;
   const conn = connectionOf(printer);
 
   const [name, setName] = useState(printer?.name ?? "");
   const [slug, setSlug] = useState("");
   const [backend, setBackend] = useState(printer?.backend ?? "ptouch");
-  const [model, setModel] = useState(printer?.model ?? MODELS.ptouch![0]!);
+  // "" until the person picks one: then the first tested model of the driver is shown and sent.
+  const [modelPick, setModel] = useState(printer?.model ?? "");
+  const model = modelPick || defaultModel(models, backend);
+  const modelOptions = models.filter((m) => m.backend === backend).map((m) => ({ id: m.model_id, label: modelLabel(m, i18n) }));
   const [host, setHost] = useState(conn.host ?? "");
   const [port, setPort] = useState(String(conn.port ?? 9100));
   const [timeout, setTimeoutValue] = useState(String(numberIn(printer?.queue, "timeout_s", 30)));
   const [halfCut, setHalfCut] = useState(Boolean(printer?.cut_defaults?.half_cut));
-  const storedLayout = layoutDefaultFor(printer?.layout_defaults, QL_WIDE_MM);
-  // The 62 mm default is only sent when it was touched: saving the form must not pin the tape default.
+  // The roll the layout default is for; unknown (no control shown) until the model's rolls are loaded.
+  const layoutWidth = layoutWidthOf(models.find((m) => m.model_id === model)?.tape_widths_mm);
+  const storedLayout = layoutDefaultFor(printer?.layout_defaults, layoutWidth ?? 0);
+  // The default is only sent when it was touched: saving the form must not pin the tape default.
   const [layoutDraft, setLayoutDraft] = useState<LayoutChoice | null>(null);
   const layoutShown = layoutDraft ?? storedLayout;
   const stored = storedSnmp(conn);
@@ -113,6 +127,7 @@ export function PrinterForm({
     const portNumber = Number(port);
     const timeoutNumber = Number(timeout);
     if (!name.trim() || !host.trim()) return setFormError(t`Name and host are required.`);
+    if (!editing && !model) return setFormError(t`Choose the printer's model.`);
     if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) return setFormError(t`The port must be between 1 and 65535.`);
     if (!Number.isInteger(timeoutNumber) || timeoutNumber < 1 || timeoutNumber > 600) return setFormError(t`The queue timeout must be between 1 and 600 seconds.`);
     if (!editing && !SLUG.test(slug)) return setFormError(t`The slug uses lowercase letters, digits and dashes, 3 to 64 characters.`);
@@ -127,8 +142,8 @@ export function PrinterForm({
     const cut_defaults = isQl ? undefined : { half_cut: halfCut };
     // PUT replaces the whole map: the other widths stay as they are stored.
     const layout_defaults =
-      isQl && layoutDraft
-        ? { ...(printer?.layout_defaults ?? {}), [String(QL_WIDE_MM)]: layoutDraft.orientation === "across" ? layoutDraft : { orientation: layoutDraft.orientation } }
+      isQl && layoutDraft && layoutWidth !== null
+        ? { ...(printer?.layout_defaults ?? {}), [String(layoutWidth)]: layoutDraft.orientation === "across" ? layoutDraft : { orientation: layoutDraft.orientation } }
         : undefined;
     if (printer) {
       admin.update.mutate({ slug: printer.slug, body: { name: name.trim(), connection, queue, cut_defaults, layout_defaults } }, { onSuccess: () => onDone() });
@@ -170,10 +185,21 @@ export function PrinterForm({
             ]}
             onChange={(next) => {
               setBackend(next);
-              setModel(MODELS[next]?.[0] ?? "");
+              setModel("");
             }}
           />
-          {isIpp ? null : <TextInput label={t`Model`} value={model} onChange={setModel} mono />}
+          {isIpp ? null : (
+            <SelectField
+              label={t`Model`}
+              value={model}
+              options={modelOptions}
+              onChange={setModel}
+              placeholder={t`Choose a model`}
+              isInvalid={modelsError !== null}
+              errorMessage={modelsError ?? undefined}
+            />
+          )}
+          {!isIpp && !editing && models.find((m) => m.model_id === model)?.untested === true && <UntestedNote />}
         </div>
       )}
       {isIpp ? (
@@ -245,15 +271,16 @@ export function PrinterForm({
           description={t`Cuts the tape but leaves the backing, so a strip of labels stays together. A print can still override it.`}
         />
       )}
-      {isQl ? (
+      {isQl && layoutWidth !== null ? (
         <fieldset className="flex flex-col gap-3">
-          <legend className="font-bold">{t`Label layout on 62 mm tape`}</legend>
+          <legend className="font-bold">{t`Label layout on ${layoutWidth} mm tape`}</legend>
           <p className="text-small text-ink-2">{t`What a print uses when it names no layout. The print dialog starts from this and can still change it.`}</p>
           <LayoutPicker
             orientation={layoutShown.orientation}
             preset={layoutShown.preset}
             onOrientation={(orientation) => setLayoutDraft({ ...layoutShown, orientation })}
             onPreset={(preset) => setLayoutDraft({ ...layoutShown, preset })}
+            widthMm={layoutWidth}
           />
         </fieldset>
       ) : null}
@@ -269,3 +296,23 @@ export function PrinterForm({
     </form>
   );
 }
+
+/** Why a model is marked "not tested" and where to report a first print (newcomer walkthrough of 1.8.0-rc.1). */
+function UntestedNote() {
+  const { t, i18n } = useLingui();
+  return (
+    <p className="m-0 max-w-prose text-small text-ink-2 [overflow-wrap:anywhere] sm:col-span-2">
+      {t`Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not.`}{" "}
+      <a
+        href={`${docsUrl("install/printers", i18n.locale)}#${i18n.locale === "de" ? "als-nicht-getestet-markierte-modelle" : "models-marked-not-tested"}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-bold text-link underline underline-offset-2"
+      >
+        {t`Where to report it`}
+        <span className="sr-only"> {t`(opens in a new tab)`}</span>
+      </a>
+    </p>
+  );
+}
+

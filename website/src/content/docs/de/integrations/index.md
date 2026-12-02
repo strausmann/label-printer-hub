@@ -50,7 +50,7 @@ Andere Container im selben Docker-Netz rufen den Hub direkt unter `http://<diens
 ```yaml
 services:
   hub:
-    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.6.0}
+    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.8.0}
     user: "1000:1000"
     environment:
       - "LABELYARD_SECRET_KEY=${LABELYARD_SECRET_KEY:?set LABELYARD_SECRET_KEY}"

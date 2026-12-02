@@ -595,12 +595,12 @@
     "label_h_mm": 9.98,
     "verified": true,
     "verified_on": "2026-11-15",
-    "evidence": "Verified on real sheets 2026-11-15: HP Color LaserJet, tray 1, check print with correction. The earlier geometry (top margin 13.5 mm, rows 10.0 mm) put every row line 0.7–1.3 mm low; corrected to top 12.54 mm and 9.98 mm rows. Vendor page not reachable; values agree between two third-party sources for this size (Labelplanet LP189/25, MR-Label MR111, listed there as the L4731 size; second source: http://mr-label.com/articles/3884). Corner radius 1.47 mm from MR-Label MR111, rounded to 1.5.",
+    "evidence": "Verified on real sheets 2026-11-15: HP Color LaserJet, tray 1, check print with correction; top margin corrected to 12.54 mm, rows to 9.98 mm. Sources: Labelplanet LP189/25, MR-Label MR111 (corner radius 1.47 mm, rounded to 1.5). Preprint zones (revision 2): scan of measured sheet 2026-11-15, within 0.3 mm, padded by 1.0 mm.",
     "source_name": "Labelplanet LP189/25; MR-Label MR111",
     "source_url": "https://labelplanet.co.uk/label-templates-for-rounded-rectangle-labels/label-templates-189-per-sheet-lp189-25/",
-    "revision": 1,
+    "revision": 2,
     "geometry_hash": "15db36b9fbce8bb83f06adb92043c9d33ba0399d999f5266f1e08ea5abf5075b",
-    "fields_hash": "976a304d44b258be0051e0434689b2bcc379f0c948c1d080506c402beee73f1c"
+    "fields_hash": "c7e38101559901fc03f4fd53c779df5fb879fc4f8a4aba40f2d9ec278e4b5489"
   },
   {
     "key": "avery-zweckform-l4736rev",
@@ -619,12 +619,12 @@
     "label_h_mm": 21.2,
     "verified": false,
     "verified_on": null,
-    "evidence": null,
+    "evidence": "Preprint zones (revision 2): photo of sheet 2026-11-09, perspective-corrected, within 0.7 mm at the top and 1.5 mm at the bottom, padded by 1.5 mm. Geometry not verified.",
     "source_name": "Labelplanet LP48/45",
     "source_url": "https://labelplanet.co.uk/label-templates-for-rounded-rectangle-labels/label-templates-48-per-sheet-lp48-45",
-    "revision": 1,
+    "revision": 2,
     "geometry_hash": "9555b1bb56db2ecdb5ef69f754dec0504643c1a1fd05470e514c280cc59e8af1",
-    "fields_hash": "f76586e96a882f357f08d3e3daf2811743b8ad64e66faf15958d65977ef3baea"
+    "fields_hash": "6a3e22afcf765b63a90b602a9bd99ee05c8a4a38ccdbdac3f00b09593f59c7d0"
   },
   {
     "key": "avery-zweckform-l4737rev",

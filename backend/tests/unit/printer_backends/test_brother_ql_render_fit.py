@@ -91,7 +91,7 @@ async def test_hub_rendered_62mm_label_goes_through_real_convert_without_resize(
     # #258: 62 mm defaults to across; the along band (landscape) exercises the 1.4.1
     # heuristic that stays as the safety net for images without an orientation flag.
     image = LayoutEngine().render(62, content_type, data, orientation=LabelOrientation.ALONG)
-    backend = BrotherQLBackend(host="192.0.2.11")
+    backend = BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB")
 
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
         await backend.print_image(image, _TAPES[62])
@@ -112,7 +112,7 @@ async def test_landscape_label_is_fitted_for_every_ql_width(
     pins = _dots_printable(width_mm)
     assert _TAPES[width_mm].print_area_pins == pins  # hub spec == brother_ql spec
     image = Image.new("1", (pins * 2 + 37, pins), color=1)  # PT convention: height == pins
-    backend = BrotherQLBackend(host="192.0.2.11")
+    backend = BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB")
 
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
         await backend.print_image(image, _TAPES[width_mm])
@@ -127,7 +127,7 @@ async def test_landscape_rotation_keeps_text_start_on_first_printed_row(
     """Left edge of the landscape image (text start) must be printed first (row 0)."""
     image = Image.new("1", (900, 696), color=1)
     image.putpixel((0, 0), 0)  # top-left marker
-    await BrotherQLBackend(host="192.0.2.11").print_image(image, _TAPES[62])
+    await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(image, _TAPES[62])
 
     out = convert_inputs[0]
     assert out.size == (696, 900)
@@ -140,7 +140,9 @@ async def test_image_already_at_printable_width_is_not_rotated(
 ) -> None:
     image = Image.new("1", (696, 300), color=1)
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
-        await BrotherQLBackend(host="192.0.2.11").print_image(image, _TAPES[62])
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
+            image, _TAPES[62]
+        )
     assert convert_inputs[0].size == (696, 300)
     assert _no_resize(caplog)
 
@@ -148,7 +150,7 @@ async def test_image_already_at_printable_width_is_not_rotated(
 async def test_square_image_at_printable_width_is_left_alone(
     sent: list[bytes], convert_inputs: list[Image.Image]
 ) -> None:
-    await BrotherQLBackend(host="192.0.2.11").print_image(
+    await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
         Image.new("1", (696, 696), color=1), _TAPES[62]
     )
     assert convert_inputs[0].size == (696, 696)
@@ -160,7 +162,9 @@ async def test_mismatched_size_degrades_instead_of_crashing(
     """Too tall for the tape even after orientation: convert() must resize (and warn), not crash."""
     image = Image.new("1", (800, 1000), color=1)
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
-        await BrotherQLBackend(host="192.0.2.11").print_image(image, _TAPES[62])
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
+            image, _TAPES[62]
+        )
     assert sent
     assert not _no_resize(caplog), "resize must stay visible in the log"
 
@@ -195,7 +199,9 @@ async def test_hub_rendered_12mm_label_is_rotated_padded_and_not_resized(
     assert image.size[1] == 70 and image.size[0] > image.size[1]  # premise: landscape, 70 high
 
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
-        await BrotherQLBackend(host="192.0.2.11").print_image(image, _TAPES[12])
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
+            image, _TAPES[12]
+        )
 
     assert _no_resize(caplog), "12 mm label was stretched by convert()"
     # rotated (length kept as height) and padded to the printable width, not scaled
@@ -210,7 +216,7 @@ async def test_narrow_label_is_centred_on_white_padding(
 ) -> None:
     image = Image.new("1", (300, 70), color=1)
     image.putpixel((0, 0), 0)  # start of text, top edge of the 70 px band
-    await BrotherQLBackend(host="192.0.2.11").print_image(image, _TAPES[12])
+    await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(image, _TAPES[12])
 
     out = convert_inputs[0]
     assert out.size == (106, 300)
@@ -231,7 +237,7 @@ async def test_high_resolution_label_is_prepared_for_dpi_600(
     pins = _dots_printable(width_mm)
     image = Image.new("1", (pins + 41, pins), color=1)
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
-        await BrotherQLBackend(host="192.0.2.11").print_image(
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
             image, _TAPES[width_mm], high_resolution=True
         )
 
@@ -254,7 +260,7 @@ async def test_high_resolution_hub_rendered_62mm_label(
         62, ContentType.QR_TWO_LINES, data, orientation=LabelOrientation.ALONG
     )
     with caplog.at_level(logging.WARNING, logger="brother_ql"):
-        await BrotherQLBackend(host="192.0.2.11").print_image(
+        await BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").print_image(
             image, _TAPES[62], high_resolution=True
         )
     assert _no_resize(caplog)

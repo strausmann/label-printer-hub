@@ -298,7 +298,9 @@ def test_id_first_then_mark_takes_the_free_end() -> None:
 
 
 def test_mark_without_free_place_reports_no_free_place() -> None:
-    ends = (Rect(985, 500, 3000, 1530), Rect(17000, 500, 3015, 1530))
+    # both top ends and the whole bottom band are preprint (a mark in the footer is the rule
+    # when only the top ends are blocked, see ``test_feed_mark_bottom``)
+    ends = (Rect(985, 500, 3000, 1530), Rect(17000, 500, 3015, 1530), Rect(0, 27500, 21000, 2200))
 
     mark, reason = choose_feed_mark(L4736, hw=None, dev=Deviation(), text=EN_MARK, zones=ends)
 
@@ -639,3 +641,58 @@ def test_mark_keeps_every_code_a_reprint_left_free() -> None:
     assert not box.overlaps(earlier) and not box.overlaps(reprinted)
     alone = decide_margin_and_mark(replace(view, earlier_margin_rects=()), _ctx(), None).feed_mark
     assert alone is not None and alone.end == "top_right"  # without it: over the earlier code
+
+
+# Two columns on A4: the top band is about 94 mm long.
+NARROW = Geometry("A4", 21000, 29700, 4570, 2120, 2, 12, 4820, 2120, 2130, 985, None, "rectangle")
+# A code too long for that band even at the smallest size; the planner takes the code as given.
+LONG_CODE = "ACME-INDUSTRIAL-LABELS-FOR-THE-WORKSHOP-AND-STOREROOM-0001"
+
+
+def test_a_shortened_code_leaves_the_mark_its_end() -> None:
+    """Whole-branch review 1.8.0, M5: a code too long for the band, even at its smallest size, is
+    drawn shortened with an ellipsis. It used to take the whole top band, so the feed mark had no
+    end; now both are placed and do not overlap."""
+    view = _view(MarginRule(band="top"), geometry=NARROW, code=LONG_CODE, label="Acme")
+
+    decision = decide_margin_and_mark(view, _ctx(), None)
+
+    placement, mark = decision.placement, decision.feed_mark
+    assert placement is not None and placement.band == "top"
+    assert placement.content == "qr_code_type"  # shortened: neither the text nor the code fits
+    assert mark is not None and decision.feed_mark_reason is None
+    assert placement.x_hmm + placement.w_hmm <= mark.x_hmm  # the mark keeps its end
+
+
+def test_the_code_is_not_shortened_when_that_gives_the_mark_no_end() -> None:
+    """The mark goes only to an end of the top band; with a zone over the right end and the ID at
+    the left one, shortening the ID would free nothing, so the ID keeps the whole piece."""
+    zone = (Rect(985 + 6000, 500, 20015 - 985 - 6000, 1530),)
+    view = _view(MarginRule(band="top", zones=zone), code=LONG_CODE, label="Acme")
+
+    decision = decide_margin_and_mark(view, _ctx(), None)
+
+    assert decision.placement is not None and decision.placement.content == "qr_code_type"
+    assert decision.placement.w_hmm == 6000 - 100  # the whole piece, as before
+    assert decision.feed_mark is None and decision.feed_mark_reason == "no_free_place"
+
+
+@pytest.mark.parametrize(
+    ("key", "content"),
+    [
+        ("acme-" + "x" * 10, "qr_code_type"),  # code and type fit beside the mark, smaller
+        ("acme-" + "x" * 22, "qr_code"),  # only the code does: the type gives way
+    ],
+)
+def test_a_code_drawn_larger_than_needed_leaves_the_mark_its_end(key: str, content: str) -> None:
+    """Review 1.8.0, M5 follow-up: a code that fits at its smallest size is drawn smaller rather
+    than take the whole top band and drop the feed mark (on this narrow sheet both used to take
+    the whole band)."""
+    view = _view(MarginRule(band="top"), geometry=NARROW, code=f"{key}-0001", label="Acme")
+
+    decision = decide_margin_and_mark(view, _ctx(), None)
+
+    placement, mark = decision.placement, decision.feed_mark
+    assert placement is not None and placement.content == content
+    assert mark is not None and decision.feed_mark_reason is None
+    assert placement.x_hmm + placement.w_hmm <= mark.x_hmm

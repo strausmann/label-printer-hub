@@ -15,7 +15,7 @@ Printers have no variables: you add them in the web UI under Settings > Printers
 
 **Required**
 
-Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it, without it stored secrets cannot be read.
+Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it: without it stored secrets cannot be read, integrations cannot sign in and tape printers stay "Not wired" (their SNMP community is sealed with it).
 
 Secret: never logged or shown.
 
@@ -39,7 +39,7 @@ Database connection. The default keeps the SQLite file in the `/data` volume; ex
 
 Default: empty
 
-One-time key (32 characters or more) that signs you in while no admin key exists, so you can create the first one. Empty disables it; it is rejected as soon as an enabled admin key exists.
+One-time key (32 characters or more) that signs you in while no admin key exists, so you can create the first one. Empty disables it; it is rejected as soon as an enabled admin key exists. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it.
 
 Secret: never logged or shown.
 
@@ -79,7 +79,7 @@ Also set in the web UI; a value set here wins and locks the field there.
 
 Default: empty
 
-Shared key for the inbound Spoolman and Grocy webhooks, sent as the `X-API-Key` header. At least 32 characters (`openssl rand -hex 32`). Empty answers every webhook call with 503.
+Shared key for the inbound Spoolman and Grocy webhooks, sent as the `X-API-Key` header. At least 32 characters (`openssl rand -hex 32`). Empty answers every webhook call with 503. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it, and the web UI refuses to save it.
 
 Secret: never logged or shown.
 
@@ -319,7 +319,7 @@ Header that carries the trust token from the SSO proxy.
 
 Default: empty
 
-Shared secret the proxy sends in the trust header. Only with it does the user header count, so a neighbouring container cannot pose as a user. Empty disables sign-in through the proxy.
+Shared secret the proxy sends in the trust header. Only with it does the user header count, so a neighbouring container cannot pose as a user. Empty disables sign-in through the proxy. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it.
 
 ### `LABELYARD_JOB_RETENTION_DAYS`
 

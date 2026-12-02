@@ -10,7 +10,7 @@ Das Grocy-Plugin schlägt Produkte in deinem Grocy nach und druckt ihre Etikette
 ## Einrichtung
 
 1. Leg in Grocy über das Benutzermenü einen API-Schlüssel an.
-2. Öffne in Labelyard **Einstellungen > Integrationen > Grocy**, trag die Adresse von Grocy und den Schlüssel ein und teste die Verbindung. Oder setz `LABELYARD_GROCY_URL` und `LABELYARD_GROCY_API_KEY`.
+2. Öffne in Labelyard **Einstellungen > Integrationen > Grocy**, trag die Basisadresse von Grocy ein, wie du sie im Browser öffnest, ohne `/api` (zum Beispiel `https://grocy.example.invalid`), dazu den Schlüssel, und teste die Verbindung. Ein `/api` am Ende, wie es Grocys eigene API-Seite zeigt, lässt der Hub weg. Oder setz `LABELYARD_GROCY_URL` und `LABELYARD_GROCY_API_KEY`.
 3. Optional: Trag die **Öffentliche Webadresse** von Grocy ein, die Adresse, die Leute öffnen, damit Einträge einen Link „In Grocy öffnen“ zeigen und gedruckte Codes dorthin führen. Siehe [Öffentliche Webadresse](/de/integrations/#öffentliche-webadresse).
 
 ## Drucken
@@ -32,7 +32,7 @@ Grocy hat eine eigene Etikettendrucker-Funktion: einen Druckknopf für Produkte,
 3. Wähl den **Standarddrucker**. **Erster eingeschalteter Banddrucker** nimmt den ersten Banddrucker, der eingeschaltet ist. Ein Seitendrucker braucht zusätzlich einen **Bogentyp**, siehe [Grocy-Etiketten auf Bögen drucken](#grocy-etiketten-auf-bögen-drucken).
 4. Wähl je Etikettenart ein Layout und einen Drucker. Eine Art auf **Wie Standard** geht an den Standarddrucker, mit dessen Bogentyp. Das Layout mit Detailzeile braucht eine zweite Zeile von Grocy. Die schickt Grocy nur für einen Bestandseintrag mit Mindesthaltbarkeitsdatum. Jedes andere Etikett mit diesem Layout wird ohne Detailzeile gedruckt, und der Auftrag hält das gedruckte Layout fest.
 5. Drück **Speichern**.
-6. Leg unter **Einstellungen > Zugang und Schlüssel** einen API-Schlüssel mit dem Bereich `print` an, beschränkt auf die Drucker dieser Etiketten (siehe [Schlüssel in einer Adresse](/de/admin/api-keys/#schlüssel-in-einer-adresse)).
+6. Leg unter **Einstellungen > Zugang und Schlüssel** einen API-Schlüssel mit dem Bereich `print` an. Wähl unter **Drucker** die Option **Nur diese Drucker** und kreuz die Drucker dieser Etiketten an (siehe [Schlüssel in einer Adresse](/de/admin/api-keys/#schlüssel-in-einer-adresse)).
 7. Kopier die Zeilen, die der Bereich zeigt, in Grocys `data/config.php` und ersetze `<print-key>` durch diesen Schlüssel:
 
 ```php
@@ -42,7 +42,7 @@ Setting('LABEL_PRINTER_RUN_SERVER', true);
 Setting('LABEL_PRINTER_HOOK_JSON', true);
 ```
 
-Die Adresse füllt der Bereich aus `LABELYARD_PUBLIC_URL`. `LABEL_PRINTER_RUN_SERVER` muss `true` sein: Dann ruft Grocy den Hub von seinem Server aus auf, nicht aus dem Browser. `LABEL_PRINTER_HOOK_JSON` lässt Grocy das Etikett als JSON schicken, und das verlangt der Hub.
+Die Adresse füllt der Bereich aus `LABELYARD_PUBLIC_URL`. Ist das eine `localhost`-Adresse wie im Beispiel ohne Proxy, erreicht Grocys Server sie nicht: Der Bereich sagt das dann, und du ersetzt den Teil vor `/api/v1/` durch die Adresse des Hubs in deinem Netz. `LABEL_PRINTER_RUN_SERVER` muss `true` sein: Dann ruft Grocy den Hub von seinem Server aus auf, nicht aus dem Browser. `LABEL_PRINTER_HOOK_JSON` lässt Grocy das Etikett als JSON schicken, und das verlangt der Hub.
 
 Nimm einen Schlüssel mit dem Bereich `print`, beschränkt auf den Drucker für diese Etiketten. Grocy schreibt die Adresse mit dem Schlüssel in sein eigenes Protokoll. Außerdem zeigt Grocy sie dem Grocy-Nutzer, wenn der Hub ein Etikett ablehnt oder nicht innerhalb von 2 Sekunden antwortet.
 

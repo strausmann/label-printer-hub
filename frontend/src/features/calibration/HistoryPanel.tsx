@@ -14,6 +14,7 @@ import { HISTORY_KEPT, useCalibrationHistory, useCalibrationRuns, type Calibrati
 import { changeText, HISTORY_FIELDS, largestResidual, UNIT, valueText, type HistoryField } from "./historyFormat";
 import { RestoreDialog } from "./RestoreDialog";
 import { RunsTable, useRunTime, WarnIcon } from "./RunsTable";
+import { uniqueEntries } from "../shared/pages";
 
 const SMALL_BUTTON =
   "press inline-flex min-h-11 items-center justify-center gap-2 rounded-r2 border border-line-strong bg-surface px-3 text-small font-bold text-ink transition-colors duration-150 hover:bg-sunken data-[disabled]:opacity-60 data-[focus-visible]:outline-3 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-link";
@@ -52,7 +53,7 @@ export function HistoryPanel({ printerId, printerName, tray, trayLabel, labelOf,
   const history = useCalibrationHistory(printerId, tray);
   const runs = useCalibrationRuns(printerId, tray);
   const [restoring, setRestoring] = useState<CalibrationHistoryEntry | null>(null);
-  const entries = history.data?.pages.flat() ?? [];
+  const entries = uniqueEntries(history.data?.pages);
   const more = history.hasNextPage;
   // The newest page that the printer fed from another tray than the one asked for.
   const mismatch = runs.data?.find((run) => run.actual_media_source !== null);

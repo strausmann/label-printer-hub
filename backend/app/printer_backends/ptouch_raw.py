@@ -8,6 +8,9 @@
 the IPP path. ``ptouch_backend`` imports these names into its own namespace and calls them from
 there, so a test that patches them on ``ptouch_backend`` still takes effect. All ``ptouch``
 connection errors are rewrapped as the hub's printer errors by ``_ptouch_errors``.
+
+The printer class of a model comes from its driver (``_ptouch_class``, #413); the tape class map
+``_PTOUCH_TAPE_CLASSES`` is read here, so a test patches it on this module.
 """
 
 from __future__ import annotations
@@ -21,17 +24,9 @@ import ptouch
 from PIL import Image
 
 from app.printer_backends.exceptions import PrinterOfflineError, PrintFailedError
+from app.printer_models.registry import ModelNotFoundError, ModelRegistry
 
 _logger = logging.getLogger(__name__)
-
-_PTOUCH_PRINTER_CLASSES: dict[str, type] = {
-    "PT-P750W": ptouch.PTP750W,
-    "PT-E550W": ptouch.PTE550W,
-    "PT-P900": ptouch.PTP900,
-    "PT-P900W": ptouch.PTP900W,
-    "PT-P910BT": ptouch.PTP910BT,
-    "PT-P950NW": ptouch.PTP950NW,
-}
 
 _PTOUCH_TAPE_CLASSES: dict[int, type] = {
     4: ptouch.Tape3_5mm,  # 3.5mm tape — closest match for "4mm" lookups
@@ -44,20 +39,26 @@ _PTOUCH_TAPE_CLASSES: dict[int, type] = {
 }
 
 
-def _classes() -> tuple[dict[str, type], dict[int, type]]:
-    """The class maps as ``ptouch_backend`` sees them at call time.
+def _ptouch_class(model_id: str) -> type:
+    """The ``ptouch`` printer class of *model_id*, read from its driver (#413, ADR 0004).
 
-    The call sites live in ``ptouch_backend`` and so does the namespace tests patch the maps in;
-    the lookup goes through it, so a patched map reaches the helpers in this module too.
-    Patch these maps on ``ptouch_backend``, not on ``ptouch_raw``.
+    Raises ``ModelNotFoundError`` when no driver is registered for *model_id* or the driver is
+    not a P-touch driver (it has no ``ptouch_class``). Looked up at call time, so a test that
+    sets ``ptouch_class`` on a driver reaches every caller.
     """
-    from app.printer_backends import ptouch_backend
+    ModelRegistry.ensure_discovered()
+    driver = ModelRegistry.find_by_model_id(model_id)
+    printer_cls = getattr(driver, "ptouch_class", None)
+    if not isinstance(printer_cls, type):
+        raise ModelNotFoundError(f"printer_model {model_id!r} is not a P-touch model")
+    return printer_cls
 
-    # Re-exported there for exactly this lookup (mypy sees the import, not an export).
-    return (
-        ptouch_backend._PTOUCH_PRINTER_CLASSES,  # type: ignore[attr-defined]
-        ptouch_backend._PTOUCH_TAPE_CLASSES,  # type: ignore[attr-defined]
-    )
+
+def _printer_class(model_id: str) -> type:
+    try:
+        return _ptouch_class(model_id)
+    except ModelNotFoundError as exc:
+        raise PrintFailedError(f"No ptouch printer class for model {model_id!r}") from exc
 
 
 def _ptouch_print(  # pragma: no cover - real-hardware-only, tests monkeypatch this
@@ -78,8 +79,8 @@ def _ptouch_print(  # pragma: no cover - real-hardware-only, tests monkeypatch t
     *connection* (#393): where the bytes go; ``None`` is TCP to *host*:*port*. The IPP path
     passes a ``_CaptureConnection`` and sends what it collected.
 
-    Model-aware: uses the printer class map entry for model_id so the same code
-    serves PT-P750W, PT-P900, PT-E550W, etc.
+    Model-aware: the printer class comes from the driver of *model_id* (``_ptouch_class``), so
+    the same code serves every P-touch driver.
 
     last_page maps to ptouch-py LabelPrinter.print(feed=last_page):
       - feed=True  (last_page=True, default)  → voller Tape-Feed (~22.5mm Pre-Roll)
@@ -92,15 +93,11 @@ def _ptouch_print(  # pragma: no cover - real-hardware-only, tests monkeypatch t
     Hardware verification lives in `tests/hardware/` and the manual
     `scripts/smoke_first_print.py`.
     """
-    printer_classes, tape_classes = _classes()
     try:
-        tape_cls = tape_classes[tape_mm]
+        tape_cls = _PTOUCH_TAPE_CLASSES[tape_mm]
     except KeyError as exc:
         raise PrintFailedError(f"No ptouch tape class for {tape_mm}mm") from exc
-    try:
-        printer_cls = printer_classes[model_id]
-    except KeyError as exc:
-        raise PrintFailedError(f"No ptouch printer class for model {model_id!r}") from exc
+    printer_cls = _printer_class(model_id)
     if connection is None:
         connection = ptouch.ConnectionNetwork(host, port=port, timeout=10.0)
     printer = printer_cls(connection=connection, high_resolution=high_resolution)
@@ -145,15 +142,11 @@ def _ptouch_print_multi(  # pragma: no cover - real-hardware-only, tests monkeyp
     Excluded from coverage: real-hardware-only. Tests monkeypatch this module-level
     function. Hardware verification per scripts/smoke_first_print_batch.py (Task 11).
     """
-    printer_classes, tape_classes = _classes()
     try:
-        tape_cls = tape_classes[tape_mm]
+        tape_cls = _PTOUCH_TAPE_CLASSES[tape_mm]
     except KeyError as exc:
         raise PrintFailedError(f"No ptouch tape class for {tape_mm}mm") from exc
-    try:
-        printer_cls = printer_classes[model_id]
-    except KeyError as exc:
-        raise PrintFailedError(f"No ptouch printer class for model {model_id!r}") from exc
+    printer_cls = _printer_class(model_id)
 
     if connection is None:
         connection = ptouch.ConnectionNetwork(host, port=port, timeout=10.0)
@@ -252,7 +245,7 @@ def _ptouch_render(
 
 def _require_tape_class(tape_mm: int) -> None:
     """The check ``_ptouch_print_multi`` would fail on, made before anything is sent (#277)."""
-    if tape_mm not in _classes()[1]:
+    if tape_mm not in _PTOUCH_TAPE_CLASSES:
         raise PrintFailedError(f"No ptouch tape class for {tape_mm}mm")
 
 

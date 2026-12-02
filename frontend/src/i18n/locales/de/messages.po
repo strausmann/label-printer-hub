@@ -7,9 +7,17 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: de\n"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "\"Open in\" appears once a public web address is set for {sourceName}."
+msgstr "„Öffnen in“ erscheint, sobald für {sourceName} eine öffentliche Webadresse eingetragen ist."
+
 #: src/features/calibration/guide/ReadingGuide.tsx
 #: src/features/calibration/guide/StillOff.tsx
 #: src/features/calibration/SuggestionCard.tsx
+#: src/features/overview/OverviewPage.tsx
+#: src/features/printers/TestPrintButton.tsx
+#: src/features/settings/PrinterForm.tsx
+#: src/shell/SignIn.tsx
 msgid "(opens in a new tab)"
 msgstr "(öffnet in einem neuen Tab)"
 
@@ -59,6 +67,11 @@ msgstr "{0, plural, one {# Etikett → Zellen {cells} auf {sheet}} other {# Etik
 #: src/features/jobs/model.ts
 msgid "{0, plural, one {# label} other {# labels}}"
 msgstr "{0, plural, one {# Etikett} other {# Etiketten}}"
+
+#. placeholder {0}: 1
+#: src/features/sheets/CellPanel.tsx
+msgid "{0, plural, one {# line} other {# lines}}"
+msgstr "{0, plural, one {# Zeile} other {# Zeilen}}"
 
 #. placeholder {0}: matches.length
 #: src/features/about/DependencyLicences.tsx
@@ -124,6 +137,11 @@ msgstr "{0, plural, one {# Zelle als belegt markieren} other {# Zellen als beleg
 #: src/features/sheets/PurgeDialog.tsx
 msgid "{0, plural, one {Purge # sheet} other {Purge # sheets}}"
 msgstr "{0, plural, one {# Bogen löschen} other {# Bögen löschen}}"
+
+#. placeholder {0}: readings.length
+#: src/features/archive/TypeLog.tsx
+msgid "{0, plural, one {Readings (# crossing)} other {Readings (# crossings)}}"
+msgstr "{0, plural, one {Messwerte (# Kreuzung)} other {Messwerte (# Kreuzungen)}}"
 
 #. placeholder {0}: keys.length
 #: src/features/archive/RemoveUnusedDialog.tsx
@@ -193,6 +211,12 @@ msgstr "{0} hat keine Bögen. Beim Löschen verschwinden der Typ und alle seine 
 msgid "{0} is offline"
 msgstr "{0} ist offline"
 
+#. placeholder {0}: entries.length
+#. placeholder {1}: entries.length
+#: src/features/archive/TypeLog.tsx
+msgid "{0} of {1} entries. The newest {LOG_KEPT} per type are kept."
+msgstr "{0} von {1} Einträgen. Die neuesten {LOG_KEPT} je Bogentyp bleiben erhalten."
+
 #. placeholder {0}: shown.length
 #. placeholder {1}: matches.length
 #: src/features/about/DependencyLicences.tsx
@@ -205,6 +229,11 @@ msgstr "{0} von {1} Paketen"
 #: src/features/archive/TypeSheetsList.tsx
 msgid "{0} of {1} used · {2} free"
 msgstr "{0} von {1} belegt · {2} frei"
+
+#. placeholder {0}: note.length
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "{0} of {LOG_NOTE_MAX} characters"
+msgstr "{0} von {LOG_NOTE_MAX} Zeichen"
 
 #. placeholder {0}: own.length
 #: src/features/archive/PreprintZonesEditor.tsx
@@ -296,6 +325,18 @@ msgstr "{complete} Messwerte"
 #: src/features/jobs/JobDetail.tsx
 msgid "{copyNo} of {copyTotal}"
 msgstr "{copyNo} von {copyTotal}"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "{count, plural, one {Release cell {list} on sheet {sheetCode}?} other {Release cells {list} on sheet {sheetCode}?}}"
+msgstr "{count, plural, one {Zelle {list} auf Bogen {sheetCode} freigeben?} other {Zellen {list} auf Bogen {sheetCode} freigeben?}}"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "{count, plural, one {The job ended without settling cell {list}.} other {The job ended without settling # cells.}}"
+msgstr "{count, plural, one {Der Auftrag ist beendet, ohne Zelle {list} zu klären.} other {Der Auftrag ist beendet, ohne # Zellen zu klären.}}"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "{count, plural, one {The job still says it is running and holds cell {list} on this sheet. Release it only if the job is stuck: the hub refuses while its queue still runs the job.} other {The job still says it is running and holds # cells on this sheet. Release them only if the job is stuck: the hub refuses while its queue still runs the job.}}"
+msgstr "{count, plural, one {Der Auftrag gilt noch als laufend und hält Zelle {list} auf diesem Bogen. Gib sie nur frei, wenn der Auftrag hängt: Der Hub lehnt ab, solange seine Warteschlange den Auftrag noch ausführt.} other {Der Auftrag gilt noch als laufend und hält # Zellen auf diesem Bogen. Gib sie nur frei, wenn der Auftrag hängt: Der Hub lehnt ab, solange seine Warteschlange den Auftrag noch ausführt.}}"
 
 #: src/features/sheets/print/SheetSection.tsx
 msgid "{count} of {needed} cells chosen"
@@ -458,6 +499,10 @@ msgstr "{missing} von {total} Druckern drucken den Code nicht in den Rand"
 msgid "{n} (all of {unknownFrom} to {unknownTo} printed)"
 msgstr "{n} ({unknownFrom} bis {unknownTo} sind alle gedruckt)"
 
+#: src/features/settings/modelLabel.ts
+msgid "{name} — not tested"
+msgstr "{name} — nicht getestet"
+
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "{name} (centre)"
 msgstr "{name} (Mitte)"
@@ -465,6 +510,10 @@ msgstr "{name} (Mitte)"
 #: src/features/sheets/print/errors.ts
 msgid "{name} cannot be printed with this layout: {fields} is missing. Choose another layout."
 msgstr "{name} lässt sich mit diesem Layout nicht drucken: {fields} fehlt. Wähle ein anderes Layout."
+
+#: src/features/lookup/ItemView.tsx
+msgid "{name} did not answer, or refused the request. Check its address and API key under Settings › Integrations, then try again."
+msgstr "{name} hat nicht geantwortet oder die Anfrage abgelehnt. Prüfe Adresse und API-Schlüssel unter Einstellungen › Integrationen und versuche es dann erneut."
 
 #: src/features/calibration/errors.ts
 msgid "{name} has too many decimals."
@@ -481,6 +530,11 @@ msgstr "{name} ist noch nicht eingerichtet, deshalb kann dieser Eintrag nicht an
 #: src/features/calibration/errors.ts
 msgid "{name} must stay between {min} and {max}. More than that is a fault of the printer, not something to correct."
 msgstr "{name} muss zwischen {min} und {max} bleiben. Mehr ist ein Fehler des Druckers, nichts, was man ausgleicht."
+
+#. placeholder {0}: appName(shown.app)
+#: src/features/sheets/CellPanel.tsx
+msgid "{name}, looked up again in {0}."
+msgstr "{name}, neu nachgeschlagen in {0}."
 
 #: src/features/sheets/print/errors.ts
 msgid "{name}: the app behind this item did not answer ({code}). Check Settings › Integrations."
@@ -575,6 +629,10 @@ msgstr "{rest, plural, one {# Etikett passte nicht mehr auf den Bogen. Die Vorsc
 msgid "{revokingName} stops working at once, and so does every browser session that signed in with it. This cannot be undone."
 msgstr "{revokingName} funktioniert sofort nicht mehr, ebenso jede Browser-Sitzung, die damit angemeldet wurde. Das lässt sich nicht rückgängig machen."
 
+#: src/features/sheets/CellPanel.tsx
+msgid "{rows, plural, one {# list row} other {# list rows}}"
+msgstr "{rows, plural, one {# Listenzeile} other {# Listenzeilen}}"
+
 #: src/features/lookup/CartPage.tsx
 msgid "{sentLabels, plural, one {# label sent to} other {# labels sent to}}"
 msgstr "{sentLabels, plural, one {# Etikett gesendet an} other {# Etiketten gesendet an}}"
@@ -626,6 +684,14 @@ msgstr "{total, plural, one {# Treffer} other {# Treffer}}"
 #: src/features/integrations/ItemList.tsx
 msgid "{total} in all"
 msgstr "{total} insgesamt"
+
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "{typeName} · only the verdict and the note change."
+msgstr "{typeName} · nur Bewertung und Notiz ändern sich."
+
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "{typeName} · saved with your name."
+msgstr "{typeName} · wird mit deinem Namen gespeichert."
 
 #: src/features/sheets/print/SheetPreview.tsx
 #: src/features/sheets/SheetsPage.tsx
@@ -745,6 +811,10 @@ msgstr "1 Umdrehen"
 msgid "2 Load"
 msgstr "2 Einlegen"
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "A cell that may have printed becomes unconfirmed: look at the sheet and settle it. Only a cell that certainly did not print is freed. The release is recorded on the job."
+msgstr "Eine Zelle, die gedruckt sein könnte, wird unbestätigt: Sieh dir den Bogen an und kläre sie. Frei wird nur eine Zelle, die sicher nicht gedruckt wurde. Die Freigabe wird am Auftrag vermerkt."
+
 #: src/features/settings/PrinterForm.tsx
 msgid "A community is stored. Leave the field empty to keep it."
 msgstr "Eine Community ist gespeichert. Lass das Feld leer, um sie zu behalten."
@@ -789,6 +859,10 @@ msgstr "Ein vorgedruckter Bereich ragt über die Seite hinaus."
 msgid "A print is already on its way."
 msgstr "Ein Druck ist schon unterwegs."
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "A print is being sent to the printer right now and may own these cells. Try again in a moment."
+msgstr "Gerade wird ein Druck an den Drucker übergeben, dem diese Zellen gehören könnten. Versuch es gleich noch einmal."
+
 #: src/features/printers/PauseReason.tsx
 msgid "A print may not have finished — check the printer"
 msgstr "Ein Druck ist vielleicht nicht fertig – prüf den Drucker"
@@ -809,6 +883,10 @@ msgstr "Ein Probedruck hat keine Messwerte, die eine Korrektur sein könnten. W�
 #: src/features/archive/TypeForm.tsx
 msgid "A product code is at most {0} characters."
 msgstr "Ein Produktcode hat höchstens {0} Zeichen."
+
+#: src/features/settings/AccessKeys.tsx
+msgid "a removed printer"
+msgstr "ein entfernter Drucker"
 
 #: src/features/calibration/LiveFit.tsx
 msgid "A residual over 0.3 mm is marked: read that crossing again before you save."
@@ -838,6 +916,10 @@ msgstr "Ein Bogen nutzt eine neuere Version, deshalb wird diese nur angezeigt."
 msgid "A sheet uses a newer version, so this one cannot be restored."
 msgstr "Ein Bogen nutzt eine neuere Version, deshalb lässt sich diese nicht wiederherstellen."
 
+#: src/features/overview/OverviewPage.tsx
+msgid "A tape printer (P-touch or QL) by its address, or a page printer for sheets of labels."
+msgstr "Einen Banddrucker (P-touch oder QL) über seine Adresse oder einen Seitendrucker für Etikettenbögen."
+
 #: src/features/archive/errors.ts
 msgid "A text is too long."
 msgstr "Ein Text ist zu lang."
@@ -863,6 +945,12 @@ msgstr "Ein Webhook-Schlüssel braucht mindestens {MIN_WEBHOOK_KEY} Zeichen."
 msgctxt "page title"
 msgid "About"
 msgstr "Über"
+
+#. placeholder {0}: fixed.printerName
+#. placeholder {1}: fixed.trayLabel
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "About {0} · {1}"
+msgstr "Zu {0} · {1}"
 
 #: src/features/settings/System.tsx
 #: src/shell/PhoneMenu.tsx
@@ -893,6 +981,7 @@ msgstr "Über dem Schnitt"
 msgid "Access and keys"
 msgstr "Zugang und Schlüssel"
 
+#: src/features/archive/TypeLog.tsx
 #: src/features/calibration/HistoryPanel.tsx
 #: src/features/calibration/LiveFit.tsx
 #: src/features/calibration/ReadingsHelper.tsx
@@ -938,6 +1027,12 @@ msgstr "Hinzufügen"
 msgid "Add {count} to the cart"
 msgstr "{count} in den Warenkorb"
 
+#: src/features/archive/TypeLog.tsx
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "Add a note"
+msgstr "Notiz hinzufügen"
+
+#: src/features/overview/OverviewPage.tsx
 #: src/features/settings/PrinterForm.tsx
 msgid "Add a printer"
 msgstr "Drucker hinzufügen"
@@ -961,6 +1056,10 @@ msgstr "Als neue Version hinzufügen"
 #: src/features/lookup/CartPage.tsx
 msgid "Add items to print onto {linkedSheet}."
 msgstr "Lege Einträge in den Warenkorb, um sie auf {linkedSheet} zu drucken."
+
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "Add note"
+msgstr "Notiz hinzufügen"
 
 #: src/features/settings/Printers.tsx
 msgid "Add printer"
@@ -995,6 +1094,10 @@ msgstr "In die Druckwarteschlange legen"
 #: src/features/archive/CatalogTab.tsx
 msgid "Add under this key"
 msgstr "Unter diesem Schlüssel hinzufügen"
+
+#: src/features/archive/TypeLog.tsx
+msgid "Add verdict and note"
+msgstr "Bewertung und Notiz hinzufügen"
 
 #: src/features/archive/CatalogTab.tsx
 msgid "Add with this prefix"
@@ -1048,7 +1151,12 @@ msgstr "Legt Version {next} von {typeName} an, mit einer Änderungsnotiz, die Dr
 msgid "After a restart"
 msgstr "Nach einem Neustart"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "After the first step"
+msgstr "Nach dem ersten Schritt"
+
 #: src/features/archive/ArchivePage.tsx
+#: src/features/archive/TypeLog.tsx
 #: src/features/jobs/JobsPage.tsx
 msgid "All"
 msgstr "Alle"
@@ -1056,6 +1164,12 @@ msgstr "Alle"
 #: src/features/integrations/ItemList.tsx
 msgid "All items"
 msgstr "Alle Einträge"
+
+#: src/features/archive/TypeLog.tsx
+#: src/features/settings/AccessKeys.tsx
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "All printers"
+msgstr "Alle Drucker"
 
 #: src/features/calibration/errors.ts
 msgid "All readings lie on one line. Read crossings that are far apart, in both directions."
@@ -1080,6 +1194,14 @@ msgstr "Längs"
 #: src/features/archive/TypeDetail.tsx
 msgid "Also updated: {0}"
 msgstr "Ebenfalls aktualisiert: {0}"
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "An admin key always acts on every printer."
+msgstr "Ein Admin-Schlüssel wirkt immer auf alle Drucker."
+
+#: src/features/jobs/jobErrorText.ts
+msgid "An admin released the cells before the job printed."
+msgstr "Ein Admin hat die Zellen freigegeben, bevor der Auftrag gedruckt wurde."
 
 #: src/features/archive/PreprintZonesEditor.tsx
 msgid "An area is at least 1 mm wide and 1 mm high."
@@ -1138,6 +1260,10 @@ msgstr "Jede Papiergröße"
 #: src/features/sheets/SheetsPage.tsx
 msgid "Any sheet type"
 msgstr "Jeder Bogentyp"
+
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "Any tray"
+msgstr "Beliebiges Fach"
 
 #: src/features/archive/ArchivePage.tsx
 msgid "Any vendor"
@@ -1385,6 +1511,14 @@ msgstr "Unterer Rand"
 msgid "bottom of the print first"
 msgstr "Unterkante des Drucks zuerst"
 
+#: src/features/settings/modelLabel.ts
+msgid "Brother {model} (the hub prints rolls up to {width} mm)"
+msgstr "Brother {model} (der Hub druckt Rollen bis {width} mm)"
+
+#: src/features/settings/modelLabel.ts
+msgid "Brother {model} (the hub prints tape up to {width} mm)"
+msgstr "Brother {model} (der Hub druckt Band bis {width} mm)"
+
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "By hand"
 msgstr "Von Hand"
@@ -1473,13 +1607,16 @@ msgstr "Lässt sich mit dem aktuellen Geheimschlüssel nicht lesen — bitte ern
 #: src/features/archive/RemoveUnusedDialog.tsx
 #: src/features/archive/TypeDetail.tsx
 #: src/features/archive/TypeForm.tsx
+#: src/features/archive/TypeLogEntryDialog.tsx
 #: src/features/calibration/CalibrationPage.tsx
 #: src/features/calibration/CheckPrintDialog.tsx
 #: src/features/calibration/RestoreDialog.tsx
 #: src/features/jobs/JobDetail.tsx
+#: src/features/jobs/ReleaseCells.tsx
 #: src/features/printers/IdentityMismatchBanner.tsx
 #: src/features/printers/PrinterDetail.tsx
 #: src/features/printers/RollColourPrompt.tsx
+#: src/features/settings/AccessKeys.tsx
 #: src/features/settings/PrinterForm.tsx
 #: src/features/sheets/AddSheetDialog.tsx
 #: src/features/sheets/backSide/ActivateBackSide.tsx
@@ -1525,6 +1662,14 @@ msgstr "Katalog (v{revision})"
 msgid "Catalog entries"
 msgstr "Katalogeinträge"
 
+#: src/features/archive/TypeLog.tsx
+msgid "Catalog update"
+msgstr "Katalog-Aktualisierung"
+
+#: src/features/archive/TypeLog.tsx
+msgid "Catalog updates"
+msgstr "Katalog-Aktualisierungen"
+
 #: src/features/archive/TypeDetail.tsx
 msgid "Catalog version {revision}"
 msgstr "Katalogversion {revision}"
@@ -1553,6 +1698,10 @@ msgstr "Zelle {inspected} ist gewählt"
 #: src/features/sheets/SheetDetail.tsx
 msgid "Cell {inspected} is free"
 msgstr "Zelle {inspected} ist frei"
+
+#: src/features/sheets/CellPanel.tsx
+msgid "Cell {n}"
+msgstr "Zelle {n}"
 
 #: src/features/sheets/SheetDetail.tsx
 msgid "Cell {n} → {purpose} · {source}"
@@ -1592,6 +1741,10 @@ msgstr "Bereits benutzte Felder"
 msgid "Cells in use"
 msgstr "Belegte Zellen"
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Cells released by {by} on {when}."
+msgstr "Zellen freigegeben von {by} am {when}."
+
 #: src/features/printers/PrinterDetail.tsx
 msgid "Certificate check"
 msgstr "Zertifikatsprüfung"
@@ -1629,6 +1782,14 @@ msgstr "Kontrollseite"
 #: src/features/calibration/CalibrationPage.tsx
 msgid "Check page status"
 msgstr "Status der Kontrollseite"
+
+#: src/features/archive/TypeLog.tsx
+msgid "Check print"
+msgstr "Kontrolldruck"
+
+#: src/features/archive/TypeLog.tsx
+msgid "Check prints"
+msgstr "Kontrolldrucke"
 
 #: src/features/calibration/RunPicker.tsx
 msgid "Check sheet of run #{first} — pass {pass}, run #{runNo}"
@@ -1670,6 +1831,10 @@ msgstr "Wird geprüft…"
 msgid "Choose a file exported from this or another hub, or paste its contents. Files up to 64 KB."
 msgstr "Wähle eine Datei, die von diesem oder einem anderen Hub exportiert wurde, oder füge ihren Inhalt ein. Dateien bis 64 KB."
 
+#: src/features/settings/PrinterForm.tsx
+msgid "Choose a model"
+msgstr "Modell wählen"
+
 #: src/features/scan/CameraScanner.tsx
 msgid "Choose a photo of a code"
 msgstr "Foto eines Codes wählen"
@@ -1710,6 +1875,10 @@ msgstr "Wähle ein Fach als Standard."
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "Choose the print the readings come from: its run number is printed in the page margin (\"#12\"). The newest print of this tray and type, a calibration page or a check pass, is chosen for you."
 msgstr "Wähle den Druck, von dem die Messwerte stammen: Seine Laufnummer steht im Seitenrand („#12“). Vorgewählt ist der neueste Druck dieses Fachs und Typs, eine Kalibrierseite oder ein Kontrolldurchgang."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "Choose the printer's model."
+msgstr "Wähle das Modell des Druckers."
 
 #: src/features/settings/GrocyLabelSettings.tsx
 msgid "Chore"
@@ -1786,6 +1955,10 @@ msgstr "Clients"
 msgid "Close"
 msgstr "Schließen"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "Close the cell"
+msgstr "Zelle schließen"
+
 #: src/features/jobs/JobDetail.tsx
 msgid "Code"
 msgstr "Code"
@@ -1853,6 +2026,10 @@ msgctxt "back side"
 msgid "confirmed"
 msgstr "bestätigt"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "Connect an app"
+msgstr "Eine App anbinden"
+
 #: src/features/settings/Integrations.tsx
 msgid "Connect the apps that labels are made from. A secret belongs to the URL it was saved with: change the URL and you enter the secret again."
 msgstr "Verbinde die Apps, aus denen Etiketten entstehen. Ein Geheimnis gehört zu der URL, mit der es gespeichert wurde: Ändert sich die URL, gibst du das Geheimnis erneut ein."
@@ -1879,6 +2056,7 @@ msgid "Connection failed"
 msgstr "Verbindung fehlgeschlagen"
 
 #: src/features/archive/MarginPlacement.tsx
+#: src/features/sheets/CellPanel.tsx
 msgid "Content"
 msgstr "Inhalt"
 
@@ -1899,6 +2077,7 @@ msgstr "Endlosband"
 #: src/features/settings/AccessKeys.tsx
 #: src/features/settings/GrocyLabelSettings.tsx
 #: src/shell/BootstrapKeyCreated.tsx
+#: src/shell/SignIn.tsx
 msgid "Copied"
 msgstr "Kopiert"
 
@@ -1916,6 +2095,14 @@ msgstr "Kopien von {itemName}"
 #: src/features/scan/ScanScreen.tsx
 msgid "Copy"
 msgstr "Kopieren"
+
+#: src/shell/SignIn.tsx
+msgid "Copy command"
+msgstr "Befehl kopieren"
+
+#: src/shell/SignIn.tsx
+msgid "Copy failed. Select the command and copy it by hand."
+msgstr "Kopieren fehlgeschlagen. Markiere den Befehl und kopiere ihn von Hand."
 
 #: src/features/settings/AccessKeys.tsx
 #: src/shell/BootstrapKeyCreated.tsx
@@ -1951,6 +2138,13 @@ msgstr "Eckenradius (mm)"
 #: src/features/calibration/guide/StillOff.tsx
 msgid "Correct that sheet type (add a new version), not the printer."
 msgstr "Korrigiere diesen Bogentyp (neue Fassung anlegen), nicht den Drucker."
+
+#. placeholder {0}: c.seq
+#. placeholder {1}: signed(c.offset_x_mm)
+#. placeholder {2}: signed(c.offset_y_mm)
+#: src/features/archive/TypeLog.tsx
+msgid "Correction in effect: history entry {0} (dx {1}, dy {2} mm)"
+msgstr "Wirksame Korrektur: Verlaufseintrag {0} (dx {1}, dy {2} mm)"
 
 #: src/features/calibration/HistoryPanel.tsx
 msgid "Corrections for this tray"
@@ -2035,6 +2229,7 @@ msgstr "Typ {0} als neuer Schlüssel angelegt."
 msgid "Created the type {0}."
 msgstr "Typ {0} angelegt."
 
+#: src/features/archive/TypeLog.tsx
 #: src/features/calibration/HistoryPanel.tsx
 #: src/features/calibration/LiveFit.tsx
 msgid "Crossing"
@@ -2262,6 +2457,7 @@ msgstr "Fertig"
 msgid "door open"
 msgstr "Tür offen"
 
+#: src/features/archive/TypeLog.tsx
 #: src/features/calibration/HistoryPanel.tsx
 #: src/features/calibration/LiveFit.tsx
 #: src/features/calibration/ReadingsHelper.tsx
@@ -2298,8 +2494,17 @@ msgstr "Wird heruntergeladen…"
 msgid "Draft areas, saved code position"
 msgstr "Bereiche im Entwurf, Code-Lage gespeichert"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "Draw it again"
+msgstr "Neu zeichnen"
+
+#: src/features/sheets/CellPanel.tsx
+msgid "Drawing the label took too long."
+msgstr "Das Zeichnen des Etiketts hat zu lange gedauert."
+
 #: src/features/lookup/ItemPreview.tsx
 #: src/features/lookup/LabelPreview.tsx
+#: src/features/sheets/CellPanel.tsx
 msgid "Drawing the label…"
 msgstr "Etikett wird gezeichnet …"
 
@@ -2310,6 +2515,10 @@ msgstr "Das Rendern der Seite hat zu lange gedauert."
 #: src/features/sheets/print/SheetSection.tsx
 msgid "Drawing the sheet…"
 msgstr "Der Bogen wird gezeichnet …"
+
+#: src/features/sheets/CellPanel.tsx
+msgid "Drawn now from what was stored when the cell was reserved. No image is kept."
+msgstr "Jetzt gezeichnet aus dem, was beim Reservieren der Zelle gespeichert wurde. Ein Bild wird nicht aufbewahrt."
 
 #: src/features/settings/PrinterForm.tsx
 msgid "Driver"
@@ -2374,6 +2583,10 @@ msgstr "Details von {0} bearbeiten"
 #: src/features/archive/TypeDetail.tsx
 msgid "Edit geometry"
 msgstr "Maße bearbeiten"
+
+#: src/features/archive/TypeLog.tsx
+msgid "Edit verdict and note"
+msgstr "Bewertung und Notiz bearbeiten"
 
 #: src/features/printers/MarkerSwatch.tsx
 msgid "empty"
@@ -2529,6 +2742,10 @@ msgstr "Einzugsmarke gedruckt"
 msgid "Feed mark: no free place on this sheet"
 msgstr "Einzugsmarke: kein freier Platz auf diesem Bogen"
 
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "Feed variance"
+msgstr "Einzugsschwankung"
+
 #: src/features/settings/SpoolmanLabelFields.tsx
 msgid "Filament name"
 msgstr "Filamentname"
@@ -2612,6 +2829,10 @@ msgstr "Erste freie Zellen"
 msgid "First missing label"
 msgstr "Erstes fehlendes Etikett"
 
+#: src/shell/SignIn.tsx
+msgid "First sign-in: sign in with the one-time key set in LABELYARD_BOOTSTRAP_ADMIN_KEY. It can only create the first admin key; remove the variable afterwards."
+msgstr "Erste Anmeldung: Melde dich mit dem Einmalschlüssel aus LABELYARD_BOOTSTRAP_ADMIN_KEY an. Er kann nur den ersten Admin-Schlüssel anlegen; entferne die Variable danach."
+
 #: src/features/archive/TypeVersions.tsx
 msgid "first version"
 msgstr "erste Version"
@@ -2634,6 +2855,7 @@ msgid "fits"
 msgstr "passt"
 
 #: src/features/archive/MarginPlacement.tsx
+#: src/features/archive/TypeLogEntryDialog.tsx
 msgid "Fits"
 msgstr "Passt"
 
@@ -2667,9 +2889,19 @@ msgctxt "sheet cell state"
 msgid "free"
 msgstr "frei"
 
+#: src/features/sheets/SheetDetail.tsx
+msgctxt "cell legend"
+msgid "Free"
+msgstr "Frei"
+
 #: src/features/archive/TypeDetail.tsx
 msgid "Free labels"
 msgstr "Freie Etiketten"
+
+#. placeholder {0}: o.freed.join(", ")
+#: src/features/jobs/ReleaseCells.tsx
+msgid "freed {0}"
+msgstr "frei {0}"
 
 #: src/features/calibration/SuggestionCard.tsx
 msgid "From {readings} check readings"
@@ -2682,10 +2914,6 @@ msgstr "aus dem Katalog"
 #: src/features/archive/TypeForm.tsx
 msgid "From the left edge of one label to the left edge of the next."
 msgstr "Von der linken Kante eines Etiketts bis zur linken Kante des nächsten."
-
-#: src/features/calibration/CalibrationPage.tsx
-msgid "From the readings of print #{fitRun}."
-msgstr "Aus den Messwerten von Druck #{fitRun}."
 
 #: src/features/archive/PreprintZonesEditor.tsx
 msgid "From the sheet's top-left corner, in mm."
@@ -2727,6 +2955,10 @@ msgstr "Schlüssel erzeugen"
 #: src/features/calibration/SuggestionCard.tsx
 msgid "Geometry suggestion"
 msgstr "Vorschlag für die Maße"
+
+#: src/features/overview/OverviewPage.tsx
+msgid "Getting started on labelyard.app"
+msgstr "Erste Schritte auf labelyard.app"
 
 #: src/features/printers/model.ts
 msgid "Green"
@@ -2856,6 +3088,14 @@ msgstr "Wie es das Papier nimmt"
 msgid "How long finished jobs stay in the history."
 msgstr "Wie lange abgeschlossene Aufträge im Verlauf bleiben."
 
+#: src/shell/SignIn.tsx
+msgid "How the first sign-in works"
+msgstr "So funktioniert die erste Anmeldung"
+
+#: src/features/printers/TestPrintButton.tsx
+msgid "How to connect a printer"
+msgstr "Anleitung: Drucker anschließen"
+
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "How to read one crossing"
 msgstr "So liest du eine Kreuzung ab"
@@ -2864,14 +3104,15 @@ msgstr "So liest du eine Kreuzung ab"
 msgid "How to read the calibration page"
 msgstr "So liest du die Kalibrierseite ab"
 
-#: src/features/printers/PageStatus.tsx
-msgid "How to turn on status discovery"
-msgstr "So schaltest du die Statuserkennung ein"
-
 #. placeholder {0}: test.data.status
 #: src/features/settings/Integrations.tsx
 msgid "HTTP {0}"
 msgstr "HTTP {0}"
+
+#: src/features/sheets/CellPanel.tsx
+msgctxt "label part"
+msgid "ID"
+msgstr "ID"
 
 #: src/shell/StatusBadge.tsx
 msgid "Idle"
@@ -3007,9 +3248,9 @@ msgstr "Installiert (v{installed})"
 msgid "Integrations"
 msgstr "Integrationen"
 
-#: src/features/settings/Integrations.tsx
-msgid "Internal. Only admins see this address."
-msgstr "Intern. Nur Admins sehen diese Adresse."
+#: src/features/archive/TypeLog.tsx
+msgid "Internal only"
+msgstr "Nur intern"
 
 #: src/features/printers/model.ts
 msgid "Interrupted by a restart"
@@ -3043,6 +3284,10 @@ msgstr "Es ist nicht bekannt, auf welchem Bogentyp die gespeicherte Korrektur ge
 msgid "It is the paper feed: push the sheet against the guide and print a second one. Change the correction only if it repeats."
 msgstr "Es ist der Papiereinzug: Leg das Blatt an die Führung an und drucke ein zweites. Ändere die Korrektur erst, wenn es sich wiederholt."
 
+#: src/shell/SignIn.tsx
+msgid "It prints the key once. Paste it above to sign in."
+msgstr "Er gibt den Schlüssel einmal aus. Füg ihn oben ein, um dich anzumelden."
+
 #: src/features/archive/PreprintZonesEditor.tsx
 msgid "It reaches outside the page. Keep it inside the sheet."
 msgstr "Er ragt über die Seite hinaus. Lass ihn innerhalb des Bogens."
@@ -3050,6 +3295,10 @@ msgstr "Er ragt über die Seite hinaus. Lass ihn innerhalb des Bogens."
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "It will probably become <0>{hintCode}</0>."
 msgstr "Er bekommt voraussichtlich die Nummer <0>{hintCode}</0>."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "Item"
+msgstr "Artikel"
 
 #: src/features/archive/ProbePrintDialog.tsx
 msgid "Its last status says it does not answer. Switch it on, or choose another printer."
@@ -3063,6 +3312,10 @@ msgstr "Seine Bögen"
 #: src/features/archive/ProbePrintDialog.tsx
 msgid "Its status was read at {0} and the printer did not answer. Switch it on, or choose another printer."
 msgstr "Sein Status wurde um {0} gelesen, und der Drucker hat nicht geantwortet. Schalte ihn ein oder wähle einen anderen Drucker."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "job #{short}"
+msgstr "Auftrag #{short}"
 
 #: src/features/jobs/JobsPage.tsx
 #: src/features/search/jobsSource.ts
@@ -3104,6 +3357,14 @@ msgstr "Bleibt im Verlauf, zusammen mit dem, der wiederhergestellt hat."
 msgid "Kept only in this browser. Print adds the label to the cart."
 msgstr "Nur in diesem Browser gespeichert. „Drucken“ legt das Etikett in den Warenkorb."
 
+#: src/features/sheets/PurgeDialog.tsx
+msgid "Kept, as it no longer matches: {keptCodes}"
+msgstr "Behalten, weil er nicht mehr passt: {keptCodes}"
+
+#: src/features/sheets/PurgeDialog.tsx
+msgid "Kept, as they no longer match: {keptCodes}"
+msgstr "Behalten, weil sie nicht mehr passen: {keptCodes}"
+
 #: src/features/archive/ArchivePage.tsx
 #: src/features/archive/TypeForm.tsx
 #: src/features/settings/AccessKeys.tsx
@@ -3117,6 +3378,10 @@ msgstr "Schlüsselname"
 #: src/features/settings/SpoolmanLabelFields.tsx
 msgid "Keys of the extra fields in your Spoolman."
 msgstr "Schlüssel der Zusatzfelder in deinem Spoolman."
+
+#: src/features/archive/TypeLog.tsx
+msgid "Kind"
+msgstr "Art"
 
 #: src/features/jobs/JobDetail.tsx
 #: src/features/jobs/JobsPage.tsx
@@ -3159,8 +3424,8 @@ msgid "Label height (mm)"
 msgstr "Etikettenhöhe (mm)"
 
 #: src/features/settings/PrinterForm.tsx
-msgid "Label layout on 62 mm tape"
-msgstr "Etikettenlayout auf 62-mm-Band"
+msgid "Label layout on {layoutWidth} mm tape"
+msgstr "Etikettenlayout auf {layoutWidth}-mm-Band"
 
 #: src/features/lookup/LabelPreview.tsx
 msgid "Label preview"
@@ -3459,6 +3724,7 @@ msgstr "Hersteller werden geladen …"
 #: src/features/archive/ProbePrintDialog.tsx
 #: src/features/archive/RemoveUnusedDialog.tsx
 #: src/features/archive/TypeDetail.tsx
+#: src/features/archive/TypeLog.tsx
 #: src/features/archive/TypeSheetsList.tsx
 #: src/features/calibration/CalibrationPage.tsx
 #: src/features/calibration/CheckPrintDialog.tsx
@@ -3489,6 +3755,16 @@ msgstr "Wird geladen …"
 #: src/features/integrations/IntegrationPage.tsx
 msgid "Location"
 msgstr "Standort"
+
+#: src/features/archive/TypeDetail.tsx
+#: src/features/archive/TypeLog.tsx
+msgid "Log"
+msgstr "Protokoll"
+
+#. placeholder {0}: typeLabelWithKey(type)
+#: src/features/calibration/CalibrationPage.tsx
+msgid "Log of {0} for this printer and tray"
+msgstr "Protokoll von {0} für diesen Drucker und dieses Fach"
 
 #: src/features/search/lookupSource.ts
 msgid "Look up {query} in {name}"
@@ -3542,10 +3818,25 @@ msgstr "Zellen als belegt markieren"
 msgid "Mark this type as verified?"
 msgstr "Diesen Typ als geprüft markieren?"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "Marked"
+msgstr "Markiert"
+
+#: src/features/archive/TypeLog.tsx
+msgid "Marked as verified"
+msgstr "Als geprüft markiert"
+
 #: src/features/sheets/SheetDetail.tsx
 msgctxt "cell source"
 msgid "marked by hand"
 msgstr "von Hand markiert"
+
+#: src/features/sheets/CellPanel.tsx
+#: src/features/sheets/cellRecord.tsx
+#: src/features/sheets/SheetDetail.tsx
+msgctxt "cell content"
+msgid "Marked by hand"
+msgstr "Von Hand markiert"
 
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrinterDetail.tsx
@@ -3747,9 +4038,15 @@ msgstr "Neuer Bogentyp"
 msgid "New type"
 msgstr "Neuer Typ"
 
+#: src/features/archive/TypeLog.tsx
 #: src/shell/UpdateNotice.tsx
 msgid "New version"
 msgstr "Neue Version"
+
+#. placeholder {0}: entry.type_version
+#: src/features/archive/TypeLog.tsx
+msgid "New version {0}"
+msgstr "Neue Version {0}"
 
 #: src/features/notifications/useEntryText.ts
 msgid "New version {version} available"
@@ -3759,6 +4056,10 @@ msgstr "Neue Version {version} verfügbar"
 #: src/shell/UpdateNotice.tsx
 msgid "New version available"
 msgstr "Neue Version verfügbar"
+
+#: src/features/archive/TypeLog.tsx
+msgid "New versions"
+msgstr "Neue Versionen"
 
 #: src/features/scan/GrocycodePage.tsx
 msgid "Next charge"
@@ -3776,6 +4077,18 @@ msgstr "nein"
 #: src/features/sheets/backSide/TrayLoadingTest.tsx
 msgid "No"
 msgstr "Nein"
+
+#: src/shell/SignIn.tsx
+msgid "No admin key yet"
+msgstr "Noch kein Admin-Schlüssel"
+
+#: src/features/printers/offlineDetail.ts
+msgid "No answer over SNMP (UDP 161). Check that the printer is on, that the community in its status discovery is right and that SNMP is on in the printer."
+msgstr "Keine Antwort über SNMP (UDP 161). Prüfe, ob der Drucker an ist, ob die Community in seiner Statuserkennung stimmt und ob SNMP im Drucker eingeschaltet ist."
+
+#: src/features/settings/probeDetail.ts
+msgid "No answer within the timeout. Check the address, and that the hub's container can reach it."
+msgstr "Keine Antwort innerhalb des Zeitlimits. Prüfe die Adresse und ob der Container des Hubs sie erreicht."
 
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrinterCard.tsx
@@ -3868,6 +4181,18 @@ msgstr "Noch keine Aufträge."
 msgid "No jobs."
 msgstr "Keine Aufträge."
 
+#: src/shell/SignIn.tsx
+msgid "No key? Ask the person who runs this hub."
+msgstr "Kein Schlüssel? Frag die Person, die diesen Hub betreibt."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "No label is stored for this cell any more, so there is nothing to print again."
+msgstr "Für diese Zelle ist kein Etikett mehr gespeichert, deshalb gibt es nichts noch einmal zu drucken."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "No label is stored for this cell any more."
+msgstr "Für diese Zelle ist kein Etikett mehr gespeichert."
+
 #: src/features/settings/Integrations.tsx
 msgid "No links shown"
 msgstr "Keine Links"
@@ -3889,6 +4214,10 @@ msgstr "Nach den gespeicherten Regeln hat kein Seitendrucker Platz für den Boge
 msgid "No page printer is set up."
 msgstr "Es ist kein Seitendrucker eingerichtet."
 
+#: src/features/sheets/CellPanel.tsx
+msgid "No page printer is set up. Labels on sheets print on a page printer."
+msgstr "Es ist kein Seitendrucker eingerichtet. Etiketten auf Bögen druckt ein Seitendrucker."
+
 #: src/features/archive/PreprintZonesEditor.tsx
 msgid "No preprinted areas. The whole margin is free for the sheet code."
 msgstr "Keine vorgedruckten Bereiche. Der ganze Rand ist frei für den Bogencode."
@@ -3909,6 +4238,7 @@ msgstr "Keine Vorschau verfügbar."
 msgid "No preview for this tape."
 msgstr "Für dieses Band gibt es keine Vorschau."
 
+#: src/features/archive/TypeLogEntryDialog.tsx
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "No printer"
 msgstr "Kein Drucker"
@@ -3926,6 +4256,10 @@ msgstr "Noch kein Drucker gewählt: gezeichnet für {tapeMm}-mm-Band."
 #: src/features/settings/Printers.tsx
 msgid "No printers yet."
 msgstr "Noch keine Drucker."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "No printers yet. An admin adds them under Settings › Printers."
+msgstr "Noch keine Drucker. Ein Admin legt sie unter Einstellungen › Drucker an."
 
 #: src/features/calibration/LiveFit.tsx
 msgid "No probable misreads."
@@ -4007,6 +4341,10 @@ msgstr "Kein Fach zum Kalibrieren."
 #: src/features/archive/RemoveUnusedDialog.tsx
 msgid "No unused type matches the filter."
 msgstr "Kein unbenutzter Typ passt zum Filter."
+
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "No verdict"
+msgstr "Keine Bewertung"
 
 #: src/features/settings/System.tsx
 msgid "No warnings or errors recorded."
@@ -4095,6 +4433,17 @@ msgstr "Nicht erreichbar"
 msgid "Not ready"
 msgstr "Nicht bereit"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "not recorded"
+msgstr "nicht erfasst"
+
+#: src/features/sheets/CellPanel.tsx
+#: src/features/sheets/cellRecord.tsx
+#: src/features/sheets/SheetDetail.tsx
+msgctxt "cell content"
+msgid "Not recorded"
+msgstr "Nicht erfasst"
+
 #: src/features/settings/IppPrinterFields.tsx
 msgid "Not reported"
 msgstr "Nicht gemeldet"
@@ -4129,6 +4478,10 @@ msgstr "nicht gesendet"
 msgid "Not tested yet — a test print finds out"
 msgstr "Noch nicht getestet – ein Testdruck findet es heraus"
 
+#: src/features/settings/PrinterForm.tsx
+msgid "Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not."
+msgstr "Nicht getestet: Der Hub steuert dieses Modell wie ein getestetes, aber mit dem Hub hat noch niemand darauf gedruckt. Bitte melde deinen ersten Druck, ob er klappt oder nicht."
+
 #: src/features/archive/ArchivePage.tsx
 msgid "Not used since"
 msgstr "Nicht benutzt seit"
@@ -4156,6 +4509,8 @@ msgid "Not yet validated"
 msgstr "Noch nicht geprüft"
 
 #: src/features/archive/PreprintZonesEditor.tsx
+#: src/features/archive/TypeLog.tsx
+#: src/features/archive/TypeLogEntryDialog.tsx
 #: src/features/sheets/SheetDetail.tsx
 msgid "Note"
 msgstr "Notiz"
@@ -4170,8 +4525,13 @@ msgid "Note: {0}"
 msgstr "Notiz: {0}"
 
 #: src/features/archive/TypeForm.tsx
+#: src/features/archive/TypeLog.tsx
 msgid "Notes"
 msgstr "Notizen"
+
+#: src/features/settings/probeDetail.ts
+msgid "Nothing answers at this path. Enter the base address, without /api."
+msgstr "Unter diesem Pfad antwortet nichts. Trag die Basisadresse ein, ohne /api."
 
 #. placeholder {0}: result.key
 #: src/features/archive/ImportDialog.tsx
@@ -4210,6 +4570,14 @@ msgstr "Es wird nichts gedruckt."
 msgid "Nothing is waiting."
 msgstr "Es wartet nichts."
 
+#: src/features/archive/TypeLog.tsx
+msgid "Nothing logged for this printer and tray yet."
+msgstr "Für diesen Drucker und dieses Fach ist noch nichts protokolliert."
+
+#: src/features/archive/TypeLog.tsx
+msgid "Nothing logged yet. Check prints, verdicts, new versions and catalog updates appear here."
+msgstr "Noch nichts protokolliert. Kontrolldrucke, Bewertungen, neue Versionen und Katalog-Aktualisierungen erscheinen hier."
+
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "Nothing marked yet"
 msgstr "Noch nichts markiert"
@@ -4241,6 +4609,10 @@ msgstr "Für dieses Fach ist noch nichts gespeichert."
 #: src/features/integrations/ItemList.tsx
 msgid "Nothing to show yet."
 msgstr "Noch nichts zu zeigen."
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Nothing was reserved any more."
+msgstr "Es war nichts mehr reserviert."
 
 #: src/features/archive/TypeForm.tsx
 msgid "Nothing was saved"
@@ -4372,6 +4744,10 @@ msgctxt "sheet code placement"
 msgid "On the back of the liner"
 msgstr "Auf der Rückseite des Trägerpapiers"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "On the printer's page, press Test print. The hub checks the printer first."
+msgstr "Drück auf der Seite des Druckers auf Testdruck. Der Hub prüft zuerst den Drucker."
+
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "On this sheet all crossings lie on one line, so the readings cannot be fitted. Enter the values directly in the form below, then save them."
 msgstr "Auf diesem Bogen liegen alle Kreuzungen auf einer Linie, deshalb lassen sich die Messwerte nicht berechnen. Gib die Werte unten direkt ein und speichere sie."
@@ -4399,6 +4775,19 @@ msgstr "Eine dieser Zellen ist schon belegt. Der Bogen zeigt den aktuellen Stand
 #: src/features/archive/MarginPlacement.tsx
 msgid "One row per enabled page printer, with the tray its sheets use. Pick another tray on a row to check it."
 msgstr "Eine Zeile je aktiviertem Seitendrucker, mit dem Fach, das seine Bögen nutzen. Wähl in einer Zeile ein anderes Fach, um es zu prüfen."
+
+#. placeholder {0}: printerNames(key.allowed_printer_ids, printers.data, t`a removed printer`)
+#: src/features/settings/AccessKeys.tsx
+msgid "Only {0}"
+msgstr "Nur {0}"
+
+#: src/features/calibration/errors.ts
+msgid "Only a check print's readings are recorded in the log. Choose the check print the readings come from."
+msgstr "Nur die Messwerte eines Kontrolldrucks kommen ins Protokoll. Wähle den Kontrolldruck, von dem die Messwerte stammen."
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Only an admin can release cells."
+msgstr "Nur ein Admin kann Zellen freigeben."
 
 #: src/features/sheets/errors.ts
 msgid "Only cells that were marked by hand can be un-marked."
@@ -4440,6 +4829,10 @@ msgstr "Auf {tapeMm}-mm-Band druckt nur das Spulenetikett. Nimm die anderen Etik
 msgid "Only the spool label prints on {tapeMm} mm tape. Remove this label or load 62 mm tape."
 msgstr "Auf {tapeMm}-mm-Band druckt nur das Spulenetikett. Nimm dieses Etikett heraus oder leg 62-mm-Band ein."
 
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "Only these printers"
+msgstr "Nur diese Drucker"
+
 #: src/features/integrations/IntegrationPage.tsx
 msgid "Open"
 msgstr "Öffnen"
@@ -4474,6 +4867,10 @@ msgstr "Offener Kontrollbogen"
 msgid "Open in {appName}"
 msgstr "In {appName} öffnen"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "Open in {sourceName}"
+msgstr "In {sourceName} öffnen"
+
 #: src/features/scan/GrocycodePage.tsx
 msgid "Open in Grocy"
 msgstr "In Grocy öffnen"
@@ -4484,6 +4881,7 @@ msgstr "Drucker öffnen"
 
 #: src/features/integrations/IntegrationPage.tsx
 #: src/features/lookup/ItemView.tsx
+#: src/features/overview/OverviewPage.tsx
 #: src/features/scan/GrocycodePage.tsx
 msgid "Open Settings › Integrations"
 msgstr "Einstellungen › Integrationen öffnen"
@@ -4510,6 +4908,10 @@ msgstr "Druckereinstellungen öffnen"
 msgid "Open the printer settings, correct the address, then save the printer again."
 msgstr "Öffne die Druckereinstellungen, korrigiere die Adresse, dann speichere den Drucker erneut."
 
+#: src/features/printers/wiring.tsx
+msgid "Open the printer settings, enter the SNMP community again, then save the printer."
+msgstr "Öffne die Druckereinstellungen, gib die SNMP-Community erneut ein, dann speichere den Drucker."
+
 #: src/features/jobs/PageJobInfo.tsx
 msgid "Open the sheet"
 msgstr "Bogen öffnen"
@@ -4517,6 +4919,10 @@ msgstr "Bogen öffnen"
 #: src/features/about/DependencyLicences.tsx
 msgid "Operating system packages of the image are listed in its SBOM; their licence texts are in /usr/share/doc inside the image."
 msgstr "Die Betriebssystempakete des Images stehen in seiner SBOM; ihre Lizenztexte liegen im Image unter /usr/share/doc."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "Optional: Snipe-IT, Grocy or Spoolman, so a scan finds the item and its label."
+msgstr "Optional: Snipe-IT, Grocy oder Spoolman, damit ein Scan den Artikel und sein Etikett findet."
 
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "Optional. It checks where the ID can go, and it is needed to print the ID label."
@@ -4545,6 +4951,10 @@ msgstr "Andere Typen verwenden dasselbe Trägerdesign und können die Änderung 
 #: src/features/archive/errors.ts
 msgid "Other types use the same backing design and cannot take the catalog's change. Nothing was changed."
 msgstr "Andere Typen verwenden dasselbe Trägerdesign und können die Änderung des Katalogs nicht übernehmen. Nichts wurde geändert."
+
+#: src/features/archive/errors.ts
+msgid "Other types use the same preprint preset and cannot take the catalog's change: {types}. Nothing was changed."
+msgstr "Andere Typen verwenden dieselbe Herstellervorgabe und können die Änderung des Katalogs nicht übernehmen: {types}. Nichts wurde geändert."
 
 #: src/features/printers/flags.ts
 msgid "Output tray full"
@@ -4643,6 +5053,11 @@ msgstr "Teil {partNo} von {parts}"
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "Parts of the crossing"
 msgstr "Teile der Kreuzung"
+
+#. placeholder {0}: entry.run.pass_no
+#: src/features/archive/TypeLog.tsx
+msgid "pass {0}"
+msgstr "Durchgang {0}"
 
 #: src/features/calibration/CheckPrintDialog.tsx
 msgid "Pass {pass} on this sheet will print without its run line."
@@ -4755,6 +5170,11 @@ msgstr "Drucken"
 msgid "Print {0}"
 msgstr "{0} drucken"
 
+#. placeholder {0}: entry.run.run_no
+#: src/features/archive/TypeLog.tsx
+msgid "print #{0}"
+msgstr "Druck #{0}"
+
 #. placeholder {0}: mismatch.run_no
 #. placeholder {1}: labelOf(mismatch.actual_media_source!)
 #: src/features/calibration/HistoryPanel.tsx
@@ -4765,11 +5185,16 @@ msgstr "Druck #{0} kam aus {1}"
 msgid "print #{n}"
 msgstr "Druck #{n}"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "Print a test label"
+msgstr "Ein Testetikett drucken"
+
 #: src/features/calibration/CalibrationPage.tsx
 msgid "Print a test page, read how far the ink landed from each crossing, and save the correction for this printer and tray."
 msgstr "Drucke eine Testseite, lies an jeder Kreuzung ab, wie weit die Tinte daneben liegt, und speichere die Korrektur für diesen Drucker und dieses Fach."
 
 #: src/features/sheets/backSide/ActivateBackSide.tsx
+#: src/features/sheets/CellPanel.tsx
 msgid "Print again"
 msgstr "Noch einmal drucken"
 
@@ -4777,6 +5202,10 @@ msgstr "Noch einmal drucken"
 #: src/features/sheets/SheetCodePanel.tsx
 msgid "Print back side"
 msgstr "Rückseite drucken"
+
+#: src/features/sheets/CellPanel.tsx
+msgid "Print cell {cell} again"
+msgstr "Zelle {cell} noch einmal drucken"
 
 #: src/features/printers/PrinterDetail.tsx
 msgid "Print confirmation"
@@ -4891,6 +5320,7 @@ msgid "printed"
 msgstr "gedruckt"
 
 #: src/features/calibration/RunsTable.tsx
+#: src/features/sheets/CellPanel.tsx
 msgid "Printed"
 msgstr "Gedruckt"
 
@@ -4921,6 +5351,8 @@ msgstr "Gedruckt, Zelle {n}"
 
 #: src/features/archive/MarginPlacement.tsx
 #: src/features/archive/ProbePrintDialog.tsx
+#: src/features/archive/TypeLog.tsx
+#: src/features/archive/TypeLogEntryDialog.tsx
 #: src/features/calibration/CalibrationPage.tsx
 #: src/features/jobs/JobDetail.tsx
 #: src/features/jobs/PageJobInfo.tsx
@@ -4981,14 +5413,25 @@ msgstr "Der Druckerstatus ist unbekannt"
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrintersPage.tsx
 #: src/features/search/printersSource.ts
+#: src/features/settings/AccessKeys.tsx
+#: src/features/settings/KeyPrinterChoice.tsx
 #: src/features/settings/Printers.tsx
 #: src/shell/labels.ts
 msgid "Printers"
 msgstr "Drucker"
 
+#. placeholder {0}: key.name
+#: src/features/settings/AccessKeys.tsx
+msgid "Printers for {0}"
+msgstr "Drucker für {0}"
+
 #: src/features/settings/Printers.tsx
 msgid "Printers live here; there is no configuration file. A disabled printer keeps its history but receives no jobs."
 msgstr "Drucker werden hier verwaltet; es gibt keine Konfigurationsdatei. Ein deaktivierter Drucker behält seinen Verlauf, bekommt aber keine Aufträge."
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "Printers this key may print on"
+msgstr "Drucker, auf denen dieser Schlüssel drucken darf"
 
 #: src/features/jobs/JobDetail.tsx
 #: src/features/jobs/JobsPage.tsx
@@ -5025,6 +5468,11 @@ msgstr "Drucken auf Stanzetiketten kommt in einer späteren Version"
 #: src/features/sheets/backSide/ActivateBackSide.tsx
 msgid "Printing the sheet code…"
 msgstr "Der Bogencode wird gedruckt …"
+
+#: src/features/sheets/cellRecord.tsx
+msgctxt "cell content"
+msgid "Printing…"
+msgstr "Wird gedruckt …"
 
 #: src/features/calibration/CalibrationPage.tsx
 msgid "Prints from: {label}"
@@ -5111,6 +5559,10 @@ msgstr "Zum Neuladen nach unten ziehen"
 msgid "Purge discarded sheets"
 msgstr "Verworfene Bögen löschen"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "Purpose"
+msgstr "Zweck"
+
 #: src/features/sheets/SheetDetail.tsx
 msgid "Purpose (optional)"
 msgstr "Zweck (optional)"
@@ -5135,6 +5587,11 @@ msgstr "Den Bogen andersherum einlegen"
 msgid "Put the sheet of run #{first} back into the tray. The new crosses land beside the earlier ones."
 msgstr "Leg den Bogen von Lauf #{first} wieder ins Fach. Die neuen Kreuze landen neben den früheren."
 
+#: src/features/sheets/CellPanel.tsx
+msgctxt "label part"
+msgid "QR"
+msgstr "QR"
+
 #: src/features/archive/MarginPlacement.tsx
 msgid "QR + code"
 msgstr "QR + Code"
@@ -5142,6 +5599,10 @@ msgstr "QR + Code"
 #: src/features/archive/MarginPlacement.tsx
 msgid "QR + code + type text"
 msgstr "QR + Code + Typtext"
+
+#: src/features/lookup/apps.ts
+msgid "QR code and a list"
+msgstr "QR-Code und eine Liste"
 
 #: src/features/lookup/apps.ts
 msgid "QR code and code"
@@ -5232,6 +5693,7 @@ msgstr "Messwert {n} nennt eine Lücke, die dieser Bogen nicht hat."
 msgid "Reading the printer…"
 msgstr "Der Drucker wird ausgelesen…"
 
+#: src/features/archive/TypeLog.tsx
 #: src/features/calibration/CalibrationPage.tsx
 #: src/features/calibration/HistoryPanel.tsx
 #: src/features/calibration/ReadingsHelper.tsx
@@ -5291,6 +5753,10 @@ msgstr "Neu verbinden"
 msgid "Reconnecting…"
 msgstr "Verbinde …"
 
+#: src/features/calibration/ReadingsHelper.tsx
+msgid "Record check readings"
+msgstr "Kontrollmesswerte protokollieren"
+
 #: src/features/archive/TypeForm.tsx
 msgid "Rectangle"
 msgstr "Rechteck"
@@ -5306,6 +5772,14 @@ msgstr "Vom Server abgelehnt."
 #: src/features/sheets/GeometryDiagram.tsx
 msgid "Refused or does not fit"
 msgstr "Abgelehnt oder passt nicht"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Release"
+msgstr "Freigeben"
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "Release the cells"
+msgstr "Zellen freigeben"
 
 #: src/shell/PullToRefresh.tsx
 msgid "Release to reload"
@@ -5401,6 +5875,11 @@ msgctxt "sheet cell state"
 msgid "reserved"
 msgstr "reserviert"
 
+#: src/features/sheets/SheetDetail.tsx
+msgctxt "cell legend"
+msgid "Reserved"
+msgstr "Reserviert"
+
 #: src/features/calibration/HistoryPanel.tsx
 msgid "Reset"
 msgstr "Zurückgesetzt"
@@ -5421,6 +5900,7 @@ msgstr "Auf keine Korrektur zurückgesetzt."
 msgid "Reset. This tray prints without correction."
 msgstr "Zurückgesetzt. Dieses Fach druckt ohne Korrektur."
 
+#: src/features/archive/TypeLog.tsx
 #: src/features/calibration/HistoryPanel.tsx
 #: src/features/calibration/LiveFit.tsx
 msgid "Residual"
@@ -5624,6 +6104,7 @@ msgid "Same device"
 msgstr "Gleiches Gerät"
 
 #: src/features/archive/IdPlacementSection.tsx
+#: src/features/archive/TypeLogEntryDialog.tsx
 #: src/features/calibration/HistoryPanel.tsx
 #: src/features/printers/RollColourPrompt.tsx
 #: src/features/settings/GrocyLabelSettings.tsx
@@ -5658,6 +6139,10 @@ msgstr "Lage speichern"
 
 #: src/features/settings/PrinterForm.tsx
 msgid "Save printer"
+msgstr "Drucker speichern"
+
+#: src/features/settings/AccessKeys.tsx
+msgid "Save printers"
 msgstr "Drucker speichern"
 
 #: src/features/settings/AccessKeys.tsx
@@ -5803,6 +6288,10 @@ msgstr "Alle angezeigten auswählen ({0})"
 msgid "Selected cell"
 msgstr "Gewählte Zelle"
 
+#: src/features/printers/TestPrintButton.tsx
+msgid "Sending the test print. The hub checks the printer first; this can take a few seconds."
+msgstr "Der Testdruck wird gesendet. Der Hub prüft zuerst den Drucker; das kann ein paar Sekunden dauern."
+
 #: src/features/sheets/backSide/TrayLoadingTest.tsx
 msgid "Sending…"
 msgstr "Wird gesendet …"
@@ -5856,6 +6345,10 @@ msgstr "Für dieses Fach in den Druckereinstellungen festgelegt."
 msgid "Set the URL first; a secret belongs to its URL."
 msgstr "Setze zuerst die URL; ein Geheimnis gehört zu seiner URL."
 
+#: src/features/overview/OverviewPage.tsx
+msgid "Set up this hub"
+msgstr "Diesen Hub einrichten"
+
 #: src/features/settings/SettingsPage.tsx
 #: src/shell/labels.ts
 msgid "Settings"
@@ -5908,6 +6401,12 @@ msgstr "Bogencode"
 #: src/features/archive/TypeDetail.tsx
 #: src/features/sheets/GeometryDiagram.tsx
 #: src/features/sheets/SheetCodePanel.tsx
+msgid "Sheet code"
+msgstr "Bogencode"
+
+#: src/features/sheets/CellPanel.tsx
+#: src/features/sheets/cellRecord.tsx
+msgctxt "cell content"
 msgid "Sheet code"
 msgstr "Bogencode"
 
@@ -5973,6 +6472,10 @@ msgstr "Vorderseite des Bogens mit schraffierten vorgedruckten Bereichen und umr
 #: src/features/archive/MarginPlacement.tsx
 msgid "Sheet front with the sheet code where this printer puts it"
 msgstr "Vorderseite des Bogens mit dem Bogencode dort, wo dieser Drucker ihn hinsetzt"
+
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "Sheet geometry"
+msgstr "Bogengeometrie"
 
 #: src/features/jobs/model.ts
 #: src/features/jobs/PageJobInfo.tsx
@@ -6087,6 +6590,7 @@ msgstr "Lizenztext von {0} anzeigen"
 msgid "Show more"
 msgstr "Mehr anzeigen"
 
+#: src/features/archive/TypeLog.tsx
 #: src/features/calibration/HistoryPanel.tsx
 msgid "Show older entries"
 msgstr "Ältere Einträge zeigen"
@@ -6121,6 +6625,11 @@ msgstr "{0} von {1} Einträgen. Der Hub behält die neuesten {HISTORY_KEPT} je D
 #: src/features/calibration/HistoryPanel.tsx
 msgid "Showing the newest {0} entries. The hub keeps the newest {HISTORY_KEPT} per printer and tray."
 msgstr "Die neuesten {0} Einträge. Der Hub behält die neuesten {HISTORY_KEPT} je Drucker und Fach."
+
+#. placeholder {0}: entries.length
+#: src/features/archive/TypeLog.tsx
+msgid "Showing the newest {0} entries. The newest {LOG_KEPT} per type are kept."
+msgstr "Die neuesten {0} Einträge. Die neuesten {LOG_KEPT} je Bogentyp bleiben erhalten."
 
 #: src/shell/SignIn.tsx
 msgid "Sign in"
@@ -6200,6 +6709,10 @@ msgstr "Jemand hat dieses Fach schon eingerichtet; die gespeicherte Antwort gilt
 msgid "Someone has settled this already. The page shows the current state."
 msgstr "Das hat schon jemand entschieden. Die Seite zeigt den aktuellen Stand."
 
+#: src/features/sheets/CellPanel.tsx
+msgid "Someone marked this cell as used by hand. Labelyard did not print it, so there is no label to show."
+msgstr "Jemand hat diese Zelle von Hand als belegt markiert. Labelyard hat sie nicht bedruckt, deshalb gibt es kein Etikett zu zeigen."
+
 #: src/features/printers/wiring.tsx
 msgid "something unexpected stopped the connection"
 msgstr "etwas Unerwartetes hat die Verbindung gestoppt"
@@ -6236,6 +6749,10 @@ msgstr "Name der Quelle"
 msgid "Spool"
 msgstr "Spule"
 
+#: src/features/sheets/CellPanel.tsx
+msgid "spool data"
+msgstr "Spulendaten"
+
 #: src/features/integrations/IntegrationPage.tsx
 msgid "Spool ID."
 msgstr "Spulen-ID."
@@ -6249,8 +6766,8 @@ msgid "Spoolman"
 msgstr "Spoolman"
 
 #: src/features/settings/AccessKeys.tsx
-msgid "Spoolman sends this key with its webhook. At least {MIN_WEBHOOK_KEY} characters."
-msgstr "Spoolman sendet diesen Schlüssel mit seinem Webhook. Mindestens {MIN_WEBHOOK_KEY} Zeichen."
+msgid "Spoolman and Grocy send this key with their webhooks. At least {MIN_WEBHOOK_KEY} characters."
+msgstr "Spoolman und Grocy senden diesen Schlüssel mit ihren Webhooks. Mindestens {MIN_WEBHOOK_KEY} Zeichen."
 
 #: src/features/layout/LayoutPicker.tsx
 msgid "Standard"
@@ -6271,6 +6788,7 @@ msgstr "Steht am Anfang jedes Bogencodes, zum Beispiel L4736."
 #: src/features/archive/ArchivePage.tsx
 #: src/features/printers/wiring.tsx
 #: src/features/settings/IppPrinterFields.tsx
+#: src/features/sheets/CellPanel.tsx
 msgid "State"
 msgstr "Zustand"
 
@@ -6283,8 +6801,8 @@ msgid "Status discovery"
 msgstr "Statuserkennung"
 
 #: src/features/printers/PageStatus.tsx
-msgid "Status discovery is off for this printer. An admin can turn it on through the admin API."
-msgstr "Die Statuserkennung ist für diesen Drucker aus. Ein Admin kann sie über die Admin-API einschalten."
+msgid "Status discovery is off for this printer. An admin can switch it on in the printer settings."
+msgstr "Die Statuserkennung ist für diesen Drucker aus. Ein Admin kann sie in den Druckereinstellungen einschalten."
 
 #: src/features/printers/model.ts
 msgid "Status unknown"
@@ -6502,6 +7020,10 @@ msgstr "Das ist keine gültige Adresse."
 msgid "That key was not accepted."
 msgstr "Dieser Schlüssel wurde nicht akzeptiert."
 
+#: src/features/archive/errors.ts
+msgid "That log entry no longer exists."
+msgstr "Diesen Protokolleintrag gibt es nicht mehr."
+
 #: src/features/settings/feedback.tsx
 msgid "That name is already used by another printer."
 msgstr "Dieser Name wird schon von einem anderen Drucker verwendet."
@@ -6513,6 +7035,10 @@ msgstr "Diese Vorgabe ist für ein anderes Papierformat."
 #: src/features/archive/errors.ts
 msgid "That preset no longer exists."
 msgstr "Diese Vorgabe gibt es nicht mehr."
+
+#: src/features/calibration/errors.ts
+msgid "That print belongs to another printer or tray. Choose a print of this tray."
+msgstr "Dieser Druck gehört zu einem anderen Drucker oder Fach. Wähle einen Druck dieses Fachs."
 
 #: src/features/archive/errors.ts
 msgid "That printer cannot print sheets."
@@ -6553,8 +7079,8 @@ msgid "That version of the sheet type does not exist."
 msgstr "Diese Version des Bogentyps gibt es nicht."
 
 #: src/features/lookup/LabelPreview.tsx
-msgid "The across direction is only available for 62 mm tape. Pick along or load 62 mm tape."
-msgstr "Die Richtung „Quer“ gibt es nur für 62-mm-Band. Wähle „Längs“ oder lege 62-mm-Band ein."
+msgid "The across direction is only available for 62 mm and 102 mm tape. Pick along or load such a tape."
+msgstr "Die Richtung „Quer“ gibt es nur für 62-mm- und 102-mm-Band. Wähle „Längs“ oder lege ein solches Band ein."
 
 #: src/features/settings/IppPrinterFields.tsx
 msgid "The address can be at most 1023 characters."
@@ -6579,6 +7105,10 @@ msgstr "Die Adresse muss mit ipp://, ipps://, http:// oder https:// beginnen."
 #: src/features/settings/feedback.tsx
 msgid "The address or the certificate setting is not valid."
 msgstr "Die Adresse oder die Zertifikatseinstellung ist nicht gültig."
+
+#: src/features/settings/probeDetail.ts
+msgid "The address or the key contains characters that cannot be sent."
+msgstr "Die Adresse oder der Schlüssel enthält Zeichen, die sich nicht senden lassen."
 
 #. placeholder {0}: NAMES[name]
 #: src/features/settings/Integrations.tsx
@@ -6624,6 +7154,12 @@ msgstr "Das Trägerdesign dieses Typs wurde hier geändert und weicht vom Katalo
 #: src/features/archive/MarginPlacement.tsx
 msgid "The band left on this printer is too shallow or too short for the code."
 msgstr "Der Randstreifen, der auf diesem Drucker übrig bleibt, ist für den Code zu schmal oder zu kurz."
+
+#. placeholder {0}: NAMES[name]
+#. placeholder {1}: `https://${EXAMPLE_HOST[name]}.example.invalid`
+#: src/features/settings/Integrations.tsx
+msgid "The base address of {0}, without /api, for example {1}. Internal. Only admins see this address."
+msgstr "Die Basisadresse von {0}, ohne /api, zum Beispiel {1}. Intern. Nur Admins sehen diese Adresse."
 
 #: src/shell/SignIn.tsx
 msgid "The bootstrap key no longer works because an admin key exists. Sign in with that key."
@@ -6690,6 +7226,10 @@ msgstr "Die Zelle konnte nicht geklärt werden."
 msgid "The cells could not be marked."
 msgstr "Die Zellen konnten nicht markiert werden."
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "The cells could not be released."
+msgstr "Die Zellen konnten nicht freigegeben werden."
+
 #: src/features/sheets/SheetDetail.tsx
 msgid "The cells could not be resolved."
 msgstr "Die Zellen konnten nicht geklärt werden."
@@ -6701,6 +7241,18 @@ msgstr "Die Markierung der Zellen konnte nicht aufgehoben werden."
 #: src/features/calibration/CalibrationPage.tsx
 msgid "The check page printed. Measure the crossings again: each one should be within 0.5 mm."
 msgstr "Die Kontrollseite ist gedruckt. Miss die Kreuzungen noch einmal: Jede sollte innerhalb von 0,5 mm liegen."
+
+#: src/features/calibration/ReadingsHelper.tsx
+msgid "The check readings are in the log of this sheet type, under History. The stored correction is unchanged."
+msgstr "Die Kontrollmesswerte stehen im Protokoll dieses Bogentyps, unter Verlauf. Die gespeicherte Korrektur bleibt unverändert."
+
+#: src/features/calibration/ReadingsHelper.tsx
+msgid "The check readings could not be recorded."
+msgstr "Die Kontrollmesswerte konnten nicht protokolliert werden."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "The code on this label names an address the hub keeps from your key, so only an admin key can print it again."
+msgstr "Der Code auf diesem Etikett nennt eine Adresse, die der Hub deinem Schlüssel nicht zeigt. Deshalb kann nur ein Admin-Schlüssel es noch einmal drucken."
 
 #: src/features/archive/errors.ts
 msgid "The code prefix"
@@ -6836,6 +7388,10 @@ msgstr "Der horizontale Abstand darf nicht kleiner sein als die Etikettenbreite.
 msgid "The host or port changed. Enter the SNMP community again, or restore the old address."
 msgstr "Host oder Port haben sich geändert. Gib die SNMP-Community erneut ein oder stelle die alte Adresse wieder her."
 
+#: src/features/settings/probeDetail.ts
+msgid "The hub cannot connect to this address. Check the host name and the port, and that the hub's container can reach it."
+msgstr "Der Hub kann keine Verbindung zu dieser Adresse aufbauen. Prüfe Hostnamen und Port und ob der Container des Hubs sie erreicht."
+
 #: src/features/sheets/print/errors.ts
 msgid "The hub cannot draw a preview right now. Try again later."
 msgstr "Der Hub kann gerade keine Vorschau zeichnen. Versuch es später noch einmal."
@@ -6871,6 +7427,20 @@ msgstr "Der Hub kennt keinen Bogen {preselectedSheet}."
 #: src/features/printers/wiring.tsx
 msgid "the hub does not know this printer model"
 msgstr "der Hub kennt dieses Druckermodell nicht"
+
+#. placeholder {0}: address.host
+#. placeholder {1}: address.port
+#: src/features/printers/TestPrintButton.tsx
+msgid "The hub got no answer from {0} on port {1}. Check the address in the printer settings, and that the Docker host can reach this port."
+msgstr "Der Hub hat von {0} auf Port {1} keine Antwort bekommen. Prüfe die Adresse in den Druckereinstellungen und ob der Docker-Host diesen Port erreicht."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "The hub has no printer yet. These steps take a few minutes; the panel goes away once a printer is added."
+msgstr "Der Hub hat noch keinen Drucker. Die Schritte dauern ein paar Minuten; der Bereich verschwindet, sobald ein Drucker angelegt ist."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "The hub is busy drawing other labels."
+msgstr "Der Hub zeichnet gerade andere Etiketten."
 
 #: src/features/printers/wiring.tsx
 msgid "the hub is not connected to this printer"
@@ -6954,6 +7524,10 @@ msgstr "Der Auftrag konnte nicht geladen werden."
 msgid "The job could not be retried."
 msgstr "Der Auftrag konnte nicht wiederholt werden."
 
+#: src/features/jobs/ReleaseCells.tsx
+msgid "The job is still running. Its cells are settled when it ends."
+msgstr "Der Auftrag läuft noch. Seine Zellen werden geklärt, wenn er endet."
+
 #: src/features/jobs/jobErrorText.ts
 msgid "The job was cancelled."
 msgstr "Der Auftrag wurde abgebrochen."
@@ -6970,6 +7544,10 @@ msgstr "Die Aufträge konnten nicht geladen werden."
 #: src/features/archive/errors.ts
 msgid "The key"
 msgstr "Der Schlüssel"
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "The key can print only on the printers you tick. Grocy's label key should be limited to the printer of its labels."
+msgstr "Der Schlüssel druckt nur auf den Druckern, die du ankreuzt. Den Etikettenschlüssel für Grocy beschränkst du auf den Drucker seiner Etiketten."
 
 #: src/features/settings/AccessKeys.tsx
 #: src/shell/BootstrapKeyCreated.tsx
@@ -6989,13 +7567,29 @@ msgstr "Der Schlüssel, den Webhooks anderer Apps vorweisen müssen."
 msgid "The key uses lowercase letters, digits and dashes, 3 to 64 characters, and starts and ends with a letter or digit."
 msgstr "Der Schlüssel besteht aus Kleinbuchstaben, Ziffern und Bindestrichen, 3 bis 64 Zeichen, und beginnt und endet mit einem Buchstaben oder einer Ziffer."
 
+#: src/features/settings/probeDetail.ts
+msgid "The key was refused. Check the API key."
+msgstr "Der Schlüssel wurde abgelehnt. Prüfe den API-Schlüssel."
+
 #: src/features/settings/AccessKeys.tsx
 msgid "The keys could not be loaded."
 msgstr "Die Schlüssel konnten nicht geladen werden."
 
+#: src/features/sheets/CellPanel.tsx
+msgid "The label as it was stored: {name}."
+msgstr "Das Etikett, wie es gespeichert wurde: {name}."
+
 #: src/features/lookup/CartPage.tsx
 msgid "The label could not be drawn for this tape."
 msgstr "Das Etikett ließ sich für dieses Band nicht zeichnen."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "The label could not be drawn."
+msgstr "Das Etikett konnte nicht gezeichnet werden."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "The label from this cell: {name}. Its code is printed in its public form."
+msgstr "Das Etikett dieser Zelle: {name}. Sein Code wird in seiner öffentlichen Form gedruckt."
 
 #: src/features/archive/errors.ts
 msgid "The label height"
@@ -7005,9 +7599,13 @@ msgstr "Die Etikettenhöhe"
 msgid "The label is missing data this layout needs."
 msgstr "Dem Etikett fehlen Angaben, die dieses Layout braucht."
 
+#: src/features/sheets/CellPanel.tsx
+msgid "The label on cell {cell}"
+msgstr "Das Etikett auf Zelle {cell}"
+
 #: src/features/layout/LayoutPicker.tsx
-msgid "The label runs across the 62 mm width of the tape."
-msgstr "Das Etikett läuft quer über die 62 mm Breite des Bands."
+msgid "The label runs across the {widthMm} mm width of the tape."
+msgstr "Das Etikett läuft quer über die {widthMm} mm Breite des Bands."
 
 #: src/features/layout/LayoutPicker.tsx
 msgid "The label runs along the tape."
@@ -7105,6 +7703,7 @@ msgstr "Das eingelegte Band passt nicht zum Etikett. Lege das richtige Band ein 
 msgid "The loaded tape does not match this label."
 msgstr "Das eingelegte Band passt nicht zu diesem Etikett."
 
+#: src/features/archive/TypeLog.tsx
 #: src/features/settings/System.tsx
 msgid "The log could not be loaded."
 msgstr "Das Protokoll konnte nicht geladen werden."
@@ -7148,6 +7747,10 @@ msgstr "Die neue Version konnte nicht angelegt werden."
 #: src/features/calibration/RunPicker.tsx
 msgid "The newest print of this printer, tray and type."
 msgstr "Der neueste Druck dieses Druckers, Fachs und Typs."
+
+#: src/features/archive/errors.ts
+msgid "The note"
+msgstr "Die Notiz"
 
 #: src/features/archive/errors.ts
 msgid "The note about the change"
@@ -7235,6 +7838,10 @@ msgstr "Die Stelle liegt außerhalb dessen, was dieser Drucker drucken kann."
 #: src/features/archive/TypeForm.tsx
 msgid "The prefix is fixed once sheets of this type exist."
 msgstr "Das Präfix ist fest, sobald es Bögen dieses Typs gibt."
+
+#: src/features/archive/errors.ts
+msgid "The preprint preset of this type was changed here and differs from the catalog's. Nothing was changed."
+msgstr "Die Herstellervorgabe dieses Typs wurde hier geändert und weicht vom Katalog ab. Nichts wurde geändert."
 
 #: src/features/archive/MarginPlacement.tsx
 msgid "The preprinted areas leave no room for the code on this printer."
@@ -7337,6 +7944,10 @@ msgstr "Der Drucker hat die Statusabfrage nicht beantwortet."
 msgid "the printer did not answer when the hub looked for it"
 msgstr "der Drucker hat nicht geantwortet, als der Hub ihn gesucht hat"
 
+#: src/features/printers/offlineDetail.ts
+msgid "The printer did not answer. Check that it is on and that the hub can reach its address."
+msgstr "Der Drucker hat nicht geantwortet. Prüfe, ob er an ist und ob der Hub seine Adresse erreicht."
+
 #: src/features/printers/printErrorText.ts
 msgid "The printer did not confirm every label. Reprint the rest."
 msgstr "Der Drucker hat nicht jedes Etikett bestätigt. Druck den Rest neu."
@@ -7376,6 +7987,10 @@ msgstr "Der Drucker ist im Hub ausgeschaltet. Schalte ihn in den Druckereinstell
 #: src/features/jobs/RetryError.tsx
 msgid "The printer is switched off. Switch it on in the settings, then retry."
 msgstr "Der Drucker ist ausgeschaltet. Schalte ihn in den Einstellungen ein und versuche es dann erneut."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "The printer models could not be loaded."
+msgstr "Die Druckermodelle konnten nicht geladen werden."
 
 #: src/features/jobs/jobErrorText.ts
 msgid "The printer or the hub reported an error."
@@ -7444,6 +8059,10 @@ msgstr "Die Drucker konnten nicht geladen werden."
 msgid "The printers could not be loaded. A saved printer is shown by its short name."
 msgstr "Die Drucker ließen sich nicht laden. Ein gespeicherter Drucker wird mit seinem Kurznamen angezeigt."
 
+#: src/features/settings/AccessKeys.tsx
+msgid "The printers could not be saved."
+msgstr "Die Drucker konnten nicht gespeichert werden."
+
 #: src/features/calibration/RunPicker.tsx
 msgid "The prints of this tray could not be loaded, so the readings cannot be tied to one. Reload the page to try again."
 msgstr "Die Drucke dieses Fachs konnten nicht geladen werden, die Messwerte lassen sich also keinem zuordnen. Lade die Seite neu, um es noch einmal zu versuchen."
@@ -7510,6 +8129,7 @@ msgstr "Der selbst gehostete Label Printer Hub für all deine Etiketten"
 
 #: src/app/router.tsx
 #: src/features/archive/errors.ts
+#: src/features/lookup/ItemView.tsx
 #: src/features/printers/printErrorText.ts
 #: src/features/settings/feedback.tsx
 #: src/i18n/messages.ts
@@ -7653,6 +8273,10 @@ msgstr "Der Name der Quelle"
 #: src/features/archive/errors.ts
 msgid "The split of this print no longer fits. Check the preview and try again."
 msgstr "Die Aufteilung dieses Drucks passt nicht mehr. Prüfe die Vorschau und versuche es erneut."
+
+#: src/features/printers/wiring.tsx
+msgid "the stored SNMP community cannot be read"
+msgstr "die gespeicherte SNMP-Community lässt sich nicht lesen"
 
 #: src/features/calibration/SuggestionCard.tsx
 msgid "The suggested values do not make a valid sheet: the labels would overlap or leave the page. Nothing was changed."
@@ -7838,9 +8462,21 @@ msgctxt "heading"
 msgid "Third-party software"
 msgstr "Software von Dritten"
 
+#: src/features/settings/GrocyLabelSettings.tsx
+msgid "This address points to the hub's own machine (localhost), which Grocy's server cannot reach. Replace the part before /api/v1/ with an address Grocy reaches: the hub's address in your network, or its container name when both run in the same Docker network."
+msgstr "Diese Adresse zeigt auf den Rechner des Hubs selbst (localhost), den Grocys Server nicht erreicht. Ersetze den Teil vor /api/v1/ durch eine Adresse, die Grocy erreicht: die Adresse des Hubs in deinem Netz oder seinen Containernamen, wenn beide im selben Docker-Netz laufen."
+
 #: src/features/scan/CameraScanner.tsx
 msgid "This browser blocked the camera for this site. Allow it in the site settings (the icon next to the address, then Camera), then try again."
 msgstr "Der Browser hat die Kamera für diese Seite gesperrt. Erlaube sie in den Website-Einstellungen (Symbol neben der Adresse, dann Kamera) und versuche es erneut."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "This cell holds the code of the sheet itself. The hub prints it so the sheet can be scanned and found again."
+msgstr "Diese Zelle trägt den Code des Bogens selbst. Der Hub druckt ihn, damit du den Bogen scannen und wiederfinden kannst."
+
+#: src/features/sheets/CellPanel.tsx
+msgid "This cell was printed before Labelyard 1.8.0. The hub did not keep what was printed on it, so there is nothing to show or print again."
+msgstr "Diese Zelle wurde vor Labelyard 1.8.0 bedruckt. Der Hub hat nicht aufbewahrt, was darauf gedruckt wurde, deshalb gibt es nichts zu zeigen oder erneut zu drucken."
 
 #: src/features/calibration/SuggestionCard.tsx
 msgid "This check print was made for another sheet type."
@@ -7858,6 +8494,10 @@ msgstr "Dieser Kontrolldruck wurde ohne Korrektur gemacht, er zeigt also den Dru
 msgid "This code is not one the hub knows. Its text:"
 msgstr "Diesen Code kennt der Hub nicht. Sein Text:"
 
+#: src/shell/SignIn.tsx
+msgid "This hub has no admin key. Create the first one on the machine that runs the hub:"
+msgstr "Dieser Hub hat noch keinen Admin-Schlüssel. Leg den ersten auf dem Rechner an, auf dem der Hub läuft:"
+
 #: src/features/about/AboutPage.tsx
 msgid "This hub is free software under the GNU Affero General Public License, version 3 or later. You can get the source of exactly this version at any time."
 msgstr "Dieser Hub ist freie Software unter der GNU Affero General Public License, Version 3 oder neuer. Den Quellcode genau dieser Version bekommst du jederzeit."
@@ -7869,6 +8509,10 @@ msgstr "Das ist ein Banddrucker. Die Kalibrierung gibt es nur für Seitendrucker
 #: src/features/archive/ImportDialog.tsx
 msgid "This is not a sheet type export file."
 msgstr "Das ist keine Exportdatei eines Bogentyps."
+
+#: src/features/settings/probeDetail.ts
+msgid "This is not a valid address."
+msgstr "Das ist keine gültige Adresse."
 
 #: src/features/archive/ImportDialog.tsx
 msgid "This is not a valid sheet type export."
@@ -7889,6 +8533,10 @@ msgstr "Dieser Eintrag hat keine Daten für dieses Layout."
 #: src/features/lookup/CartPage.tsx
 msgid "This item no longer exists in its app."
 msgstr "Diesen Eintrag gibt es in seiner App nicht mehr."
+
+#: src/features/jobs/ReleaseCells.tsx
+msgid "This job and its cells are gone already."
+msgstr "Dieser Auftrag und seine Zellen sind schon weg."
 
 #: src/features/jobs/RetryError.tsx
 msgid "This job cannot be retried: its stored page can no longer be drawn."
@@ -7932,6 +8580,10 @@ msgstr "Dieser Schlüssel darf einen Gerätewechsel nicht entscheiden."
 msgid "This key may not use this printer."
 msgstr "Dieser Schlüssel darf diesen Drucker nicht benutzen."
 
+#: src/features/sheets/CellPanel.tsx
+msgid "This label cannot be drawn any more: what was stored no longer fits a layout this hub can draw. It was printed as it was then."
+msgstr "Dieses Etikett lässt sich nicht mehr zeichnen: Was gespeichert wurde, passt zu keinem Layout mehr, das dieser Hub zeichnen kann. Gedruckt wurde es so, wie es damals war."
+
 #: src/features/lookup/CartPage.tsx
 msgid "This label cannot be drawn."
 msgstr "Dieses Etikett lässt sich nicht zeichnen."
@@ -7947,6 +8599,10 @@ msgstr "Dieses Etikett ist {length} mm lang, dieses Band erlaubt höchstens {max
 #: src/features/printers/printErrorText.ts
 msgid "This label is longer than this tape allows. Shorten the text."
 msgstr "Dieses Etikett ist länger, als dieses Band erlaubt. Kürze den Text."
+
+#: src/features/archive/TypeLog.tsx
+msgid "This log names your printers and trays. It is never part of an export, of the catalog or of a pre-filled feedback issue. Other tools read it through the API: {LOG_API}."
+msgstr "Dieses Protokoll nennt deine Drucker und Fächer. Es ist nie Teil eines Exports, des Katalogs oder eines vorausgefüllten Feedback-Issues. Andere Werkzeuge lesen es über die API: {LOG_API}."
 
 #: src/pages/placeholders.tsx
 msgid "This page is not available yet."
@@ -8113,6 +8769,10 @@ msgstr "Diese Zellen warten nicht mehr auf Bestätigung."
 msgid "Three readings are needed."
 msgstr "Es werden drei Messwerte gebraucht."
 
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "Tick at least one printer."
+msgstr "Kreuz mindestens einen Drucker an."
+
 #: src/features/settings/System.tsx
 msgid "Time"
 msgstr "Zeit"
@@ -8126,6 +8786,11 @@ msgid "Timeout (seconds)"
 msgstr "Zeitlimit (Sekunden)"
 
 #: src/features/jobs/JobDetail.tsx
+msgid "Title"
+msgstr "Titel"
+
+#: src/features/sheets/CellPanel.tsx
+msgctxt "label part"
 msgid "Title"
 msgstr "Titel"
 
@@ -8209,6 +8874,7 @@ msgid "Top-edge mark"
 msgstr "Markierung an der Oberkante"
 
 #: src/features/archive/ProbePrintDialog.tsx
+#: src/features/archive/TypeLogEntryDialog.tsx
 #: src/features/calibration/CalibrationPage.tsx
 #: src/features/jobs/PageJobInfo.tsx
 #: src/features/printers/TestPrintButton.tsx
@@ -8249,6 +8915,7 @@ msgstr "Die Fächer erscheinen, sobald der Drucker geantwortet hat."
 #: src/features/lookup/ItemView.tsx
 #: src/features/scan/CameraScanner.tsx
 #: src/features/scan/GrocycodePage.tsx
+#: src/features/sheets/CellPanel.tsx
 #: src/features/sheets/print/SheetSection.tsx
 #: src/i18n/messages.ts
 msgid "Try again"
@@ -8287,6 +8954,10 @@ msgstr "Typ"
 msgid "Typed by hand, no readings."
 msgstr "Von Hand eingegeben, ohne Messwerte."
 
+#: src/features/calibration/CalibrationPage.tsx
+msgid "Typed by hand, saved for {typeName} v{version}."
+msgstr "Von Hand eingegeben, gespeichert für {typeName} v{version}."
+
 #: src/features/sheets/SheetDetail.tsx
 msgid "Un-mark cells"
 msgstr "Markierung aufheben"
@@ -8299,6 +8970,16 @@ msgstr "Wiederherstellen"
 msgctxt "sheet cell state"
 msgid "unconfirmed"
 msgstr "unbestätigt"
+
+#: src/features/sheets/cellRecord.tsx
+msgctxt "cell content"
+msgid "Unconfirmed"
+msgstr "Unbestätigt"
+
+#. placeholder {0}: o.unconfirmed.join(", ")
+#: src/features/jobs/ReleaseCells.tsx
+msgid "unconfirmed {0}"
+msgstr "unbestätigt {0}"
 
 #: src/features/sheets/SheetDetail.tsx
 msgid "Unconfirmed cells"
@@ -8433,6 +9114,11 @@ msgstr "belegt"
 msgid "Used"
 msgstr "Benutzt"
 
+#. placeholder {0}: o.used.join(", ")
+#: src/features/jobs/ReleaseCells.tsx
+msgid "used {0}"
+msgstr "belegt {0}"
+
 #: src/features/archive/ArchivePage.tsx
 msgid "Used before"
 msgstr "Früher benutzt"
@@ -8447,9 +9133,29 @@ msgctxt "sheet state"
 msgid "Used up"
 msgstr "Aufgebraucht"
 
+#: src/features/sheets/SheetDetail.tsx
+msgid "Used: item and first line"
+msgstr "Belegt: Artikel und erste Zeile"
+
 #: src/features/settings/PrinterForm.tsx
 msgid "Usually public."
 msgstr "Meist public."
+
+#: src/features/calibration/CalibrationPage.tsx
+msgid "Values from the readings of {typeName} v{version}, not the sheet type chosen above."
+msgstr "Werte aus den Messwerten von {typeName} v{version}, nicht der oben gewählte Bogentyp."
+
+#: src/features/calibration/CalibrationPage.tsx
+msgid "Values from the readings of {typeName} v{version}, print #{run}, not the sheet type chosen above."
+msgstr "Werte aus den Messwerten von {typeName} v{version}, Druck #{run}, nicht der oben gewählte Bogentyp."
+
+#: src/features/calibration/CalibrationPage.tsx
+msgid "Values from the readings of {typeName} v{version}, print #{run}."
+msgstr "Werte aus den Messwerten von {typeName} v{version}, Druck #{run}."
+
+#: src/features/calibration/CalibrationPage.tsx
+msgid "Values from the readings of {typeName} v{version}."
+msgstr "Werte aus den Messwerten von {typeName} v{version}."
 
 #: src/features/archive/ArchivePage.tsx
 #: src/features/archive/CatalogTab.tsx
@@ -8469,9 +9175,14 @@ msgstr "Hersteller, Schlüssel, Beschreibung oder Produktcode"
 msgid "Vendor, product code or size."
 msgstr "Hersteller, Produktcode oder Größe."
 
+#: src/features/archive/TypeLogEntryDialog.tsx
 #: src/features/calibration/LiveFit.tsx
 msgid "Verdict"
 msgstr "Bewertung"
+
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "Verdict and note"
+msgstr "Bewertung und Notiz"
 
 #: src/features/archive/CatalogTab.tsx
 msgid "Verified"
@@ -8502,6 +9213,11 @@ msgstr "Version"
 msgctxt "column"
 msgid "Version"
 msgstr "Version"
+
+#. placeholder {0}: entry.type_version
+#: src/features/archive/TypeLog.tsx
+msgid "version {0}"
+msgstr "Version {0}"
 
 #: src/features/calibration/SuggestionCard.tsx
 msgid "Version {added} of {key} is added."
@@ -8603,6 +9319,14 @@ msgstr "Das nimmt ein Druck, der kein Layout nennt. Der Druckdialog startet dami
 msgid "What changed"
 msgstr "Was sich geändert hat"
 
+#: src/features/archive/TypeLogEntryDialog.tsx
+msgid "What did you see?"
+msgstr "Was ist dir aufgefallen?"
+
+#: src/features/sheets/SheetDetail.tsx
+msgid "What the cells show"
+msgstr "Was die Zellen zeigen"
+
 #: src/features/calibration/guide/StillOff.tsx
 msgid "What the deviation tells you"
 msgstr "Was die Abweichung dir sagt"
@@ -8626,6 +9350,10 @@ msgstr "Was die Aktualisierung ändert"
 #: src/features/jobs/JobDetail.tsx
 msgid "What was printed"
 msgstr "Was gedruckt wurde"
+
+#: src/features/sheets/CellPanel.tsx
+msgid "What was printed on this cell could not be read."
+msgstr "Was auf diese Zelle gedruckt wurde, konnte nicht gelesen werden."
 
 #: src/features/jobs/JobDetail.tsx
 msgid "What went wrong"
@@ -8663,6 +9391,10 @@ msgstr "Wo der Bogencode hinkommt"
 #: src/features/archive/TypeForm.tsx
 msgid "Where the vendor printed on the front of the sheet. The hub keeps the sheet code, its QR code and the feed mark out of these areas."
 msgstr "Wo der Hersteller auf die Vorderseite des Bogens gedruckt hat. Der Hub hält Bogencode, QR-Code und Einzugsmarke aus diesen Bereichen heraus."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "Where to report it"
+msgstr "Wo du ihn meldest"
 
 #: src/features/calibration/CheckPrintDialog.tsx
 msgid "Which sheet?"

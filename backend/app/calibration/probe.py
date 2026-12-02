@@ -95,13 +95,15 @@ async def build_probe_payload(
     version: int | None,
     grid: bool,
     time_zone: str,
+    language: str | None,
 ) -> PagePayload:
     """Validate printer, tray and type and build the payload of a probe page.
 
     The tray's current calibration goes into the payload (the page is drawn with it), except for
     the measurement sheet (``grid``), which is drawn without any correction. The ID rectangle is
     the margin placement a new sheet of the type would get on this printer and tray (the one
-    placement function, spec 5.2); ``None`` when the type puts its code elsewhere or there is no
+    placement function, spec 5.2, decided beside the feed mark in ``language`` that a new sheet
+    still owes, review 1.8.0 M5); ``None`` when the type puts its code elsewhere or there is no
     room. Raises the ``SheetApiError``s of the calibration and type services.
     """
     from app.calibration import service
@@ -113,7 +115,11 @@ async def build_probe_payload(
     from app.sheets.errors import CalibrationGridTooLargeError
     from app.sheets.id_placement import resolve_default_placement
     from app.sheets.naming import sheet_type_label
-    from app.sheets.planner import margin_id_text, margin_placement_with_reason
+    from app.sheets.planner import (
+        feed_mark_text,
+        margin_id_text,
+        margin_placement_beside_mark,
+    )
     from app.sheets.preprint_service import margin_rules
     from app.sheets.print_service import scan_payload_builder
     from app.sheets.printer_facts import load_printer_facts
@@ -139,8 +145,9 @@ async def build_probe_payload(
     rule = (await margin_rules(session, [sheet_type]))[sheet_type.id]
     code = await ss.peek_next_code(session, sheet_type.key)
     label = sheet_type_label(sheet_type.vendor, sheet_type.product_codes, sheet_type.key)
-    placement, _reason = margin_placement_with_reason(
+    placement, _reason = margin_placement_beside_mark(
         g,
+        mark_text=feed_mark_text(language),
         hw=facts.margins_hmm,
         dev=tray_dev,
         payload=scan_payload_builder(str(get_settings().public_url))(code),

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "react-aria-components";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
 import { ModalDialog, TextInput } from "../settings/controls";
+import { parseDecimal } from "../shared/decimal";
 import { SECONDARY_BUTTON } from "../ui";
 import { usePurgeSheets, type PurgeResult } from "./api";
 import { useSheetErrorText } from "./errors";
@@ -17,14 +18,16 @@ const SHOWN_CODES = 12;
 /** The most sheets one call purges (S5). */
 const PURGE_LIMIT = 1000;
 
+/** Whole days as a person types them: `parseDecimal` refuses "1e2" and "0x10", which `Number()` would read. */
 function parseDays(text: string): number | null {
-  const value = Number(text.trim());
-  return Number.isInteger(value) && value >= 1 && value <= 36500 ? value : null;
+  const value = parseDecimal(text);
+  return value !== null && Number.isInteger(value) && value >= 1 && value <= 36500 ? value : null;
 }
 
 /**
- * "Purge discarded sheets" (admin, #204): the dry run comes first and shows what would go, the confirmation deletes
- * exactly that many (oldest first). While the server says more match, the next dry run follows the confirmation.
+ * "Purge discarded sheets" (admin, #204): the dry run comes first and shows what would go, the confirmation sends
+ * exactly those codes (review F10): the server deletes each only while it still matches and names the ones it kept.
+ * While the server says more match, the next dry run follows the confirmation.
  */
 export function PurgeDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { t } = useLingui();
@@ -33,12 +36,14 @@ export function PurgeDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () 
   const [daysText, setDaysText] = useState(DEFAULT_DAYS);
   const [preview, setPreview] = useState<{ days: number; result: PurgeResult } | null>(null);
   const [purged, setPurged] = useState(0);
+  const [kept, setKept] = useState<string[]>([]);
   const days = parseDays(daysText);
 
   function close() {
     purge.reset();
     setPreview(null);
     setPurged(0);
+    setKept([]);
     setDaysText(DEFAULT_DAYS);
     onClose();
   }
@@ -51,10 +56,11 @@ export function PurgeDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () 
     if (!preview) return;
     const forDays = preview.days;
     purge.mutate(
-      { older_than_days: forDays, dry_run: false, limit: preview.result.codes.length },
+      { older_than_days: forDays, dry_run: false, limit: PURGE_LIMIT, codes: preview.result.codes },
       {
         onSuccess: (result) => {
           setPurged((n) => n + result.codes.length);
+          setKept((before) => [...before, ...(result.skipped ?? []).map((s) => s.code)]);
           // The batch is gone: its codes may never be offered again, even when the next dry run fails.
           setPreview(null);
           if (result.more) check(forDays);
@@ -65,6 +71,7 @@ export function PurgeDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () 
   }
 
   const codes = preview?.result.codes ?? [];
+  const keptCodes = kept.join(", ");
   const shown = codes.slice(0, SHOWN_CODES);
   const rest = codes.length - shown.length;
 
@@ -80,10 +87,16 @@ export function PurgeDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () 
         onChange={(value) => {
           setDaysText(value);
           setPreview(null);
+          setKept([]);
           purge.reset();
         }}
       />
       {purged > 0 ? <p role="status">{plural(purged, { one: "# sheet purged.", other: "# sheets purged." })}</p> : null}
+      {kept.length > 0 ? (
+        <p className="[overflow-wrap:anywhere]">
+          {kept.length === 1 ? t`Kept, as it no longer matches: ${keptCodes}` : t`Kept, as they no longer match: ${keptCodes}`}
+        </p>
+      ) : null}
       {preview ? (
         <div role="status" className="flex flex-col gap-1.5">
           {codes.length === 0 ? (

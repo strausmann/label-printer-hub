@@ -437,3 +437,33 @@ async def test_apply_refuses_a_run_that_gives_no_suggestion(api_client_with_seed
     detail = r.json()["detail"]
     assert detail["error_code"] == "suggestion_unavailable"
     assert detail["error_detail"] == {"reason": "same_type"}
+
+
+async def test_a_suggestion_that_moves_a_row_under_a_zone_is_refused(
+    api_client_with_seed: Any,
+) -> None:
+    """Whole-branch review 1.8.0, M9: "Apply as new version" answers the keep-out zone refusal
+    of every new version (``preprint_zone_overlaps_cell``, the field named), nothing is added."""
+    c = api_client_with_seed
+    admin = await _key(["admin"])
+    pid = await _printer()
+    measured, checked = await _types()
+    await _save(c, pid, measured, admin)
+    zone = {"x_mm": 10, "y_mm": 2, "w_mm": 30, "h_mm": 6}  # above the first row (10.8 mm)
+    r = await c.patch(
+        f"/api/v1/sheet-types/{checked}", json={"preprint_zones": [zone]}, headers=admin
+    )
+    assert r.status_code == 200, r.text
+    run_id = await _run(pid, "auto", checked)
+
+    r = await c.post(
+        f"/api/v1/sheet-types/{checked}/versions/from-suggestion",
+        json={"run_id": str(run_id), "margin_top_mm": 5.0},  # the first row from 5 mm
+        headers=admin,
+    )
+
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"]["error_code"] == "preprint_zone_overlaps_cell"
+    assert r.json()["detail"]["error_detail"] == {"field": "preprint_zones.0"}
+    versions = (await c.get(f"/api/v1/sheet-types/{checked}/versions", headers=admin)).json()
+    assert [v["version"] for v in versions] == [1]

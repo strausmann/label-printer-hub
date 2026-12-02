@@ -86,6 +86,17 @@ describe("the add-a-sheet dialog", () => {
     expect(body(posts(calls)[0]!)).toEqual({ type: "L4736REV", used_cells: [{ cell: 1 }, { cell: 2 }], id_placement: "margin" });
   });
 
+  it("names the chosen printer for a margin sheet, so a printer-restricted key may create it", async () => {
+    // Audit run 31, R31-3: a key restricted to printers creates a sheet only through one of them.
+    const { calls } = setup();
+    await openDialog();
+    await chooseType();
+    await choosePrinter();
+    await userEvent.click(screen.getByRole("button", { name: "Add sheet" }));
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+    expect(body(posts(calls)[0]!)).toEqual({ type: "L4736REV", used_cells: [], id_placement: "margin", printer: PAGE_PRINTER.id });
+  });
+
   it("marks a cell used and then unmarks it again with a second tap", async () => {
     const { calls } = setup();
     await openDialog();

@@ -2206,6 +2206,141 @@
         "title": "CellHitRead",
         "type": "object"
       },
+      "CellLabel": {
+        "description": "The label the hub stored for a cell when it reserved it (#248): what was printed there.",
+        "properties": {
+          "content_type": {
+            "description": "The content type the cell draws (already mapped).",
+            "title": "Content Type",
+            "type": "string"
+          },
+          "label_data": {
+            "additionalProperties": true,
+            "description": "The whole label data the job drew, `items` and `swatch` included. For a caller that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033).",
+            "title": "Label Data",
+            "type": "object"
+          },
+          "layout": {
+            "additionalProperties": true,
+            "description": "`requested_content_type` and whether it was `mapped` for the sheet type.",
+            "title": "Layout",
+            "type": "object"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "ref",
+          "purpose",
+          "content_type",
+          "label_data",
+          "layout"
+        ],
+        "title": "CellLabel",
+        "type": "object"
+      },
+      "CellLabelRead": {
+        "description": "``GET /api/v1/sheets/{code}/cells/{n}`` (#248).",
+        "properties": {
+          "cell": {
+            "title": "Cell",
+            "type": "integer"
+          },
+          "is_id_cell": {
+            "title": "Is Id Cell",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marked_by_hand": {
+            "title": "Marked By Hand",
+            "type": "boolean"
+          },
+          "printed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed At"
+          },
+          "recorded": {
+            "description": "Whether a label is stored: `false` shows \"not recorded\", \"marked by hand\" or \"sheet code\".",
+            "title": "Recorded",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "free",
+              "reserved",
+              "used",
+              "unconfirmed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item in its integration, built from the integration's web address (#247); `null` without one, and for a label that is not an integration item.",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "cell",
+          "state",
+          "recorded",
+          "label",
+          "marked_by_hand",
+          "is_id_cell",
+          "printed_at",
+          "url"
+        ],
+        "title": "CellLabelRead",
+        "type": "object"
+      },
       "CellNumbers": {
         "additionalProperties": false,
         "properties": {
@@ -2254,6 +2389,18 @@
             "title": "Marked By Hand",
             "type": "boolean"
           },
+          "printed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a print turned the cell `used` (the job's end, or the resolve by hand); `null` for a hand mark, a cell not printed yet and every cell printed before 1.8.0.",
+            "title": "Printed At"
+          },
           "purpose": {
             "anyOf": [
               {
@@ -2289,6 +2436,17 @@
             "title": "State",
             "type": "string"
           },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stored label in short (#248); `null` when none is recorded (a hand mark, the sheet ID label, a cell printed before 1.8.0)."
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -2313,6 +2471,91 @@
           "updated_at"
         ],
         "title": "CellRead",
+        "type": "object"
+      },
+      "CellSummary": {
+        "description": "What a used cell shows in the grid without a render (#248): its first line and how it is\ndrawn. The full label is ``GET /api/v1/sheets/{code}/cells/{n}``.",
+        "properties": {
+          "content_type": {
+            "description": "The content type the cell draws (already mapped).",
+            "title": "Content Type",
+            "type": "string"
+          },
+          "first_line": {
+            "description": "The first line the label draws (primary id, else title); never a QR code.",
+            "title": "First Line",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_line",
+          "content_type"
+        ],
+        "title": "CellSummary",
+        "type": "object"
+      },
+      "CellsReleased": {
+        "description": "What ``POST /api/v1/jobs/{id}/release-cells`` changed, in cell numbers (#298).",
+        "properties": {
+          "freed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Freed",
+            "type": "array"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "unconfirmed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unconfirmed",
+            "type": "array"
+          },
+          "used": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Used",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "freed",
+          "unconfirmed",
+          "used"
+        ],
+        "title": "CellsReleased",
+        "type": "object"
+      },
+      "CheckReadingsRequest": {
+        "properties": {
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingIn"
+            },
+            "maxItems": 200,
+            "minItems": 3,
+            "title": "Readings",
+            "type": "array"
+          },
+          "run_id": {
+            "description": "The check print the readings were taken on.",
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "readings"
+        ],
+        "title": "CheckReadingsRequest",
         "type": "object"
       },
       "CheckSheetOpen": {
@@ -3599,6 +3842,11 @@
             "title": "Bootstrap Open",
             "type": "boolean"
           },
+          "first_run": {
+            "description": "True while no enabled, unexpired admin key exists. Public: it tells any caller whether the hub has a usable admin key (unlike bootstrap_open, which needs a bootstrap key to be set).",
+            "title": "First Run",
+            "type": "boolean"
+          },
           "sso_configured": {
             "title": "Sso Configured",
             "type": "boolean"
@@ -3606,7 +3854,8 @@
         },
         "required": [
           "sso_configured",
-          "bootstrap_open"
+          "bootstrap_open",
+          "first_run"
         ],
         "title": "InfoAuth",
         "type": "object"
@@ -3835,7 +4084,7 @@
       },
       "LayoutDefault": {
         "additionalProperties": false,
-        "description": "A stored layout default for one tape width of one printer.\n\n``None`` fields fall back to the built-in default for the tape (62 mm: across, compact;\nevery other width: along).",
+        "description": "A stored layout default for one tape width of one printer.\n\n``None`` fields fall back to the built-in default for the tape (62 and 102 mm: across, compact;\nevery other width: along).",
         "properties": {
           "orientation": {
             "anyOf": [
@@ -3859,6 +4108,51 @@
           }
         },
         "title": "LayoutDefault",
+        "type": "object"
+      },
+      "LogCorrection": {
+        "description": "The calibration history entry in effect; ``null`` once retention dropped it.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "offset_x_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offset X Mm"
+          },
+          "offset_y_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offset Y Mm"
+          },
+          "seq": {
+            "description": "The entry's number on its printer and tray.",
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "offset_x_mm",
+          "offset_y_mm"
+        ],
+        "title": "LogCorrection",
         "type": "object"
       },
       "LogEntry": {
@@ -3888,6 +4182,206 @@
           "message"
         ],
         "title": "LogEntry",
+        "type": "object"
+      },
+      "LogEntryPatch": {
+        "description": "Verdict and note of an entry; an omitted field is left as it is, `note: null` clears it.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "At most 2000 characters after cleaning; line breaks are kept.",
+            "title": "Note"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fits",
+                  "sheet_geometry",
+                  "feed_variance",
+                  "printer",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "title": "LogEntryPatch",
+        "type": "object"
+      },
+      "LogNoteCreate": {
+        "description": "A hand entry (kind `note`).",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "At most 2000 characters after cleaning; line breaks are kept.",
+            "title": "Note"
+          },
+          "printer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The printer the note is about.",
+            "title": "Printer Id"
+          },
+          "tray": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tray key; only with a printer.",
+            "title": "Tray"
+          },
+          "verdict": {
+            "default": "none",
+            "enum": [
+              "fits",
+              "sheet_geometry",
+              "feed_variance",
+              "printer",
+              "none"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "title": "LogNoteCreate",
+        "type": "object"
+      },
+      "LogPrinter": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "LogPrinter",
+        "type": "object"
+      },
+      "LogReading": {
+        "description": "One crossing of a check print: the ink's offset from the crossing on the real sheet.",
+        "properties": {
+          "across_mm": {
+            "description": "Ink offset to the right, mm.",
+            "title": "Across Mm",
+            "type": "number"
+          },
+          "col_gap": {
+            "description": "Vertical gap S1, S2, ... counted from 1.",
+            "title": "Col Gap",
+            "type": "integer"
+          },
+          "down_mm": {
+            "description": "Ink offset downwards, mm.",
+            "title": "Down Mm",
+            "type": "number"
+          },
+          "residual_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distance from the fit of all readings of the entry, mm.",
+            "title": "Residual Mm"
+          },
+          "row_gap": {
+            "description": "Horizontal gap Z1, Z2, ... counted from 1.",
+            "title": "Row Gap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "col_gap",
+          "row_gap",
+          "across_mm",
+          "down_mm"
+        ],
+        "title": "LogReading",
+        "type": "object"
+      },
+      "LogRun": {
+        "description": "The calibration run the entry is about; ``null`` once the run is gone.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`calibration_page`, `check_page` or `probe_page`.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "pass_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pass of a check sheet, else null.",
+            "title": "Pass No"
+          },
+          "run_no": {
+            "title": "Run No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "run_no",
+          "kind",
+          "pass_no"
+        ],
+        "title": "LogRun",
         "type": "object"
       },
       "LookupResult": {
@@ -4035,7 +4529,8 @@
               {
                 "enum": [
                   "top_right",
-                  "top_left"
+                  "top_left",
+                  "bottom"
                 ],
                 "type": "string"
               },
@@ -4043,7 +4538,7 @@
                 "type": "null"
               }
             ],
-            "description": "The end of the top band the feed mark takes, or `null`.",
+            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.",
             "title": "Feed Mark End"
           },
           "feed_mark_reason": {
@@ -4056,7 +4551,7 @@
                 "type": "null"
               }
             ],
-            "description": "`no_free_place`: the top band has room, but no end free of zones and code.",
+            "description": "`no_free_place`: the top band has room, but no end free of zones and code, and the bottom band has no free gap either.",
             "title": "Feed Mark Reason"
           },
           "printable": {
@@ -5094,7 +5589,8 @@
               {
                 "enum": [
                   "top_right",
-                  "top_left"
+                  "top_left",
+                  "bottom"
                 ],
                 "type": "string"
               },
@@ -5102,7 +5598,7 @@
                 "type": "null"
               }
             ],
-            "description": "The end of the top band the feed mark takes, or `null`.",
+            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.",
             "title": "Feed Mark End"
           },
           "feed_mark_pending": {
@@ -5124,7 +5620,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, no end of the top band is free of zones and the code. It stays due for a later page. `null` when the mark is printed or not due.",
+            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.",
             "title": "Feed Mark Reason"
           },
           "geometry": {
@@ -5493,7 +5989,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, no end of the top band is free of zones and the code. It stays due for a later page. `null` when the mark is printed or not due.",
+            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.",
             "title": "Feed Mark Reason"
           },
           "id_cell": {
@@ -5642,7 +6138,7 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/LayoutDefault"
             },
-            "description": "Stored label layout per tape width in mm (#258), used when a print job names none: {\"62\": {\"orientation\": \"across\", \"preset\": \"compact\"}}. ``across`` and presets exist for 62 mm only; a missing width uses the tape default (62 mm across/compact, else along). Ignored for page printers.",
+            "description": "Stored label layout per tape width in mm (#258), used when a print job names none: {\"62\": {\"orientation\": \"across\", \"preset\": \"compact\"}}. ``across`` and presets exist for 62 and 102 mm only; a missing width uses the tape default (62 and 102 mm across/compact, else along). Ignored for page printers.",
             "title": "Layout Defaults",
             "type": "object"
           },
@@ -5709,6 +6205,77 @@
           }
         },
         "title": "PrinterCutDefaults",
+        "type": "object"
+      },
+      "PrinterModelRead": {
+        "description": "One registered printer-model driver.",
+        "properties": {
+          "backend": {
+            "description": "The driver a printer of it uses.",
+            "enum": [
+              "ptouch",
+              "brother_ql"
+            ],
+            "title": "Backend",
+            "type": "string"
+          },
+          "dpi": {
+            "$ref": "#/components/schemas/TapeResolution"
+          },
+          "family": {
+            "description": "P-touch tape or QL roll.",
+            "enum": [
+              "pt",
+              "ql"
+            ],
+            "title": "Family",
+            "type": "string"
+          },
+          "has_cutter": {
+            "title": "Has Cutter",
+            "type": "boolean"
+          },
+          "max_tape_mm": {
+            "description": "The widest tape or roll it takes.",
+            "title": "Max Tape Mm",
+            "type": "integer"
+          },
+          "model_id": {
+            "description": "The model id a tape printer is stored with.",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "tape_widths_mm": {
+            "description": "Widths of the tapes or rolls it takes, sorted.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tape Widths Mm",
+            "type": "array"
+          },
+          "two_color": {
+            "description": "The model can print two colours (the hub prints one).",
+            "title": "Two Color",
+            "type": "boolean"
+          },
+          "untested": {
+            "description": "Driven like a tested model, but nobody has printed on one with the hub yet.",
+            "title": "Untested",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model_id",
+          "backend",
+          "family",
+          "tape_widths_mm",
+          "max_tape_mm",
+          "has_cutter",
+          "two_color",
+          "untested",
+          "dpi"
+        ],
+        "title": "PrinterModelRead",
         "type": "object"
       },
       "PrinterQueueSettings": {
@@ -6076,7 +6643,7 @@
                 "type": "null"
               }
             ],
-            "description": "Stored label layout per tape width in mm (#258), used when a print job names none: {\"62\": {\"orientation\": \"across\", \"preset\": \"compact\"}}. ``across`` and presets exist for 62 mm only; a missing width uses the tape default (62 mm across/compact, else along). Ignored for page printers. Replaces the stored set.",
+            "description": "Stored label layout per tape width in mm (#258), used when a print job names none: {\"62\": {\"orientation\": \"across\", \"preset\": \"compact\"}}. ``across`` and presets exist for 62 and 102 mm only; a missing width uses the tape default (62 and 102 mm across/compact, else along). Ignored for page printers. Replaces the stored set.",
             "title": "Layout Defaults"
           },
           "name": {
@@ -6387,6 +6954,25 @@
         "additionalProperties": false,
         "description": "``POST /api/v1/sheets/purge`` (#204, S5): a dry run unless ``dry_run`` is false.",
         "properties": {
+          "codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only these sheets, as a dry run listed them: each is purged only while it still matches (discarded more than `older_than_days` ago); every other code is answered in `skipped`. Without it, the oldest matching sheets are purged. At most `limit` different codes, else the request is refused (422).",
+            "title": "Codes"
+          },
           "dry_run": {
             "default": true,
             "description": "List the sheets that would be purged and delete nothing (the default).",
@@ -6433,6 +7019,14 @@
             "description": "Further sheets match: call again to purge them.",
             "title": "More",
             "type": "boolean"
+          },
+          "skipped": {
+            "description": "The named `codes` that were not purged, in the order given, with why.",
+            "items": {
+              "$ref": "#/components/schemas/PurgeSkip"
+            },
+            "title": "Skipped",
+            "type": "array"
           }
         },
         "required": [
@@ -6443,8 +7037,32 @@
         "title": "PurgeResult",
         "type": "object"
       },
+      "PurgeSkip": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "reason": {
+            "description": "`not_found`: no such sheet (or purged meanwhile); `not_discarded`: the sheet is active; `discarded_recently`: discarded less than `older_than_days` ago.",
+            "enum": [
+              "not_found",
+              "not_discarded",
+              "discarded_recently"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "reason"
+        ],
+        "title": "PurgeSkip",
+        "type": "object"
+      },
       "QlLayoutPreset": {
-        "description": "The built-in QL 62 mm across-width layouts (``docs/design/ql-layout-presets``).",
+        "description": "The built-in QL across-width layouts (``docs/design/ql-layout-presets``) for 62 mm; on\n102 mm the same layouts are scaled to the roll's 1164 px (#259).",
         "enum": [
           "compact",
           "small_qr",
@@ -7468,7 +8086,7 @@
                 "type": "null"
               }
             ],
-            "description": "Printer slug or UUID. Required for `cell` and `back_side`, ignored otherwise.",
+            "description": "Printer slug or UUID, an enabled page printer the credentials may use. Required for `cell` and `back_side`, and for every placement with credentials restricted to printers (`allowed_printer_ids`); for `margin` and `manual` it is only checked.",
             "title": "Printer"
           },
           "tray": {
@@ -8770,6 +9388,163 @@
         "title": "SheetTypeFacets",
         "type": "object"
       },
+      "SheetTypeLogRead": {
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "correction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogCorrection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`check_print` (readings of a check print entered), `verified` (marked as verified), `new_version`, `catalog_update` or `note` (a hand entry).",
+            "enum": [
+              "check_print",
+              "verified",
+              "new_version",
+              "catalog_update",
+              "note"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "printer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogPrinter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The printer, null for an entry without one or after the printer was deleted."
+          },
+          "readings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LogReading"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The readings per crossing, if entered.",
+            "title": "Readings"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tray": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tray"
+          },
+          "tray_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tray's label on that printer, if known.",
+            "title": "Tray Label"
+          },
+          "type_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sheet type version the entry is about; null once the version is gone.",
+            "title": "Type Version"
+          },
+          "verdict": {
+            "enum": [
+              "fits",
+              "sheet_geometry",
+              "feed_variance",
+              "printer",
+              "none"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "type_version",
+          "printer",
+          "tray",
+          "tray_label",
+          "run",
+          "correction",
+          "readings",
+          "verdict",
+          "note",
+          "actor",
+          "created_at"
+        ],
+        "title": "SheetTypeLogRead",
+        "type": "object"
+      },
       "SheetTypeNotice": {
         "description": "A shipped sheet type was marked verified or got new dimensions (spec 10i, R-334-4).\n\nInformation only: it carries no secret and no write path. ``code`` is the type's product\ncode without its pack-size suffix, as it stood when the notice was written.\n\n``catalog_migration_failed`` (#335, ADR 0028): the one-time step that links the installed\nsheet types to the catalog failed and runs again on the next start; ``key`` and ``code``\nare empty, the notice names no type.",
         "properties": {
@@ -9700,7 +10475,7 @@
       "TapeMedia": {
         "properties": {
           "printable_mm": {
-            "description": "printable_px / dpi_y * 25.4, two decimals.",
+            "description": "Width of the printed band in mm, two decimals: printable_px at the resolution the tape geometry is drawn for (180 dpi on P-touch, which a 360 dpi model prints scaled; the model's dpi on QL).",
             "title": "Printable Mm",
             "type": "number"
           },
@@ -11032,6 +11807,7 @@
                   "model_unknown",
                   "discovery_failed",
                   "invalid_config",
+                  "secret_undecryptable",
                   "unexpected"
                 ],
                 "type": "string"
@@ -11040,7 +11816,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config or unexpected. Never the error text; null when wired, disabled or unknown",
+            "description": "Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config, secret_undecryptable (the stored SNMP community cannot be read with this hub's LABELYARD_SECRET_KEY; enter it again) or unexpected. Never the error text; null when wired, disabled or unknown",
             "title": "Wiring Reason"
           }
         },
@@ -11126,7 +11902,7 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/LayoutDefault"
             },
-            "description": "Stored label layout per tape width in mm (#258), keyed by the width as a string; the print dialog preselects it. A missing width uses the tape default (62 mm across/compact, else along)",
+            "description": "Stored label layout per tape width in mm (#258), keyed by the width as a string; the print dialog preselects it. A missing width uses the tape default (62 and 102 mm across/compact, else along)",
             "title": "Layout Defaults",
             "type": "object"
           },
@@ -11226,6 +12002,7 @@
                   "model_unknown",
                   "discovery_failed",
                   "invalid_config",
+                  "secret_undecryptable",
                   "unexpected"
                 ],
                 "type": "string"
@@ -11234,7 +12011,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config or unexpected. Never the error text; null when wired, disabled or unknown",
+            "description": "Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config, secret_undecryptable (the stored SNMP community cannot be read with this hub's LABELYARD_SECRET_KEY; enter it again) or unexpected. Never the error text; null when wired, disabled or unknown",
             "title": "Wiring Reason"
           }
         },
@@ -12807,6 +13584,64 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/release-cells": {
+      "post": {
+        "description": "Settles the `reserved` sheet cells of a page job whose outcome never reached them (#298). A cell that may have printed becomes `unconfirmed` (settle it on the sheet); only a cell that certainly did not print is freed; the cells of a completed job become `used`. The state is the queue's in-memory job when it holds one, else the job row: a job the queue would still print, or holds at the printer, answers 409 `job_running`. Cells of a job with no row and no queue entry answer 409 `job_pending` while a print is being submitted: they may be that print's, which saves its job after it reserved them. A `queued` row whose cells are freed ends `cancelled` (error `cells_released`), so it never prints onto them. Recorded on the job as `result.cells_released`; a second call changes nothing. A job with no row, no cells and not in the queue answers 404. Needs admin scope.",
+        "operationId": "release_cells_api_v1_jobs__job_id__release_cells_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CellsReleased"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not an admin key."
+          },
+          "404": {
+            "description": "The job is unknown and holds no cells."
+          },
+          "409": {
+            "description": "`job_running`: the queue still runs the job. `job_pending`: a print is being submitted and may own cells of a job that has no row yet."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Release the cells of a page job that is not running",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/resume": {
       "post": {
         "description": "Placeholder — returns 501 ProblemDetail.  Resume will be implemented alongside pause in a later phase.  This endpoint exists so the Phase 7 UI can wire to a stable URL.",
@@ -13479,7 +14314,7 @@
                 }
               }
             },
-            "description": "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`."
+            "description": "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an item whose label is larger than a cell keeps (`cell_label_too_large`, 4 KiB), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`."
           },
           "502": {
             "content": {
@@ -13590,7 +14425,7 @@
                 }
               }
             },
-            "description": "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), a plan of more than one sheet (`preview_too_large`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`."
+            "description": "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an item whose label is larger than a cell keeps (`cell_label_too_large`), a plan of more than one sheet (`preview_too_large`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`."
           },
           "429": {
             "content": {
@@ -13641,6 +14476,37 @@
         "summary": "Preview a sheet print",
         "tags": [
           "sheets"
+        ]
+      }
+    },
+    "/api/v1/printer-models": {
+      "get": {
+        "description": "Every registered printer-model driver with its metadata, sorted by model id: what a tape printer can be created with. `untested` marks a model driven like a tested one that nobody has printed on yet.",
+        "operationId": "list_printer_models_api_v1_printer_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PrinterModelRead"
+                  },
+                  "title": "Response List Printer Models Api V1 Printer Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List the printer models the hub has a driver for",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -13977,6 +14843,73 @@
           }
         ],
         "summary": "Set the calibration of a tray (a new history entry)",
+        "tags": [
+          "calibration"
+        ]
+      }
+    },
+    "/api/v1/printers/{printer_id}/calibration/{tray}/check-readings": {
+      "post": {
+        "description": "Write a `check_print` entry to the log of the run's sheet type: the readings, each with its\nresidual from their fit, the run and the correction the page was printed with. The tray's\ncorrection and its history are never changed; a check verifies the correction.",
+        "operationId": "record_check_readings_api_v1_printers__printer_id__calibration__tray__check_readings_post",
+        "parameters": [
+          {
+            "description": "Printer id (a page printer).",
+            "in": "path",
+            "name": "printer_id",
+            "required": true,
+            "schema": {
+              "description": "Printer id (a page printer).",
+              "format": "uuid",
+              "title": "Printer Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tray key.",
+            "in": "path",
+            "name": "tray",
+            "required": true,
+            "schema": {
+              "description": "Tray key.",
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Tray",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckReadingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetTypeLogRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "`run_id` names a run of another printer or tray (`run_not_for_this_tray`) or a page that is no check print (`run_not_a_check_print`), the tray is unknown (`tray_unknown`), the readings lie on one line (`readings_insufficient`), or a reading names a gap outside the sheet (`invalid_geometry`)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Record the readings of a check print in the sheet-type log (the correction stays)",
         "tags": [
           "calibration"
         ]
@@ -14523,6 +15456,15 @@
           },
           "422": {
             "description": "The sheet type has no crossings to measure (`calibration_type_unsuitable`), or its grid has more than 2500 cells (`calibration_grid_too_large`, with `cells` and `max_cells`). Other errors of the type, printer and tray lookups carry their own codes."
+          },
+          "429": {
+            "description": "A render of the key is stuck past the time limit (`too-many-previews`). The body has the rate limit's shape (`retry_after_seconds`)."
+          },
+          "503": {
+            "description": "No render slot became free in time (`render-unavailable`). The layout measures the page's text and shares the render slots with the downloads."
+          },
+          "504": {
+            "description": "The layout took longer than `LABELYARD_RENDER_TIMEOUT_S` (`render-timeout`)."
           }
         },
         "security": [
@@ -16090,7 +17032,7 @@
     },
     "/api/v1/sheet-catalog/{key}/install": {
       "post": {
-        "description": "Under its own key the type is `seed` with catalog provenance; with `as_new_key` it is `imported` without provenance. Both keep the entry's `verified` (the catalog's own evidence, ADR 0028). `409 type_exists` when the key is taken; `409 prefix_taken` when the prefix is, with a free one in `error_detail.suggested_prefix`. When the local backing design of the entry's key differs from the entry's: other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`); a design no type links is brought to the entry's state while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`).",
+        "description": "Under its own key the type is `seed` with catalog provenance; with `as_new_key` it is `imported` without provenance. Both keep the entry's `verified` (the catalog's own evidence, ADR 0028). `409 type_exists` when the key is taken; `409 prefix_taken` when the prefix is, with a free one in `error_detail.suggested_prefix`. When the local backing design of the entry's key differs from the entry's: other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`); a design no type links is brought to the entry's state while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`). The entry's preprint preset is created when its key is free and linked when the local one holds the entry's state, else `409 preprint_preset_differs` (`error_detail.preset`, `error_detail.types`); under `as_new_key` a local preset of that key is linked as stored.",
         "operationId": "install_catalog_entry_api_v1_sheet_catalog__key__install_post",
         "parameters": [
           {
@@ -16139,7 +17081,7 @@
             "description": "No catalog entry under this key (`catalog_entry_not_found`)."
           },
           "409": {
-            "description": "`type_exists`, `prefix_taken`, `backing_design_shared` or `backing_design_differs`."
+            "description": "`type_exists`, `prefix_taken`, `backing_design_shared`, `backing_design_differs` or `preprint_preset_differs`."
           },
           "422": {
             "description": "`as_new_key` is reserved or invalid."
@@ -16824,7 +17766,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The document is invalid, or with `mode=new_version` a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field)."
           }
         },
         "security": [
@@ -17087,7 +18029,7 @@
     },
     "/api/v1/sheet-types/{key}/catalog-update": {
       "post": {
-        "description": "Applies the catalog entry's type fields and backing design link; adds a geometry version only when the entry's geometry differs from the current one (sheets stay on their version). `409 locally_edited` when the type was edited here, `409 no_update` when the catalog has no higher revision or the type is not from the catalog. When the entry's backing design differs from the local one, the other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`). A design that only this type links follows (the unedited type proves its state); one no type links follows while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`).",
+        "description": "Applies the catalog entry's type fields, backing design link, sheet code position and preprint preset link; adds a geometry version only when the entry's geometry differs from the current one (sheets stay on their version). `409 locally_edited` when the type was edited here, `409 no_update` when the catalog has no higher revision or the type is not from the catalog. When the entry's backing design differs from the local one, the other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`). A design that only this type links follows (the unedited type proves its state); one no type links follows while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`). A local preprint preset of the entry's key that differs follows when this type alone links it, else `409 preprint_preset_differs` (`error_detail.preset`, `error_detail.types`).",
         "operationId": "catalog_update_sheet_type_api_v1_sheet_types__key__catalog_update_post",
         "parameters": [
           {
@@ -17131,7 +18073,7 @@
                 }
               }
             },
-            "description": "`locally_edited`, `no_update`, `backing_design_differs` or `backing_design_shared`."
+            "description": "`locally_edited`, `no_update`, `backing_design_differs`, `backing_design_shared` or `preprint_preset_differs`."
           },
           "422": {
             "content": {
@@ -17141,7 +18083,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "When the entry adds a geometry version, a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field)."
           }
         },
         "security": [
@@ -17309,6 +18251,308 @@
           }
         ],
         "summary": "Whether and where the margin sheet code fits each page printer",
+        "tags": [
+          "sheet-types"
+        ]
+      }
+    },
+    "/api/v1/sheet-types/{key}/log": {
+      "get": {
+        "description": "Every check print whose readings were entered (`check_print`), every \"Mark as verified\" (`verified`), new version (`new_version`) and catalog update (`catalog_update`), and the hand entries (`note`), each with its printer and tray, the calibration history entry in effect (`correction`), the run, the readings per crossing, a verdict and a note. The hub keeps the newest 500 entries per type. 50 per page (`limit` up to 100, `offset`); a `Link` header names the next page. A key restricted to some printers sees only the entries of those printers and the entries without a printer. Internal only: the log is never part of an export, the catalog or a feedback issue.",
+        "operationId": "list_sheet_type_log_api_v1_sheet_types__key__log_get",
+        "parameters": [
+          {
+            "description": "Type key, e.g. `avery-l4736`.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "Type key, e.g. `avery-l4736`.",
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only entries of this printer.",
+            "in": "query",
+            "name": "printer",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only entries of this printer.",
+              "title": "Printer"
+            }
+          },
+          {
+            "description": "Only entries of this tray.",
+            "in": "query",
+            "name": "tray",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only entries of this tray.",
+              "title": "Tray"
+            }
+          },
+          {
+            "description": "Only entries of this kind.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "check_print",
+                    "verified",
+                    "new_version",
+                    "catalog_update",
+                    "note"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only entries of this kind.",
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SheetTypeLogRead"
+                  },
+                  "title": "Response List Sheet Type Log Api V1 Sheet Types  Key  Log Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "Sheet type not found (`sheet_type_not_found`)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "The log of a sheet type: checks, verdicts and changes, newest first",
+        "tags": [
+          "sheet-types"
+        ]
+      },
+      "post": {
+        "description": "A hand entry (kind `note`) on the type's current version, optionally naming a printer and tray, with a verdict (`fits`, `sheet_geometry`, `feed_variance`, `printer`, `none`) and a note of at most 2000 characters (cleaned, line breaks kept).",
+        "operationId": "add_sheet_type_log_note_api_v1_sheet_types__key__log_post",
+        "parameters": [
+          {
+            "description": "Type key, e.g. `avery-l4736`.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "Type key, e.g. `avery-l4736`.",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogNoteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetTypeLogRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "Sheet type or printer not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "The note is too long (`label_too_long`), `tray` came without `printer_id` (`invalid_geometry`, `error_detail.field` is `tray`) or is no tray of that printer (`tray_unknown`)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Add a note to the log of a sheet type",
+        "tags": [
+          "sheet-types"
+        ]
+      }
+    },
+    "/api/v1/sheet-types/{key}/log/{entry_id}": {
+      "patch": {
+        "description": "Only `verdict` and `note` change; an omitted field stays, `note: null` clears it. Everything else of the entry (kind, printer, readings, time) is kept as written.",
+        "operationId": "patch_sheet_type_log_entry_api_v1_sheet_types__key__log__entry_id__patch",
+        "parameters": [
+          {
+            "description": "Type key, e.g. `avery-l4736`.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "Type key, e.g. `avery-l4736`.",
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Log entry id.",
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "description": "Log entry id.",
+              "format": "uuid",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogEntryPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetTypeLogRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "Sheet type or entry not found (`sheet_type_log_not_found`)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "The note is too long (`label_too_long`)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Set the verdict and note of a log entry",
         "tags": [
           "sheet-types"
         ]
@@ -17489,7 +18733,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The geometry is invalid or unchanged (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field)."
           }
         },
         "security": [
@@ -17569,7 +18813,7 @@
                 }
               }
             },
-            "description": "The run is not a check print of this type (`run_not_for_this_type`, `run_not_a_check_print`), gives no suggestion (`suggestion_unavailable`), no value was sent (request validation), or the geometry is invalid or unchanged (`invalid_geometry`)."
+            "description": "The run is not a check print of this type (`run_not_for_this_type`, `run_not_a_check_print`), gives no suggestion (`suggestion_unavailable`), no value was sent (request validation), the geometry is invalid or unchanged (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field)."
           }
         },
         "security": [
@@ -17720,7 +18964,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The geometry is the newest version's (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field)."
           }
         },
         "security": [
@@ -17942,7 +19186,7 @@
                 }
               }
             },
-            "description": "These credentials may not use the printer."
+            "description": "These credentials may not use the printer, or they are restricted to printers and the request names none (`printer_not_allowed`)."
           },
           "404": {
             "content": {
@@ -18170,7 +19414,7 @@
     },
     "/api/v1/sheets/purge": {
       "post": {
-        "description": "Deletes discarded sheets that were discarded more than `older_than_days` days ago, with their cells, oldest discard first, at most `limit` (default and largest 1000) per call; `more` says further sheets match. `dry_run` defaults to true: the answer lists the codes and nothing is deleted. Active sheets are never touched. A purged code is never issued again, and jobs that name a purged sheet keep their payload (a retry answers 409 `sheet_purged`). Needs admin scope.",
+        "description": "Deletes discarded sheets that were discarded more than `older_than_days` days ago, with their cells, oldest discard first, at most `limit` (default and largest 1000) per call; `more` says further sheets match. `dry_run` defaults to true: the answer lists the codes and nothing is deleted. Active sheets are never touched. A purged code is never issued again, and jobs that name a purged sheet keep their payload (a retry answers 409 `sheet_purged`). With `codes` (the codes a dry run showed) only those sheets are purged, each only while it still matches; the others are listed in `skipped` with the reason. Needs admin scope.",
         "operationId": "purge_sheets_api_v1_sheets_purge_post",
         "requestBody": {
           "content": {
@@ -18769,6 +20013,182 @@
           }
         ],
         "summary": "Free cells that were marked by hand",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
+    "/api/v1/sheets/{code}/cells/{n}": {
+      "get": {
+        "description": "The label the hub stored when it reserved the cell (#248): source, ref, purpose, the content type the cell draws, the whole label data and the layout. `recorded` is false for a free cell, a cell marked by hand, the sheet ID label and every cell printed before 1.8.0. For a caller that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033); `url` opens the item in its integration when its web address is set. Needs `read` scope; sheets carry no printer restriction (OC-37).",
+        "operationId": "get_cell_label_api_v1_sheets__code__cells__n__get",
+        "parameters": [
+          {
+            "description": "Sheet code, e.g. `L4736-0002`.",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "Sheet code, e.g. `L4736-0002`.",
+              "maxLength": 24,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}-[0-9]{4,}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cell number, 1-based.",
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "description": "Cell number, 1-based.",
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CellLabelRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "Sheet not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "The cell number is outside the sheet (`cell_out_of_range`)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "What was printed on one cell",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
+    "/api/v1/sheets/{code}/cells/{n}/preview.png": {
+      "get": {
+        "description": "Draws the stored label of the cell at cell size (its content box at 300 dpi) on demand, under the render slots. Nothing is printed and nothing is stored. The QR is drawn as the caller may see it: a caller that cannot print gets the public form, or a placeholder of the same size while the integration has no web address (ADR 0033). Needs `read` scope.",
+        "operationId": "get_cell_preview_api_v1_sheets__code__cells__n__preview_png_get",
+        "parameters": [
+          {
+            "description": "Sheet code, e.g. `L4736-0002`.",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "Sheet code, e.g. `L4736-0002`.",
+              "maxLength": 24,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}-[0-9]{4,}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cell number, 1-based.",
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "description": "Cell number, 1-based.",
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "The cell's label."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "Sheet not found, or no label is recorded for the cell (`cell_label_not_recorded`)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "The cell number is outside the sheet (`cell_out_of_range`), or the stored label cannot be drawn (`cell_preview_unavailable`)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "A render of this key is in progress (`too-many-previews`)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "No render slot is free (`render-unavailable`)."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApiErrorResponse"
+                }
+              }
+            },
+            "description": "The render took too long (`render-timeout`)."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "The label printed on one cell, drawn as a PNG",
         "tags": [
           "sheets"
         ]

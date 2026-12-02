@@ -393,7 +393,7 @@ async def test_wide_short_image_is_padded_for_its_scaled_height(
 
 def test_submit_time_length_includes_the_padding(tape_spec_62: TapeSpec) -> None:
     """#256 L1: a 12 mm label under 150 dots is measured with the padding it is sent with."""
-    spec = TapeRegistry.lookup_ql(12, MediaType.CONTINUOUS_LENGTH_TAPE)
+    spec = TapeRegistry.lookup_ql("QL-820NWB", 12, MediaType.CONTINUOUS_LENGTH_TAPE)
     (length,) = BrotherQLBackend(host="192.0.2.11", model_id="QL-820NWB").check_label_lengths(
         [Image.new("RGB", (106, 70), "white")], spec, orientation=LabelOrientation.ACROSS
     )

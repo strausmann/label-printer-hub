@@ -25,6 +25,13 @@ function routes(printer: Record<string, unknown> & { id: string } = PRINTER_A, e
 }
 
 describe("PrinterDetail", () => {
+  it("an offline printer says what to check, not the exception class (newcomer walkthrough)", async () => {
+    mockApi(routes(PRINTER_A, { [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id, { online: false, last_error: "SnmpQueryError" }) }));
+    await renderApp({ path: `/printers/${PRINTER_A.id}` });
+    expect(await screen.findByText(/No answer over SNMP \(UDP 161\)/)).toBeVisible();
+    expect(screen.queryByText("SnmpQueryError")).toBeNull();
+  });
+
   it("not-wired printer shows its reason in words", async () => {
     const stuck = { ...PRINTER_A, wiring: "not_wired", wiring_reason: "discovery_failed", wiring_at: "2026-11-21T08:12:00Z" };
     mockApi(routes(stuck));
@@ -38,6 +45,26 @@ describe("PrinterDetail", () => {
     expect(screen.getByText(/Saving tries the connection again/)).toBeVisible();
     // An admin (the signed-in test user) gets the way to the settings.
     expect(screen.getByRole("link", { name: "Open the printer settings" })).toHaveAttribute("href", "/settings/printers");
+  });
+
+  it("an unreadable SNMP community names the reason and tells the admin to enter it again (#412)", async () => {
+    const stuck = { ...PRINTER_A, wiring: "not_wired", wiring_reason: "secret_undecryptable", wiring_at: null };
+    mockApi(routes(stuck));
+    await renderApp({ path: `/printers/${PRINTER_A.id}` });
+    expect(await screen.findByText("Not wired: the stored SNMP community cannot be read")).toBeVisible();
+    const panel = screen.getByRole("region", { name: "What the hub saw" });
+    expect(within(panel).getByText("The stored SNMP community cannot be read")).toBeVisible();
+    expect(within(panel).getByText("secret_undecryptable")).toBeVisible();
+    expect(screen.getByText(/enter the SNMP community again, then save the printer\./)).toBeVisible();
+    expect(screen.queryByText(/correct the address/)).toBeNull();
+  });
+
+  it("the unreadable SNMP community reads in German too (#412)", async () => {
+    const stuck = { ...PRINTER_A, wiring: "not_wired", wiring_reason: "secret_undecryptable", wiring_at: null };
+    mockApi(routes(stuck));
+    await renderApp({ path: `/printers/${PRINTER_A.id}`, language: "de" });
+    expect(await screen.findByText("Nicht angebunden: die gespeicherte SNMP-Community lässt sich nicht lesen")).toBeVisible();
+    expect(screen.getByText(/gib die SNMP-Community erneut ein/)).toBeVisible();
   });
 
   it("a key below admin gets the reason without the settings link", async () => {

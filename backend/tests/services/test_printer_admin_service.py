@@ -35,6 +35,7 @@ from app.services.printer_admin_service import (
     _payload_to_row,
     _row_to_audit_view,
 )
+from app.services.snmp_secret import default_box, open_community, seal_community
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
@@ -109,7 +110,7 @@ def _make_row(
         or {
             "host": "192.0.2.10",
             "port": 9100,
-            "snmp": {"discover": False, "community": "public"},
+            "snmp": {"discover": False},
         },
         "queue_timeout_s": queue_timeout_s,
         "cut_defaults_half_cut": cut_defaults_half_cut,
@@ -198,7 +199,7 @@ class TestApplyUpdatePatch:
             connection={
                 "host": "192.0.2.1",
                 "port": 9100,
-                "snmp": {"discover": False, "community": "old"},
+                "snmp": {"discover": False},
             }
         )
         new_connection = PrinterConnection(
@@ -210,7 +211,8 @@ class TestApplyUpdatePatch:
         changes = _apply_update_patch(row, patch)
         assert "connection" in changes
         assert changes["connection"]["host"] == "192.0.2.2"
-        assert changes["connection"]["snmp"]["community"] == "new"
+        assert "community" not in changes["connection"]["snmp"]
+        assert open_community(default_box(), row["id"], changes["connection"]) == "new"
 
     def test_queue_flattened_in_changes(self) -> None:
         row = _make_row(queue_timeout_s=30)
@@ -266,7 +268,11 @@ class TestRowToAuditView:
         assert view["id"] is None
 
     def test_connection_preserved(self) -> None:
-        conn = {"host": "192.0.2.30", "port": 9300, "snmp": {"discover": False, "community": "pub"}}
+        conn = {
+            "host": "192.0.2.30",
+            "port": 9300,
+            "snmp": {"discover": False, "community_sealed": "t"},
+        }
         row = _make_row(connection=conn)
         view = _row_to_audit_view(row)
         assert view["connection"] == conn
@@ -541,11 +547,16 @@ class TestGetPrinter:
 class TestMergeSnmpCommunity:
     """Write-only community (#296): kept only for the same SNMP target."""
 
-    @staticmethod
-    def _conn(host: str, port: int = 9100, community: str | None = None) -> dict:
+    PID = UUID("00000000-0000-4000-8000-000000000296")
+
+    @classmethod
+    def _conn(cls, host: str, port: int = 9100, community: str | None = None) -> dict:
+        """A stored row seals the community (#412); a request carries ``community: None``."""
         snmp: dict = {"discover": True}
         if community is not None:
-            snmp["community"] = community
+            snmp["community_sealed"] = seal_community(default_box(), cls.PID, community)
+        else:
+            snmp["community"] = None
         return {"host": host, "port": port, "snmp": snmp}
 
     @pytest.mark.parametrize(
@@ -561,8 +572,11 @@ class TestMergeSnmpCommunity:
     ) -> None:
         from app.services.printer_admin_service import merge_snmp_community
 
-        merged = merge_snmp_community(self._conn(new_host), self._conn(stored_host, community="k"))
-        assert merged["snmp"]["community"] == "k"
+        stored = self._conn(stored_host, community="k")
+        merged = merge_snmp_community(
+            self._conn(new_host), stored, printer_id=self.PID, box=default_box()
+        )
+        assert merged["snmp"]["community_sealed"] == stored["snmp"]["community_sealed"]
 
     @pytest.mark.parametrize(
         ("stored_host", "host", "port"),
@@ -583,4 +597,9 @@ class TestMergeSnmpCommunity:
         )
 
         with pytest.raises(SnmpCommunityRequiredError):
-            merge_snmp_community(self._conn(host, port), self._conn(stored_host, community="k"))
+            merge_snmp_community(
+                self._conn(host, port),
+                self._conn(stored_host, community="k"),
+                printer_id=self.PID,
+                box=default_box(),
+            )

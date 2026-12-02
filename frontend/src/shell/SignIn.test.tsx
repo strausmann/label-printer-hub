@@ -15,10 +15,10 @@ import { SignIn } from "./SignIn";
 
 const SOURCE = "https://example.invalid/fork/tree/v1.1.0";
 
-async function renderSignIn(onSignIn: (key: string) => Promise<void>, lang: "en" | "de" = "en") {
+async function renderSignIn(onSignIn: (key: string) => Promise<void>, lang: "en" | "de" = "en", auth: Partial<typeof INFO.auth> = {}) {
   await initI18n(lang);
   const queryClient = createQueryClient();
-  queryClient.setQueryData(INFO_KEY, { ...INFO, source_url: SOURCE });
+  queryClient.setQueryData(INFO_KEY, { ...INFO, source_url: SOURCE, auth: { ...INFO.auth, ...auth } });
   return render(
     <I18nProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
@@ -94,5 +94,40 @@ describe("SignIn", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByLabelText("API key")).toHaveValue("");
+  });
+
+  describe("where the first key comes from (newcomer walkthrough)", () => {
+    const CMD = "docker exec labelyard labelyard admin create-key --scope admin --name first-admin";
+
+    it("on a hub without an admin key shows the command, copies it and links the install guide", async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+      await renderSignIn(async () => undefined, "en", { first_run: true });
+      const block = screen.getByRole("region", { name: "No admin key yet" });
+      expect(within(block).getByText(CMD)).toBeVisible();
+      await userEvent.click(within(block).getByRole("button", { name: "Copy command" }));
+      expect(writeText).toHaveBeenCalledWith(CMD);
+      expect(await within(block).findByText("Copied")).toBeVisible();
+      expect(within(block).getByRole("link", { name: /How the first sign-in works/ })).toHaveAttribute("href", "https://labelyard.app/install/#first-sign-in");
+    });
+
+    it("reads in German", async () => {
+      await renderSignIn(async () => undefined, "de", { first_run: true });
+      const block = screen.getByRole("region", { name: "Noch kein Admin-Schlüssel" });
+      expect(within(block).getByRole("link", { name: /So funktioniert die erste Anmeldung/ })).toHaveAttribute("href", "https://labelyard.app/de/install/#erste-anmeldung");
+    });
+
+    it("with a bootstrap key names that key instead of the command", async () => {
+      await renderSignIn(async () => undefined, "en", { first_run: true, bootstrap_open: true });
+      expect(screen.getByText(/sign in with the one-time key set in LABELYARD_BOOTSTRAP_ADMIN_KEY/i)).toBeVisible();
+      expect(screen.queryByText(CMD)).toBeNull();
+    });
+
+    it("on a hub with keys says only whom to ask", async () => {
+      await renderSignIn(async () => undefined, "en", { first_run: false });
+      expect(screen.getByText("No key? Ask the person who runs this hub.")).toBeVisible();
+      expect(screen.queryByText(CMD)).toBeNull();
+      expect(screen.queryByText(/LABELYARD_BOOTSTRAP_ADMIN_KEY/)).toBeNull();
+    });
   });
 });

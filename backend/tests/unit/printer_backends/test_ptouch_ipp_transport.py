@@ -55,7 +55,9 @@ def raw_sends(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def _backend(fake: FakeIppPrinter) -> PTouchBackend:
-    return PTouchBackend(host="192.0.2.31", ipp_transport=httpx.ASGITransport(app=fake))
+    return PTouchBackend(
+        host="192.0.2.31", model_id="PT-P750W", ipp_transport=httpx.ASGITransport(app=fake)
+    )
 
 
 def test_the_captured_bytes_are_ptouchs_raster_stream() -> None:

@@ -10,7 +10,7 @@ the services (refusals, filters, sorting) without an app.
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -124,8 +124,8 @@ def _offer(monkeypatch: pytest.MonkeyPatch, key: str, revision: int, **changes: 
 
 async def _unedited(session: AsyncSession, key: str) -> bool:
     t = await ts.get_type(session, key)
-    current, design = await provenance_inputs(session, t)
-    return not is_locally_edited(t, current, design)
+    current, design, preset = await provenance_inputs(session, t)
+    return not is_locally_edited(t, current, design, preset)
 
 
 # ---------------------------------------------------------------------------
@@ -533,10 +533,10 @@ async def test_a_co_update_that_would_leave_a_sharing_type_edited_is_rolled_back
     _offer(monkeypatch, K3490, 2, backing_design=moved)
     real = cs.is_locally_edited
 
-    def edited_after(t: Any, current: Any, design: Any) -> bool:
+    def edited_after(t: Any, current: Any, design: Any, preset: Any = None) -> bool:
         if t.key == K3490 and t.catalog_revision == 2:
             return True  # a co-update that went wrong
-        return real(t, current, design)
+        return real(t, current, design, preset)
 
     monkeypatch.setattr(cs, "is_locally_edited", edited_after)
     with pytest.raises(TypeLocallyEditedError):
@@ -657,3 +657,207 @@ async def test_a_second_design_revision_reaches_an_unedited_type(
     assert written.type.catalog_revision == 3
     assert bds.to_doc(await _design(session)) == third
     assert await _unedited(session, K6121)
+
+
+# ---------------------------------------------------------------------------
+# The preprint preset of an entry (#246, milestone 1.8.0 Task 10c)
+# ---------------------------------------------------------------------------
+
+L4731 = "avery-zweckform-l4731rev"
+L4736 = "avery-zweckform-l4736rev"
+_PRESET_NOTE = (
+    " Preprint (revision 2): the vendor print is kept clear; the sheet code goes at the end of the"
+    " top band, before the size text."
+)
+
+
+def _revision_1(monkeypatch: pytest.MonkeyPatch, key: str) -> Callable[[], None]:
+    """Make the image carry revision 1 of a measured type: no preset, no position rule.
+
+    Returns the step back to the catalog of the image."""
+    image = (loader._all_meta, loader.load_entry)
+
+    def back() -> None:
+        monkeypatch.setattr(loader, "_all_meta", image[0])
+        monkeypatch.setattr(loader, "load_entry", image[1])
+
+    notes = loader.load_entry(key).type.notes
+    assert notes is not None and notes.endswith(_PRESET_NOTE)
+    _offer(
+        monkeypatch, key, 1, notes=notes.removesuffix(_PRESET_NOTE), id_margin_band="auto",
+        id_margin_align="start", id_margin_offset_mm=0.0, preprint_preset=None,
+    )  # fmt: skip
+    # the state a 1.7.x installation and a revision-1 install hold
+    assert (
+        loader.fields_hash(loader.load_entry(key).type)
+        == loader.load_meta(key).baseline_fields_hash
+    )
+    return back
+
+
+async def _state(session: AsyncSession, key: str) -> Any:
+    item, _ = await cs.get_entry(session, key)
+    return item.state
+
+
+@pytest.mark.parametrize("key", [L4731, L4736])
+async def test_install_links_the_catalog_preset_and_counts_as_unedited(
+    session: AsyncSession, key: str
+) -> None:
+    from app.sheets import preprint_service as pps
+
+    t = (await cs.install(session, key, as_new_key=None, prefix=None, actor="a")).type
+    preset = await pps.get(session, key)
+    assert (t.preprint_preset_id, preset.origin) == (preset.id, "seed")
+    assert pps.to_doc(preset) == loader.load_preset(key)
+    entry = loader.load_entry(key).type
+    assert (t.id_margin_band, t.id_margin_align) == ("top", "end")
+    assert t.id_margin_offset_hmm == round(entry.id_margin_offset_mm * 100)
+    assert t.catalog_revision == 2
+    assert await _unedited(session, key)
+    assert not (await _state(session, key)).update_available
+
+
+async def test_update_of_an_unedited_type_brings_the_preset(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.sheets import preprint_service as pps
+
+    back = _revision_1(monkeypatch, L4736)
+    t = (await cs.install(session, L4736, as_new_key=None, prefix=None, actor="a")).type
+    assert t.preprint_preset_id is None and t.catalog_revision == 1
+    back()
+    assert await _unedited(session, L4736)
+    assert (await _state(session, L4736)).update_available
+
+    t = (await cs.apply_update(session, L4736, actor="a")).type
+    preset = await pps.get(session, L4736)
+    assert (t.catalog_revision, t.preprint_preset_id, t.id_margin_band) == (2, preset.id, "top")
+    assert await _unedited(session, L4736)
+    state = await _state(session, L4736)
+    assert not state.update_available and not state.catalog_newer
+
+
+async def test_update_leaves_an_edited_type_alone(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.sheets import preprint_service as pps
+    from app.sheets.errors import PreprintPresetNotFoundError
+
+    back = _revision_1(monkeypatch, L4731)
+    await cs.install(session, L4731, as_new_key=None, prefix=None, actor="a")
+    await ts.patch_type(session, L4731, {"notes": "mine"}, actor="a")
+    back()
+    state = await _state(session, L4731)
+    assert (state.update_available, state.catalog_newer) == (False, True)
+    with pytest.raises(TypeLocallyEditedError):
+        await cs.apply_update(session, L4731, actor="a")
+    session.expire_all()
+    t = await ts.get_type(session, L4731)
+    assert (t.notes, t.catalog_revision, t.preprint_preset_id) == ("mine", 1, None)
+    with pytest.raises(PreprintPresetNotFoundError):  # nothing of the update was kept
+        await pps.get(session, L4731)
+
+
+async def test_a_preset_linked_by_hand_counts_as_edited(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A catalog type the user linked to a preset is no longer the catalog's type."""
+    from app.sheets import preprint_service as pps
+
+    await cs.install(session, L4731, as_new_key=None, prefix=None, actor="a")  # ships its preset
+    back = _revision_1(monkeypatch, L4736)
+    await cs.install(session, L4736, as_new_key=None, prefix=None, actor="a")
+    await pps.create(
+        session, key="mine", name="Mine", page_size="A4",
+        zones=[{"x": 100, "y": 100, "w": 200, "h": 200, "note": None}],
+    )  # fmt: skip
+    await ts.patch_type(session, L4736, {"preprint_preset": "mine"}, actor="a")
+    assert not await _unedited(session, L4736)
+    back()
+    state = await _state(session, L4736)
+    assert (state.update_available, state.catalog_newer) == (False, True)
+    with pytest.raises(TypeLocallyEditedError):
+        await cs.apply_update(session, L4736, actor="a")
+
+
+async def test_an_edited_catalog_preset_makes_its_type_edited(session: AsyncSession) -> None:
+    from app.sheets import preprint_service as pps
+
+    await cs.install(session, L4736, as_new_key=None, prefix=None, actor="a")
+    preset = await pps.get(session, L4736)
+    zones = [dict(z) for z in preset.zones]
+    zones[0]["w"] += 50
+    await pps.patch(session, L4736, {"zones": zones})
+    assert not await _unedited(session, L4736)
+
+
+async def test_install_refuses_a_differing_local_preset(session: AsyncSession) -> None:
+    from app.sheets import preprint_service as pps
+    from app.sheets.errors import PreprintPresetDiffersError
+
+    mine = [{"x": 100, "y": 100, "w": 200, "h": 200, "note": None}]
+    await pps.create(session, key=L4736, name="Mine", page_size="A4", zones=mine)
+    with pytest.raises(PreprintPresetDiffersError) as exc:
+        await cs.install(session, L4736, as_new_key=None, prefix=None, actor="a")
+    assert exc.value.detail == {"preset": L4736, "types": []}
+    with pytest.raises(SheetTypeNotFoundError):
+        await ts.get_type(session, L4736)
+    session.expire_all()
+    assert (await pps.get(session, L4736)).zones == mine
+
+    # under a new key the copy follows the import's rule: the local preset is linked as stored
+    t = (await cs.install(session, L4736, as_new_key="my-l4736", prefix="MY4736", actor="a")).type
+    assert t.preprint_preset_id == (await pps.get(session, L4736)).id
+    assert (await pps.get(session, L4736)).zones == mine
+
+
+async def test_install_links_an_equal_local_preset(session: AsyncSession) -> None:
+    """A preset left behind by a deleted type, still in the catalog's state, is reused."""
+    from app.sheets import preprint_service as pps
+
+    shipped = loader.load_preset(L4736)
+    await pps.create(
+        session, key=L4736, name=shipped.name, page_size="A4",
+        zones=pps.zones_from_mm(shipped.zones, field="zones"),
+    )  # fmt: skip
+    t = (await cs.install(session, L4736, as_new_key=None, prefix=None, actor="a")).type
+    assert t.preprint_preset_id == (await pps.get(session, L4736)).id
+    assert await _unedited(session, L4736)
+
+
+async def test_a_later_preset_revision_follows_when_only_the_type_links_it(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.sheets import preprint_service as pps
+
+    await cs.install(session, L4736, as_new_key=None, prefix=None, actor="a")
+    shipped = loader.load_preset(L4736)
+    first = shipped.zones[0]
+    moved = shipped.model_copy(
+        update={"zones": [first.model_copy(update={"w_mm": first.w_mm + 0.5}), *shipped.zones[1:]]}
+    )
+    _offer(monkeypatch, L4736, 3, preprint_preset=moved)
+    assert (await cs.apply_update(session, L4736, actor="a")).type.catalog_revision == 3
+    session.expire_all()
+    assert pps.to_doc(await pps.get(session, L4736)) == moved
+    assert await _unedited(session, L4736)
+
+
+async def test_a_later_preset_revision_is_refused_when_another_type_links_it(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.sheets import preprint_service as pps
+    from app.sheets.errors import PreprintPresetDiffersError
+
+    await cs.install(session, L4736, as_new_key=None, prefix=None, actor="a")
+    await cs.install(session, L4736, as_new_key="my-l4736", prefix="MY4736", actor="a")
+    shipped = loader.load_preset(L4736)
+    moved = shipped.model_copy(update={"name": "Renamed"})
+    _offer(monkeypatch, L4736, 3, preprint_preset=moved)
+    with pytest.raises(PreprintPresetDiffersError) as exc:
+        await cs.apply_update(session, L4736, actor="a")
+    assert exc.value.detail == {"preset": L4736, "types": ["my-l4736"]}
+    session.expire_all()
+    assert (await pps.get(session, L4736)).name == shipped.name
+    assert (await ts.get_type(session, L4736)).catalog_revision == 2

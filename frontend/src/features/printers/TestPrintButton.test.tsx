@@ -39,6 +39,48 @@ describe("TestPrintButton", () => {
     expect(screen.getByRole("link", { name: "Open the job" })).toHaveAttribute("href", `/jobs/${JOB}`);
   });
 
+  it("says it is sending while the hub checks the printer first", async () => {
+    let release: (r: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => (release = resolve));
+    mockApi(routes(PRINTER_A, status(PRINTER_A.id), { [`POST /api/v1/printers/${PRINTER_A.id}/test-print`]: () => pending }));
+    await open(PRINTER_A);
+    await userEvent.click(await screen.findByRole("button", { name: "Test print" }));
+    expect(await screen.findByText("Sending the test print. The hub checks the printer first; this can take a few seconds.")).toBeVisible();
+    release(respond(202, { job_id: JOB }) as Response);
+    expect(await screen.findByText(/Test print sent/)).toBeVisible();
+    expect(screen.queryByText(/Sending the test print/)).toBeNull();
+  });
+
+  it("names the address and port and links the printer docs when a tape printer does not answer", async () => {
+    const refused = respond(409, { detail: { type: "printer-offline", title: "Printer offline", status: 409, detail: "The printer did not answer" } });
+    mockApi(routes(PRINTER_A, status(PRINTER_A.id), { [`POST /api/v1/printers/${PRINTER_A.id}/test-print`]: refused }));
+    await open(PRINTER_A);
+    await userEvent.click(await screen.findByRole("button", { name: "Test print" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The hub got no answer from 192.0.2.10 on port 9100. Check the address in the printer settings, and that the Docker host can reach this port.");
+    expect(within(alert).getByRole("link", { name: /How to connect a printer/ })).toHaveAttribute("href", "https://labelyard.app/install/printers/");
+  });
+
+  it("names the address in German too", async () => {
+    const refused = respond(409, { detail: { type: "printer-offline", title: "Printer offline", status: 409, detail: "x" } });
+    mockApi(routes(PRINTER_A, status(PRINTER_A.id), { [`POST /api/v1/printers/${PRINTER_A.id}/test-print`]: refused }));
+    await open(PRINTER_A, SIGNED_IN, "de");
+    await userEvent.click(await screen.findByRole("button", { name: "Testdruck" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Der Hub hat von 192.0.2.10 auf Port 9100 keine Antwort bekommen.");
+    expect(within(alert).getByRole("link", { name: /Drucker anschließen/ })).toHaveAttribute("href", "https://labelyard.app/de/install/printers/");
+  });
+
+  it("adds no address hint to a refusal that is not about reaching the printer", async () => {
+    const refused = respond(409, { detail: { type: "no-tape-loaded", title: "T", status: 409, detail: "x" } });
+    mockApi(routes(PRINTER_A, status(PRINTER_A.id), { [`POST /api/v1/printers/${PRINTER_A.id}/test-print`]: refused }));
+    await open(PRINTER_A);
+    await userEvent.click(await screen.findByRole("button", { name: "Test print" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).not.toHaveTextContent("192.0.2.10");
+    expect(within(alert).queryByRole("link")).toBeNull();
+  });
+
   it("is off with the reason for a die-cut roll (#391)", async () => {
     mockApi(routes(PRINTER_A, status(PRINTER_A.id, { media_kind: "die_cut", label_length_mm: 90, tape_width_mm: 29, tape_loaded: "29mm" })));
     await open(PRINTER_A);

@@ -629,13 +629,27 @@ class SheetCreate(_Body):
     )
     printer: Annotated[str, Field(min_length=1, max_length=100)] | None = Field(
         default=None,
-        description="Printer slug or UUID. Required for `cell` and `back_side`, ignored otherwise.",
+        description=(
+            "Printer slug or UUID, an enabled page printer the credentials may use. Required "
+            "for `cell` and `back_side`, and for every placement with credentials restricted to "
+            "printers (`allowed_printer_ids`); for `margin` and `manual` it is only checked."
+        ),
     )
     tray: Annotated[str, Field(min_length=1, max_length=100)] | None = Field(
         default=None, description="Tray of the ID-only job; left out: the printer's default."
     )
     used_cells: list[MarkedCellIn] = Field(default=[], max_length=MAX_CELLS)
     note: Annotated[str, Field(max_length=500)] | None = None
+
+
+class CellSummary(BaseModel):
+    """What a used cell shows in the grid without a render (#248): its first line and how it is
+    drawn. The full label is ``GET /api/v1/sheets/{code}/cells/{n}``."""
+
+    first_line: str = Field(
+        description="The first line the label draws (primary id, else title); never a QR code."
+    )
+    content_type: str = Field(description="The content type the cell draws (already mapped).")
 
 
 class CellRead(BaseModel):
@@ -660,9 +674,66 @@ class CellRead(BaseModel):
         )
     )
     updated_at: datetime
+    printed_at: datetime | None = Field(
+        default=None,
+        description=(
+            "When a print turned the cell `used` (the job's end, or the resolve by hand); "
+            "`null` for a hand mark, a cell not printed yet and every cell printed before 1.8.0."
+        ),
+    )
+    summary: CellSummary | None = Field(
+        default=None,
+        description=(
+            "The stored label in short (#248); `null` when none is recorded (a hand mark, the "
+            "sheet ID label, a cell printed before 1.8.0)."
+        ),
+    )
 
-    @field_serializer("updated_at")
-    def _ser_updated(self, dt: datetime, info: Any) -> str | None:
+    @field_serializer("updated_at", "printed_at")
+    def _ser_updated(self, dt: datetime | None, info: Any) -> str | None:
+        return _utc(dt, info)
+
+
+class CellLabel(BaseModel):
+    """The label the hub stored for a cell when it reserved it (#248): what was printed there."""
+
+    source: str
+    ref: str | None
+    purpose: str | None
+    content_type: str = Field(description="The content type the cell draws (already mapped).")
+    label_data: dict[str, Any] = Field(
+        description=(
+            "The whole label data the job drew, `items` and `swatch` included. For a caller "
+            "that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033)."
+        )
+    )
+    layout: dict[str, Any] = Field(
+        description="`requested_content_type` and whether it was `mapped` for the sheet type."
+    )
+
+
+class CellLabelRead(BaseModel):
+    """``GET /api/v1/sheets/{code}/cells/{n}`` (#248)."""
+
+    cell: int
+    state: Literal["free", "reserved", "used", "unconfirmed"]
+    recorded: bool = Field(
+        description="Whether a label is stored: `false` shows "
+        '"not recorded", "marked by hand" or "sheet code".'
+    )
+    label: CellLabel | None
+    marked_by_hand: bool
+    is_id_cell: bool
+    printed_at: datetime | None
+    url: str | None = Field(
+        description=(
+            "The item in its integration, built from the integration's web address (#247); "
+            "`null` without one, and for a label that is not an integration item."
+        )
+    )
+
+    @field_serializer("printed_at")
+    def _ser_printed(self, dt: datetime | None, info: Any) -> str | None:
         return _utc(dt, info)
 
 
@@ -684,6 +755,38 @@ class PurgeRequest(_Body):
         le=PURGE_LIMIT_MAX,
         description="At most this many sheets per call, oldest discard first.",
     )
+    codes: (
+        Annotated[
+            list[Annotated[str, Field(min_length=1, max_length=64)]],
+            Field(min_length=1, max_length=PURGE_LIMIT_MAX),
+        ]
+        | None
+    ) = Field(
+        default=None,
+        description=(
+            "Only these sheets, as a dry run listed them: each is purged only while it still "
+            "matches (discarded more than `older_than_days` ago); every other code is answered "
+            "in `skipped`. Without it, the oldest matching sheets are purged. At most `limit` "
+            "different codes, else the request is refused (422)."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _codes_within_limit(self) -> PurgeRequest:
+        # Codes beyond ``limit`` would be neither purged nor listed in ``skipped`` (re-review T3).
+        if self.codes is not None and len(set(self.codes)) > self.limit:
+            raise ValueError("codes: more different codes than limit")
+        return self
+
+
+class PurgeSkip(BaseModel):
+    code: str
+    reason: Literal["not_found", "not_discarded", "discarded_recently"] = Field(
+        description=(
+            "`not_found`: no such sheet (or purged meanwhile); `not_discarded`: the sheet is "
+            "active; `discarded_recently`: discarded less than `older_than_days` ago."
+        )
+    )
 
 
 class PurgeResult(BaseModel):
@@ -692,6 +795,10 @@ class PurgeResult(BaseModel):
     )
     dry_run: bool
     more: bool = Field(description="Further sheets match: call again to purge them.")
+    skipped: list[PurgeSkip] = Field(
+        default_factory=list,
+        description="The named `codes` that were not purged, in the order given, with why.",
+    )
 
 
 class SheetSummary(BaseModel):
@@ -801,12 +908,20 @@ class MarginCheckRead(BaseModel):
     rect: MarginRectMm | None = Field(
         default=None, description="The rectangle the margin code takes, or `null`."
     )
-    feed_mark_end: Literal["top_right", "top_left"] | None = Field(
-        default=None, description="The end of the top band the feed mark takes, or `null`."
+    feed_mark_end: Literal["top_right", "top_left", "bottom"] | None = Field(
+        default=None,
+        description=(
+            "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, "
+            "a free place in the bottom band, clear of the preprinted areas; `null` if it is not "
+            "printed."
+        ),
     )
     feed_mark_reason: Literal["no_free_place"] | None = Field(
         default=None,
-        description="`no_free_place`: the top band has room, but no end free of zones and code.",
+        description=(
+            "`no_free_place`: the top band has room, but no end free of zones and code, and the "
+            "bottom band has no free gap either."
+        ),
     )
 
 

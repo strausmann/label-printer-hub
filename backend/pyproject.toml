@@ -54,6 +54,9 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
+    # Per-test time limit, so a test that waits for an event that never comes fails with a stack
+    # trace instead of holding the CI job; MIT.
+    "pytest-timeout>=2.3",
     "respx>=0.21",
     "ruff>=0.8",
     "mypy>=1.13",
@@ -139,6 +142,13 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# No async fixture in the suite uses a wider scope than its own; "function" is also the
+# pytest-asyncio default to come, so setting it changes nothing today and silences the warning.
+asyncio_default_fixture_loop_scope = "function"
+# The slowest test takes about 75 s on a CI runner (2026-12-01); 300 s leaves four times that.
+# "thread" dumps the stacks of all threads, which also shows where an asyncio test hangs.
+timeout = 300
+timeout_method = "thread"
 addopts = [
     "--strict-markers",
     "--strict-config",

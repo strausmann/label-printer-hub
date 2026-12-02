@@ -43,7 +43,7 @@ RASTER = ["application/octet-stream", "image/urf"]
 
 
 def _spec() -> TapeSpec:
-    return TapeRegistry.lookup_ql(29, MediaType.CONTINUOUS_LENGTH_TAPE)
+    return TapeRegistry.lookup_ql("QL-820NWB", 29, MediaType.CONTINUOUS_LENGTH_TAPE)
 
 
 def _image() -> Image.Image:
@@ -85,7 +85,7 @@ class _Sink:
 
 
 def _backend(transport: httpx.AsyncBaseTransport) -> BrotherQLBackend:
-    return BrotherQLBackend(host="192.0.2.30", ipp_transport=transport)
+    return BrotherQLBackend(host="192.0.2.30", model_id="QL-820NWB", ipp_transport=transport)
 
 
 def _ops(fake: FakeIppPrinter) -> list[str]:
@@ -230,7 +230,7 @@ async def test_an_agent_that_refused_the_counter_is_not_asked_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     snmp = _Snmp(monkeypatch, counter=None)
-    backend = BrotherQLBackend(host="192.0.2.30")
+    backend = BrotherQLBackend(host="192.0.2.30", model_id="QL-820NWB")
 
     async def refusing(host: str, **kw: Any) -> PreflightStatus:
         snmp.asked_counter.append(kw.get("ask_counter", True))

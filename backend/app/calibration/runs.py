@@ -326,7 +326,7 @@ def stamp(
     payload: PagePayload,
     run: CalibrationRun,
     *,
-    time_zone: str = "UTC",
+    time_zone: str,
     crossings: Sequence[tuple[int, int]] | None = None,
     reserved: Sequence[tuple[int, int]] = (),
 ) -> PagePayload:
@@ -366,7 +366,7 @@ async def submit_with_run(
     actor: str | None,
     submit: SubmitFn,
     check_sheet: CheckSheetChoice | None = None,
-    time_zone: str = "UTC",
+    time_zone: str,
     retention_days: int = _JOB_RETENTION,
     page_codes: PageCodes = None,
 ) -> tuple[CalibrationRun, UUID]:

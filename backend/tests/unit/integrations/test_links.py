@@ -424,3 +424,233 @@ def test_redacting_a_job_builds_the_markers_once(monkeypatch: pytest.MonkeyPatch
 def test_internal_host_followed_by_a_separator_is_found(after: str) -> None:
     payload = f"https://ok.example.invalid/?u=https://snipe.internal.example.invalid{after}"
     assert redact_for(_auth("read"), "manual", payload, _settings()) is None
+
+
+# -- the link and the preview of a stored cell label (#248) -------------------------------
+
+
+def test_cell_link_rebases_a_stored_internal_code() -> None:
+    from app.integrations.links import cell_link_for
+
+    settings = _settings(snipeit=SNIPE_WEB)
+    assert cell_link_for("snipeit", SNIPE + "/hardware/42", settings) == (
+        SNIPE_WEB + "/hardware/42"
+    )
+
+
+def test_cell_link_keeps_a_code_printed_in_web_form() -> None:
+    """I1: once ``web_url`` is set, the printed (stored) code is already the public link."""
+    from app.integrations.links import cell_link_for
+
+    settings = _settings(snipeit=SNIPE_WEB)
+    assert cell_link_for("snipeit", SNIPE_WEB + "/hardware/42", settings) == (
+        SNIPE_WEB + "/hardware/42"
+    )
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        SNIPE + "/hardware/42?back=" + SNIPE + "/x",  # rebased, but the query names the base
+        SNIPE_WEB + "/hardware/42?back=" + SNIPE + "/x",  # web form with an internal host
+        SNIPE_WEB + "/hardware/42?back=http%3A%2F%2Fsnipe.internal.example.invalid%2Fx",
+    ],
+)
+def test_cell_link_never_names_an_internal_address(stored: str) -> None:
+    """I2: the link passes the same internal-address check as ``qr_payload``."""
+    from app.integrations.links import cell_link_for
+
+    assert cell_link_for("snipeit", stored, _settings(snipeit=SNIPE_WEB)) is None
+
+
+def test_cell_link_is_none_without_a_web_address_or_for_other_codes() -> None:
+    from app.integrations.links import cell_link_for
+
+    assert cell_link_for("snipeit", SNIPE + "/hardware/42", _settings()) is None
+    web = _settings(snipeit=SNIPE_WEB)
+    assert cell_link_for("snipeit", "https://other.example.invalid/x", web) is None
+    assert cell_link_for("manual", SNIPE_WEB + "/hardware/42", web) is None
+    assert cell_link_for("snipeit", None, web) is None
+
+
+def test_preview_label_data_redacts_every_code_for_a_read_key() -> None:
+    """The preview draws only ``qr_payload``; the listing rows are redacted all the same."""
+    from app.integrations.links import preview_label_data
+
+    data = {
+        "source_app": "snipeit",
+        "primary_id": "Shelf 1",
+        "qr_payload": SNIPE + "/locations/3",
+        "items": [{"item": "A", "qr_payload": SNIPE + "/hardware/1"}],
+    }
+    settings = _settings(snipeit=SNIPE_WEB)
+
+    read = preview_label_data(_auth("read"), data, settings)
+    printer = preview_label_data(_auth("print"), data, settings)
+
+    assert read["qr_payload"] == SNIPE_WEB + "/locations/3"
+    assert read["items"][0]["qr_payload"] == SNIPE_WEB + "/hardware/1"
+    assert printer == data  # a print key could print it and read the paper
+    assert data["items"][0]["qr_payload"] == SNIPE + "/hardware/1"  # the stored label stays
+    # without a web address the read key's code is a stand-in of the same size, rows are null
+    bare = preview_label_data(_auth("read"), data, _settings())
+    assert bare["qr_payload"] == "x" * len(SNIPE + "/locations/3")
+    assert bare["items"][0]["qr_payload"] is None
+
+
+def test_cell_link_rebases_an_internal_base_below_the_web_address() -> None:
+    """N1 (re-review of #461): the internal base is a path under the web address. The longer
+    prefix is internal: the old code is rebased, it never comes back as it was."""
+    from app.integrations.links import cell_link_for
+
+    internal = SNIPE_WEB + "/internal-api"
+    settings = _Settings(
+        {"integrations.snipeit.url": internal, "integrations.snipeit.web_url": SNIPE_WEB}
+    )
+    link = cell_link_for("snipeit", internal + "/hardware/42", settings)
+    assert link == SNIPE_WEB + "/hardware/42"
+    assert "internal-api" not in (link or "")
+    # a code printed in web form after the address was set stays as it is
+    assert cell_link_for("snipeit", SNIPE_WEB + "/hardware/42", settings) == (
+        SNIPE_WEB + "/hardware/42"
+    )
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        # a host that only ends like the internal one is not under it
+        ("http://snipe.internal.example.invalid.evil.invalid/hardware/42", None),
+        # another port is another base
+        ("http://snipe.internal.example.invalid:8080/hardware/42", None),
+        # a sibling path of the web address is not under it
+        ("https://inventory.example.invalid/snipe-other/hardware/42", None),
+        # the internal host in the query of a web-form code
+        (SNIPE_WEB + "/hardware/42?next=" + SNIPE + "/x", None),
+        # the plain cases stay correct
+        (SNIPE + "/hardware/42", SNIPE_WEB + "/hardware/42"),
+        (SNIPE_WEB + "/hardware/42", SNIPE_WEB + "/hardware/42"),
+    ],
+)
+def test_cell_link_safe_variants(stored: str, expected: str | None) -> None:
+    from app.integrations.links import cell_link_for
+
+    assert cell_link_for("snipeit", stored, _settings(snipeit=SNIPE_WEB)) == expected
+
+
+# -- a bare host inside a query value (whole-branch review 1.8.0, M7) ----------------------
+
+
+GROCY_WEB = "https://grocy.example.invalid"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "grocy.internal.example.invalid:9283/y",
+        "grocy.internal.example.invalid/y",
+        "http://grocy.internal.example.invalid:9283/y",
+        "grocy.internal.example.invalid",
+    ],
+)
+@pytest.mark.parametrize("separator", ["?next=", "?a=1&next=", "?"])
+def test_a_bare_internal_host_in_a_query_value_is_found(separator: str, value: str) -> None:
+    """With or without a scheme, an internal host that starts a query value is internal."""
+    payload = f"{GROCY_WEB}/x{separator}{value}"
+    settings = _settings(grocy=GROCY_WEB)
+    assert redact_for(_auth("read"), "grocy", payload, settings) is None
+    assert redact_for(_auth("read"), "manual", payload, settings) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "grocy.example.invalid/y",  # the public web host
+        "my-grocy.internal.example.invalid/y",  # another host that ends with the internal one
+        "grocy.internal.example.invalid.public.example.invalid/y",  # a longer public host
+        "shop.example.invalid:9283/y",
+    ],
+)
+def test_a_public_host_in_a_query_value_stays(value: str) -> None:
+    payload = f"{GROCY_WEB}/x?next={value}"
+    assert redact_for(_auth("read"), "grocy", payload, _settings(grocy=GROCY_WEB)) == payload
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "#grocy.internal.example.invalid:9283/y",  # a fragment
+        "?next=a,grocy.internal.example.invalid/y",  # a comma list
+        "/go/grocy.internal.example.invalid:9283/y",  # a path segment
+        "?next=x;grocy.internal.example.invalid",  # a ; separator
+        "/go/(grocy.internal.example.invalid)",  # in brackets
+    ],
+)
+def test_a_bare_internal_host_after_any_non_host_character_is_found(tail: str) -> None:
+    """Re-review of #469, R1: not a list of separators but a boundary. The internal host counts
+    wherever the character before it cannot be part of a host name."""
+    payload = f"{GROCY_WEB}/x{tail}"
+    assert redact_for(_auth("read"), "grocy", payload, _settings(grocy=GROCY_WEB)) is None
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "/go/my-grocy.internal.example.invalid/y",  # another host that ends with it
+        "/go/sub.grocy.internal.example.invalid/y",  # a subdomain is another host
+        "#xgrocy.internal.example.invalid",  # a longer label
+        "/grocy.internal.example.invalid.public.example.invalid/y",  # a longer public host
+    ],
+)
+def test_a_host_that_only_contains_the_internal_one_stays(tail: str) -> None:
+    payload = f"{GROCY_WEB}/x{tail}"
+    assert redact_for(_auth("read"), "grocy", payload, _settings(grocy=GROCY_WEB)) == payload
+
+
+# -- a single-word internal host (a Compose service name), re-review round 2 of #469, N2 ------
+
+
+def _grocy(internal: str, web: str = GROCY_WEB) -> _Settings:
+    return _Settings({"integrations.grocy.url": internal, "integrations.grocy.web_url": web})
+
+
+@pytest.mark.parametrize(
+    ("internal", "payload"),
+    [
+        ("http://api:8000", f"{GROCY_WEB}/api/objects/products/12"),
+        ("http://web", f"{GROCY_WEB}/web/product/12"),
+        ("http://grocy:9283", f"{GROCY_WEB}/x#grocy"),
+        ("http://app", f"{GROCY_WEB}/x?next=a,app"),
+    ],
+)
+def test_a_word_that_names_a_service_host_stays_in_a_public_link(
+    internal: str, payload: str
+) -> None:
+    """A single-word host is an ordinary word in a path, a fragment or a list: the public link
+    stays. Only a URL form (``//host``, ``user@host``) or the word with a port betrays it."""
+    assert redact_for(_auth("read"), "grocy", payload, _grocy(internal)) == payload
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        f"{GROCY_WEB}/x?next=api:8000/x",  # the word with its port
+        f"{GROCY_WEB}/go/api:8000/x",
+        f"{GROCY_WEB}/x#api:8000",
+        f"{GROCY_WEB}/x?u=http://api/y",  # after //
+        f"{GROCY_WEB}/x?u=user@api/y",  # user info
+    ],
+)
+def test_a_service_host_in_url_form_or_with_its_port_is_found(payload: str) -> None:
+    assert redact_for(_auth("read"), "grocy", payload, _grocy("http://api:8000")) is None
+
+
+@pytest.mark.parametrize(
+    "tail",
+    ["#192.0.2.5:9283/y", "?next=a,192.0.2.5/y", "/go/192.0.2.5/y", "#192.0.2.5"],
+)
+def test_an_internal_ip_address_after_any_non_host_character_is_found(tail: str) -> None:
+    settings = _grocy("http://192.0.2.5:9283")
+    assert redact_for(_auth("read"), "grocy", f"{GROCY_WEB}/x{tail}", settings) is None
+    longer = f"{GROCY_WEB}/x/go/1192.0.2.5/y"  # another address that ends with it
+    assert redact_for(_auth("read"), "grocy", longer, settings) == longer

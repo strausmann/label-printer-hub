@@ -33,10 +33,13 @@ from app.catalog.upgrade import (
     provenance_inputs,
 )
 from app.models.backing_design import BackingDesign
+from app.models.preprint_preset import PreprintPreset
 from app.models.sheet import SheetType, SheetTypeVersion
 from app.repositories import sheet_types as repo
 from app.repositories.write_lock import write_transaction
 from app.sheets import backing_design_service as bds
+from app.sheets import preprint_service as pps
+from app.sheets import type_log
 from app.sheets import type_service as ts
 from app.sheets.errors import (
     BackingDesignDiffersError,
@@ -47,12 +50,15 @@ from app.sheets.errors import (
     InvalidFieldError,
     NoCatalogUpdateError,
     PrefixTakenError,
+    PreprintPresetDiffersError,
+    PreprintPresetNotFoundError,
+    PreprintPresetPageSizeMismatchError,
     TypeExistsError,
     TypeKeyReservedError,
     TypeLocallyEditedError,
 )
-from app.sheets.exchange import BackingDesignDoc, ExportDoc, geometry_from_doc
-from app.sheets.geometry import geometry_hash
+from app.sheets.exchange import BackingDesignDoc, ExportDoc, apply_position, geometry_from_doc
+from app.sheets.geometry import geometry_hash, mm_to_hmm
 from app.sheets.naming import KEY_PATTERN, PREFIX_PATTERN, RESERVED_TYPE_KEYS
 from app.sheets.text import log_value
 
@@ -127,6 +133,13 @@ async def _installed_states(
             select(BackingDesign).where(col(BackingDesign.id).in_(design_ids))
         )
         designs = {d.id: d for d in found.scalars()}
+    preset_ids = [t.preprint_preset_id for t, _ in rows if t.preprint_preset_id is not None]
+    presets: dict[object, PreprintPreset] = {}
+    if preset_ids:
+        linked = await session.execute(
+            select(PreprintPreset).where(col(PreprintPreset.id).in_(preset_ids))
+        )
+        presets = {p.id: p for p in linked.scalars()}
     taken: set[str] = set()
     states: dict[str, CatalogUpdateState] = {}
     for t, current in rows:
@@ -135,7 +148,8 @@ async def _installed_states(
             continue
         taken.add(t.catalog_key)
         design = designs.get(t.backing_design_id) if t.backing_design_id is not None else None
-        states[t.catalog_key] = catalog_update_state(t, current, design)
+        preset = presets.get(t.preprint_preset_id) if t.preprint_preset_id is not None else None
+        states[t.catalog_key] = catalog_update_state(t, current, design, preset)
     return taken, states
 
 
@@ -255,6 +269,8 @@ class _Followers:
     types: list[SheetType] = field(default_factory=list)
     # ``shipped_design_states()``, read before the write lock was taken
     shipped: dict[str, set[str]] = field(default_factory=dict)
+    # who asked for the write: named in the sheet-type log entry of each updated type (7.6)
+    actor: str | None = None
 
 
 async def _follow_the_catalog(
@@ -283,11 +299,11 @@ async def _follow_the_catalog(
     ready: list[tuple[SheetType, ExportDoc, CatalogMeta, SheetTypeVersion]] = []
     blocked: list[str] = []
     for other in sorted(linked, key=lambda o: o.key):
-        current, own_design = await provenance_inputs(session, other)
+        current, own_design, own_preset = await provenance_inputs(session, other)
         entry = await _entry_of_type(other)
         if (
             entry is None
-            or is_locally_edited(other, current, own_design)
+            or is_locally_edited(other, current, own_design, own_preset)
             or entry[0].type.backing_design != wanted
         ):
             blocked.append(other.key)
@@ -362,12 +378,73 @@ async def _link_design(
     t.backing_design_id = design.id
 
 
+async def _apply_position(
+    session: AsyncSession, t: SheetType, doc: ExportDoc, *, own: bool
+) -> None:
+    """The sheet code position and the preprint of the entry (#246); ``parse_import`` checked them.
+
+    ``own`` (the type is to be the catalog's): the entry's preset is created when its key is free
+    and linked when the local one holds the entry's state. A local one that differs is brought to
+    the entry's state only when ``t`` is its one linking type, an unedited catalog type whose
+    fields hash proves the state (the update checked that); otherwise
+    ``preprint_preset_differs`` names the other types that link it. Without ``own`` (a copy under
+    a new key) the import's rule applies: a local preset of that key is linked as stored.
+    """
+    if not own:
+        await apply_position(session, t, doc)
+        return
+    d = doc.type
+    t.id_margin_band = d.id_margin_band
+    t.id_margin_align = d.id_margin_align
+    t.id_margin_offset_hmm = mm_to_hmm(d.id_margin_offset_mm, field="id_margin_offset_mm")
+    t.preprint_zones = pps.zones_from_mm(d.preprint_zones, field="preprint_zones")
+    wanted = d.preprint_preset
+    if wanted is None:
+        t.preprint_preset_id = None
+        return
+    zones = pps.zones_from_mm(wanted.zones, field="zones")
+    try:
+        preset = await pps.get(session, wanted.key)
+    except PreprintPresetNotFoundError:
+        preset = await pps.create_locked(
+            session,
+            key=wanted.key,
+            name=wanted.name,
+            page_size=wanted.page_size,
+            zones=zones,
+            origin="seed",
+        )
+    if preset.page_size != doc.version.geometry.page_size:
+        raise PreprintPresetPageSizeMismatchError()
+    if pps.to_doc(preset) != wanted:
+        others = sorted(
+            (
+                await session.execute(
+                    select(col(SheetType.key)).where(
+                        col(SheetType.preprint_preset_id) == preset.id, col(SheetType.id) != t.id
+                    )
+                )
+            ).scalars()
+        )
+        if others or t.preprint_preset_id != preset.id:
+            raise PreprintPresetDiffersError(wanted.key, others)
+        preset.name = wanted.name
+        preset.zones = zones
+        preset.updated_at = datetime.now(UTC)
+        logger.info("preprint preset %s follows the catalog", log_value(preset.key))
+    g = geometry_from_doc(doc.version.geometry)
+    pps.check_zones(
+        preset.zones, page_w=g.page_w, page_h=g.page_h, geometry=g, field="preprint_preset"
+    )
+    t.preprint_preset_id = preset.id
+
+
 async def _still_unedited(session: AsyncSession, types: list[SheetType]) -> None:
     """Defensive: every type a catalog write touched must be unedited before it commits."""
     await session.flush()
     for t in types:
-        current, design = await provenance_inputs(session, t)
-        if is_locally_edited(t, current, design):
+        current, design, preset = await provenance_inputs(session, t)
+        if is_locally_edited(t, current, design, preset):
             logger.error("catalog write of %s would leave it edited", log_value(t.key))
             raise TypeLocallyEditedError()
 
@@ -393,15 +470,28 @@ async def _apply_entry(
     t.id_placement = doc.type.id_placement
     t.id_cell = doc.type.id_cell
     await _link_design(session, t, doc, "seed", followers=followers)
+    await _apply_position(session, t, doc, own=True)
     geometry = geometry_from_doc(doc.version.geometry)
+    version_id = current.id
     if geometry_hash(geometry) != current.geometry_hash:
-        await ts.add_version_locked(
+        added = await ts.add_version_locked(
             session,
             t.key,
             geometry,
             actor=CATALOG_ACTOR,
             change_note=f"Catalog revision {meta.revision}",
+            log=False,  # the update is logged once below, with its version
         )
+        version_id = added.id
+    # The log names the person who updated, not the catalog: the version stays catalog-written.
+    await type_log.log_entry(
+        session,
+        type_id=t.id,
+        version_id=version_id,
+        kind="catalog_update",
+        note=f"Updated to catalog revision {meta.revision}",
+        actor=followers.actor,
+    )
     t.catalog_revision = meta.revision
     t.catalog_fields_hash = loader.fields_hash(doc.type)
     t.updated_at = datetime.now(UTC)
@@ -462,8 +552,9 @@ async def install(
         t.created_by = actor
         t.id_placement = doc.type.id_placement
         t.id_cell = doc.type.id_cell
-        followers = _Followers(shipped=shipped) if own else None
+        followers = _Followers(shipped=shipped, actor=actor) if own else None
         await _link_design(session, t, doc, "seed" if own else "imported", followers=followers)
+        await _apply_position(session, t, doc, own=own)
         if own:
             t.catalog_key = key
             t.catalog_revision = meta.revision
@@ -485,7 +576,7 @@ async def apply_update(
     session: AsyncSession,
     key: str,
     *,
-    actor: str,  # noqa: ARG001 - the catalog writes the version; the caller is not logged
+    actor: str,
 ) -> CatalogWrite:
     """Bring an unedited installed type to the newer catalog revision (spec 6.1.3, D14).
 
@@ -504,11 +595,11 @@ async def apply_update(
             raise NoCatalogUpdateError() from None
         if meta.revision <= (t.catalog_revision or 0):
             raise NoCatalogUpdateError()
-        current, design = await provenance_inputs(session, t)
-        if is_locally_edited(t, current, design):
+        current, design, preset = await provenance_inputs(session, t)
+        if is_locally_edited(t, current, design, preset):
             raise TypeLocallyEditedError()
         doc = loader.load_entry(t.catalog_key)
-        followers = _Followers(shipped=shipped)
+        followers = _Followers(shipped=shipped, actor=actor)
         await _apply_entry(session, t, doc, meta, current, followers)
         await _still_unedited(session, [t, *followers.types])
         await session.commit()

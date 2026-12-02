@@ -11,8 +11,8 @@ scan (#247). This module is the one place that moves a URL from the first onto t
   without a web address;
 - :func:`qr_payload_for` is the code every print path prints for a looked-up item: rebased once
   a web address is set, unchanged otherwise;
-- :func:`redact_for` / :func:`redact_job_payload` keep internal base addresses out of every
-  answer to a caller that is not an admin.
+- :func:`redact_for` / :func:`redact_job_payload` / :func:`redact_label_data` keep internal base
+  addresses out of every answer to a caller that is not an admin.
 
 The print paths are services without a request, so the runtime settings are bound once at
 startup (:func:`bind_settings`, like ``lookup_gate.bind_batch_deadline``); routes pass
@@ -23,12 +23,13 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import ipaddress
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import unquote, urlsplit
 
-from app.integrations.urls import base_url
+from app.integrations.urls import STRIP_API, base_url
 from app.schemas.grocy_label import is_grocycode
 from app.settings_store.registry import INTEGRATIONS, SETTINGS
 from app.sheets.text import check_http_url
@@ -122,7 +123,8 @@ def rebase(url: str, internal_base: str, web_url: str) -> str | None:
 
 def _internal_base(name: str, settings: SettingsLike) -> str:
     try:
-        return base_url(str(settings.get(f"integrations.{name}.url") or ""))
+        raw = str(settings.get(f"integrations.{name}.url") or "")
+        return base_url(raw, strip_api=name in STRIP_API)
     except ValueError:
         return ""  # an invalid environment URL disables the integration (live_config)
 
@@ -139,6 +141,27 @@ def web_link_for(app: str, internal_url: str | None, settings: SettingsLike | No
     if internal_url is None or settings is None or app not in INTEGRATIONS:
         return None
     return rebase(internal_url, _internal_base(app, settings), _web_base(app, settings))
+
+
+def cell_link_for(app: str, stored: str | None, settings: SettingsLike | None) -> str | None:
+    """The "Open in …" link of a stored cell label (#248, ADR 0033), for every caller.
+
+    The stored code is the printed one: under the internal base for a print made before
+    ``web_url`` was set, already in web form after. The code is classified like a redacted
+    ``qr_payload`` (:func:`_redact`): the **longer** matching base decides, so an internal base
+    that is a path under the web address is still internal and the code is rebased. The link is
+    the result when it lies under the integration's web address, else ``None``; a link that
+    names an internal base or host after its public prefix is ``None`` too.
+    """
+    if stored is None or settings is None or app not in _lookup_apps():
+        return None
+    web = _web_base(app, settings)
+    if not web:
+        return None
+    link = _redact(app, stored, _build_context(settings))
+    if link is None or _remainder(link, web) is None:
+        return None
+    return link
 
 
 def qr_payload_for(
@@ -195,6 +218,17 @@ class _Context:
     marker_hosts: tuple[re.Pattern[str], ...]
 
 
+#: What may stand before an internal host for it to count: the start of the text or any
+#: character that cannot be part of a host name (``/``, ``@``, ``?``, ``#``, ``,``, …), so a host
+#: that only contains the internal one (``my-host``, ``sub.host``) never counts (re-review R1).
+_HOST_START = r"(?<![\w.-])"
+
+#: Before a single-word host (a Compose service name such as ``api``) that is no URL form: only
+#: ``//`` or user info, since the bare word is an ordinary path segment or query value
+#: (``/api/objects``) of a public link (re-review round 2, N2). With its port it counts after
+#: ``_HOST_START`` too.
+_URL_START = r"(?://|@)"
+
 #: What may follow an internal host for it to count: a port, a path, query or fragment, a
 #: query separator, punctuation that ends a URL in text, whitespace, or the end.
 _HOST_END = r"(?=[:/?#\\&,;\"')\s]|$)"
@@ -204,10 +238,12 @@ def _build_context(settings: SettingsLike) -> _Context:
     """Read the bases once and derive what betrays them: the base itself, and its host in any
     spelling.
 
-    The host counts wherever it follows ``//`` or ``@`` (user info), with or without a port, a
-    trailing dot or the brackets of an IPv6 address. It is left out when the integration's web
-    address uses the same host, and the base altogether when it is the web address itself: it
-    is public then.
+    The host counts wherever the character before it cannot be part of a host name (``//``,
+    ``@`` user info, a query value, a fragment, a comma list, a path segment; ``_HOST_START``),
+    with or without a port, a trailing dot or the brackets of an IPv6 address. A single-word
+    host (``api``) counts only after ``//`` or ``@``, or anywhere with its port (``api:8000``).
+    It is left out when the integration's web address uses the same host, and the base
+    altogether when it is the web address itself: it is public then.
     """
     bases = {
         name: (_internal_base(name, settings), _web_base(name, settings)) for name in INTEGRATIONS
@@ -226,10 +262,23 @@ def _build_context(settings: SettingsLike) -> _Context:
             continue
         for form in _host_forms(host):
             # An IPv6 host stands in brackets in a URL (``urlsplit`` drops them).
-            marker_hosts.append(
-                re.compile(r"(?://|@)\[?" + re.escape(form) + r"\]?\.?" + _HOST_END)
-            )
+            name = r"\[?" + re.escape(form) + r"\]?\.?"
+            if _is_word(form):
+                marker_hosts.append(re.compile(_URL_START + name + _HOST_END))
+                marker_hosts.append(re.compile(_HOST_START + name + r"(?=:\d)"))
+            else:
+                marker_hosts.append(re.compile(_HOST_START + name + _HOST_END))
     return _Context(bases, tuple(marker_bases), tuple(marker_hosts))
+
+
+def _is_word(host: str) -> bool:
+    """A single-label host that is no IP address (``api``, ``grocy``): it reads as a word."""
+    if "." in host:
+        return False
+    with contextlib.suppress(ValueError):
+        ipaddress.ip_address(host)
+        return False
+    return True
 
 
 def _names_internal(text: str, ctx: _Context) -> bool:
@@ -365,6 +414,26 @@ def preview_qr_for(
     return shown, False
 
 
+def preview_label_data(
+    auth: AuthContext, label_data: dict[str, Any], settings: SettingsLike | None
+) -> dict[str, Any]:
+    """A stored ``label_data`` as a cell preview may draw it for ``auth`` (#248, ADR 0033).
+
+    A caller that may print sees it unchanged (a copy): it could print the item and read the
+    paper. Anyone else gets every code through :func:`redact_label_data`, and the drawn
+    ``qr_payload`` as :func:`preview_qr_for` decides (a same-size stand-in when withheld).
+    """
+    if may_print(auth):
+        return copy.deepcopy(label_data)
+    out = redact_label_data(auth, label_data, settings)
+    app = label_data.get("source_app")
+    raw = label_data.get("qr_payload")
+    out["qr_payload"], _withheld = preview_qr_for(
+        auth, app if isinstance(app, str) else "", raw if isinstance(raw, str) else None, settings
+    )
+    return out
+
+
 def _redact_label(label: Any, ctx: _Context | None) -> None:
     """Redact ``label["qr_payload"]`` and every ``label["items"][i]["qr_payload"]`` in place.
 
@@ -387,6 +456,22 @@ def _redact_label(label: Any, ctx: _Context | None) -> None:
         for row in items:
             if isinstance(row, dict) and "qr_payload" in row:
                 row["qr_payload"] = one(row["qr_payload"])
+
+
+def redact_label_data(
+    auth: AuthContext, label_data: dict[str, Any], settings: SettingsLike | None
+) -> dict[str, Any]:
+    """A copy of one stored ``label_data`` with its ``qr_payload`` and every
+    ``items[i].qr_payload`` as :func:`redact_for` answers them (the cell-label read, #248).
+
+    The same walk as a job answer's labels; the settings are read once for all codes. The
+    stored label is never changed.
+    """
+    out = copy.deepcopy(label_data)
+    if auth.scope == "admin":
+        return out
+    _redact_label(out, None if settings is None else _build_context(settings))
+    return out
 
 
 def redact_job_payload(

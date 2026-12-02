@@ -4,81 +4,14 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { components } from "../../api/schema.gen";
 import { apiErrorBody, GEOMETRY_L4736, respond, SHEET_TYPE } from "../test-api";
 import { BASE, body, button, enter, enterAll, FIT, none, only, open, PRINT_SESSION, resetBetweenTests, stored, typeB } from "./CalibrationPage.kit";
+import { across, chooseRun, down, fillThreePlain, run, RUN_12_LINE, RUNS, SHEET_ID, withRuns } from "./CalibrationPage.runs.kit";
 
 vi.setConfig({ testTimeout: 20_000 });
 resetBetweenTests();
 
-type Run = components["schemas"]["CalibrationRunRead"];
-
-const run = (over: Partial<Run>): Run => ({
-  id: "run-x",
-  run_no: 1,
-  kind: "calibration_page",
-  type_key: "L4736REV",
-  version: 1,
-  created_at: "2026-11-21T14:20:00Z",
-  requested_tray: "main",
-  actual_media_source: null,
-  media_source_reported: true,
-  retry: false,
-  submitted: true,
-  job_id: "dddddddd-0000-4000-8000-000000000012",
-  check_sheet_id: null,
-  pass_no: null,
-  ...over,
-});
-
-const SHEET_ID = "eeeeeeee-0000-4000-8000-000000000001";
-// Newest first, as the server lists them.
-const RUNS: Run[] = [
-  run({ id: "run-14", run_no: 14, kind: "check_page", created_at: "2026-11-21T15:10:00Z", check_sheet_id: SHEET_ID, pass_no: 2 }),
-  run({ id: "run-13", run_no: 13, kind: "check_page", created_at: "2026-11-21T14:50:00Z", check_sheet_id: SHEET_ID, pass_no: 1 }),
-  // Another type's page is the newest run of the tray: it never belongs to these readings.
-  run({ id: "run-other", run_no: 16, kind: "calibration_page", type_key: "OTHERTYPE", version: 3, created_at: "2026-11-21T15:40:00Z" }),
-  run({ id: "run-12", run_no: 12, kind: "calibration_page", created_at: "2026-11-21T14:20:00Z" }),
-  run({ id: "run-9", run_no: 9, kind: "calibration_page", created_at: "2026-11-20T09:00:00Z" }),
-];
-const OPEN_SHEET = {
-  check_sheet_id: SHEET_ID,
-  next_pass: 3,
-  passes: [
-    { pass_no: 1, run_id: "run-13", run_no: 13 },
-    { pass_no: 2, run_id: "run-14", run_no: 14 },
-  ],
-  passes_total: 3,
-  passes_used: 2,
-  run_line_slots: 2,
-  passes_without_run_line: [],
-};
-const withRuns = (extra: Record<string, unknown> = {}) => ({
-  [`GET ${BASE}/main/runs`]: RUNS,
-  [`GET ${BASE}/main/check-sheets/open`]: OPEN_SHEET,
-  ...extra,
-});
-
-const across = (crossing: string) => `Across at ${crossing} (mm)`;
-const down = (crossing: string) => `Down at ${crossing} (mm)`;
 const card = (n: number) => screen.getByRole("group", { name: `Reading ${n}` });
-
-/** The first three suggested crossings of L4736REV, with plain values. */
-async function fillThreePlain() {
-  await enterAll([
-    [across("S1 · Z1"), "0,2"],
-    [down("S1 · Z1"), "0,1"],
-    [across("S3 · Z1"), "0,4"],
-    [down("S3 · Z1"), "0"],
-    [across("S1 · Z11"), "0,6"],
-    [down("S1 · Z11"), "0,3"],
-  ]);
-}
-
-async function chooseRun(name: RegExp) {
-  await userEvent.click(await screen.findByRole("button", { name: /Readings from print/ }));
-  await userEvent.click(await screen.findByRole("option", { name }));
-}
 
 describe("guided readings", () => {
   it("typed value snaps to 0.1 with a hint", async () => {
@@ -219,7 +152,7 @@ describe("guided readings", () => {
     await chooseRun(/^#12 · calibration page/);
     await fillThreePlain();
     await userEvent.click(await button("Fit"));
-    expect(await screen.findByText("From the readings of print #12.")).toBeVisible();
+    expect(await screen.findByText(RUN_12_LINE)).toBeVisible();
     await userEvent.click(await button("Save for this printer and tray"));
     await screen.findByText("Saved. New prints use this correction.");
     const put = body(only(calls, "PUT")[0]);
@@ -367,12 +300,46 @@ describe("guided readings", () => {
     expect(body(only(calls, "POST", "/fit").at(-1)).run_id).toBe("run-15");
   });
 
-  it("check readings are never filled in as a correction, and a save after them sends no run and no readings", async () => {
-    const { calls } = await open(withRuns({ [`POST ${BASE}/main/fit`]: FIT, [`PUT ${BASE}/main`]: stored }));
+  it("check readings are never filled in as a correction", async () => {
+    await open(withRuns({ [`POST ${BASE}/main/fit`]: FIT, [`PUT ${BASE}/main`]: stored }));
     await chooseRun(/pass 2, run #14/);
     await fillThreePlain();
     await userEvent.click(await button("Fit"));
     expect(await screen.findByText(/These are check readings: they show what is left with the stored correction/)).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Offset X (mm)" })).toHaveValue("0.4");
+  });
+
+  it("an admin records check readings in the log: the check-readings route, never a save", async () => {
+    const recorded = { id: "log-1", kind: "check_print", verdict: "none" };
+    const { calls } = await open(
+      withRuns({ [`POST ${BASE}/main/fit`]: FIT, [`PUT ${BASE}/main`]: stored, [`POST ${BASE}/main/check-readings`]: recorded }),
+    );
+    await chooseRun(/pass 2, run #14/);
+    await fillThreePlain();
+    await userEvent.click(await button("Record check readings"));
+    expect(await screen.findByText(/The check readings are in the log of this sheet type, under History. The stored correction is unchanged./)).toBeVisible();
+    const sent = body(only(calls, "POST", "/check-readings")[0]);
+    expect(sent.run_id).toBe("run-14");
+    expect(sent.readings).toHaveLength(3);
+    expect(sent.readings[0]).toEqual({ col_gap: 1, row_gap: 1, across_mm: 0.2, down_mm: 0.1 });
+    // Recording writes nothing else: no save, and the live fit writes nothing either.
+    expect(only(calls, "PUT")).toHaveLength(0);
+    expect(screen.getByRole("textbox", { name: "Offset X (mm)" })).toHaveValue("0.4");
+    expect(screen.queryByText("The values are filled in below. Nothing is saved yet.")).toBeNull();
+    // A calibration page chosen instead: nothing to record, its fit fills in a correction.
+    await chooseRun(/^#12 · calibration page/);
+    expect(await button("Fit")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Record check readings" })).toBeNull();
+  });
+
+  it("a save after recorded check readings sends no run and no readings", async () => {
+    const { calls } = await open(
+      withRuns({ [`POST ${BASE}/main/fit`]: FIT, [`PUT ${BASE}/main`]: stored, [`POST ${BASE}/main/check-readings`]: { id: "log-1" } }),
+    );
+    await chooseRun(/pass 2, run #14/);
+    await fillThreePlain();
+    await userEvent.click(await button("Record check readings"));
+    await screen.findByText(/The stored correction is unchanged./);
     // The form keeps the stored values (0.4), not the fit's 0.35.
     expect(screen.getByRole("textbox", { name: "Offset X (mm)" })).toHaveValue("0.4");
     expect(screen.queryByText("The values are filled in below. Nothing is saved yet.")).toBeNull();
@@ -399,7 +366,7 @@ describe("guided readings", () => {
       await chooseRun(/^#12 · calibration page/);
       await fillThreePlain();
       await userEvent.click(await button("Fit"));
-      await screen.findByText("From the readings of print #12.");
+      await screen.findByText(RUN_12_LINE);
       await userEvent.click(await button("Save for this printer and tray"));
       expect(await screen.findByText(sentence)).toBeVisible();
       view.unmount();

@@ -193,13 +193,33 @@ def _heading_anchors(text: str) -> set[str]:
     return anchors
 
 
-def test_status_discovery_link_of_the_web_ui_exists() -> None:
-    """The printer page links a docs file of the running build: that file and its heading exist."""
-    source = (REPO / "frontend/src/features/printers/PageStatus.tsx").read_text(encoding="utf-8")
-    match = re.search(r'STATUS_DISCOVERY_DOC = "([^"#]+)#([^"]+)"', source)
-    assert match, "STATUS_DISCOVERY_DOC not found"
-    path, anchor = match.groups()
-    doc = REPO / path
-    assert doc.is_file(), path
-    anchors = _heading_anchors(doc.read_text(encoding="utf-8"))
-    assert anchor in anchors, f"{path} has no heading #{anchor}"
+# The docs anchors the web UI links on labelyard.app (newcomer walkthrough of 1.8.0-rc.1): the
+# source file, the page in each language and the anchor in each language. The old status-discovery
+# link is gone since the printer form has the switch (#296).
+UI_DOC_LINKS = [
+    (
+        "frontend/src/shell/SignIn.tsx",
+        "install/index.md",
+        {"en": "first-sign-in", "de": "erste-anmeldung"},
+    ),
+    (
+        "frontend/src/features/settings/PrinterForm.tsx",
+        "install/printers.md",
+        {"en": "models-marked-not-tested", "de": "als-nicht-getestet-markierte-modelle"},
+    ),
+]
+
+
+@pytest.mark.parametrize(("source", "page", "anchors"), UI_DOC_LINKS, ids=lambda v: str(v))
+def test_docs_anchors_the_web_ui_links_exist(
+    source: str, page: str, anchors: dict[str, str]
+) -> None:
+    """A renamed heading would send people to the top of the page: each anchor exists."""
+    code = (REPO / source).read_text(encoding="utf-8")
+    docs = REPO / "website/src/content/docs"
+    for lang, anchor in anchors.items():
+        assert f'"{anchor}"' in code, f"{source} no longer links #{anchor}"
+        doc = docs / page if lang == "en" else docs / lang / page
+        assert anchor in _heading_anchors(doc.read_text(encoding="utf-8")), (
+            f"{doc} has no #{anchor}"
+        )

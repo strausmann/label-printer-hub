@@ -224,6 +224,7 @@ export function CartPage() {
                 preset={layout.choice.preset}
                 onOrientation={layout.setOrientation}
                 onPreset={layout.setPreset}
+                widthMm={tapeMm}
               />
             )}
             {/* Every tape printer shows what its labels will look like, a P-touch too (#383); a page printer has its sheet. */}

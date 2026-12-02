@@ -69,9 +69,11 @@ from app.schemas.printer import (
     TrayStatusRead,
 )
 from app.schemas.problem import DetailError
+from app.security.secret_box import SecretBox
 from app.services.print_queue import PrinterAlreadyActiveError
 from app.services.printer_admin_service import snmp_view
 from app.services.printer_runtime import PrinterRuntime
+from app.services.snmp_secret import default_box
 from app.services.status_block import PrinterError
 from app.services.status_freshness import backoff_of, is_stale, stale_after_s
 from app.services.tape_status import read_tape_status
@@ -81,7 +83,9 @@ _log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/printers", tags=["printers"])
 
 
-def _connection_view(printer: Any, auth: AuthContext | None) -> dict[str, object]:
+def _connection_view(
+    printer: Any, auth: AuthContext | None, box: SecretBox | None = None
+) -> dict[str, object]:
     """The ``connection`` a caller may see.
 
     The address of a printer is connection detail (spec 14, 18), for tape and page printers
@@ -92,7 +96,7 @@ def _connection_view(printer: Any, auth: AuthContext | None) -> dict[str, object
     connection = dict(printer.connection or {})
     is_admin = auth is not None and auth.scope == "admin"
     if not is_page_printer(printer):
-        return snmp_view(connection) if is_admin else {}
+        return snmp_view(connection, printer_id=printer.id, box=box) if is_admin else {}
     if is_admin:
         return connection
     return {"tls_verify": bool(connection.get("tls_verify", True))}
@@ -245,6 +249,7 @@ async def list_printers(
         await identity_repo.get_many(session, [p.id for p in printers]) if _is_admin(_auth) else {}
     )
     result: list[PrinterRead] = []
+    box = default_box() if _is_admin(_auth) else None  # one D5 box for the list (#412)
     for p in printers:
         state = await printer_state_repo.get(session, p.id)
         paused, pause = pause_view(request, p.id, state.paused if state is not None else False)
@@ -255,7 +260,7 @@ async def list_printers(
                 slug=p.slug,
                 model=p.model,
                 backend=p.backend,
-                connection=_connection_view(p, _auth),
+                connection=_connection_view(p, _auth, box),
                 enabled=p.enabled,
                 paused=paused,
                 pause=pause,
