@@ -275,7 +275,11 @@ class SnmpSendFailureTest(unittest.TestCase):
 
 
 def connected_pair() -> tuple[socket.socket, socket.socket]:
-    return socket.socketpair()
+    """A connected TCP pair on the loopback (the bridge sets TCP options on its socket)."""
+    with socket.create_server(("127.0.0.1", 0)) as srv:
+        client = socket.create_connection(srv.getsockname())
+        server, _ = srv.accept()
+    return server, client
 
 
 class ConnectionLimitTest(unittest.TestCase):
@@ -321,6 +325,63 @@ class ConnectionLimitTest(unittest.TestCase):
         self.assertTrue(ptb.dispatch_raw(c, ("192.0.2.9", 1), handler, slots))
         for x in (b, d):
             x.close()
+
+
+class RawSessionLimitsTest(unittest.TestCase):
+    """A client must not hold the printer: first-byte timeout and a total job deadline."""
+
+    def setUp(self) -> None:
+        self.printer = ptb.Printer()
+        self.sink_r, self.sink_w = os.pipe()  # stands in for the USB device
+        self.printer.fd = self.sink_w
+        self.addCleanup(os.close, self.sink_r)
+        self.addCleanup(os.close, self.sink_w)
+        self.saved = (ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S)
+        self.addCleanup(self._restore)
+
+    def _restore(self) -> None:
+        ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S = self.saved
+
+    def run_session(self, client_actions: Any) -> float:
+        server, client = connected_pair()
+        self.addCleanup(client.close)
+        t = threading.Thread(target=client_actions, args=(client,), daemon=True)
+        start = time.monotonic()
+        t.start()
+        self.printer.handle_raw(server, ("192.0.2.9", 1))
+        elapsed = time.monotonic() - start
+        self.assertFalse(self.printer.op_lock.locked())
+        return elapsed
+
+    def test_a_silent_client_is_dropped_after_the_first_byte_timeout(self) -> None:
+        ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S = 0.3, 5, 5
+        elapsed = self.run_session(lambda _c: time.sleep(2))
+        self.assertLess(elapsed, 1.5)
+
+    def test_a_slow_drip_client_ends_at_the_job_deadline(self) -> None:
+        ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S = 1, 1, 0.5
+
+        def drip(c: socket.socket) -> None:
+            try:
+                for _ in range(40):  # a byte every 0.1 s would reset a per-byte idle timeout
+                    c.sendall(b"\x00")
+                    time.sleep(0.1)
+            except OSError:
+                pass
+
+        elapsed = self.run_session(drip)
+        self.assertLess(elapsed, 1.5)
+
+    def test_a_normal_job_is_written_to_the_printer(self) -> None:
+        ptb.RAW_FIRST_BYTE_TIMEOUT_S, ptb.RAW_IDLE_TIMEOUT_S, ptb.RAW_JOB_DEADLINE_S = 2, 2, 5
+        job = raster_job(1)
+
+        def send(c: socket.socket) -> None:
+            c.sendall(job)
+            c.shutdown(socket.SHUT_WR)
+
+        self.run_session(send)
+        self.assertEqual(os.read(self.sink_r, 65536)[: len(job)], job)
 
 
 if __name__ == "__main__":

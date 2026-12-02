@@ -47,7 +47,10 @@ STATE_DIR = os.environ.get("STATE_DIRECTORY", "/var/lib/ptouch-bridge")
 
 # Connections handled at once: the printer takes one job at a time, the others wait for it.
 MAX_CONNECTIONS = int(os.environ.get("PTB_MAX_CONNECTIONS", "4"))
-RAW_IDLE_TIMEOUT_S = 30.0
+# A client that connects and sends nothing, or one byte now and then, must not hold the printer.
+RAW_FIRST_BYTE_TIMEOUT_S = float(os.environ.get("PTB_FIRST_BYTE_TIMEOUT_S", "10"))
+RAW_IDLE_TIMEOUT_S = 30.0  # longest pause between two chunks of a job
+RAW_JOB_DEADLINE_S = float(os.environ.get("PTB_JOB_DEADLINE_S", "120"))  # one job, in total
 # Pages sent but not reported as printed count as "printing"; a page the printer never reports
 # (power cut) stops counting after this long without any notification.
 PRINTING_STALE_S = 120.0
@@ -364,7 +367,6 @@ class Printer:
     def handle_raw(self, conn: socket.socket, addr: tuple[str, int]) -> None:
         peer = addr[0]
         conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        conn.settimeout(RAW_IDLE_TIMEOUT_S)
         if not self.op_lock.acquire(timeout=60):
             log.warning("%s: printer busy, connection refused", peer)
             conn.close()
@@ -377,13 +379,24 @@ class Printer:
                 return
             with self.cond:
                 self.session_active, self.sink = True, conn
+            # The job as a whole has a deadline that no byte resets, and the first byte has a
+            # short one: a client must not hold the printer by being slow or silent.
+            deadline = time.monotonic() + RAW_JOB_DEADLINE_S
             while True:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    log.warning(
+                        "%s: job not finished in %.0f s, connection closed",
+                        peer,
+                        RAW_JOB_DEADLINE_S,
+                    )
+                    break
+                wait = RAW_FIRST_BYTE_TIMEOUT_S if not total else RAW_IDLE_TIMEOUT_S
+                conn.settimeout(min(wait, left))
                 try:
                     data = conn.recv(65536)
                 except TimeoutError:
-                    log.warning(
-                        "%s: no data for %.0f s, connection closed", peer, RAW_IDLE_TIMEOUT_S
-                    )
+                    log.warning("%s: no data for %.0f s, connection closed", peer, min(wait, left))
                     break
                 except OSError:
                     break
