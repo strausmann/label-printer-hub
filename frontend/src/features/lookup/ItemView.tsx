@@ -100,9 +100,21 @@ function Item({ app, id }: { app: LookupApp; id: string }) {
         </div>
       );
     }
+    // The cause in words (newcomer walkthrough of 1.8.0-rc.1): the integration, the hub, or neither known.
+    const lookupFailed = error instanceof ApiError && error.code === "integration_lookup_failed";
+    const cause = lookupFailed
+      ? t`${name} did not answer, or refused the request. Check its address and API key under Settings › Integrations, then try again.`
+      : error instanceof ApiError && error.status === 0 && error.code === "network_error"
+        ? t`The server cannot be reached.`
+        : t`The item could not be loaded.`;
     return (
       <div className="flex flex-col gap-3">
-        <p role="alert">{t`The item could not be loaded.`}</p>
+        <p role="alert">{cause}</p>
+        {lookupFailed ? (
+          <Link to="/settings/integrations" className="w-fit text-link underline underline-offset-2">
+            {t`Open Settings › Integrations`}
+          </Link>
+        ) : null}
         <Button className="w-fit text-link underline underline-offset-2" onPress={() => void lookup.refetch()}>
           {t`Try again`}
         </Button>
