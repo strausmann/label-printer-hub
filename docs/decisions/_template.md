@@ -8,6 +8,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 - **Status:** Proposed | Accepted | Deprecated | Superseded by ADR-MMMM
 - **Date:** YYYY-MM-DD
 - **Deciders:** <names or roles>
+- **Supersedes:** <ADR number, if this replaces an earlier decision; restate its decision in full below — omit the line otherwise>
+- **Superseded by:** <set later, on this ADR's header only; omit the line while the ADR is current>
 
 ## Context
 
@@ -41,4 +43,4 @@ What changes because of this decision? List positive, negative, and neutral cons
 
 - Issue: #N
 - Spec/research links
-- Related ADRs (depends on / supersedes / superseded by)
+- Related ADRs (depends on / supersedes / superseded by). A merged ADR is never amended: a changed decision is a new ADR that supersedes this one, see [How we record decisions](README.md#how-we-record-decisions)

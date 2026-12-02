@@ -92,6 +92,8 @@ This project follows **Test-Driven Development**. Every behaviour change require
 3. Refactor if needed
 4. Commit (Conventional Commits)
 
+A change that follows a decision between alternatives (a rule, a precedence, an accepted risk, a deliberately deferred option) records it in the same pull request. How decisions are recorded, and why a merged ADR is superseded rather than amended, is in [How we record decisions](docs/decisions/README.md#how-we-record-decisions).
+
 Run tests (from `backend/`; the web UI has its own tests, see [Local CI checks](#local-ci-checks)):
 ```bash
 pytest                          # all

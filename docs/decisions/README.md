@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Architecture Decision Records (ADRs)
 
-This directory holds the binding architecture decisions for this project. Each decision is one file. Each file stays once written — to revise, write a new ADR that supersedes the old one and update the old one's status.
+This directory holds the binding architecture decisions for this project. Each decision is one file. A merged ADR is never edited again except its status header — a changed decision gets a new ADR that supersedes the old one (see [How we record decisions](#how-we-record-decisions)).
 
 ## Why ADRs?
 
@@ -16,15 +16,6 @@ So that anyone (including future-us) can answer **"why did we do it this way?"**
 Start with [`0015-single-process-deployment.md`](0015-single-process-deployment.md), which is the highest-level decision (it supersedes 0001). The others slot into it.
 
 Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions): Context → Decision → Consequences.
-
-## Statuses
-
-| Status | Meaning |
-|---|---|
-| `Proposed` | Drafted, not yet accepted |
-| `Accepted` | Live and binding |
-| `Deprecated` | No longer recommended but still present |
-| `Superseded by N` | Replaced — see ADR N for the current decision |
 
 ## Index
 
@@ -67,16 +58,66 @@ Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/docum
 
 The [decision register](register.md) lists the short `D<n>` labels cited in code.
 
-## How to write a new ADR
+## How we record decisions
 
-1. Copy [`_template.md`](_template.md) to `NNNN-short-slug.md` where NNNN is the next free number, zero-padded
-2. Fill in the sections honestly — including options not chosen
-3. Open a PR with the ADR alone (separate from implementation, when feasible)
-4. Add the ADR to the index above and, if it carries a `D<n>` label, to the [register](register.md)
+This section holds all rules for ADRs, the decision register and the milestone audit. Other documents point here instead of repeating them. Rules enforced by a test are marked with the test name.
 
-## Keeping ADRs current
+### When a decision needs a record
 
-- An ADR is `Proposed` until the change ships, then `Accepted` **in the same PR** that ships it.
-- A replaced ADR gets `Superseded by` in its header; a partly changed one gets an `Amended` header line or a short dated "Amendment" section. The decision text itself is never rewritten.
-- The status in the register row, the ADR header and the index above must agree; `backend/tests/unit/test_decision_register.py` fails otherwise. It also fails when a label that code already uses is still `Proposed`.
-- A supersede or amend link is written on both ADRs: `Supersedes` on the new one and `Superseded by` on the old one, `Amends` and `Amended by` likewise. `backend/tests/unit/test_adr_index.py` fails when only one side names the other.
+Write one when we **chose between alternatives** and code, behaviour, an API, data, the security posture or a process now follows the choice. Typical cases: a rule, a precedence, an accepted risk, a field we disclose on purpose, a validator policy, an alternative we deliberately deferred.
+
+No record is needed for implementation details, a bug fix that introduces no new rule, or wording. When unsure, ask: would someone in 18 months wonder why it is like this, and could not find out from the code?
+
+### ADR or register row
+
+- A **register row** (`D<n>`, `V<n>`, `L<n>`, see [ADR 0018](0018-decision-register.md) and [`register.md`](register.md)) is the short handle: one line, cited by code as `D<n>`. Use a row alone for a small decision whose reasons fit in the title.
+- An **ADR** carries the full rationale (context, decision, options, consequences). A row links to its ADR; several rows may share one ADR.
+- `D` is a decision, `V` an assumption still to be verified, `L` a lesson learned. Code cites a `D` label where it follows a decision.
+
+### Record the decision in the PR that implements it
+
+The ADR or register row goes into the same pull request as the change, not later. A decision without a record at merge time is a decision nobody can find again. Exception: a change of direction that needs discussion first may be opened as an ADR-only pull request.
+
+### Never amend a merged ADR — supersede it
+
+**ADRs are not revised; they are replaced by new, more clearly defined ADRs.** Once an ADR is merged, its text is never edited again. The only change allowed is its status header (and the matching index row). In particular there are no "Amendment" sections and no `Amended` header lines.
+
+When a decision changes, narrows or is refined:
+
+1. Write a **new, complete ADR**: restate the context and the decision in full. Do not write a diff against the old one; a reader must understand the new ADR without opening the old one.
+2. Set `Supersedes: NNNN` in the new ADR.
+3. In the old ADR change **only** the header: `Status: Superseded by NNNN` and the `Superseded by` line. Its text stays as history.
+4. Update the [index](#index) rows of both ADRs.
+5. **Register rows are never rewritten or reused.** A new label supersedes the old one; the old row stays and its status shows `Superseded`.
+
+An ADR that is **new in a pull request that is still open** may be edited freely until it is merged.
+
+`backend/tests/unit/test_adr_index.py` checks that a supersede link is written on both ADRs. `backend/tests/unit/test_decision_register.py` rejects an "Amendment" heading or `Amended` header line in any ADR that is not on its fixed list of legacy files (those are replaced by superseding ADRs and leave the list then).
+
+### Statuses
+
+| Status | Meaning |
+|---|---|
+| `Proposed` | Drafted, not yet accepted |
+| `Accepted` | Live and binding |
+| `Deprecated` | No longer recommended but still present |
+| `Superseded by N` | Replaced — see ADR N for the current decision |
+
+An ADR moves from `Proposed` to `Accepted` **in the pull request that ships the change**. If it could not be accepted there, it is `Proposed` only until the milestone's end check (below) and no longer: a milestone does not merge with a `Proposed` ADR whose change has shipped. The status in the register row, the ADR header and the index must agree, and a label that code already uses must not be `Proposed` (`test_decision_register.py`, `test_adr_index.py`).
+
+### Writing and numbering an ADR
+
+1. Copy [`_template.md`](_template.md) to `NNNN-short-slug.md`, where NNNN is the **next free number on the milestone branch**, zero-padded.
+2. Fill in the sections honestly, including the options not chosen.
+3. Add the ADR to the index below and, if it carries a `D<n>` label, to the [register](register.md).
+4. **Check open pull requests before taking a number** (`gh pr list`, then look for new files under `docs/decisions/`): two pull requests that take the same number collide at merge. The one that merges second renumbers.
+
+### Milestone end check
+
+Every milestone ends with an **ADR and register audit** before the milestone branch is merged into `main`. Go through the sources — rulings in the milestone's ledger or plan, pull request descriptions, decisions the maintainer made in review or chat — and for each decision that meets "when a decision needs a record" confirm that an ADR or register row exists, is `Accepted`, and that no merged ADR was edited in its text. Record the result as a **table in the milestone pull request**:
+
+| Decision | Source | Record | Status |
+|---|---|---|---|
+| (what was decided) | (PR, ledger entry, maintainer ruling) | (ADR number / `D<n>`, or "none needed" with the reason) | (Accepted / added in this audit) |
+
+A missing record is written in this audit, before the merge — not left for the next milestone (see [Milestones, branches and releases](../../CONTRIBUTING.md#milestones-branches-and-releases): a release closes its milestone).
