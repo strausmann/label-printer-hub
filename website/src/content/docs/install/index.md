@@ -20,7 +20,7 @@ This is the standalone variant without a reverse proxy, for a trusted LAN, cut d
 ```yaml
 services:
   labelyard:
-    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.6.0}
+    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.8.0}
     container_name: labelyard
     user: "1000:1000"
     ports:
@@ -57,18 +57,20 @@ Create the data directory first and give it to the user the container runs as; a
 mkdir -p data && sudo chown 1000:1000 data
 ```
 
-Then start it and check that it answers:
+Then start it and wait until it answers. The first start takes up to about 30 seconds while the hub prepares its database; until then `curl` reports a refused or reset connection. This waits for it:
 
 ```bash
 docker compose up -d
-curl http://localhost:8000/healthz
+until curl -fsS http://localhost:8000/healthz; do sleep 2; done
 ```
+
+`docker compose ps` shows the container as `healthy` from then on.
 
 Every other setting is optional and listed in the [configuration reference](/reference/configuration/).
 
 ## First sign-in
 
-A fresh install has no API key, and the web UI signs in with one. Choose one of two ways:
+A fresh install has no API key, and the web UI signs in with one. Until an admin key exists, the sign-in page shows how to get one. Choose one of two ways:
 
 - **In the browser.** Set `LABELYARD_BOOTSTRAP_ADMIN_KEY` to a one-time key of at least 32 characters (`openssl rand -hex 32`) and restart. Sign in with it; the bootstrap session can only create the first real admin key. Then sign in with the new key and remove the variable.
 - **In the container.** Create the key on the command line; it is printed once:
@@ -78,6 +80,16 @@ A fresh install has no API key, and the web UI signs in with one. Choose one of 
   ```
 
 Then add your printers under **Settings > Printers**. No restart is needed.
+
+## Testing a release candidate
+
+Before a minor or major release, a release candidate such as `1.8.0-rc.2` is published for testing. It has only its full version tag, never `latest`, so set the tag yourself. In `.env`:
+
+```bash
+HUB_VERSION=1.8.0-rc.2
+```
+
+Then `docker compose pull && docker compose up -d`. The [releases](https://github.com/strausmann/labelyard/releases) and the [package page](https://github.com/strausmann/labelyard/pkgs/container/labelyard) list the current candidate. A release candidate can change before the release; back up `./data` before you try one on a hub you use (see [backups](/admin/backups/)), and report what you find in the issue that asked for the test.
 
 ## Data and updates
 

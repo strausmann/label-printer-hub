@@ -135,3 +135,41 @@ async def test_ql820nwb_print_of_a_102_mm_spec_sends_nothing(
             Image.new("1", (1164, 400), 1), _spec_102(), orientation=LabelOrientation.ACROSS
         )
     assert sent == []
+
+
+def _spec_62():  # type: ignore[no-untyped-def]
+    return TapeRegistry.lookup_ql(QL1110, 62, MediaType.CONTINUOUS_LENGTH_TAPE)
+
+
+def test_label_62_mapped_for_the_ql1110nwb() -> None:
+    """Grocy labels on 62 mm: the QL-1110NWB takes the QL-820NWB's rolls."""
+    assert _ql_label_of(_spec_62(), QL1110) == "62"
+
+
+@pytest.mark.anyio
+async def test_ql1110nwb_prints_62_mm_through_the_backend(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The real conversion on the wide head: 696 dots, nothing resized, the raster goes out."""
+    seen: list[Image.Image] = []
+    sent: list[bytes] = []
+    real = brother_ql_backend.convert
+
+    def spy(qlr, images, *args, **kwargs):  # type: ignore[no-untyped-def]
+        seen.extend(images)
+        return real(qlr, images, *args, **kwargs)
+
+    monkeypatch.setattr(brother_ql_backend, "convert", spy)
+    monkeypatch.setattr(
+        brother_ql_backend, "_helpers_send", lambda data, ident, **k: sent.append(bytes(data))
+    )
+    with caplog.at_level(logging.WARNING, logger="brother_ql"):
+        await BrotherQLBackend(host="192.0.2.11", model_id=QL1110).print_image(
+            Image.new("1", (696, 200), 1), _spec_62(), orientation=LabelOrientation.ACROSS
+        )
+    (sent_image,) = seen
+    assert sent_image.size[0] == 696
+    assert sent_image.size[1] >= 301  # padded to the QL-1110NWB's minimum length
+    assert not [r for r in caplog.records if "resize" in r.getMessage().lower()]
+    (raster,) = sent
+    assert raster.startswith(b"\x1bia\x01")

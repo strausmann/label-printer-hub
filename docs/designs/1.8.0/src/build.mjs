@@ -4,7 +4,7 @@
 // Builds the self-contained mockup pages: node build.mjs [m01 m02 ...]
 // Fonts come from frontend/node_modules/@fontsource (run `pnpm install` in frontend/ first) and are inlined as base64.
 
-import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -56,6 +56,8 @@ const only = process.argv.slice(2);
 const files = readdirSync(join(here, "pages")).filter((f) => f.endsWith(".mjs") && (only.length === 0 || only.some((o) => f.startsWith(o))));
 for (const f of files) {
   const page = (await import(pathToFileURL(join(here, "pages", f)).href)).default;
-  writeFileSync(join(out, `${page.file}.html`), render(page));
+  // A page with `dir` (the newcomer mockups) is written to its own folder next to this release's pages.
+  mkdirSync(join(out, page.dir ?? ""), { recursive: true });
+  writeFileSync(join(out, page.dir ?? "", `${page.file}.html`), render(page));
   console.log("built", page.file);
 }

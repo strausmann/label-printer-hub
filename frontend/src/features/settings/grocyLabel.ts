@@ -30,6 +30,20 @@ export const grocyLabelKeys = (): string[] => [
 ];
 
 /** The four lines for Grocy's `config.php` (R-281-9). The key stays a placeholder: it is never shown again after it was created. */
+/**
+ * Whether `url` names the hub's own machine (localhost, 127.0.0.0/8, ::1): Grocy's server cannot reach that address,
+ * so the config.php lines built from it would not work (newcomer walkthrough of 1.8.0-rc.1).
+ */
+export function isLoopbackUrl(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url.trim()).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return host === "localhost" || host.endsWith(".localhost") || /^127(?:\.\d{1,3}){3}$/.test(host) || host === "[::1]";
+}
+
 export function grocyConfigBlock(publicUrl: string): string {
   const base = publicUrl.trim().replace(/\/+$/, "") || "<public-url>";
   return [

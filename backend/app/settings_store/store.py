@@ -25,7 +25,7 @@ from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
+from app.config import get_settings, is_placeholder_secret
 from app.models.app_setting import AppSetting
 from app.render_limits import MAX_CONCURRENT_RENDERS_LIMIT, MIN_CONCURRENT_RENDERS
 from app.schemas.settings_api import SettingView
@@ -135,6 +135,8 @@ def _validate(d: SettingDef, value: Any) -> Any:
             raise bad("must be printable ASCII")
         if d.key == "access.webhook_api_key":
             value = value.strip()
+            if is_placeholder_secret(value):
+                raise bad("is the placeholder from .env.example; generate a key instead")
             if value and len(value) < 32:
                 raise bad("must be empty or at least 32 characters")
         return value

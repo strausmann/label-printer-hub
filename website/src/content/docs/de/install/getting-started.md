@@ -26,11 +26,11 @@ Heb den geheimen Schlüssel gut auf: Ohne ihn lassen sich die gespeicherten Gehe
 
 ```bash
 docker compose -f compose.standalone.yml up -d
-curl http://localhost:8000/healthz
+until curl -fsS http://localhost:8000/healthz; do sleep 2; done
 curl http://localhost:8000/api/v1/info
 ```
 
-Beide Aufrufe antworten mit `200`. Willst du den Hub ohne Drucker und ohne Reverse Proxy ausprobieren, baut ihn `docker compose -f ../dev/docker-compose.smoke.yml up --build` (aus `examples/` heraus) aus dem lokalen Stand.
+Der erste Start dauert bis zu etwa 30 Sekunden; die Schleife wartet, bis der Hub antwortet, danach antworten beide Aufrufe mit `200`. Willst du einen Release Candidate testen, setz vorher `HUB_VERSION` in `.env` auf seinen vollen Tag, zum Beispiel `1.8.0-rc.2` ([Einen Release Candidate testen](/de/install/#einen-release-candidate-testen)). Willst du den Hub ohne Drucker und ohne Reverse Proxy ausprobieren, baut ihn `docker compose -f ../dev/docker-compose.smoke.yml up --build` (aus `examples/` heraus) aus dem lokalen Stand.
 
 ### Anmelden
 
@@ -40,7 +40,7 @@ Eine frische Installation hat keinen API-Schlüssel. Leg den ersten Admin-Schlü
 docker exec labelyard labelyard admin create-key --scope admin --name first-admin
 ```
 
-Öffne den Hub im Browser und melde dich mit diesem Schlüssel an. (Alternative: Setz `LABELYARD_BOOTSTRAP_ADMIN_KEY` auf einen einmaligen Schlüssel mit mindestens 32 Zeichen und nimm ihn für die erste Anmeldung.) Weitere Schlüssel mit den Bereichen `read`, `print` oder `admin`, wahlweise auf bestimmte Drucker beschränkt, legst du unter **Einstellungen > Zugang und Schlüssel** an.
+Öffne den Hub im Browser und melde dich mit diesem Schlüssel an. (Alternative: Setz `LABELYARD_BOOTSTRAP_ADMIN_KEY` auf einen einmaligen Schlüssel mit mindestens 32 Zeichen und nimm ihn für die erste Anmeldung.) Solange es keinen nutzbaren Admin-Schlüssel gibt, zeigt auch die Anmeldeseite diesen Befehl. Dafür antwortet das öffentliche `GET /api/v1/info` mit `auth.first_run`, einem einzelnen Wahr oder Falsch, das jedem, der den Hub erreicht, verrät, ob ein nutzbarer Admin-Schlüssel existiert (es wird wieder wahr, wenn der letzte deaktiviert oder abgelaufen ist); es gewährt nichts, und einen Schlüssel anzulegen braucht Shell-Zugang zum Hub. Weitere Schlüssel mit den Bereichen `read`, `print` oder `admin` und, unter **Drucker**, wahlweise auf bestimmte Drucker beschränkt, legst du unter **Einstellungen > Zugang und Schlüssel** an. Nach der ersten Anmeldung zeigt die Übersicht **Diesen Hub einrichten** mit den nächsten Schritten, bis es einen Drucker gibt.
 
 ## 2. Den ersten Drucker anlegen
 
@@ -56,23 +56,16 @@ Drucker stehen nicht in `.env`. Öffne **Einstellungen > Drucker** und leg einen
 | IPP-Adresse | nur bei Seitendruckern: die IPP-Adresse des Druckers, zum Beispiel `ipp://printer.example.invalid:631/ipp/print`; **Drucker auslesen** fragt ihn vor dem Speichern einmal ab |
 | Zertifikat des Druckers prüfen | nur bei Seitendruckern mit einer Adresse `ipps://` oder `https://`; lass es an, außer der Drucker hat kein gültiges Zertifikat |
 | Fächer | nur bei Seitendruckern, nach **Drucker auslesen**: Schalte die Fächer aus, die du nicht nutzt, und wähl das Standardfach |
+| Statuserkennung und SNMP-Community | nur bei Banddruckern: liest Zustand und Band des Druckers über SNMP, siehe [Statuserkennung einschalten](#statuserkennung-einschalten) |
 | Warteschlangen-Zeitlimit (Sekunden) | wie lange die Warteschlange auf den Drucker wartet, 1 bis 600 |
 
-Ein Seitendrucker erscheint in der Übersicht mit seinem Zustand und seinem Verbrauchsmaterial, gelesen über IPP. Ein hier angelegter Banddrucker zeigt anfangs **Nicht überwacht** und **Band unbekannt**: Der Hub liest seinen Status erst, wenn die Statuserkennung an ist, siehe [Statuserkennung einschalten](#statuserkennung-einschalten). Ist sie an und der Drucker erscheint trotzdem als offline, prüf, ob der Container des Hubs die Adresse des Druckers auf dem Port erreicht.
+Ein Seitendrucker erscheint in der Übersicht mit seinem Zustand und seinem Verbrauchsmaterial, gelesen über IPP. Ein Banddrucker mit ausgeschalteter Statuserkennung zeigt **Nicht überwacht** und **Band unbekannt**: Der Hub liest seinen Status erst, wenn die Statuserkennung an ist, siehe [Statuserkennung einschalten](#statuserkennung-einschalten). Ist sie an und der Drucker erscheint trotzdem als offline, prüf, ob der Container des Hubs die Adresse des Druckers auf dem Port erreicht.
 
 ### Statuserkennung einschalten
 
-Der Hub liest Status und Band eines Banddruckers über SNMP, aber nur, wenn für diesen Drucker die Statuserkennung an ist. Ein unter **Einstellungen > Drucker** angelegter Drucker hat sie aus, und das Formular hat dafür noch keinen Schalter ([#296](https://github.com/strausmann/labelyard/issues/296)). Das Drucken hängt nicht davon ab: Ein Druck oder Testdruck prüft den Drucker beim Absenden einmal. Unbekannt bleiben nur der Zustand und das Band in der Übersicht. Ein Admin schaltet die Erkennung über die Admin-API ein, mit dem Slug des Druckers und seinem aktuellen Host und Port (das Objekt `connection` wird als Ganzes ersetzt):
+Der Hub liest Status und Band eines Banddruckers über SNMP, aber nur, wenn für diesen Drucker die Statuserkennung an ist. Das Drucken hängt nicht davon ab: Ein Druck oder Testdruck prüft den Drucker beim Absenden einmal. Ohne sie bleiben nur der Zustand und das Band in der Übersicht unbekannt.
 
-```bash
-curl -X PUT http://localhost:8000/api/v1/admin/printers/<slug> \
-  -H "X-Label-Hub-Key: $ADMIN_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"connection": {"host": "192.0.2.20", "port": 9100,
-                      "snmp": {"discover": true, "community": "public"}}}'
-```
-
-`snmp.discover` schaltet das Lesen des Status ein; `snmp.community` ist die SNMP-Lese-Community des Druckers (`public`, solange du sie am Drucker nicht geändert hast, höchstens 64 Zeichen, Pflicht bei `discover: true`). Der Hub verdrahtet den Drucker neu, bevor er antwortet; die Übersicht zeigt den Zustand nach der ersten Abfrage, innerhalb von etwa 30 Sekunden. Den vollständigen Anfragekörper findest du in der interaktiven Referenz unter `/docs` eines laufenden Hubs (`PUT /api/v1/admin/printers/{slug}`).
+Schalte im Druckerformular unter **Einstellungen > Drucker** die **Statuserkennung** ein und trag die **SNMP-Community** ein: `public`, solange du sie am Drucker nicht geändert hast, höchstens 64 Zeichen. Der Hub speichert die Community und zeigt sie nie wieder an. Beim Speichern verdrahtet er den Drucker neu; die Übersicht zeigt den Zustand nach der ersten Abfrage, innerhalb von etwa 30 Sekunden. Steht der Drucker danach auf **Offline** mit „Keine Antwort über SNMP“, prüf, ob SNMP im Drucker eingeschaltet ist und die Community stimmt; unter [Drucker anschließen](/de/install/printers/#statuserkennung) stehen die Befehle, mit denen du das vom Docker-Host aus testest.
 
 Ein Banddrucker kann die Farbe des Bands nicht über das Netz melden. Wechselt die Rolle, fragt dich der Hub einmal, welche Farbe eingelegt ist.
 
@@ -127,7 +120,7 @@ Der Hub nimmt Ereignisse von Spoolman und Grocy an und druckt das Etikett des Ei
 
 Unbekannte zusätzliche Felder werden ignoriert; ein fehlendes oder falsch getyptes Pflichtfeld beantwortet der Hub mit `422`.
 
-1. Erzeug einen Schlüssel mit mindestens 32 Zeichen, zum Beispiel `openssl rand -hex 32`, und setz ihn in der `.env` des Hubs als `LABELYARD_WEBHOOK_API_KEY`. Starte den Hub neu.
+1. Öffne **Einstellungen > Zugang und Schlüssel**, drück neben **Webhook-Schlüssel** auf **Schlüssel erzeugen** und speichere ihn. Ein Neustart ist nicht nötig. (Oder setz einen Schlüssel mit mindestens 32 Zeichen, zum Beispiel aus `openssl rand -hex 32`, in der `.env` des Hubs als `LABELYARD_WEBHOOK_API_KEY` und starte neu; ein dort gesetzter Wert gewinnt und sperrt das Feld. Einen Wert, der mit `CHANGE_ME` beginnt, lehnt der Hub ab.)
 2. Schick ihn bei jedem Aufruf im Header `X-API-Key` mit. Ohne eingerichteten Schlüssel antworten die Webhooks mit `503`, mit einem falschen mit `401`.
 3. Mehr als `LABELYARD_WEBHOOK_LIMIT_PER_MINUTE` Aufrufe pro Minute (Standard 120, beide Routen zusammen) beantwortet der Hub mit `429` und `Retry-After`.
 

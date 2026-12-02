@@ -1159,6 +1159,113 @@ class ValidateHighlightsTest(unittest.TestCase):
         ):
             self.assertNotIn("<!--", ri.strip_comments(text), text)
 
+    def test_refuses_a_construct_that_swallows_the_text_after_it(self) -> None:
+        """Review of #471: the notes and the licence section follow the highlights, so an
+        unclosed fence, comment or HTML element would turn them into code or hide them."""
+        for after, reason in (
+            ("```\ncode", "unclosed_fence"),
+            ("~~~python\ncode", "unclosed_fence"),
+            ("````\ncode\n```", "unclosed_fence"),  # a shorter fence does not close it
+            ("<!-- open", "unclosed_comment"),
+            ("Text <!-- open\nmore", "unclosed_comment"),
+            ("<div>\n~~~\n<!-- open\n~~~\n</div>", "unclosed_comment"),
+            # A fence inside a list item or quote ends with its container, so the scan cannot
+            # pair fences across it; only fences at the start of a line are allowed.
+            (
+                "### Upgrade notes\n\n- Example:\n  ```\n  code\n\nOutside the list.\n\n```\ntext",
+                "fence_not_at_line_start",
+            ),
+            ("> ```\n> code", "fence_not_at_line_start"),
+            ("- ```\n  code", "fence_not_at_line_start"),
+            ("1. ~~~\n   code", "fence_not_at_line_start"),
+            ("   ```\n   code\n   ```", "fence_not_at_line_start"),
+            # The other HTML blocks that run to their own end marker (CommonMark types 3 to 5).
+            ("<?php open", "raw_html (<?)"),
+            ("<![CDATA[ open", "raw_html (<!)"),
+            ("<!DOCTYPE html", "raw_html (<!)"),
+        ):
+            self.assertTrue(
+                any(
+                    r == reason
+                    or r.startswith(f"{reason} (")
+                    or r.startswith(f"{reason[:-1]}, line")
+                    for r in ri.validate_highlights(notes(after=after))
+                ),
+                after,
+            )
+
+    def test_names_the_line_of_an_unclosed_construct(self) -> None:
+        """Each reason says where, as the 1-based line in the release-note FILE, also when
+        comments above it were removed before the check."""
+        head = notes()  # 9 lines (summary, blank, heading, blank, 5 items); line 10 stays blank
+        cases = (
+            ("```\ncode", "unclosed_fence (line 11)"),
+            ("> ```\n> code", "fence_not_at_line_start (line 11)"),
+            ("<!-- open", "unclosed_comment (line 11)"),
+            (
+                "Text\n\n\nmore <details>",
+                "raw_html (<details>, line 14, write &lt; for a literal <)",
+            ),
+            ("<?php", "raw_html (<?, line 11, write &lt; for a literal <)"),
+            ("<!DOCTYPE html", "raw_html (<!, line 11, write &lt; for a literal <)"),
+            # A comment above the construct shifts the checked text, not the line in the file.
+            ("<!-- one\ntwo\nthree -->\n```\ncode", "unclosed_fence (line 14)"),
+        )
+        for after, reason in cases:
+            self.assertIn(reason, ri.validate_highlights(f"{head}\n{after}"), after)
+
+    def test_raw_html_reason_hints_at_the_entity(self) -> None:
+        reasons = ri.validate_highlights(notes(after="<details>"))
+        self.assertIn("raw_html (<details>, line 11, write &lt; for a literal <)", reasons)
+
+    def test_names_a_tag_once_at_its_first_line(self) -> None:
+        reasons = ri.validate_highlights(notes(after="<br>\n\n<br>"))
+        self.assertEqual(
+            [r for r in reasons if "<br>" in r],
+            ["raw_html (<br>, line 11, write &lt; for a literal <)"],
+        )
+
+    def test_refuses_raw_html(self) -> None:
+        """Review of #474: whether an element stays open depends on HTML blocks, code spans,
+        fences inside HTML and the slash rules of HTML; four review rounds found a way past
+        every reading of them. The highlights are Markdown, so raw HTML is refused outright,
+        wherever it stands. A tag is shown as ``&lt;details&gt;``."""
+        for after, tag in (
+            ("<details>\n<summary>More</summary>\n\nShown on click.\n\n</details>", "<details>"),
+            ("<details>\n\nUse `</details>` as the closing tag.", "<details>"),
+            ("<div>\n```\n</div>\n\n```\ntext", "<div>"),
+            ('<details title="Size < 10">\n\nHidden.', "<details>"),
+            ("<details />", "<details>"),
+            ("Some </details> text.", "</details>"),
+            ("Line one<br>line two.", "<br>"),
+            ('<svg viewBox="0 0 1 1" />', "<svg>"),
+            ("Inline `<details>` too.", "<details>"),
+            ("```\ncode with <details>\n```", "<details>"),
+            ("    <pre>", "<pre>"),
+            # An HTML block starts at "<pre" and whitespace or the line end; no ">" is needed.
+            ("<pre", "<pre>"),
+            ('<pre class="unfinished', "<pre>"),
+            ("</details", "</details>"),
+        ):
+            found = ri.validate_highlights(notes(after=after))
+            self.assertTrue(any(r.startswith(f"raw_html ({tag}, line ") for r in found), after)
+
+    def test_accepts_closed_fences_and_text_that_only_looks_like_html(self) -> None:
+        for after in (
+            "```\nplain code\n```",
+            "~~~\nplain code\n~~~",
+            "````\nA fence ``` inside a longer one\n````",
+            "A sentence that names ``` in passing.",
+            "A link <https://labelyard.app> and an entity &lt;details&gt; stay text.",
+            "Sizes 3 < 5 and 7 > 2, an arrow -> and a heart <3.",
+            "![Screenshot](https://raw.githubusercontent.com/o/r/main/x.png)",
+        ):
+            self.assertEqual(ri.validate_highlights(notes(after=after)), [], after)
+
+    def test_the_template_has_no_unclosed_construct(self) -> None:
+        text = (ri.REPO_ROOT / ri.TEMPLATE_NOTES).read_text(encoding="utf-8")
+        self.assertEqual(ri.validate_highlights(text, template=True), [])
+
     def test_refuses_licence_changes_heading(self) -> None:
         text = notes(after="## Licence changes\n\nSomething.")
         self.assertIn("licence_marker", ri.validate_highlights(text))

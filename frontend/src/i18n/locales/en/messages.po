@@ -14,6 +14,10 @@ msgstr "\"Open in\" appears once a public web address is set for {sourceName}."
 #: src/features/calibration/guide/ReadingGuide.tsx
 #: src/features/calibration/guide/StillOff.tsx
 #: src/features/calibration/SuggestionCard.tsx
+#: src/features/overview/OverviewPage.tsx
+#: src/features/printers/TestPrintButton.tsx
+#: src/features/settings/PrinterForm.tsx
+#: src/shell/SignIn.tsx
 msgid "(opens in a new tab)"
 msgstr "(opens in a new tab)"
 
@@ -493,6 +497,10 @@ msgstr "{name} (centre)"
 msgid "{name} cannot be printed with this layout: {fields} is missing. Choose another layout."
 msgstr "{name} cannot be printed with this layout: {fields} is missing. Choose another layout."
 
+#: src/features/lookup/ItemView.tsx
+msgid "{name} did not answer, or refused the request. Check its address and API key under Settings › Integrations, then try again."
+msgstr "{name} did not answer, or refused the request. Check its address and API key under Settings › Integrations, then try again."
+
 #: src/features/calibration/errors.ts
 msgid "{name} has too many decimals."
 msgstr "{name} has too many decimals."
@@ -854,6 +862,10 @@ msgstr "A probe print has no readings that could be a correction. Choose the cal
 msgid "A product code is at most {0} characters."
 msgstr "A product code is at most {0} characters."
 
+#: src/features/settings/AccessKeys.tsx
+msgid "a removed printer"
+msgstr "a removed printer"
+
 #: src/features/calibration/LiveFit.tsx
 msgid "A residual over 0.3 mm is marked: read that crossing again before you save."
 msgstr "A residual over 0.3 mm is marked: read that crossing again before you save."
@@ -881,6 +893,10 @@ msgstr "A sheet uses a newer version, so this one can only be shown."
 #: src/features/archive/errors.ts
 msgid "A sheet uses a newer version, so this one cannot be restored."
 msgstr "A sheet uses a newer version, so this one cannot be restored."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "A tape printer (P-touch or QL) by its address, or a page printer for sheets of labels."
+msgstr "A tape printer (P-touch or QL) by its address, or a page printer for sheets of labels."
 
 #: src/features/archive/errors.ts
 msgid "A text is too long."
@@ -990,6 +1006,7 @@ msgstr "Add"
 msgid "Add a note"
 msgstr "Add a note"
 
+#: src/features/overview/OverviewPage.tsx
 #: src/features/settings/PrinterForm.tsx
 msgid "Add a printer"
 msgstr "Add a printer"
@@ -1102,6 +1119,10 @@ msgstr "Adds version {next} of {typeName} with a change note naming print #{runN
 msgid "After a restart"
 msgstr "After a restart"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "After the first step"
+msgstr "After the first step"
+
 #: src/features/archive/ArchivePage.tsx
 #: src/features/archive/TypeLog.tsx
 #: src/features/jobs/JobsPage.tsx
@@ -1109,6 +1130,8 @@ msgid "All"
 msgstr "All"
 
 #: src/features/archive/TypeLog.tsx
+#: src/features/settings/AccessKeys.tsx
+#: src/features/settings/KeyPrinterChoice.tsx
 msgid "All printers"
 msgstr "All printers"
 
@@ -1131,6 +1154,10 @@ msgstr "Along"
 #: src/features/archive/TypeDetail.tsx
 msgid "Also updated: {0}"
 msgstr "Also updated: {0}"
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "An admin key always acts on every printer."
+msgstr "An admin key always acts on every printer."
 
 #: src/features/jobs/jobErrorText.ts
 msgid "An admin released the cells before the job printed."
@@ -1549,6 +1576,7 @@ msgstr "Can't be read with the current secret key — enter it again"
 #: src/features/printers/IdentityMismatchBanner.tsx
 #: src/features/printers/PrinterDetail.tsx
 #: src/features/printers/RollColourPrompt.tsx
+#: src/features/settings/AccessKeys.tsx
 #: src/features/settings/PrinterForm.tsx
 #: src/features/sheets/AddSheetDialog.tsx
 #: src/features/sheets/backSide/ActivateBackSide.tsx
@@ -1954,6 +1982,10 @@ msgctxt "back side"
 msgid "confirmed"
 msgstr "confirmed"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "Connect an app"
+msgstr "Connect an app"
+
 #: src/features/settings/Integrations.tsx
 msgid "Connect the apps that labels are made from. A secret belongs to the URL it was saved with: change the URL and you enter the secret again."
 msgstr "Connect the apps that labels are made from. A secret belongs to the URL it was saved with: change the URL and you enter the secret again."
@@ -2001,6 +2033,7 @@ msgstr "continuous"
 #: src/features/settings/AccessKeys.tsx
 #: src/features/settings/GrocyLabelSettings.tsx
 #: src/shell/BootstrapKeyCreated.tsx
+#: src/shell/SignIn.tsx
 msgid "Copied"
 msgstr "Copied"
 
@@ -2017,6 +2050,14 @@ msgstr "Copies of {itemName}"
 #: src/features/scan/ScanScreen.tsx
 msgid "Copy"
 msgstr "Copy"
+
+#: src/shell/SignIn.tsx
+msgid "Copy command"
+msgstr "Copy command"
+
+#: src/shell/SignIn.tsx
+msgid "Copy failed. Select the command and copy it by hand."
+msgstr "Copy failed. Select the command and copy it by hand."
 
 #: src/features/settings/AccessKeys.tsx
 #: src/shell/BootstrapKeyCreated.tsx
@@ -2727,6 +2768,10 @@ msgstr "First free cells"
 msgid "First missing label"
 msgstr "First missing label"
 
+#: src/shell/SignIn.tsx
+msgid "First sign-in: sign in with the one-time key set in LABELYARD_BOOTSTRAP_ADMIN_KEY. It can only create the first admin key; remove the variable afterwards."
+msgstr "First sign-in: sign in with the one-time key set in LABELYARD_BOOTSTRAP_ADMIN_KEY. It can only create the first admin key; remove the variable afterwards."
+
 #: src/features/archive/TypeVersions.tsx
 msgid "first version"
 msgstr "first version"
@@ -2844,6 +2889,10 @@ msgstr "Generate a key"
 #: src/features/calibration/SuggestionCard.tsx
 msgid "Geometry suggestion"
 msgstr "Geometry suggestion"
+
+#: src/features/overview/OverviewPage.tsx
+msgid "Getting started on labelyard.app"
+msgstr "Getting started on labelyard.app"
 
 #: src/features/printers/model.ts
 msgid "Green"
@@ -2973,6 +3022,14 @@ msgstr "How it takes paper"
 msgid "How long finished jobs stay in the history."
 msgstr "How long finished jobs stay in the history."
 
+#: src/shell/SignIn.tsx
+msgid "How the first sign-in works"
+msgstr "How the first sign-in works"
+
+#: src/features/printers/TestPrintButton.tsx
+msgid "How to connect a printer"
+msgstr "How to connect a printer"
+
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "How to read one crossing"
 msgstr "How to read one crossing"
@@ -2980,10 +3037,6 @@ msgstr "How to read one crossing"
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "How to read the calibration page"
 msgstr "How to read the calibration page"
-
-#: src/features/printers/PageStatus.tsx
-msgid "How to turn on status discovery"
-msgstr "How to turn on status discovery"
 
 #. placeholder {0}: test.data.status
 #: src/features/settings/Integrations.tsx
@@ -3133,10 +3186,6 @@ msgstr "Integrations"
 msgid "Internal only"
 msgstr "Internal only"
 
-#: src/features/settings/Integrations.tsx
-msgid "Internal. Only admins see this address."
-msgstr "Internal. Only admins see this address."
-
 #: src/features/printers/model.ts
 msgid "Interrupted by a restart"
 msgstr "Interrupted by a restart"
@@ -3168,6 +3217,10 @@ msgstr "It is not known which sheet type the saved correction was measured on (i
 #: src/features/calibration/guide/StillOff.tsx
 msgid "It is the paper feed: push the sheet against the guide and print a second one. Change the correction only if it repeats."
 msgstr "It is the paper feed: push the sheet against the guide and print a second one. Change the correction only if it repeats."
+
+#: src/shell/SignIn.tsx
+msgid "It prints the key once. Paste it above to sign in."
+msgstr "It prints the key once. Paste it above to sign in."
 
 #: src/features/archive/PreprintZonesEditor.tsx
 msgid "It reaches outside the page. Keep it inside the sheet."
@@ -3952,6 +4005,18 @@ msgstr "no"
 msgid "No"
 msgstr "No"
 
+#: src/shell/SignIn.tsx
+msgid "No admin key yet"
+msgstr "No admin key yet"
+
+#: src/features/printers/offlineDetail.ts
+msgid "No answer over SNMP (UDP 161). Check that the printer is on, that the community in its status discovery is right and that SNMP is on in the printer."
+msgstr "No answer over SNMP (UDP 161). Check that the printer is on, that the community in its status discovery is right and that SNMP is on in the printer."
+
+#: src/features/settings/probeDetail.ts
+msgid "No answer within the timeout. Check the address, and that the hub's container can reach it."
+msgstr "No answer within the timeout. Check the address, and that the hub's container can reach it."
+
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrinterCard.tsx
 #: src/features/printers/PrinterDetail.tsx
@@ -4043,6 +4108,10 @@ msgstr "No jobs yet."
 msgid "No jobs."
 msgstr "No jobs."
 
+#: src/shell/SignIn.tsx
+msgid "No key? Ask the person who runs this hub."
+msgstr "No key? Ask the person who runs this hub."
+
 #: src/features/sheets/CellPanel.tsx
 msgid "No label is stored for this cell any more, so there is nothing to print again."
 msgstr "No label is stored for this cell any more, so there is nothing to print again."
@@ -4110,6 +4179,10 @@ msgstr "No printer available"
 #: src/features/settings/Printers.tsx
 msgid "No printers yet."
 msgstr "No printers yet."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "No printers yet. An admin adds them under Settings › Printers."
+msgstr "No printers yet. An admin adds them under Settings › Printers."
 
 #: src/features/calibration/LiveFit.tsx
 msgid "No probable misreads."
@@ -4328,6 +4401,10 @@ msgstr "not submitted"
 msgid "Not tested yet — a test print finds out"
 msgstr "Not tested yet — a test print finds out"
 
+#: src/features/settings/PrinterForm.tsx
+msgid "Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not."
+msgstr "Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not."
+
 #: src/features/archive/ArchivePage.tsx
 msgid "Not used since"
 msgstr "Not used since"
@@ -4374,6 +4451,10 @@ msgstr "Note: {0}"
 #: src/features/archive/TypeLog.tsx
 msgid "Notes"
 msgstr "Notes"
+
+#: src/features/settings/probeDetail.ts
+msgid "Nothing answers at this path. Enter the base address, without /api."
+msgstr "Nothing answers at this path. Enter the base address, without /api."
 
 #. placeholder {0}: result.key
 #: src/features/archive/ImportDialog.tsx
@@ -4566,6 +4647,10 @@ msgctxt "sheet code placement"
 msgid "On the back of the liner"
 msgstr "On the back of the liner"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "On the printer's page, press Test print. The hub checks the printer first."
+msgstr "On the printer's page, press Test print. The hub checks the printer first."
+
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "On this sheet all crossings lie on one line, so the readings cannot be fitted. Enter the values directly in the form below, then save them."
 msgstr "On this sheet all crossings lie on one line, so the readings cannot be fitted. Enter the values directly in the form below, then save them."
@@ -4593,6 +4678,11 @@ msgstr "One of those cells is already in use. The sheet shows the current state.
 #: src/features/archive/MarginPlacement.tsx
 msgid "One row per enabled page printer, with the tray its sheets use. Pick another tray on a row to check it."
 msgstr "One row per enabled page printer, with the tray its sheets use. Pick another tray on a row to check it."
+
+#. placeholder {0}: printerNames(key.allowed_printer_ids, printers.data, t`a removed printer`)
+#: src/features/settings/AccessKeys.tsx
+msgid "Only {0}"
+msgstr "Only {0}"
 
 #: src/features/calibration/errors.ts
 msgid "Only a check print's readings are recorded in the log. Choose the check print the readings come from."
@@ -4637,6 +4727,10 @@ msgstr "Only the spool label prints on {tapeMm} mm tape. Remove the other labels
 #: src/features/lookup/CartPage.tsx
 msgid "Only the spool label prints on {tapeMm} mm tape. Remove this label or load 62 mm tape."
 msgstr "Only the spool label prints on {tapeMm} mm tape. Remove this label or load 62 mm tape."
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "Only these printers"
+msgstr "Only these printers"
 
 #: src/features/integrations/IntegrationPage.tsx
 msgid "Open"
@@ -4686,6 +4780,7 @@ msgstr "Open printer"
 
 #: src/features/integrations/IntegrationPage.tsx
 #: src/features/lookup/ItemView.tsx
+#: src/features/overview/OverviewPage.tsx
 #: src/features/scan/GrocycodePage.tsx
 msgid "Open Settings › Integrations"
 msgstr "Open Settings › Integrations"
@@ -4719,6 +4814,10 @@ msgstr "Open the sheet"
 #: src/features/about/DependencyLicences.tsx
 msgid "Operating system packages of the image are listed in its SBOM; their licence texts are in /usr/share/doc inside the image."
 msgstr "Operating system packages of the image are listed in its SBOM; their licence texts are in /usr/share/doc inside the image."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "Optional: Snipe-IT, Grocy or Spoolman, so a scan finds the item and its label."
+msgstr "Optional: Snipe-IT, Grocy or Spoolman, so a scan finds the item and its label."
 
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "Optional. It checks where the ID can go, and it is needed to print the ID label."
@@ -4980,6 +5079,10 @@ msgstr "Print #{0} came from {1}"
 msgid "print #{n}"
 msgstr "print #{n}"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "Print a test label"
+msgstr "Print a test label"
+
 #: src/features/calibration/CalibrationPage.tsx
 msgid "Print a test page, read how far the ink landed from each crossing, and save the correction for this printer and tray."
 msgstr "Print a test page, read how far the ink landed from each crossing, and save the correction for this printer and tray."
@@ -5204,14 +5307,25 @@ msgstr "Printer status unknown"
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrintersPage.tsx
 #: src/features/search/printersSource.ts
+#: src/features/settings/AccessKeys.tsx
+#: src/features/settings/KeyPrinterChoice.tsx
 #: src/features/settings/Printers.tsx
 #: src/shell/labels.ts
 msgid "Printers"
 msgstr "Printers"
 
+#. placeholder {0}: key.name
+#: src/features/settings/AccessKeys.tsx
+msgid "Printers for {0}"
+msgstr "Printers for {0}"
+
 #: src/features/settings/Printers.tsx
 msgid "Printers live here; there is no configuration file. A disabled printer keeps its history but receives no jobs."
 msgstr "Printers live here; there is no configuration file. A disabled printer keeps its history but receives no jobs."
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "Printers this key may print on"
+msgstr "Printers this key may print on"
 
 #: src/features/jobs/JobDetail.tsx
 #: src/features/jobs/JobsPage.tsx
@@ -5922,6 +6036,10 @@ msgid "Save printer"
 msgstr "Save printer"
 
 #: src/features/settings/AccessKeys.tsx
+msgid "Save printers"
+msgstr "Save printers"
+
+#: src/features/settings/AccessKeys.tsx
 msgid "Save webhook key"
 msgstr "Save webhook key"
 
@@ -6053,6 +6171,10 @@ msgstr "seed"
 msgid "Selected cell"
 msgstr "Selected cell"
 
+#: src/features/printers/TestPrintButton.tsx
+msgid "Sending the test print. The hub checks the printer first; this can take a few seconds."
+msgstr "Sending the test print. The hub checks the printer first; this can take a few seconds."
+
 #: src/features/sheets/backSide/TrayLoadingTest.tsx
 msgid "Sending…"
 msgstr "Sending…"
@@ -6105,6 +6227,10 @@ msgstr "Set for this tray in the printer settings."
 #: src/features/settings/feedback.tsx
 msgid "Set the URL first; a secret belongs to its URL."
 msgstr "Set the URL first; a secret belongs to its URL."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "Set up this hub"
+msgstr "Set up this hub"
 
 #: src/features/settings/SettingsPage.tsx
 #: src/shell/labels.ts
@@ -6519,8 +6645,8 @@ msgid "Spoolman"
 msgstr "Spoolman"
 
 #: src/features/settings/AccessKeys.tsx
-msgid "Spoolman sends this key with its webhook. At least {MIN_WEBHOOK_KEY} characters."
-msgstr "Spoolman sends this key with its webhook. At least {MIN_WEBHOOK_KEY} characters."
+msgid "Spoolman and Grocy send this key with their webhooks. At least {MIN_WEBHOOK_KEY} characters."
+msgstr "Spoolman and Grocy send this key with their webhooks. At least {MIN_WEBHOOK_KEY} characters."
 
 #: src/features/layout/LayoutPicker.tsx
 msgid "Standard"
@@ -6554,8 +6680,8 @@ msgid "Status discovery"
 msgstr "Status discovery"
 
 #: src/features/printers/PageStatus.tsx
-msgid "Status discovery is off for this printer. An admin can turn it on through the admin API."
-msgstr "Status discovery is off for this printer. An admin can turn it on through the admin API."
+msgid "Status discovery is off for this printer. An admin can switch it on in the printer settings."
+msgstr "Status discovery is off for this printer. An admin can switch it on in the printer settings."
 
 #: src/features/printers/model.ts
 msgid "Status unknown"
@@ -6859,6 +6985,10 @@ msgstr "The address must start with ipp://, ipps://, http:// or https://."
 msgid "The address or the certificate setting is not valid."
 msgstr "The address or the certificate setting is not valid."
 
+#: src/features/settings/probeDetail.ts
+msgid "The address or the key contains characters that cannot be sent."
+msgstr "The address or the key contains characters that cannot be sent."
+
 #. placeholder {0}: NAMES[name]
 #: src/features/settings/Integrations.tsx
 msgid "The address people reach {0} on. The hub builds the links in the app from it, and — once it is set — the QR codes on printed labels too. Empty: no link is shown, and printed codes keep working as they do now."
@@ -6903,6 +7033,12 @@ msgstr "The backing design of this type was changed here and differs from the ca
 #: src/features/archive/MarginPlacement.tsx
 msgid "The band left on this printer is too shallow or too short for the code."
 msgstr "The band left on this printer is too shallow or too short for the code."
+
+#. placeholder {0}: NAMES[name]
+#. placeholder {1}: `https://${EXAMPLE_HOST[name]}.example.invalid`
+#: src/features/settings/Integrations.tsx
+msgid "The base address of {0}, without /api, for example {1}. Internal. Only admins see this address."
+msgstr "The base address of {0}, without /api, for example {1}. Internal. Only admins see this address."
 
 #: src/shell/SignIn.tsx
 msgid "The bootstrap key no longer works because an admin key exists. Sign in with that key."
@@ -7131,6 +7267,10 @@ msgstr "The horizontal pitch must not be smaller than the label width."
 msgid "The host or port changed. Enter the SNMP community again, or restore the old address."
 msgstr "The host or port changed. Enter the SNMP community again, or restore the old address."
 
+#: src/features/settings/probeDetail.ts
+msgid "The hub cannot connect to this address. Check the host name and the port, and that the hub's container can reach it."
+msgstr "The hub cannot connect to this address. Check the host name and the port, and that the hub's container can reach it."
+
 #: src/features/sheets/print/errors.ts
 msgid "The hub cannot draw a preview right now. Try again later."
 msgstr "The hub cannot draw a preview right now. Try again later."
@@ -7166,6 +7306,16 @@ msgstr "The hub does not know a sheet {preselectedSheet}."
 #: src/features/printers/wiring.tsx
 msgid "the hub does not know this printer model"
 msgstr "the hub does not know this printer model"
+
+#. placeholder {0}: address.host
+#. placeholder {1}: address.port
+#: src/features/printers/TestPrintButton.tsx
+msgid "The hub got no answer from {0} on port {1}. Check the address in the printer settings, and that the Docker host can reach this port."
+msgstr "The hub got no answer from {0} on port {1}. Check the address in the printer settings, and that the Docker host can reach this port."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "The hub has no printer yet. These steps take a few minutes; the panel goes away once a printer is added."
+msgstr "The hub has no printer yet. These steps take a few minutes; the panel goes away once a printer is added."
 
 #: src/features/sheets/CellPanel.tsx
 msgid "The hub is busy drawing other labels."
@@ -7274,6 +7424,10 @@ msgstr "The jobs could not be loaded."
 msgid "The key"
 msgstr "The key"
 
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "The key can print only on the printers you tick. Grocy's label key should be limited to the printer of its labels."
+msgstr "The key can print only on the printers you tick. Grocy's label key should be limited to the printer of its labels."
+
 #: src/features/settings/AccessKeys.tsx
 #: src/shell/BootstrapKeyCreated.tsx
 msgid "The key could not be created."
@@ -7291,6 +7445,10 @@ msgstr "The key that webhooks from other apps must present."
 #: src/features/archive/TypeForm.tsx
 msgid "The key uses lowercase letters, digits and dashes, 3 to 64 characters, and starts and ends with a letter or digit."
 msgstr "The key uses lowercase letters, digits and dashes, 3 to 64 characters, and starts and ends with a letter or digit."
+
+#: src/features/settings/probeDetail.ts
+msgid "The key was refused. Check the API key."
+msgstr "The key was refused. Check the API key."
 
 #: src/features/settings/AccessKeys.tsx
 msgid "The keys could not be loaded."
@@ -7661,6 +7819,10 @@ msgstr "The printer did not answer its status request."
 msgid "the printer did not answer when the hub looked for it"
 msgstr "the printer did not answer when the hub looked for it"
 
+#: src/features/printers/offlineDetail.ts
+msgid "The printer did not answer. Check that it is on and that the hub can reach its address."
+msgstr "The printer did not answer. Check that it is on and that the hub can reach its address."
+
 #: src/features/printers/printErrorText.ts
 msgid "The printer did not confirm every label. Reprint the rest."
 msgstr "The printer did not confirm every label. Reprint the rest."
@@ -7772,6 +7934,10 @@ msgstr "The printers could not be loaded."
 msgid "The printers could not be loaded. A saved printer is shown by its short name."
 msgstr "The printers could not be loaded. A saved printer is shown by its short name."
 
+#: src/features/settings/AccessKeys.tsx
+msgid "The printers could not be saved."
+msgstr "The printers could not be saved."
+
 #: src/features/calibration/RunPicker.tsx
 msgid "The prints of this tray could not be loaded, so the readings cannot be tied to one. Reload the page to try again."
 msgstr "The prints of this tray could not be loaded, so the readings cannot be tied to one. Reload the page to try again."
@@ -7838,6 +8004,7 @@ msgstr "The self-hosted Label Printer Hub for all your labels"
 
 #: src/app/router.tsx
 #: src/features/archive/errors.ts
+#: src/features/lookup/ItemView.tsx
 #: src/features/printers/printErrorText.ts
 #: src/features/settings/feedback.tsx
 #: src/i18n/messages.ts
@@ -8170,6 +8337,10 @@ msgctxt "heading"
 msgid "Third-party software"
 msgstr "Third-party software"
 
+#: src/features/settings/GrocyLabelSettings.tsx
+msgid "This address points to the hub's own machine (localhost), which Grocy's server cannot reach. Replace the part before /api/v1/ with an address Grocy reaches: the hub's address in your network, or its container name when both run in the same Docker network."
+msgstr "This address points to the hub's own machine (localhost), which Grocy's server cannot reach. Replace the part before /api/v1/ with an address Grocy reaches: the hub's address in your network, or its container name when both run in the same Docker network."
+
 #: src/features/scan/CameraScanner.tsx
 msgid "This browser blocked the camera for this site. Allow it in the site settings (the icon next to the address, then Camera), then try again."
 msgstr "This browser blocked the camera for this site. Allow it in the site settings (the icon next to the address, then Camera), then try again."
@@ -8198,6 +8369,10 @@ msgstr "This check print was made without a correction, so what it shows is the 
 msgid "This code is not one the hub knows. Its text:"
 msgstr "This code is not one the hub knows. Its text:"
 
+#: src/shell/SignIn.tsx
+msgid "This hub has no admin key. Create the first one on the machine that runs the hub:"
+msgstr "This hub has no admin key. Create the first one on the machine that runs the hub:"
+
 #: src/features/about/AboutPage.tsx
 msgid "This hub is free software under the GNU Affero General Public License, version 3 or later. You can get the source of exactly this version at any time."
 msgstr "This hub is free software under the GNU Affero General Public License, version 3 or later. You can get the source of exactly this version at any time."
@@ -8209,6 +8384,10 @@ msgstr "This is a tape printer. Calibration is only for page printers."
 #: src/features/archive/ImportDialog.tsx
 msgid "This is not a sheet type export file."
 msgstr "This is not a sheet type export file."
+
+#: src/features/settings/probeDetail.ts
+msgid "This is not a valid address."
+msgstr "This is not a valid address."
 
 #: src/features/archive/ImportDialog.tsx
 msgid "This is not a valid sheet type export."
@@ -8464,6 +8643,10 @@ msgstr "Those cells are no longer waiting for confirmation."
 #: src/features/calibration/errors.ts
 msgid "Three readings are needed."
 msgstr "Three readings are needed."
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "Tick at least one printer."
+msgstr "Tick at least one printer."
 
 #: src/features/settings/System.tsx
 msgid "Time"
@@ -9083,6 +9266,10 @@ msgstr "Where the sheet code goes"
 #: src/features/archive/TypeForm.tsx
 msgid "Where the vendor printed on the front of the sheet. The hub keeps the sheet code, its QR code and the feed mark out of these areas."
 msgstr "Where the vendor printed on the front of the sheet. The hub keeps the sheet code, its QR code and the feed mark out of these areas."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "Where to report it"
+msgstr "Where to report it"
 
 #: src/features/calibration/CheckPrintDialog.tsx
 msgid "Which sheet?"

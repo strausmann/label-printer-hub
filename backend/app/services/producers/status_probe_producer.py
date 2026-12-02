@@ -54,6 +54,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+from app.printer_backends.exceptions import SnmpQueryError
 from app.printer_backends.snmp_helper import (
     PreflightStatus,
     parse_media_kind,
@@ -96,6 +97,8 @@ class StatusProbeProducer:
         # Track online state separately so that online→offline transitions
         # are detected even when hr_printer_status is unchanged (Finding #5).
         self._last_online: bool | None = None
+        # An SNMP failure in a row logs one WARNING, the rest DEBUG, until the printer answers.
+        self._snmp_failing = False
         self._task: asyncio.Task[None] | None = None
 
     async def start(self) -> None:
@@ -265,6 +268,7 @@ class StatusProbeProducer:
                 timeout_s=5.0,
             )
             new_online = True
+            self._snmp_failing = False
 
             # Write to cache first (always)
             await self._upsert_cache(status)
@@ -309,10 +313,21 @@ class StatusProbeProducer:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            _log.exception(
-                "StatusProbeProducer: SNMP probe failed for printer=%s",
-                self._printer_id,
-            )
+            if isinstance(exc, SnmpQueryError):
+                # An unreachable printer or a wrong community, not a crash: one line, no traceback.
+                (_log.debug if self._snmp_failing else _log.warning)(
+                    "Printer %s gave no answer over SNMP (UDP 161, %s); check that it is on, "
+                    "that the community of status discovery matches the printer and that SNMP "
+                    "is switched on in the printer",
+                    self._printer_id,
+                    exc,
+                )
+                self._snmp_failing = True
+            else:
+                _log.exception(
+                    "StatusProbeProducer: SNMP probe failed for printer=%s",
+                    self._printer_id,
+                )
 
             # Write offline state to cache (preserves prior data)
             await self._mark_offline(exc)

@@ -22,7 +22,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, exists, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 from starlette.responses import Response
@@ -134,10 +134,21 @@ def _key_is_usable(key: ApiKey | None, now: datetime) -> bool:
 
 
 async def admin_key_exists(db: AsyncSession) -> bool:
-    """True when an enabled, unexpired key with ``admin`` scope exists (D7)."""
+    """True when an enabled, unexpired key with ``admin`` scope exists (D7).
+
+    One ``EXISTS`` query, so the cost does not grow with the number of keys. ``now`` is bound
+    as UTC: SQLite keeps ``expires_at`` as UTC without a zone (see ``_aware``), and
+    SQLAlchemy writes the bound value the same way.
+    """
     now = _now()
-    rows = (await db.execute(select(ApiKey).where(col(ApiKey.enabled).is_(True)))).scalars()
-    return any("admin" in (key.scopes or []) and _key_is_usable(key, now) for key in rows)
+    stmt = select(
+        exists().where(
+            col(ApiKey.enabled).is_(True),
+            or_(col(ApiKey.expires_at).is_(None), col(ApiKey.expires_at) > now),
+            text("EXISTS (SELECT 1 FROM json_each(api_keys.scopes) WHERE value = 'admin')"),
+        )
+    )
+    return bool((await db.execute(stmt)).scalar())
 
 
 async def create_session(

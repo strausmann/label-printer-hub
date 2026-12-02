@@ -25,6 +25,13 @@ function routes(printer: Record<string, unknown> & { id: string } = PRINTER_A, e
 }
 
 describe("PrinterDetail", () => {
+  it("an offline printer says what to check, not the exception class (newcomer walkthrough)", async () => {
+    mockApi(routes(PRINTER_A, { [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id, { online: false, last_error: "SnmpQueryError" }) }));
+    await renderApp({ path: `/printers/${PRINTER_A.id}` });
+    expect(await screen.findByText(/No answer over SNMP \(UDP 161\)/)).toBeVisible();
+    expect(screen.queryByText("SnmpQueryError")).toBeNull();
+  });
+
   it("not-wired printer shows its reason in words", async () => {
     const stuck = { ...PRINTER_A, wiring: "not_wired", wiring_reason: "discovery_failed", wiring_at: "2026-11-21T08:12:00Z" };
     mockApi(routes(stuck));

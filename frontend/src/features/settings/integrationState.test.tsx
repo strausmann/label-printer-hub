@@ -81,6 +81,14 @@ describe("integration card state (#176)", () => {
     expect(await within(de).findByText("Verbindung fehlgeschlagen")).toBeVisible();
   });
 
+  it("a failed test says in words what to check, not the exception class (newcomer walkthrough)", async () => {
+    const card = await openGrocy({ ok: false, status: null, detail: "connection failed (ConnectError)" });
+    await userEvent.click(testButton(card));
+    const line = await resultLine(card);
+    expect(line).toHaveTextContent("The hub cannot connect to this address. Check the host name and the port, and that the hub's container can reach it.");
+    expect(line).not.toHaveTextContent("ConnectError");
+  });
+
   it("editing a field after a test drops the result: the header falls back to 'Configured'", async () => {
     const card = await openGrocy({ ok: false, status: null, detail: "timeout" });
     await userEvent.click(testButton(card));

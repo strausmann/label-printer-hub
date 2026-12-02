@@ -11,7 +11,7 @@ Labelyard erreicht jeden Drucker über das Netz. Einen P-touch, der nur USB kann
 
 Drucker der Brother PT-Serie und QL-Serie im Netz, zum Beispiel der PT-P750W und der QL-820NWB. Der Hub druckt über TCP-Port 9100 und liest den Zustand des Druckers, auch das eingelegte Band oder die Etikettenrolle, über SNMP (UDP-Port 161).
 
-Der Brother QL-1110NWB druckt auf 102-mm-DK-Endlosrollen. Der Hub steuert ihn wie den QL-820NWB. Mit dem Hub hat aber noch niemand auf einem gedruckt, deshalb markiert ihn das Druckerformular als „nicht getestet“ ([#259](https://github.com/strausmann/labelyard/issues/259)). Auf diesem Modell bietet der Hub vorerst nur die 102-mm-Rolle an; die schmaleren Rollen folgen, sobald sie getestet sind. Ein Etikett läuft standardmäßig quer zur Rolle, mit denselben drei Anordnungen wie auf 62 mm, nur größer gezeichnet:
+Der Brother QL-1110NWB ist das breite Modell derselben Familie. Er nimmt die DK-Endlosrollen des QL-820NWB (12, 29, 38, 50, 54 und 62 mm, Grocy-Etiketten druckst du also auf 62 mm) und die 102-mm-Rolle. Der Hub steuert ihn wie den QL-820NWB. Mit dem Hub hat aber noch niemand auf einem gedruckt, deshalb markiert ihn das Druckerformular als „nicht getestet“ ([#259](https://github.com/strausmann/labelyard/issues/259)). Wie bei jedem QL-Modell lehnt der Hub Rollen mit vorgestanzten Etiketten ab. Auf 102 mm läuft ein Etikett standardmäßig quer zur Rolle, mit denselben drei Anordnungen wie auf 62 mm, nur größer gezeichnet:
 
 ![Ein Etikett auf 102-mm-Band, quer zur Rolle mit der Anordnung Kompakt: links der QR-Code, daneben Inventarnummer, Titel und zwei Detailzeilen (vom Hub gezeichnet, nicht gedruckt)](../../../../assets/printers/ql102-across-compact.png)
 
@@ -31,6 +31,10 @@ snmpwalk -v 2c -c public <druckeradresse> 1.3.6.1.4.1.2435.2.3.9.1.1.7.0
 ```
 
 Antwortet SNMP nicht, öffne die Webseite des Druckers und schalte SNMPv1/v2c mit der Community `public` ein (bei vielen Modellen unter **Network > Protocols > SNMP**).
+
+### Als nicht getestet markierte Modelle
+
+Das Druckerformular markiert ein Modell als „nicht getestet“, wenn der Hub es wie ein getestetes Modell derselben Familie steuert, über dieselbe Druckbibliothek, aber mit dem Hub noch niemand darauf gedruckt hat. Es sollte funktionieren; bewiesen ist es nicht. Dein erster Druck ist der Test. Bitte melde ihn, ob er klappt oder nicht: für den QL-1110NWB in [#259](https://github.com/strausmann/labelyard/issues/259), für jedes andere Modell mit dem [Formular zur Druckerkompatibilität](https://github.com/strausmann/labelyard/issues/new?template=printer-compatibility.yml). Nenn das Modell, das Band oder die Rolle und was aus dem Drucker kam.
 
 ### Statuserkennung
 

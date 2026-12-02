@@ -116,8 +116,14 @@ QL_DK_102_ENDLESS_TAPES: tuple[TapeSpec, ...] = (
         cutter_min_length_mm=0,
     ),
 )
-"""The endless DK rolls of the QL-1110NWB (#259). Only 102 mm in 1.8.0: the narrower rolls fit
-the model too but are #155's to verify on it."""
+"""The 102 mm endless DK roll, which only the wide QL models take (#259)."""
+
+QL_DK_1110_ENDLESS_TAPES: tuple[TapeSpec, ...] = QL_DK_ENDLESS_TAPES + QL_DK_102_ENDLESS_TAPES
+"""The endless DK rolls of the QL-1110NWB: the QL-820NWB's rolls plus 102 mm. It is the wide model
+of the same family, so a 62 mm roll prints on it with the same 696 dots (brother_ql label ``"62"``;
+the model's ``additional_offset_r`` centres it on the wider head). brother-ql-next 0.12 lists the
+QL-1110NWB in no label's ``restricted_to_models``; nothing in the library reads that list.
+Die-cut rolls are refused on every QL model (``media_type_mismatch``)."""
 
 
 _ql_log = logging.getLogger(__name__)
@@ -235,7 +241,7 @@ class QL820NWBDriver(_QLDriverBase):
 
 
 class QL1110NWBDriver(_QLDriverBase):
-    """Driver for the Brother QL-1110NWB on 102 mm continuous DK rolls (#259).
+    """Driver for the Brother QL-1110NWB on continuous DK rolls from 12 to 102 mm (#259).
 
     300 dpi, 1164 printable pins on 102 mm (``brother_ql`` label ``"102"``), black only
     (``brother_ql`` model ``two_color=False``), full cut. Not printed on hardware yet: a community
@@ -247,7 +253,7 @@ class QL1110NWBDriver(_QLDriverBase):
     snmp_model_oid_value_substr = "QL-1110NWB"
     dpi = (300, 300)
     print_head_pins = 1164  # printable dots of the 102 mm roll (head: 162 bytes, 1296 pins)
-    supported_tapes: ClassVar[tuple[TapeSpec, ...]] = QL_DK_102_ENDLESS_TAPES
+    supported_tapes: ClassVar[tuple[TapeSpec, ...]] = QL_DK_1110_ENDLESS_TAPES
     two_color: ClassVar[bool] = False
     untested: ClassVar[bool] = True
 

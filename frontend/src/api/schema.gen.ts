@@ -3822,6 +3822,11 @@ export interface components {
         InfoAuth: {
             /** Bootstrap Open */
             bootstrap_open: boolean;
+            /**
+             * First Run
+             * @description True while no enabled, unexpired admin key exists. Public: it tells any caller whether the hub has a usable admin key (unlike bootstrap_open, which needs a bootstrap key to be set).
+             */
+            first_run: boolean;
             /** Sso Configured */
             sso_configured: boolean;
         };

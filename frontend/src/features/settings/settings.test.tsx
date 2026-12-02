@@ -339,6 +339,24 @@ describe("Grocy labels", { timeout: 15_000 }, () => {
     await waitFor(() => expect(within(grocy).getByRole("button", { name: /Default printer$/ })).toHaveTextContent(`${SPARE.slug} (not available)`));
   });
 
+  it("warns that Grocy cannot reach a localhost public URL (newcomer walkthrough)", async () => {
+    mockApi(routes({ "GET /api/v1/settings": settingsList({ "general.public_url": { value: "http://localhost:8000", is_set: true, locked: true } }) }));
+    await renderApp({ path: "/settings/integrations" });
+    const grocy = await panel();
+    expect(
+      within(grocy).getByText(
+        "This address points to the hub's own machine (localhost), which Grocy's server cannot reach. Replace the part before /api/v1/ with an address Grocy reaches: the hub's address in your network, or its container name when both run in the same Docker network.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("has no localhost warning for a public URL Grocy can reach", async () => {
+    mockApi(routes());
+    await renderApp({ path: "/settings/integrations" });
+    const grocy = await panel();
+    expect(within(grocy).queryByText(/points to the hub's own machine/)).toBeNull();
+  });
+
   it("the copy button copies the block", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
@@ -621,20 +639,103 @@ describe("AccessKeys", () => {
     expect(screen.queryByText(/Ignored for admin keys/)).toBeNull();
   });
 
-  it("the create form offers no printer restriction next to the admin scope", async () => {
+  it("with the admin scope the printer choice is fixed on all printers and nothing is sent", async () => {
     const { calls } = mockApi({
       "GET /api/v1/settings": settingsList(),
       "GET /api/v1/admin/api-keys": [],
+      "GET /api/v1/admin/printers": [ADMIN_PRINTER],
       "POST /api/v1/admin/api-keys": () => ({ key_id: KEY_ADMIN.id, name: "Boss", plaintext: "lph_fake-plaintext-for-tests", prefix: "lph_boss", scopes: ["admin"] }),
     });
     await renderApp({ path: "/settings/access" });
     const form = (await screen.findByRole("form", { name: "Create an API key" })) as HTMLElement;
+    await userEvent.click(within(form).getByRole("radio", { name: "Only these printers" }));
     await userEvent.click(within(form).getByRole("checkbox", { name: "admin" }));
-    expect(within(form).queryByText(/printer/i)).toBeNull();
+    expect(within(form).getByRole("radio", { name: "All printers" })).toBeChecked();
+    expect(within(form).getByRole("radio", { name: "Only these printers" })).toBeDisabled();
+    expect(within(form).getByText("An admin key always acts on every printer.")).toBeVisible();
+    expect(within(form).queryByRole("checkbox", { name: ADMIN_PRINTER.name })).toBeNull();
     await userEvent.type(within(form).getByRole("textbox", { name: "Key name" }), "Boss");
     await userEvent.click(within(form).getByRole("button", { name: "Create key" }));
     await screen.findByRole("dialog", { name: "Your new key" });
     expect(lastBody(calls, "POST", "/api/v1/admin/api-keys")).not.toHaveProperty("allowed_printer_ids");
+  });
+
+  describe("limit a key to printers (newcomer walkthrough)", () => {
+    const OTHER = { ...ADMIN_PRINTER, id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Kitchen QL", slug: "kitchen-ql" };
+    const routes = (extra: Record<string, unknown> = {}) => ({
+      "GET /api/v1/settings": settingsList(),
+      "GET /api/v1/admin/api-keys": [KEY_ADMIN, KEY_KEPT],
+      "GET /api/v1/admin/printers": [ADMIN_PRINTER, OTHER],
+      "POST /api/v1/admin/api-keys": () => ({ key_id: KEY_KEPT.id, name: "grocy-labels", plaintext: "lph_fake-plaintext-for-tests", prefix: "lph_groc", scopes: ["print"] }),
+      ...extra,
+    });
+
+    it("creates a print key that only prints on the ticked printers", async () => {
+      const { calls } = mockApi(routes());
+      await renderApp({ path: "/settings/access" });
+      const form = (await screen.findByRole("form", { name: "Create an API key" })) as HTMLElement;
+      await userEvent.type(within(form).getByRole("textbox", { name: "Key name" }), "grocy-labels");
+      await userEvent.click(within(form).getByRole("checkbox", { name: "print" }));
+      expect(within(form).getByRole("radio", { name: "All printers" })).toBeChecked();
+      await userEvent.click(within(form).getByRole("radio", { name: "Only these printers" }));
+      expect(within(form).getByText("The key can print only on the printers you tick. Grocy's label key should be limited to the printer of its labels.")).toBeVisible();
+      await userEvent.click(await within(form).findByRole("checkbox", { name: "Kitchen QL" }));
+      await userEvent.click(within(form).getByRole("button", { name: "Create key" }));
+      await screen.findByRole("dialog", { name: "Your new key" });
+      expect(lastBody(calls, "POST", "/api/v1/admin/api-keys")).toEqual({ name: "grocy-labels", scopes: ["read", "print"], allowed_printer_ids: [OTHER.id] });
+    });
+
+    it("does not create a key limited to no printer", async () => {
+      mockApi(routes());
+      await renderApp({ path: "/settings/access" });
+      const form = (await screen.findByRole("form", { name: "Create an API key" })) as HTMLElement;
+      await userEvent.type(within(form).getByRole("textbox", { name: "Key name" }), "grocy-labels");
+      await userEvent.click(within(form).getByRole("radio", { name: "Only these printers" }));
+      expect(within(form).getByRole("button", { name: "Create key" })).toBeDisabled();
+      expect(within(form).getByText("Tick at least one printer.")).toBeVisible();
+    });
+
+    it("each row says which printers the key reaches; only keys below admin can change it", async () => {
+      mockApi(routes({ "GET /api/v1/admin/api-keys": [KEY_ADMIN, { ...KEY_KEPT, allowed_printer_ids: [OTHER.id] }] }));
+      await renderApp({ path: "/settings/access" });
+      const kept = (await screen.findByText("Kept")).closest("li") as HTMLElement;
+      expect(await within(kept).findByText(/Only Kitchen QL/)).toBeVisible();
+      expect(within(kept).getByRole("button", { name: "Printers for Kept" })).toBeVisible();
+      const admin = screen.getByText("First admin key").closest("li") as HTMLElement;
+      expect(within(admin).getByText(/All printers/)).toBeVisible();
+      expect(within(admin).queryByRole("button", { name: /Printers for/ })).toBeNull();
+    });
+
+    it("changes the printers of a key in place", async () => {
+      const { calls } = mockApi(routes({ "PATCH /api/v1/admin/api-keys/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb": () => ({ ...KEY_KEPT, allowed_printer_ids: [ADMIN_PRINTER.id] }) }));
+      await renderApp({ path: "/settings/access" });
+      const kept = (await screen.findByText("Kept")).closest("li") as HTMLElement;
+      await userEvent.click(within(kept).getByRole("button", { name: "Printers for Kept" }));
+      await userEvent.click(within(kept).getByRole("radio", { name: "Only these printers" }));
+      await userEvent.click(await within(kept).findByRole("checkbox", { name: ADMIN_PRINTER.name }));
+      await userEvent.click(within(kept).getByRole("button", { name: "Save printers" }));
+      await waitFor(() => expect(lastBody(calls, "PATCH", `/api/v1/admin/api-keys/${KEY_KEPT.id}`)).toEqual({ allowed_printer_ids: [ADMIN_PRINTER.id] }));
+      await waitFor(() => expect(within(kept).queryByRole("button", { name: "Save printers" })).toBeNull());
+    });
+
+    it("a key that only lists a deleted printer shows the warning and cannot be saved as it is", async () => {
+      mockApi(routes({ "GET /api/v1/admin/api-keys": [KEY_ADMIN, { ...KEY_KEPT, allowed_printer_ids: ["deleted-printer-id"] }] }));
+      await renderApp({ path: "/settings/access" });
+      const kept = (await screen.findByText("Kept")).closest("li") as HTMLElement;
+      await userEvent.click(within(kept).getByRole("button", { name: "Printers for Kept" }));
+      expect(await within(kept).findByText("Tick at least one printer.")).toBeVisible();
+      expect(within(kept).getByRole("button", { name: "Save printers" })).toBeDisabled();
+    });
+
+    it("cancelling sends nothing", async () => {
+      const { calls } = mockApi(routes());
+      await renderApp({ path: "/settings/access" });
+      const kept = (await screen.findByText("Kept")).closest("li") as HTMLElement;
+      await userEvent.click(within(kept).getByRole("button", { name: "Printers for Kept" }));
+      await userEvent.click(within(kept).getByRole("button", { name: "Cancel" }));
+      expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+      expect(within(kept).getByRole("button", { name: "Printers for Kept" })).toBeVisible();
+    });
   });
 
   it("revokes a key after a confirmation", async () => {
@@ -653,9 +754,11 @@ describe("AccessKeys", () => {
 
   it("shows the SSO state read-only and the webhook key as a secret", async () => {
     mockApi({ "GET /api/v1/settings": settingsList({ "access.webhook_api_key": { is_set: true } }), "GET /api/v1/admin/api-keys": [KEY_ADMIN] });
-    await renderApp({ path: "/settings/access", info: { auth: { sso_configured: true, bootstrap_open: false } } });
+    await renderApp({ path: "/settings/access", info: { auth: { sso_configured: true, bootstrap_open: false, first_run: false } } });
     expect(await screen.findByText(/Sign-in through a reverse proxy is configured/)).toBeVisible();
     expect(screen.getByLabelText("Webhook key")).toHaveValue("");
+    // Grocy's stock-change webhook sends the same key as Spoolman's (newcomer walkthrough).
+    expect(screen.getByText("Spoolman and Grocy send this key with their webhooks. At least 32 characters.")).toBeVisible();
   });
 
   it("warns that a short webhook key is rejected before sending", async () => {

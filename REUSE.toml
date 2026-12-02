@@ -98,7 +98,9 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 path = [
   "docs/screenshots/*.png",
   "docs/designs/1.8.0/png/*.png",
+  "docs/designs/1.8.0/newcomer/png/*.png",
   "docs/superpowers/specs/assets/*.png",
+  "docs/designs/433/*.png",
   "website/src/assets/screens/*.webp",
   "website/src/assets/spoolman/*.png",
   "website/src/assets/printers/*.png",
