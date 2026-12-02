@@ -130,7 +130,7 @@ function ConfigBlock({ publicUrl }: { publicUrl: string }) {
       <h4 id="grocy-config-heading" className="font-bold">
         {t`In Grocy's config.php`}
       </h4>
-      <p className="max-w-prose text-ink">
+      <p className="text-ink">
         <Trans>
           Add these lines to Grocy's <code className="font-mono">data/config.php</code> and replace{" "}
           <code className="font-mono">&lt;print-key&gt;</code> with an API key of this hub.
@@ -156,7 +156,7 @@ function ConfigBlock({ publicUrl }: { publicUrl: string }) {
           {copy === "done" ? t`Copied` : copy === "failed" ? t`Copy failed. Select the lines and copy them by hand.` : ""}
         </span>
       </div>
-      <div className="flex max-w-prose flex-col gap-2 rounded-r2 bg-sunken p-3">
+      <div className="flex flex-col gap-2 rounded-r2 bg-sunken p-3">
         <StatusBadge state="warn" label={t`About the key`} />
         <p className="text-ink">
           {t`Use a key with the print scope, restricted to the label printer. Grocy writes the address with the key to its own log, and shows it to the Grocy user when the hub refuses a label or does not answer within 2 seconds.`}
@@ -233,12 +233,12 @@ export function GrocyLabelSettings({ views }: { views: SettingView[] }) {
           </h3>
           <StatusBadge state={enabled ? "ok" : "idle"} label={enabled ? t`On` : t`Off`} />
         </div>
-        <p className="max-w-prose text-ink-2">
+        <p className="text-ink-2">
           {t`Grocy can send its own labels to this hub: products, stock entries, chores, batteries and recipes. Each label becomes a print job on the printer you choose here. On a page printer it takes one cell of a sheet: the next free cell of the fullest started sheet of its sheet type, else a new sheet.`}
         </p>
       </div>
 
-      <div className="grid max-w-xl gap-5">
+      <div className="grid gap-5">
         <SettingField
           view={enabledView}
           label={t`Print Grocy's labels`}
@@ -291,7 +291,7 @@ export function GrocyLabelSettings({ views }: { views: SettingView[] }) {
             );
           })}
         </ul>
-        <p className={`${HINT} max-w-prose`}>
+        <p className={`${HINT}`}>
           {t`The layout with a detail line needs a second line from Grocy. Grocy sends one only for a stock entry with a due date; other labels print without the detail line.`}
         </p>
       </div>

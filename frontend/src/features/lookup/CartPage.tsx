@@ -186,7 +186,7 @@ export function CartPage() {
       )}
 
       {(cart.items.length > 0 || sheetPrinted) && (
-        <>
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_28rem] xl:items-start">
           {cart.items.length > 0 && <ul aria-label={t`Cart`} className="flex flex-col gap-2">
             {cart.items.map((item) => {
               const itemName = item.name;
@@ -229,7 +229,7 @@ export function CartPage() {
             })}
           </ul>}
 
-          <section aria-labelledby="cart-print-h" className={`${PANEL} flex max-w-md flex-col gap-4`}>
+          <section aria-labelledby="cart-print-h" className={`${PANEL} flex flex-col gap-4 xl:order-2`}>
             <h2 id="cart-print-h" className="text-section font-bold">{t`Print`}</h2>
             <PrinterPicker printers={usable} value={selected?.id ?? null} onChange={choose} loading={printers.isPending} statuses={statuses} />
             {layout.active && (
@@ -287,7 +287,7 @@ export function CartPage() {
               }}
             />
           )}
-        </>
+        </div>
       )}
     </div>
   );

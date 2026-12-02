@@ -30,7 +30,7 @@ export function System() {
   return (
     <div className="flex flex-col gap-10">
       <Section title={t`System`}>
-        <dl className={`${PANEL} max-w-xl`}>
+        <dl className={`${PANEL}`}>
           <BuildRows />
           <Row label={t`Health`}>
             {health.isPending ? t`Checking…` : <StatusBadge state={health.isSuccess ? "ok" : "bad"} label={health.isSuccess ? t`Healthy` : t`Not reachable`} />}
@@ -65,7 +65,7 @@ export function System() {
           </Link>
           <SourceLink className={`${SECONDARY_BUTTON} no-underline`} />
         </div>
-        <p className="max-w-prose text-small text-ink-2">
+        <p className="text-small text-ink-2">
           {t`The download holds the settings that are not secret and not set by the container, as JSON. Keys and tokens are never included.`}
         </p>
       </Section>

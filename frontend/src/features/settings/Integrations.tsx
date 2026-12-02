@@ -126,11 +126,11 @@ function IntegrationCard({ name, views }: { name: Integration; views: SettingVie
       </div>
       <p className="-mt-3 text-small text-ink-2">{header.label}</p>
       {savedButUnusable ? (
-        <p className="max-w-xl text-small text-ink-2">
+        <p className="text-small text-ink-2">
           {t`Saved values exist, but this integration cannot be used yet. A secret may belong to another URL or may not be readable with the current secret key, or the URL is missing. Enter the secret again.`}
         </p>
       ) : null}
-      <div className="grid max-w-xl gap-5">
+      <div className="grid items-start gap-5 md:grid-cols-2">
         <SettingField
           view={urlView}
           label={label("url")}
@@ -300,7 +300,7 @@ export function Integrations() {
           {(views) => (
             <div className="flex flex-col gap-5">
               <WebAddressNote />
-              <div className="grid gap-5 xl:grid-cols-2">
+              <div className="grid gap-5">
                 {ORDER.map((name) => (
                   <IntegrationCard key={name} name={name} views={views} />
                 ))}

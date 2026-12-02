@@ -156,17 +156,19 @@ export function PrinterForm({
   return (
     <form
       aria-label={heading}
-      className={`${PANEL} flex max-w-xl flex-col gap-5`}
+      className={`${PANEL} flex flex-col gap-5`}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
       <h3 className="text-section font-bold">{heading}</h3>
+      <div className="grid items-start gap-5 sm:grid-cols-2">
       <TextInput label={t`Name`} value={name} onChange={setName} />
       {editing ? null : (
         <TextInput label={t`Slug`} value={slug} onChange={setSlug} mono description={t`The short name in addresses and in the API. It cannot be changed later.`} />
       )}
+      </div>
       {editing ? (
         printer.model ? (
           <p className="text-ink-2">
@@ -174,7 +176,7 @@ export function PrinterForm({
           </p>
         ) : null
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-[minmax(14rem,1fr)_minmax(0,2fr)]">
           <SelectField
             label={t`Driver`}
             value={backend}
@@ -205,7 +207,7 @@ export function PrinterForm({
       {isIpp ? (
         <IppPrinterFields draft={ipp} printerId={printer?.id} />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-[1fr_8rem]">
+        <div className="grid gap-5 sm:grid-cols-[1fr_10rem]">
           <TextInput
             label={t`Host`}
             value={host}
@@ -261,6 +263,7 @@ export function PrinterForm({
           </p>
         </div>
       ) : null}
+      <div className="grid items-start gap-5 sm:grid-cols-2">
       <TextInput label={t`Queue timeout (seconds)`} value={timeout} onChange={setTimeoutValue} inputMode="numeric" />
       {/* A QL printer always cuts fully; the half cut is a P-touch feature. */}
       {isIpp || isQl ? null : (
@@ -271,6 +274,7 @@ export function PrinterForm({
           description={t`Cuts the tape but leaves the backing, so a strip of labels stays together. A print can still override it.`}
         />
       )}
+      </div>
       {isQl && layoutWidth !== null ? (
         <fieldset className="flex flex-col gap-3">
           <legend className="font-bold">{t`Label layout on ${layoutWidth} mm tape`}</legend>
@@ -301,7 +305,7 @@ export function PrinterForm({
 function UntestedNote() {
   const { t, i18n } = useLingui();
   return (
-    <p className="m-0 max-w-prose text-small text-ink-2 [overflow-wrap:anywhere] sm:col-span-2">
+    <p className="m-0 text-small text-ink-2 [overflow-wrap:anywhere] sm:col-span-2">
       {t`Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not.`}{" "}
       <a
         href={`${docsUrl("install/printers", i18n.locale)}#${i18n.locale === "de" ? "als-nicht-getestet-markierte-modelle" : "models-marked-not-tested"}`}

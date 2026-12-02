@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main id="content" tabIndex={-1} className="flex-1 p-4 pb-32 outline-none lg:p-8 lg:pb-8">
           <SessionStatus />
           <LiveStatus connected={connected} connecting={connecting} onReconnect={reconnect} />
-          {children}
+          <div className="mx-auto w-full max-w-[112rem]">{children}</div>
         </main>
       </div>
       <UpdateToast />
