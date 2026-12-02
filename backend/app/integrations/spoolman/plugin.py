@@ -15,8 +15,10 @@ filters match one field each and cannot combine "Bambu" in the vendor with "red"
 
 from __future__ import annotations
 
+import asyncio
 import math
 import re
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -46,6 +48,23 @@ _SPOOL_ID = re.compile(r"[0-9]{1,20}")
 SCAN_PAGE = 250
 #: Most spools a query is matched over; a larger collection is matched over its newest ones.
 SCAN_MAX = 2000
+#: How long one scan serves later searches (and "show more") before Spoolman is read again.
+SCAN_TTL_S = 30.0
+
+#: The clock of the scan cache (seam for tests).
+_clock = time.monotonic
+
+
+@dataclass(frozen=True)
+class _Scan:
+    """The newest spools of one Spoolman address, read at one moment."""
+
+    base_url: str
+    taken_at: float
+    spools: tuple[tuple[Mapping[str, Any], int], ...]
+    #: Spoolman has more spools than were read (the cap stopped the scan).
+    truncated: bool
+
 
 #: ``41-50``, ``#41-#50``, ``41..50`` or with an en dash, standing alone: the spools with these ids.
 #: Not inside a word, so a lot number such as ``LOT-2024-11`` stays text.
@@ -167,6 +186,9 @@ class SpoolmanPlugin(StoreBoundPlugin):
 
     def __init__(self) -> None:
         self._init_live()
+        self._scan: _Scan | None = None
+        # One scan at a time: searches arriving together wait for it and then share it.
+        self._scan_lock = asyncio.Lock()
 
     async def lookup(self, spool_id: str) -> LabelData:
         """Return LabelData for `spool_id`, or raise SpoolmanNotFoundError."""
@@ -227,17 +249,45 @@ class SpoolmanPlugin(StoreBoundPlugin):
             hits = tuple(_hit(s, i) for s in spools if (i := _spool_id(s)) is not None)
             return SearchHits(hits=hits, total=offset + len(spools) if total is None else total)
 
-        matched: list[tuple[Mapping[str, Any], int]] = []
-        scanned, truncated = 0, False
+        scan = await self._scanned()
+        matched = [
+            (spool, spool_id)
+            for spool, spool_id in scan.spools
+            if all(term.matches(spool_id, _texts(spool)) for term in terms)
+        ]
+
+        named = {t.spool_id for t in terms if t.spool_id is not None}
+        matched.sort(key=lambda found: (found[1] not in named, -found[1]))
+        return SearchHits(
+            hits=tuple(_hit(s, i) for s, i in matched[offset : offset + limit]),
+            total=len(matched),
+            truncated=scan.truncated,
+        )
+
+    async def _scanned(self) -> _Scan:
+        """The newest spools, from the scan of the last :data:`SCAN_TTL_S` seconds if there is one.
+
+        Typing, "show more" and a changed query all match over the same scan, so one burst of
+        searches costs Spoolman one scan, not one each. The scan belongs to the address it read:
+        a changed configuration reads again.
+        """
+        async with self._scan_lock:
+            base = self._base_url
+            scan = self._scan
+            if scan and scan.base_url == base and _clock() - scan.taken_at < SCAN_TTL_S:
+                return scan
+            self._scan = None
+            self._scan = scan = await self._read_scan(base)
+            return scan
+
+    async def _read_scan(self, base: str) -> _Scan:
+        """Reads the listing page by page, newest first, up to :data:`SCAN_MAX` spools."""
         page_size = min(SCAN_PAGE, SCAN_MAX)
+        found: list[tuple[Mapping[str, Any], int]] = []
+        scanned, truncated = 0, False
         while True:
             spools, total, full = await self._list(offset=scanned, limit=page_size)
-            for s in spools:
-                spool_id = _spool_id(s)
-                if spool_id is None:
-                    continue
-                if all(term.matches(spool_id, _texts(s)) for term in terms):
-                    matched.append((s, spool_id))
+            found.extend((s, i) for s in spools if (i := _spool_id(s)) is not None)
             scanned += len(spools)
             # Without a total, a full page means there may be more: only a short one is the end.
             more = full if total is None else scanned < total
@@ -246,14 +296,7 @@ class SpoolmanPlugin(StoreBoundPlugin):
             if scanned >= SCAN_MAX:
                 truncated = True
                 break
-
-        named = {t.spool_id for t in terms if t.spool_id is not None}
-        matched.sort(key=lambda found: (found[1] not in named, -found[1]))
-        return SearchHits(
-            hits=tuple(_hit(s, i) for s, i in matched[offset : offset + limit]),
-            total=len(matched),
-            truncated=truncated,
-        )
+        return _Scan(base, _clock(), tuple(found), truncated)
 
     async def _list(
         self, *, offset: int, limit: int

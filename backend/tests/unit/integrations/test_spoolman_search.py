@@ -9,6 +9,7 @@ over the spools Spoolman lists, word by word. All hosts are fake.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import httpx
@@ -299,3 +300,93 @@ async def test_without_a_total_header_a_short_page_is_the_end(
     assert ids(found) == ["12", "11"]
     assert found.truncated is False  # the cap was not what stopped it
     assert route.call_count == 2
+
+
+class Clock:
+    """A settable clock for the scan cache."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    fake = Clock()
+    monkeypatch.setattr(spoolman_plugin, "_clock", fake)
+    return fake
+
+
+@respx.mock
+async def test_repeated_searches_and_show_more_reuse_one_scan(clock: Clock) -> None:
+    route = serve(SPOOLS)
+    plugin = bound(SpoolmanPlugin)
+    first = await plugin.search("pla", offset=0, limit=1)
+    assert route.call_count == 1
+    # "Show more", a longer query and another query within the lifetime read nothing again.
+    more = await plugin.search("pla", offset=1, limit=1)
+    other = await plugin.search("abs", offset=0, limit=50)
+    assert (ids(first), ids(more), ids(other)) == (["12"], ["11"], ["3"])
+    assert route.call_count == 1
+
+
+@respx.mock
+async def test_a_scan_is_read_again_after_its_lifetime(clock: Clock) -> None:
+    route = serve(SPOOLS)
+    plugin = bound(SpoolmanPlugin)
+    await plugin.search("pla", offset=0, limit=50)
+    clock.now += spoolman_plugin.SCAN_TTL_S - 1
+    await plugin.search("pla", offset=0, limit=50)
+    assert route.call_count == 1
+    clock.now += 2
+    await plugin.search("pla", offset=0, limit=50)
+    assert route.call_count == 2
+
+
+@respx.mock
+async def test_a_scan_is_not_shared_between_spoolman_addresses(clock: Clock) -> None:
+    route = serve(SPOOLS)
+    plugin = bound(SpoolmanPlugin)
+    await plugin.search("pla", offset=0, limit=50)
+    plugin._base_url = "https://other-spoolman.example"  # the configuration changed
+    other = respx.get("https://other-spoolman.example/api/v1/spool").mock(
+        return_value=httpx.Response(
+            200, json=[spool(99, "Other", "Elsewhere", "PLA")], headers={"x-total-count": "1"}
+        )
+    )
+    found = await plugin.search("pla", offset=0, limit=50)
+    assert ids(found) == ["99"]
+    assert other.call_count == 1
+    assert route.call_count == 1
+
+
+@respx.mock
+async def test_a_failed_scan_is_not_cached(clock: Clock) -> None:
+    route = respx.get(LIST_URL).mock(
+        side_effect=[
+            httpx.Response(500),
+            httpx.Response(200, json=SPOOLS, headers={"x-total-count": str(len(SPOOLS))}),
+        ]
+    )
+    plugin = bound(SpoolmanPlugin)
+    with pytest.raises(httpx.HTTPStatusError):
+        await plugin.search("pla", offset=0, limit=50)
+    assert ids(await plugin.search("pla", offset=0, limit=50)) == ["12", "11", "10"]
+    assert route.call_count == 2
+
+
+@respx.mock
+async def test_searches_at_the_same_time_share_one_scan(clock: Clock) -> None:
+    async def slow(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(0.01)  # the other searches arrive while this one reads
+        return httpx.Response(200, json=SPOOLS, headers={"x-total-count": str(len(SPOOLS))})
+
+    route = respx.get(LIST_URL).mock(side_effect=slow)
+    plugin = bound(SpoolmanPlugin)
+    found = await asyncio.gather(
+        *(plugin.search(word, offset=0, limit=50) for word in ("pla", "abs", "bambu"))
+    )
+    assert [ids(f) for f in found] == [["12", "11", "10"], ["3"], ["12", "11"]]
+    assert route.call_count == 1
