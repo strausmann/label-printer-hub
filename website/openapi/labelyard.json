@@ -4532,7 +4532,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a gap between the preprint blocks of the bottom band; `null` if it is not printed.",
+            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.",
             "title": "Feed Mark End"
           },
           "feed_mark_reason": {
@@ -5592,7 +5592,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a gap between the preprint blocks of the bottom band; `null` if it is not printed.",
+            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.",
             "title": "Feed Mark End"
           },
           "feed_mark_pending": {
@@ -5614,7 +5614,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, no end of the top band is free of zones and the code. It stays due for a later page. `null` when the mark is printed or not due.",
+            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.",
             "title": "Feed Mark Reason"
           },
           "geometry": {
@@ -5983,7 +5983,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, no end of the top band is free of zones and the code. It stays due for a later page. `null` when the mark is printed or not due.",
+            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.",
             "title": "Feed Mark Reason"
           },
           "id_cell": {

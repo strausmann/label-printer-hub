@@ -912,7 +912,8 @@ class MarginCheckRead(BaseModel):
         default=None,
         description=(
             "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, "
-            "a gap between the preprint blocks of the bottom band; `null` if it is not printed."
+            "a free place in the bottom band, clear of the preprinted areas; `null` if it is not "
+            "printed."
         ),
     )
     feed_mark_reason: Literal["no_free_place"] | None = Field(

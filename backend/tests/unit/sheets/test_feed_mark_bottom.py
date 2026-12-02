@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The feed mark in the bottom band, between the preprint blocks of a sheet (#246, 1.8.0).
+"""The feed mark in the bottom band, clear of the preprinted areas of a sheet (#246, 1.8.0).
 
 On L4736REV and L4731REV the top band has no free end (the logo at the left, the size text at
-the right), so the mark moves to the bottom band: into a gap between the three preprinted
-blocks of the footer, never on top of one. The top band stays the first choice.
+the right), so the mark moves to the bottom band: into a free place of the bottom band, never
+on top of a preprinted block. The top band stays the first choice.
 """
 
 from __future__ import annotations

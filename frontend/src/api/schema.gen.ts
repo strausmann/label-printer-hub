@@ -4141,7 +4141,7 @@ export interface components {
             feed_mark: boolean;
             /**
              * Feed Mark End
-             * @description Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a gap between the preprint blocks of the bottom band; `null` if it is not printed.
+             * @description Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.
              */
             feed_mark_end?: ("top_right" | "top_left" | "bottom") | null;
             /**
@@ -4598,7 +4598,7 @@ export interface components {
             feed_mark: boolean;
             /**
              * Feed Mark End
-             * @description Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a gap between the preprint blocks of the bottom band; `null` if it is not printed.
+             * @description Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.
              */
             feed_mark_end?: ("top_right" | "top_left" | "bottom") | null;
             /**
@@ -4609,7 +4609,7 @@ export interface components {
             feed_mark_pending: boolean;
             /**
              * Feed Mark Reason
-             * @description Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, no end of the top band is free of zones and the code. It stays due for a later page. `null` when the mark is printed or not due.
+             * @description Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.
              */
             feed_mark_reason?: ("in_flight" | "no_free_place") | null;
             geometry: components["schemas"]["GeometryMm"];
@@ -4808,7 +4808,7 @@ export interface components {
             feed_mark_pending: boolean;
             /**
              * Feed Mark Reason
-             * @description Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, no end of the top band is free of zones and the code. It stays due for a later page. `null` when the mark is printed or not due.
+             * @description Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.
              */
             feed_mark_reason?: ("in_flight" | "no_free_place") | null;
             /**
