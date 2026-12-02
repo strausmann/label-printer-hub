@@ -2695,8 +2695,8 @@ msgid "Every tray needs a label."
 msgstr "Every tray needs a label."
 
 #: src/features/integrations/ItemList.tsx
-msgid "Every word must match: vendor, filament, material, location, lot or comment. A number is a spool ID, 41-50 a range of IDs."
-msgstr "Every word must match: vendor, filament, material, location, lot or comment. A number is a spool ID, 41-50 a range of IDs."
+msgid "Every word must match: vendor, filament, material, location or lot. A number is a spool ID, 41-50 a range of IDs."
+msgstr "Every word must match: vendor, filament, material, location or lot. A number is a spool ID, 41-50 a range of IDs."
 
 #: src/features/integrations/ItemList.tsx
 msgid "Every word must match."

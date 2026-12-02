@@ -25,7 +25,7 @@ const FILTER_LABEL = { snipeit: msg`Filter the items`, grocy: msg`Filter the ite
 const FILTER_HINT = {
   snipeit: msg`Every word must match.`,
   grocy: msg`Every word must match.`,
-  spoolman: msg`Every word must match: vendor, filament, material, location, lot or comment. A number is a spool ID, 41-50 a range of IDs.`,
+  spoolman: msg`Every word must match: vendor, filament, material, location or lot. A number is a spool ID, 41-50 a range of IDs.`,
 };
 
 const CHECKBOX = "size-5 shrink-0 accent-accent";

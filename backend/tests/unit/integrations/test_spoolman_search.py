@@ -141,7 +141,8 @@ async def test_a_spool_without_vendor_weight_or_colour_still_lists() -> None:
         ("abs", ["3"]),  # material
         ("shelf a", ["12"]),  # location
         ("lot-77", ["12"]),  # lot number
-        ("enclosure", ["11"]),  # comment
+        # The comment is not matched: the item lookup does not return it.
+        ("enclosure", []),
         ("polymaker", ["10"]),
         ("nylon", []),
     ],

@@ -162,7 +162,7 @@ LOOKUP_PAGE_MAX = 10_000
         "One page of the integration's items, newest first, for picking several to print "
         "(#242, #383).  A blank ``q`` lists them all.  Spoolman matches every word of ``q`` "
         "against the spool id (a number, ``#12`` for the id only, ``41-50`` for a range) and "
-        "against vendor, filament name, material, location, lot number and comment.  "
+        "against vendor, filament name, material, location and lot number.  "
         "An integration that cannot list its items answers 404 "
         "``integration_search_unsupported``; errors otherwise map like the item lookup.  "
         "The hits carry no links: ``GET /api/v1/lookup/{app}/{id}`` has them."

@@ -102,7 +102,11 @@ def _spool_id(spool: Mapping[str, Any]) -> int | None:
 
 
 def _texts(spool: Mapping[str, Any]) -> str:
-    """Where a query word is looked for: vendor, filament, material, location, lot, comment."""
+    """Where a query word is looked for: vendor, filament, material, location and lot.
+
+    Only what the item lookup answers too: a free-text field it does not show (the comment)
+    would let a read key probe it by searching.
+    """
     filament = _obj(spool.get("filament"))
     values = (
         _obj(filament.get("vendor")).get("name"),
@@ -110,7 +114,6 @@ def _texts(spool: Mapping[str, Any]) -> str:
         filament.get("material"),
         spool.get("location"),
         spool.get("lot_nr"),
-        spool.get("comment"),
     )
     return "\n".join(v for v in values if isinstance(v, str)).casefold()
 
@@ -214,7 +217,7 @@ class SpoolmanPlugin(StoreBoundPlugin):
 
         Every word must match: a number the spool id or a text, ``#12`` the id only, ``41-50``
         an id range, any other word a part of the vendor, filament name, material, location,
-        lot number or comment. Spools whose id is named come first. Archived spools are left
+        lot number. Spools whose id is named come first. Archived spools are left
         out (Spoolman's default).
         """
         self._require_configured()
