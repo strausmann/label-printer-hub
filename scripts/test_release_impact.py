@@ -1168,40 +1168,41 @@ class ValidateHighlightsTest(unittest.TestCase):
             ("````\ncode\n```", "unclosed_fence"),  # a shorter fence does not close it
             ("<!-- open", "unclosed_comment"),
             ("Text <!-- open\nmore", "unclosed_comment"),
-            ("<details>\n<summary>More</summary>\n\nHidden.", "unclosed_html (<details>)"),
-            ("<pre>\ntext", "unclosed_html (<pre>)"),
-            ("<div>\n<details>\n\nx\n\n</div>", "unclosed_html (<details>)"),
-            ("Some </details> text.", "unclosed_html (</details>)"),
-            ('<details title="Size < 10">\n\nHidden.', "unclosed_html (<details>)"),
-            ("<details title='a > b'>\n\nHidden.", "unclosed_html (<details>)"),
-            (  # backticks in separate blocks form no code span around the element
-                "A stray ` in prose.\n\n<details>\n<summary>More</summary>\n\nAnother stray `.",
-                "unclosed_html (<details>)",
-            ),
-            ("A stray ` in prose\n<details>\nanother stray `.", "unclosed_html (<details>)"),
-            ("One ` then <details> and ``.", "unclosed_html (<details>)"),  # runs differ
-            # Outside a fenced block a tag counts wherever it stands, also in a code span or an
-            # indented block: the check reads no Markdown beyond fences, so it cannot be fooled.
-            ("Inline `<details>` is refused too.", "unclosed_html (<details>)"),
-            ("### Upgrade notes\n\n    <details>", "unclosed_html (<details>)"),
-            # HTML ignores the slash on a non-void element outside SVG and MathML.
-            ("<details />\n\nHidden.", "unclosed_html (<details>)"),
-            ("<div/>", "unclosed_html (<div>)"),
-            # A raw HTML block does not read Markdown fences, so the whole file is scanned.
             ("<div>\n~~~\n<!-- open\n~~~\n</div>", "unclosed_comment"),
-            ("```\ncode with <details>\n```", "unclosed_html (<details>)"),
+            # The other HTML blocks that run to their own end marker (CommonMark types 3 to 5).
+            ("<?php open", "raw_html (<?)"),
+            ("<![CDATA[ open", "raw_html (<!)"),
+            ("<!DOCTYPE html", "raw_html (<!)"),
         ):
             self.assertIn(reason, ri.validate_highlights(notes(after=after)), after)
 
-    def test_accepts_closed_fences_and_closed_html(self) -> None:
+    def test_refuses_raw_html(self) -> None:
+        """Review of #474: whether an element stays open depends on HTML blocks, code spans,
+        fences inside HTML and the slash rules of HTML; four review rounds found a way past
+        every reading of them. The highlights are Markdown, so raw HTML is refused outright,
+        wherever it stands. A tag is shown as ``&lt;details&gt;``."""
+        for after, tag in (
+            ("<details>\n<summary>More</summary>\n\nShown on click.\n\n</details>", "<details>"),
+            ("<details>\n\nUse `</details>` as the closing tag.", "<details>"),
+            ("<div>\n```\n</div>\n\n```\ntext", "<div>"),
+            ('<details title="Size < 10">\n\nHidden.', "<details>"),
+            ("<details />", "<details>"),
+            ("Some </details> text.", "</details>"),
+            ("Line one<br>line two.", "<br>"),
+            ('<svg viewBox="0 0 1 1" />', "<svg>"),
+            ("Inline `<details>` too.", "<details>"),
+            ("```\ncode with <details>\n```", "<details>"),
+            ("    <pre>", "<pre>"),
+        ):
+            self.assertIn(f"raw_html ({tag})", ri.validate_highlights(notes(after=after)), after)
+
+    def test_accepts_closed_fences_and_text_that_only_looks_like_html(self) -> None:
         for after in (
             "```\nplain code\n```",
-            "<details>\n<summary>More</summary>\n\nShown on click.\n\n</details>",
-            'Line one<br>line two, an image <img src="x.png" alt="x"> and <br/>.',
+            "~~~\nplain code\n~~~",
             "A link <https://labelyard.app> and an entity &lt;details&gt; stay text.",
-            'A self-closing tag with attributes <svg viewBox="0 0 10 10" /> needs no end tag.',
-            '<svg viewBox="0 0 1 1"><path d="M0 0"/><circle r="1" /></svg>',  # SVG honours "/"
-            "<pre>\n`</pre>`",  # backticks inside an HTML block are not a code span
+            "Sizes 3 < 5 and 7 > 2, an arrow -> and a heart <3.",
+            "![Screenshot](https://raw.githubusercontent.com/o/r/main/x.png)",
         ):
             self.assertEqual(ri.validate_highlights(notes(after=after)), [], after)
 

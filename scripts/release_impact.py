@@ -360,35 +360,24 @@ def _fence_scan(lines: list[str]) -> tuple[list[bool], str | None]:
     return mask, fence
 
 
-# Elements without content: they never need a closing tag.
-_VOID_ELEMENTS: Final = frozenset(
-    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
-     "track", "wbr"}
-)  # fmt: skip
-# Roots of the foreign content (SVG, MathML) in which a self-closing slash closes an element.
-_FOREIGN_ROOTS: Final = frozenset({"svg", "math"})
-# An HTML start or end tag as CommonMark reads raw HTML: a name right after "<" or "</",
-# then attributes or nothing. An autolink (<https://…>) has ":" after the name and no match.
-# Quoted attribute values may hold "<" and ">"; the attributes are matched lazily so the
-# slash of a self-closing tag stays in group 3.
-_TAG_RE = re.compile(
-    r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?:\s(?:\"[^\"]*\"|'[^']*'|[^<>\"'])*?)?\s*(/?)>"
-)
+# An HTML start or end tag as CommonMark reads raw HTML: a name right after "<" or "</", then
+# attributes (quoted values may hold "<" and ">") or nothing. An autolink (<https://…>) has ":"
+# after the name, and "a < b" or "<3" has no name, so neither matches.
+_TAG_RE = re.compile(r"</?([A-Za-z][A-Za-z0-9-]*)(?:\s(?:\"[^\"]*\"|'[^']*'|[^<>\"'])*?)?\s*/?>")
 
 
 def _unclosed(lines: list[str], open_fence: str | None) -> list[str]:
-    """Constructs that would swallow everything printed after the highlights.
+    """Constructs that could swallow everything printed after the highlights.
 
     The generated lists and the licence section follow the file in the same document, so an
-    open fence turns them into code, an open comment hides them and an open HTML element
-    (``<details>``, ``<pre>``, ...) wraps them (review of #471). HTML is matched by tag name
-    in nesting order over the whole file. Void elements need no end tag; a self-closing slash
-    counts only where HTML honours it, on ``<svg>`` and ``<math>`` and inside them.
+    open fence turns them into code and an open comment hides them (review of #471).
 
-    The HTML and comment checks read no Markdown at all, not even fences: a raw HTML block
-    does not read fences, and deciding where code spans, indented code or HTML blocks begin
-    and end is where a hand-written reader gets fooled. A refused file only costs a rewrite
-    (``&lt;details&gt;``), while a missed one hides the release notes.
+    Raw HTML is refused outright (``raw_html (<name>)``), wherever it stands, fences and code
+    spans included. Whether an element stays open depends on HTML blocks (which do not read
+    fences), code spans, the slash rules of HTML and foreign content; four review rounds of
+    #474 found a way past every hand-written reading of them. The highlights are Markdown and
+    need no HTML, so there is nothing left to read wrongly; ``&lt;details&gt;`` shows a tag.
+    Without raw HTML no HTML block can hide a fence either, so the fence scan stays exact.
     """
     reasons: list[str] = []
     if open_fence is not None:
@@ -396,22 +385,15 @@ def _unclosed(lines: list[str], open_fence: str | None) -> list[str]:
     text = "\n".join(lines)
     if "<!--" in text:
         reasons.append("unclosed_comment")
-    stack: list[str] = []
+    # A processing instruction, CDATA section or declaration is an HTML block that runs to its
+    # own end marker, or to the end of the notes when it has none.
+    if "<?" in text:
+        reasons.append("raw_html (<?)")
+    if re.search(r"<!(?!--)", text):
+        reasons.append("raw_html (<!)")
     for match in _TAG_RE.finditer(text):
-        closing, name, self_closing = match.group(1), match.group(2).lower(), match.group(3)
-        if name in _VOID_ELEMENTS:
-            continue
-        if self_closing and (name in _FOREIGN_ROOTS or any(n in _FOREIGN_ROOTS for n in stack)):
-            continue  # SVG and MathML honour the slash; HTML elements ignore it
-        if not closing:
-            stack.append(name)
-        elif name in stack:
-            # Close the element; anything opened inside it and not closed is unclosed.
-            while (inner := stack.pop()) != name:
-                reasons.append(f"unclosed_html (<{inner}>)")
-        else:
-            reasons.append(f"unclosed_html (</{name}>)")  # an end tag without its start
-    reasons += [f"unclosed_html (<{name}>)" for name in reversed(stack)]
+        name = match.group(1).lower()
+        reasons.append(f"raw_html (<{'/' if match.group(0)[1] == '/' else ''}{name}>)")
     return reasons
 
 
@@ -566,7 +548,7 @@ def validate_highlights(text: str, *, template: bool = False) -> list[str]:
     if licence:
         reasons.append("licence_marker")
 
-    # 8. nothing left open that would swallow the notes printed after the file
+    # 8. no raw HTML and nothing left open that would swallow the notes printed after the file
     reasons += _unclosed(lines, open_fence)
     return _dedupe(reasons)
 
