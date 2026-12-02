@@ -28,10 +28,6 @@ from app.printer_models.registry import ModelNotFoundError, ModelRegistry
 
 _logger = logging.getLogger(__name__)
 
-# Models with a full cutter only. A half cut sent to them switches the auto cut off, so the
-# backend cuts fully instead (``PTouchBackend.half_cut_supported``).
-_PTOUCH_MODELS_WITHOUT_HALF_CUT: frozenset[str] = frozenset({"PT-D600"})
-
 _PTOUCH_TAPE_CLASSES: dict[int, type] = {
     4: ptouch.Tape3_5mm,  # 3.5mm tape — closest match for "4mm" lookups
     6: ptouch.Tape6mm,
@@ -56,6 +52,13 @@ def _ptouch_class(model_id: str) -> type:
     if not isinstance(printer_cls, type):
         raise ModelNotFoundError(f"printer_model {model_id!r} is not a P-touch model")
     return printer_cls
+
+
+def _ptouch_half_cut_supported(model_id: str) -> bool:
+    """Whether the driver of *model_id* has a half cutter (``half_cut_supported``, default yes)."""
+    ModelRegistry.ensure_discovered()
+    driver = ModelRegistry.find_by_model_id(model_id)
+    return bool(getattr(driver, "half_cut_supported", True))
 
 
 def _printer_class(model_id: str) -> type:

@@ -23,10 +23,10 @@ if TYPE_CHECKING:
 from app.models.tape import TapeSpec
 from app.printer_backends.exceptions import PrinterError, TapeMismatchError, refused_before_sending
 from app.printer_backends.ptouch_raw import (  # noqa: F401 — patched by tests, shared with callers
-    _PTOUCH_MODELS_WITHOUT_HALF_CUT,
     _PTOUCH_TAPE_CLASSES,
     _ptouch_class,
     _ptouch_errors,
+    _ptouch_half_cut_supported,
     _ptouch_print,
     _ptouch_print_multi,
     _ptouch_render,
@@ -91,7 +91,7 @@ class PTouchBackend:
         self._model_id = model_id
         # A model with a full cutter only (PT-D600) never gets a half cut: the batch route reads
         # this, and print_image/print_images cut fully when a caller asks for a half cut anyway.
-        self.half_cut_supported = model_id not in _PTOUCH_MODELS_WITHOUT_HALF_CUT
+        self.half_cut_supported = _ptouch_half_cut_supported(model_id)
         # Fixed at construction: a backend keeps the resolution of the model it was built for.
         self._dpi = int(getattr(printer_cls, "RESOLUTION_DPI", GEOMETRY_DPI))
         if self._dpi % GEOMETRY_DPI:

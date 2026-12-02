@@ -174,6 +174,9 @@ class _PTouchDriver:
     # the device's range; a model whose ptouch class has no heat-shrink tubes narrows it.
     supported_tapes: ClassVar[tuple[TapeSpec, ...]] = PT_TZE_TAPES + PT_HS_2_1_TAPES
     has_cutter: ClassVar[bool] = True
+    # False: a full cutter only. A half cut sent to such a model switches the auto cut off, so the
+    # tape backend cuts fully instead (``PTouchBackend.half_cut_supported``).
+    half_cut_supported: ClassVar[bool] = True
     two_color: ClassVar[bool] = False
     untested: ClassVar[bool] = True
     ptouch_class: ClassVar[type]
@@ -336,6 +339,7 @@ class PTD600Driver(PTP750WDriver):
     """
 
     model_id = "PT-D600"
+    half_cut_supported: ClassVar[bool] = False
     pjl_signatures: ClassVar[list[str]] = ["PT-D600"]
     snmp_model_oid_value_substr = "PT-D600"
 

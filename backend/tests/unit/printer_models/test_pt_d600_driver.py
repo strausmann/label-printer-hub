@@ -39,3 +39,8 @@ def test_registry_tells_the_d600_and_the_p750w_apart() -> None:
     assert ModelRegistry.find_by_pjl(d600) is PTD600Driver
     assert ModelRegistry.find_by_pjl(p750w) is PTP750WDriver
     assert ModelRegistry.find_by_model_id("PT-D600") is PTD600Driver
+
+
+def test_only_the_d600_has_a_full_cutter_only() -> None:
+    assert PTD600Driver.half_cut_supported is False
+    assert PTP750WDriver.half_cut_supported is True
