@@ -120,13 +120,17 @@ def test_every_code_label_is_registered() -> None:
 #
 # Maintainer ruling 2026-12-02: a merged ADR is changed only in its status header; a changed
 # decision is a new, complete ADR that supersedes the old one (docs/decisions/README.md, "How we
-# record decisions"). The ADRs below still carry "Amendment" sections or `Amended` header lines;
+# record decisions"). The ADRs below still carry "Amendment" sections or `Amended`, `Amends` or
+# `Amended by` header lines (a partial change is the same pattern: only `Supersedes` and
+# `Related` remain);
 # the 1.8.0 decisions pull request replaces them with superseding ADRs.
 #
 # Guard limits: a text scan of headings and header lines; it does not read prose, so an amendment
 # written as an ordinary paragraph passes — review catches that. It also cannot tell an old file
 # from a new one except through this fixed list.
-AMENDMENT_RE = re.compile(r"^(#+\s*Amendment\b|- \*\*Amended:\*\*)", re.MULTILINE)
+AMENDMENT_RE = re.compile(
+    r"^(#+\s*Amendment\b|- \*\*(?:Amended|Amends|Amended by):\*\*)", re.MULTILINE
+)
 
 # superseded in the 1.8.0 decisions PR; remove from this list then
 LEGACY_AMENDED_ADRS = frozenset(
@@ -140,6 +144,8 @@ LEGACY_AMENDED_ADRS = frozenset(
         "0011-openapi-as-api-contract.md",
         "0012-label-layout-management.md",
         "0013-browse-cart-bulk-print-ui-pattern.md",
+        "0015-single-process-deployment.md",
+        "0016-react-typescript-web-ui.md",
         "0017-settings-in-database-env-locks-encrypted-secrets.md",
         "0020-backend-kinds-ipp-page-printers.md",
         "0021-api-versioning.md",
@@ -147,7 +153,11 @@ LEGACY_AMENDED_ADRS = frozenset(
         "0023-sheet-archive.md",
         "0024-runtime-printer-wiring-and-hardware-identity.md",
         "0025-milestone-branches-for-minor-and-major-releases.md",
+        "0026-rename-to-labelyard.md",
         "0027-url-token-for-the-grocy-label-webhook.md",
+        "0028-sheet-type-catalog.md",
+        "0029-calibration-runs-and-history.md",
+        "0030-confirmed-tape-prints.md",
     }
 )
 
@@ -199,3 +209,10 @@ def test_an_amendment_in_an_adr_is_reported(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert len(amendment_violations(tmp_path, frozenset())) == 1
+
+    for relation in ("Amends", "Amended by"):
+        (tmp_path / "0099-new.md").write_text(
+            clean.replace("\n## Context", f"- **{relation}:** [0001](0001-old.md)\n\n## Context"),
+            encoding="utf-8",
+        )
+        assert len(amendment_violations(tmp_path, frozenset())) == 1, relation

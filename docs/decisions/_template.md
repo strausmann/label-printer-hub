@@ -10,6 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 - **Deciders:** <names or roles>
 - **Supersedes:** <ADR number, if this replaces an earlier decision; restate its decision in full below — omit the line otherwise>
 - **Superseded by:** <set later, on this ADR's header only; omit the line while the ADR is current>
+- **Related:** <ADR numbers that are neighbours, not replaced; never `Amends`>
 
 ## Context
 

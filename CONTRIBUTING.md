@@ -92,8 +92,6 @@ This project follows **Test-Driven Development**. Every behaviour change require
 3. Refactor if needed
 4. Commit (Conventional Commits)
 
-A change that follows a decision between alternatives (a rule, a precedence, an accepted risk, a deliberately deferred option) records it in the same pull request. How decisions are recorded, and why a merged ADR is superseded rather than amended, is in [How we record decisions](docs/decisions/README.md#how-we-record-decisions).
-
 Run tests (from `backend/`; the web UI has its own tests, see [Local CI checks](#local-ci-checks)):
 ```bash
 pytest                          # all
@@ -188,6 +186,17 @@ Feature, fix and other topic PRs are squash-merged. The squash commit message **
 **Wait for the AI review, even on small PRs.** Codex usually posts within a few minutes. Merging a small "trivial" PR with `--admin` before they've commented forfeits the review value and makes follow-up comments awkward to address. If a PR is *truly* time-critical (security fix, broken main), call it out explicitly in the PR description and own that you're skipping the review window — and address any post-merge comments in a follow-up PR.
 
 **Side-effects must be in the PR description.** If a PR primarily fixes A but also changes B, list both in the description. Reviewers shouldn't have to discover changes by reading the diff line by line.
+
+## Decisions and ADRs
+
+Architecture decision records (ADRs) and the decision register belong to the project owner. **Do not add or edit files under `docs/decisions/`**, and do not add `D<n>` labels to code; a pull request that does is asked to drop them.
+
+If your change makes a choice between alternatives that code, behaviour, an API, data, security or a process then follows (a rule, a precedence, an accepted risk, a field disclosed on purpose, a validator policy, a deliberately deferred option):
+
+1. Fill in the **Decision** section of the pull request template: what you chose, which alternatives you considered, and why. Write "none" if the change follows existing decisions.
+2. Leave the record to the maintainer. When the PR is accepted, the maintainer writes the ADR and register row, as a commit on your branch or in a follow-up PR before the milestone closes.
+
+Implementation details, bug fixes that add no new rule, and wording need no decision. The mechanics (superseding instead of amending, statuses, numbering, the milestone end check) are for the owner and are in [How we record decisions](docs/decisions/README.md#how-we-record-decisions).
 
 ## Triage
 
