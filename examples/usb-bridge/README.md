@@ -53,3 +53,15 @@ community (`public` unless `PTB_COMMUNITY` is changed).
   its first byte must arrive within `PTB_FIRST_BYTE_TIMEOUT_S` (default 10 s). At most
   `PTB_MAX_CONNECTIONS` (default 4) connections are served at once; further ones are closed.
   Raise the deadline if a very large batch needs longer.
+
+## After installing the unit
+
+The unit closes the device policy and allows only the USB character devices. After
+`systemctl enable --now`, check that the printer is really allowed, and print once:
+
+```bash
+systemctl show -p DeviceAllow ptouch-bridge     # must list: char-usb rw
+journalctl -u ptouch-bridge -n 20               # "printer connected", not "printer not available"
+```
+
+A "Permission denied" for the printer device in the journal means the device policy blocks it.

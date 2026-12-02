@@ -36,7 +36,7 @@ PrivateTmp=yes
 # PTB_DEVICE needs no change here. The bridge binds IPv4 only (AF_INET); a dual-stack change
 # would need AF_INET6 below.
 DevicePolicy=closed
-DeviceAllow=char-usblp rw
+DeviceAllow=char-usb rw
 RestrictAddressFamilies=AF_INET AF_UNIX
 SystemCallFilter=@system-service
 SystemCallArchitectures=native

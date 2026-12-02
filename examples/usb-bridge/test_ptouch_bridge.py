@@ -425,5 +425,29 @@ class SlowPeerTest(unittest.TestCase):
         self.assertIs(printer.sink, server)
 
 
+class ServiceUnitTest(unittest.TestCase):
+    """The unit's DeviceAllow must name a group of /proc/devices, or the closed device policy
+    denies the printer (usblp registers its nodes under major 180, which is called ``usb``)."""
+
+    unit = (Path(__file__).resolve().parent / "ptouch-bridge.service").read_text()
+
+    def test_device_allow_names_the_usb_group_not_usblp(self) -> None:
+        allows = [
+            line.split("=", 1)[1].strip()
+            for line in self.unit.splitlines()
+            if line.startswith("DeviceAllow=")
+        ]
+        self.assertEqual(allows, ["char-usb rw"])
+
+    def test_the_group_exists_on_a_machine_with_usb_character_devices(self) -> None:
+        try:
+            devices = Path("/proc/devices").read_text()
+        except OSError:
+            self.skipTest("no /proc/devices")
+        if " usb\n" not in devices:
+            self.skipTest("this kernel has no usb character devices")
+        self.assertIn("180 usb", devices)
+
+
 if __name__ == "__main__":
     unittest.main()
