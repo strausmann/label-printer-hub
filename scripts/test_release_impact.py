@@ -1184,7 +1184,46 @@ class ValidateHighlightsTest(unittest.TestCase):
             ("<![CDATA[ open", "raw_html (<!)"),
             ("<!DOCTYPE html", "raw_html (<!)"),
         ):
-            self.assertIn(reason, ri.validate_highlights(notes(after=after)), after)
+            self.assertTrue(
+                any(
+                    r == reason
+                    or r.startswith(f"{reason} (")
+                    or r.startswith(f"{reason[:-1]}, line")
+                    for r in ri.validate_highlights(notes(after=after))
+                ),
+                after,
+            )
+
+    def test_names_the_line_of_an_unclosed_construct(self) -> None:
+        """Each reason says where, as the 1-based line in the release-note FILE, also when
+        comments above it were removed before the check."""
+        head = notes()  # 9 lines (summary, blank, heading, blank, 5 items); line 10 stays blank
+        cases = (
+            ("```\ncode", "unclosed_fence (line 11)"),
+            ("> ```\n> code", "fence_not_at_line_start (line 11)"),
+            ("<!-- open", "unclosed_comment (line 11)"),
+            (
+                "Text\n\n\nmore <details>",
+                "raw_html (<details>, line 14, write &lt; for a literal <)",
+            ),
+            ("<?php", "raw_html (<?, line 11, write &lt; for a literal <)"),
+            ("<!DOCTYPE html", "raw_html (<!, line 11, write &lt; for a literal <)"),
+            # A comment above the construct shifts the checked text, not the line in the file.
+            ("<!-- one\ntwo\nthree -->\n```\ncode", "unclosed_fence (line 14)"),
+        )
+        for after, reason in cases:
+            self.assertIn(reason, ri.validate_highlights(f"{head}\n{after}"), after)
+
+    def test_raw_html_reason_hints_at_the_entity(self) -> None:
+        reasons = ri.validate_highlights(notes(after="<details>"))
+        self.assertIn("raw_html (<details>, line 11, write &lt; for a literal <)", reasons)
+
+    def test_names_a_tag_once_at_its_first_line(self) -> None:
+        reasons = ri.validate_highlights(notes(after="<br>\n\n<br>"))
+        self.assertEqual(
+            [r for r in reasons if "<br>" in r],
+            ["raw_html (<br>, line 11, write &lt; for a literal <)"],
+        )
 
     def test_refuses_raw_html(self) -> None:
         """Review of #474: whether an element stays open depends on HTML blocks, code spans,
@@ -1208,7 +1247,8 @@ class ValidateHighlightsTest(unittest.TestCase):
             ('<pre class="unfinished', "<pre>"),
             ("</details", "</details>"),
         ):
-            self.assertIn(f"raw_html ({tag})", ri.validate_highlights(notes(after=after)), after)
+            found = ri.validate_highlights(notes(after=after))
+            self.assertTrue(any(r.startswith(f"raw_html ({tag}, line ") for r in found), after)
 
     def test_accepts_closed_fences_and_text_that_only_looks_like_html(self) -> None:
         for after in (

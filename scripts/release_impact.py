@@ -342,11 +342,13 @@ def _fenced(lines: list[str]) -> list[bool]:
     return _fence_scan(lines)[0]
 
 
-def _fence_scan(lines: list[str]) -> tuple[list[bool], str | None]:
-    """``_fenced``'s mask, and the opening fence still open after the last line (or None)."""
+def _fence_scan(lines: list[str]) -> tuple[list[bool], str | None, int]:
+    """``_fenced``'s mask, the opening fence still open after the last line (or None) and the
+    index of the line that opened it (-1 when none is open)."""
     mask: list[bool] = []
     fence: str | None = None
-    for line in lines:
+    opened = -1
+    for index, line in enumerate(lines):
         if fence is not None:
             mask.append(True)
             closer = _FENCE_CLOSE_RE.match(line)
@@ -356,53 +358,107 @@ def _fence_scan(lines: list[str]) -> tuple[list[bool], str | None]:
         opener = _FENCE_OPEN_RE.match(line)
         if opener:
             fence = opener.group(1)
+            opened = index
         mask.append(opener is not None)
-    return mask, fence
+    return mask, fence, opened if fence is not None else -1
 
+
+# Appended to every raw_html reason: how to show a tag instead.
+_ENTITY_HINT: Final = ", write &lt; for a literal <"
 
 # The start of an HTML start or end tag: "<" or "</" and a tag name, then whitespace, "/", ">"
 # or the line end. CommonMark starts an HTML block there without waiting for the closing ">"
 # (``<pre`` alone runs to the end of the notes), so only the start is matched. An autolink
 # (<https://…>) has ":" after the name, and "a < b" or "<3" has no name, so neither matches.
+_TAG_RE = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?=[\s/>]|$)", re.MULTILINE)
+
 # A fence after indentation, quote markers or a list marker (but not at column 0).
 _NESTED_FENCE_RE = re.compile(
     r"^(?=[ \t>]|(?:[-*+]|\d{1,9}[.)])[ \t])(?:[ \t]|>|(?:[-*+]|\d{1,9}[.)])[ \t])+(?:`{3,}|~{3,})"
 )
-_TAG_RE = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?=[\s/>]|$)", re.MULTILINE)
 
 
-def _unclosed(lines: list[str], open_fence: str | None) -> list[str]:
+def _strip_mapped(text: str) -> tuple[str, list[int]]:
+    """The text ``validate_highlights`` checks (comments and blank-line runs removed, as
+    ``strip_comments`` does) and, per character of it, the index of that character in ``text``."""
+    body, origin = text, list(range(len(text)))
+    while True:
+        kept: list[int] = []
+        parts: list[str] = []
+        last = 0
+        for match in _COMMENT_RE.finditer(body):
+            parts.append(body[last : match.start()])
+            kept += origin[last : match.start()]
+            last = match.end()
+        parts.append(body[last:])
+        kept += origin[last:]
+        stripped = "".join(parts)
+        if stripped == body:
+            break
+        body, origin = stripped, kept
+    parts, kept, last = [], [], 0
+    for match in re.finditer(r"\n{3,}", body):
+        parts.append(body[last : match.start() + 2])
+        kept += origin[last : match.start() + 2]
+        last = match.end()
+    parts.append(body[last:])
+    kept += origin[last:]
+    return "".join(parts), kept
+
+
+def _unclosed(
+    lines: list[str],
+    open_fence: str | None,
+    open_line: int = -1,
+    file_line: Callable[[int], int] = lambda offset: offset + 1,
+) -> list[str]:
     """Constructs that could swallow everything printed after the highlights.
 
     The generated lists and the licence section follow the file in the same document, so an
     open fence turns them into code and an open comment hides them (review of #471).
 
-    Raw HTML is refused outright (``raw_html (<name>)``), wherever it stands, fences and code
-    spans included. Whether an element stays open depends on HTML blocks (which do not read
-    fences), code spans, the slash rules of HTML and foreign content; four review rounds of
+    Raw HTML is refused outright (``raw_html (<name>, line N, …)``), wherever it stands, fences
+    and code spans included. Whether an element stays open depends on HTML blocks (which do not
+    read fences), code spans, the slash rules of HTML and foreign content; four review rounds of
     #474 found a way past every hand-written reading of them. The highlights are Markdown and
     need no HTML, so there is nothing left to read wrongly; ``&lt;details&gt;`` shows a tag.
     Without raw HTML no HTML block can hide a fence either, so the fence scan stays exact.
+
+    ``file_line`` maps a character offset in the joined ``lines`` to its 1-based line in the
+    release-note file; every reason names that line. A tag is named at its first occurrence.
     """
+    text = "\n".join(lines)
+    starts = [0]
+    for line in lines:
+        starts.append(starts[-1] + len(line) + 1)
+
+    def at(line_index: int) -> int:
+        return file_line(starts[line_index])
+
     reasons: list[str] = []
     if open_fence is not None:
-        reasons.append("unclosed_fence")
+        reasons.append(f"unclosed_fence (line {at(open_line)})")
     # A fence inside a list item or a quote ends with its container, which a line scan cannot
     # see; it would pair a later top-level fence with it (review of #474). Only a fence at the
     # very start of a line is allowed, so every fence the scan pairs is a top-level one.
-    if any(_NESTED_FENCE_RE.match(line) for line in lines):
-        reasons.append("fence_not_at_line_start")
-    text = "\n".join(lines)
+    nested = next((i for i, line in enumerate(lines) if _NESTED_FENCE_RE.match(line)), None)
+    if nested is not None:
+        reasons.append(f"fence_not_at_line_start (line {at(nested)})")
     if "<!--" in text:
-        reasons.append("unclosed_comment")
+        reasons.append(f"unclosed_comment (line {file_line(text.index('<!--'))})")
     # A processing instruction, CDATA section or declaration is an HTML block that runs to its
     # own end marker, or to the end of the notes when it has none.
     if "<?" in text:
-        reasons.append("raw_html (<?)")
-    if re.search(r"<!(?!--)", text):
-        reasons.append("raw_html (<!)")
+        reasons.append(f"raw_html (<?, line {file_line(text.index('<?'))}{_ENTITY_HINT})")
+    declaration = re.search(r"<!(?!--)", text)
+    if declaration:
+        reasons.append(f"raw_html (<!, line {file_line(declaration.start())}{_ENTITY_HINT})")
+    named: set[str] = set()
     for match in _TAG_RE.finditer(text):
-        reasons.append(f"raw_html (<{match.group(1)}{match.group(2).lower()}>)")
+        tag = f"<{match.group(1)}{match.group(2).lower()}>"
+        if tag not in named:
+            named.add(tag)
+            reasons.append(f"raw_html ({tag}, line {file_line(match.start())}{_ENTITY_HINT})")
     return reasons
 
 
@@ -499,11 +555,11 @@ def validate_highlights(text: str, *, template: bool = False) -> list[str]:
     licence = any(
         LICENCE_MARKER in stage or _LICENCE_HEADING_RE.search(stage) is not None for stage in stages
     )
-    body = re.sub(r"\n{3,}", "\n\n", stages[-1])
+    body, origin = _strip_mapped(text)
     if not body.strip():
         return ["empty"]
     lines = body.split("\n")
-    fenced, open_fence = _fence_scan(lines)
+    fenced, open_fence, open_line = _fence_scan(lines)
     headings = _headings(lines, fenced)
     reasons: list[str] = []
 
@@ -558,7 +614,10 @@ def validate_highlights(text: str, *, template: bool = False) -> list[str]:
         reasons.append("licence_marker")
 
     # 8. no raw HTML and nothing left open that would swallow the notes printed after the file
-    reasons += _unclosed(lines, open_fence)
+    def file_line(offset: int) -> int:
+        return text.count("\n", 0, origin[min(offset, len(origin) - 1)]) + 1
+
+    reasons += _unclosed(lines, open_fence, open_line, file_line)
     return _dedupe(reasons)
 
 
