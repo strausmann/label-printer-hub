@@ -11,7 +11,7 @@ import { submitBatch, type CartItem, type ContentType, type LookupApp } from "./
 export type LookupResult = components["schemas"]["LookupResult"];
 
 /** A data URL has no lifetime to manage (an object URL would need revoking at the right moment). */
-async function toDataUrl(blob: Blob): Promise<string> {
+export async function toDataUrl(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

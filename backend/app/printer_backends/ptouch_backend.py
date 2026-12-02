@@ -24,8 +24,8 @@ from app.models.tape import TapeSpec
 from app.printer_backends.exceptions import PrinterError, TapeMismatchError, refused_before_sending
 from app.printer_backends.ptouch_raw import (  # noqa: F401 — patched by tests, shared with callers
     _PTOUCH_MODELS_WITHOUT_HALF_CUT,
-    _PTOUCH_PRINTER_CLASSES,
     _PTOUCH_TAPE_CLASSES,
+    _ptouch_class,
     _ptouch_errors,
     _ptouch_print,
     _ptouch_print_multi,
@@ -45,9 +45,22 @@ from app.printer_backends.tape_confirmation import (
     check_label_lengths,
     label_length_mm,
 )
+from app.printer_models.registry import ModelNotFoundError, ModelRegistry
+from app.schemas.tape_geometry import GEOMETRY_DPI
 from app.services.status_block import StatusBlock
 
 _logger = logging.getLogger(__name__)
+
+
+def _ptouch_model_ids() -> list[str]:
+    """The model ids of the registered P-touch drivers, sorted (for the unknown-model refusal)."""
+    ModelRegistry.ensure_discovered()
+    ids = {
+        str(getattr(d, "model_id", "?"))
+        for d in (e if isinstance(e, type) else type(e) for e in ModelRegistry.all())
+        if isinstance(getattr(d, "ptouch_class", None), type)
+    }
+    return sorted(ids)
 
 
 class PTouchBackend:
@@ -61,22 +74,31 @@ class PTouchBackend:
         host: str,
         *,
         port: int = 9100,
-        model_id: str = "PT-P750W",
+        model_id: str,
         community: str = "public",
         ipp_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         if not host:
             raise ValueError("PTouchBackend requires a non-empty host")
-        if model_id not in _PTOUCH_PRINTER_CLASSES:
+        try:
+            printer_cls = _ptouch_class(model_id)  # the driver of the model has the class (#413)
+        except ModelNotFoundError:
             raise ValueError(
-                f"Unknown printer_model {model_id!r}; known: {sorted(_PTOUCH_PRINTER_CLASSES)}"
-            )
+                f"Unknown printer_model {model_id!r}; known: {_ptouch_model_ids()}"
+            ) from None
         self.host = host
         self._port = port
         self._model_id = model_id
         # A model with a full cutter only (PT-D600) never gets a half cut: the batch route reads
         # this, and print_image/print_images cut fully when a caller asks for a half cut anyway.
         self.half_cut_supported = model_id not in _PTOUCH_MODELS_WITHOUT_HALF_CUT
+        # Fixed at construction: a backend keeps the resolution of the model it was built for.
+        self._dpi = int(getattr(printer_cls, "RESOLUTION_DPI", GEOMETRY_DPI))
+        if self._dpi % GEOMETRY_DPI:
+            raise ValueError(
+                f"printer_model {model_id!r} prints at {self._dpi} dpi; the hub draws tape labels "
+                f"at {GEOMETRY_DPI} dpi and scales them only by a whole factor"
+            )
         # The stored SNMP community (#296): the preflight asks with it, like discovery does.
         self._community = community
         # #389: the status read right before the last send (``None``: none was read for it).
@@ -84,20 +106,51 @@ class PTouchBackend:
         # #393: IPP or TCP 9100, the labels sent and the IPP jobs to confirm after sending.
         self.send_state = TapeSendState(host, TapeIppTransport(host, transport=ipp_transport))
 
+    def at_head_resolution(
+        self, image: Image.Image, *, drawn_dpi: int = GEOMETRY_DPI
+    ) -> Image.Image:
+        """*image*, drawn at *drawn_dpi*, in dots of this model's head (#413, review I1).
+
+        The layout engine draws a tape label for the 180 dpi geometry (``TAPE_GEOMETRY``, the
+        default) and ``ptouch`` pastes it unscaled into the model's pins: on a 360 dpi model
+        (PT-P900 family) it would print at half size, so it is scaled by ``dpi // drawn_dpi`` in
+        both directions, nearest neighbour, so QR modules and text stay sharp and the length on
+        the tape stays the same. The test label is drawn at the model's own pins
+        (``test_label_band``) and its caller says so with ``drawn_dpi=dpi``: it passes unchanged.
+        The caller decides, never the image's height (whole-branch review 1.8.0, M3); each print
+        path scales exactly once.
+        """
+        if drawn_dpi <= 0 or self._dpi % drawn_dpi:
+            raise ValueError(
+                f"an image drawn at {drawn_dpi} dpi cannot be scaled to {self._dpi} dpi by a "
+                "whole factor"
+            )
+        factor = self._dpi // drawn_dpi
+        if factor == 1:
+            return image
+        return image.resize((image.width * factor, image.height * factor), Image.Resampling.NEAREST)
+
     def check_label_lengths(
-        self, images: list[Image.Image], tape_spec: TapeSpec, **_options: Any
+        self,
+        images: list[Image.Image],
+        tape_spec: TapeSpec,
+        *,
+        drawn_dpi: int = GEOMETRY_DPI,
+        **_options: Any,
     ) -> list[float]:
-        """The tape length of each label; ``TapeLabelTooLongError`` (``nothing_sent``) for a
-        label longer than the tape allows (R26-2). Called at submit and again by the send."""
-        lengths = [label_length_mm(image, self.dpi) for image in images]
+        """The tape length of each label, drawn at *drawn_dpi*; ``TapeLabelTooLongError``
+        (``nothing_sent``) for a label longer than the tape allows (R26-2). Called at submit
+        and again by the send, both times with the image as drawn: the length of an image is
+        its long side at the resolution it was drawn at, so nothing is scaled here."""
+        lengths = [label_length_mm(image, drawn_dpi) for image in images]
         check_label_lengths(lengths, tape_spec.max_length_mm)
         return lengths
 
     @property
     def dpi(self) -> int:
-        """The model's raster resolution along the tape (``RESOLUTION_DPI``: 180 on the PT-P750W,
-        360 on the PT-P900 family); high resolution doubles the dots, not the length (R26-2)."""
-        return int(getattr(_PTOUCH_PRINTER_CLASSES[self._model_id], "RESOLUTION_DPI", 180))
+        """The model's raster resolution along the tape (``RESOLUTION_DPI`` of the driver's
+        ``ptouch`` class: 180 or 360); high resolution doubles the dots, not the length (R26-2)."""
+        return self._dpi
 
     @classmethod
     def from_settings(cls, settings: Any) -> PTouchBackend:
@@ -107,10 +160,16 @@ class PTouchBackend:
                 "Empty pt750w_host with printer_backend=ptouch — "
                 "set LABELYARD_PT750W_HOST to the printer's IP/hostname."
             )
+        model_id = getattr(settings, "printer_model", None)
+        if not model_id:
+            raise ValueError(
+                "Empty printer_model with printer_backend=ptouch — set the printer's model "
+                "(one of the registered P-touch drivers)."
+            )
         return cls(
             host=host,
             port=int(getattr(settings, "pt750w_port", 9100)),
-            model_id=str(getattr(settings, "printer_model", "PT-P750W")),
+            model_id=str(model_id),
         )
 
     async def query_status(self) -> StatusBlock:
@@ -190,6 +249,7 @@ class PTouchBackend:
         half_cut: bool = False,
         last_page: bool = True,
         detect_confirmation: bool = False,
+        drawn_dpi: int = GEOMETRY_DPI,
     ) -> None:
         """SNMP preflight, then one label (#393: IPP Print-Job when the printer takes it, else TCP
         9100; ``detect_confirmation`` (the test print) tries IPP and the check after sending
@@ -199,7 +259,9 @@ class PTouchBackend:
         """
         half_cut = self._half_cut_or_full(half_cut)
         self.last_send_status = None
-        (length,) = self.check_label_lengths([image], tape_spec)  # R26-2, before any SNMP
+        # R26-2, before any SNMP; measured on the image as drawn, then scaled once (#413, M3).
+        (length,) = self.check_label_lengths([image], tape_spec, drawn_dpi=drawn_dpi)
+        image = self.at_head_resolution(image, drawn_dpi=drawn_dpi)
         if detect_confirmation:
             self.send_state.reset_counter_gate()  # R3-2: the read below asks for the counter
         try:
@@ -274,15 +336,18 @@ class PTouchBackend:
         auto_cut: bool = True,
         high_resolution: bool = False,
         half_cut: bool = True,
+        drawn_dpi: int = GEOMETRY_DPI,
     ) -> None:
         """Batch-print via ptouch ``print_multi`` — atomic: one SNMP preflight at the start, a
         tape mismatch raises before anything is sent, a 5mm half cut between labels (a full cut
-        on a model without a half cutter)."""
+        on a model without a half cutter). *drawn_dpi*: see :meth:`at_head_resolution`."""
         if not images:
             raise ValueError("print_images requires at least one image")
         half_cut = self._half_cut_or_full(half_cut)
         self.last_send_status = None
-        lengths = self.check_label_lengths(images, tape_spec)  # R26-2: the whole batch or none
+        # R26-2: the whole batch or none, measured as drawn; then scaled once (#413, M3).
+        lengths = self.check_label_lengths(images, tape_spec, drawn_dpi=drawn_dpi)
+        images = [self.at_head_resolution(i, drawn_dpi=drawn_dpi) for i in images]
         try:
             _require_tape_class(tape_spec.width_mm)
             await self._check_before_send(tape_spec)

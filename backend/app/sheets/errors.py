@@ -233,6 +233,34 @@ class SheetBusyError(SheetApiError):
     message = "Sheet is in use by a running job."
 
 
+class JobRunningError(SheetApiError):
+    """The release of a job's cells (#298) while the queue still holds the job as runnable or
+    at the printer: its own outcome settles them."""
+
+    status = 409
+    error_code = "job_running"
+    message = "The job is still running; its cells are settled when it ends."
+
+
+class JobPendingError(SheetApiError):
+    """The release of the cells of a job that has no row and no queue entry while a print is being
+    submitted (#298, C26): the cells may be that print's, which is about to queue its job."""
+
+    status = 409
+    error_code = "job_pending"
+    message = (
+        "A print is being submitted right now; its job may own these cells. Try again shortly."
+    )
+
+
+class JobNotFoundError(SheetApiError):
+    """A release of the cells of a job that has no row, is not in the queue and holds no cells."""
+
+    status = 404
+    error_code = "job_not_found"
+    message = "Job not found."
+
+
 class SheetLimitReachedError(SheetApiError):
     """A new sheet would exceed ``sheets.max_active`` (``hub``) or ``sheets.max_active_per_type``
     (``type``); only active sheets count, so discarding one frees room (#204)."""
@@ -607,6 +635,37 @@ class ItemContentMismatchError(SheetApiError):
         super().__init__(detail={"item_index": item_index, "missing_fields": list(missing_fields)})
 
 
+class CellLabelTooLargeError(SheetApiError):
+    """#248: the label an item would leave on its cell is larger than the hub keeps per cell
+    (``cell_label.CELL_LABEL_MAX_BYTES`` as compact JSON). Refused where ``check_item_fits``
+    runs, before anything is reserved; no value is echoed."""
+
+    status = 422
+    error_code = "cell_label_too_large"
+    message = "An item's label is too large to keep on its sheet cell."
+
+    def __init__(self, item_index: int, max_bytes: int) -> None:
+        super().__init__(detail={"item_index": item_index, "max_bytes": max_bytes})
+
+
+class CellPreviewUnavailableError(SheetApiError):
+    """#248: the stored label cannot be drawn into its cell (its code no longer fits even at the
+    print resolution, or the data its content type needs is missing). Nothing echoes a value."""
+
+    status = 422
+    error_code = "cell_preview_unavailable"
+    message = "The stored label of this cell cannot be drawn as a preview."
+
+
+class CellLabelNotRecordedError(SheetApiError):
+    """#248: the cell has no stored label to draw (free, marked by hand, the sheet ID label, or
+    printed before 1.8.0)."""
+
+    status = 404
+    error_code = "cell_label_not_recorded"
+    message = "No label is recorded for this cell."
+
+
 class IdCellContentMismatchError(SheetApiError):
     """The sheet ID cell of a new ``cell`` sheet cannot show its label: its content box holds no
     line, or the short-URL QR does not fit. Nothing is created or reserved."""
@@ -732,6 +791,22 @@ class PreprintPresetInUseError(SheetApiError):
 
     def __init__(self, types_in_use: int) -> None:
         super().__init__(detail={"types_in_use": types_in_use})
+
+
+class PreprintPresetDiffersError(SheetApiError):
+    """The local preprint preset of the entry's key differs and cannot take the catalog's state.
+
+    A catalog write brings the preset to the entry's state only when the written type is the one
+    unedited catalog type that links it (its fields hash proves the preset's state). A preset no
+    type links, or one other types link (``types`` names them), is left as it is (#246).
+    """
+
+    status = 409
+    error_code = "preprint_preset_differs"
+    message = "The local preprint preset of this key differs from the catalog's."
+
+    def __init__(self, preset: str, types: list[str]) -> None:
+        super().__init__(detail={"preset": preset, "types": types})
 
 
 class PreprintPresetPageSizeMismatchError(SheetApiError):

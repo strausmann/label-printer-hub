@@ -10,6 +10,7 @@ key's printer restriction (``403 printer_not_allowed`` for another printer's cal
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -54,6 +55,7 @@ from app.settings_store.registry import SETTINGS
 from app.sheets import type_service as ts
 from app.sheets.errors import PrinterNotFoundError, SheetPrinterDisabledError
 from app.sheets.print_service import RenderTimeoutApiError, RenderUnavailableApiError
+from app.sheets.type_log import SheetTypeLogRead
 
 router = APIRouter(prefix="/api/v1/printers", tags=["calibration"])
 
@@ -259,6 +261,45 @@ async def fit_calibration(
     )
 
 
+class CheckReadingsRequest(BaseModel):
+    run_id: UUID = Field(description="The check print the readings were taken on.")
+    readings: list[ReadingIn] = Field(min_length=3, max_length=READINGS_MAX)
+
+
+@router.post(
+    "/{printer_id}/calibration/{tray}/check-readings",
+    response_model=SheetTypeLogRead,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": (
+                "`run_id` names a run of another printer or tray (`run_not_for_this_tray`) or a "
+                "page that is no check print (`run_not_a_check_print`), the tray is unknown "
+                "(`tray_unknown`), the readings lie on one line (`readings_insufficient`), or a "
+                "reading names a gap outside the sheet (`invalid_geometry`)."
+            )
+        }
+    },
+    summary="Record the readings of a check print in the sheet-type log (the correction stays)",
+)
+async def record_check_readings(
+    printer_id: PrinterPath,
+    tray: TrayPath,
+    body: CheckReadingsRequest,
+    session: SessionDep,
+    auth: AdminDep,
+) -> SheetTypeLogRead:
+    """Write a `check_print` entry to the log of the run's sheet type: the readings, each with its
+    residual from their fit, the run and the correction the page was printed with. The tray's
+    correction and its history are never changed; a check verifies the correction."""
+    check_printer_access(auth, printer_id)
+    readings = [Reading(r.col_gap, r.row_gap, r.across_mm, r.down_mm) for r in body.readings]
+    with mapped():
+        return await service.record_check_readings(
+            session, printer_id, tray, body.run_id, readings, actor=actor(auth)
+        )
+
+
 class PageRequest(BaseModel):
     type: str = Field(min_length=1, max_length=200, description="Sheet type key.")
     version: int | None = Field(default=None, ge=1, description="Defaults to the current version.")
@@ -457,6 +498,23 @@ PageKindQuery = Literal["calibration_page", "check_page"]
             "description": "The key may not use this printer (`printer_not_allowed`)."
         },
         status.HTTP_422_UNPROCESSABLE_CONTENT: _PAGE_UNPROCESSABLE,
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "description": (
+                "A render of the key is stuck past the time limit (`too-many-previews`). The "
+                "body has the rate limit's shape (`retry_after_seconds`)."
+            )
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "description": (
+                "No render slot became free in time (`render-unavailable`). The layout measures "
+                "the page's text and shares the render slots with the downloads."
+            )
+        },
+        status.HTTP_504_GATEWAY_TIMEOUT: {
+            "description": (
+                "The layout took longer than `LABELYARD_RENDER_TIMEOUT_S` (`render-timeout`)."
+            )
+        },
     },
     summary="How a calibration or check page fits the printable area of a printer and tray",
 )
@@ -511,7 +569,13 @@ async def get_calibration_page_layout(
                 pass_crossings=[list(c) for c in sheet_passes[0]],
                 reserved_crossings=[list(c) for p in sheet_passes[1:] for c in p],
             )
-        layout = page.payload_layout(payload)
+        # No read transaction stays open while the page is laid out (#405), and the layout,
+        # which measures every text of the page, runs under the render slots in a thread like
+        # the downloads of the same page (audit run 31, R31-2).
+        await session.commit()
+        layout = await _render_download(
+            page.payload_layout, payload, label=f"page-layout:{printer_id}", auth=auth
+        )
     return PageLayoutSummary(
         page_codes=len(layout.page_codes),
         run_line_slots=len(layout.run_line_slots),
@@ -703,6 +767,13 @@ def _setting(request: Request, key: str) -> object:
     return store.get(key) if store is not None else SETTINGS[key].default
 
 
+def _language(request: Request) -> str | None:
+    """``general.language``: the feed mark's language, which the probe's ID rectangle leaves room
+    for (review 1.8.0, M5)."""
+    value = _setting(request, "general.language")
+    return None if value is None else str(value)
+
+
 def _job_retention_days(request: Request) -> int:
     return int(str(_setting(request, "jobs.retention_days")))
 
@@ -880,7 +951,7 @@ async def print_probe_page(
         time_zone = str(_setting(request, "general.time_zone"))
         payload = await probe.build_probe_payload(
             session, printer_id, tray, type_key=body.type, version=body.version, grid=body.grid,
-            time_zone=time_zone,
+            time_zone=time_zone, language=_language(request),
         )  # fmt: skip
         if queue is None:
             raise _printer_unavailable(printer_id)
@@ -941,6 +1012,7 @@ async def download_probe_page(
         payload = await probe.build_probe_payload(
             session, printer_id, tray, type_key=type_key, version=version, grid=grid,
             time_zone=str(_setting(request, "general.time_zone")),
+            language=_language(request),
         )  # fmt: skip
     # No read transaction stays open while the page draws (#405).
     await session.commit()
@@ -958,13 +1030,13 @@ async def download_probe_page(
     )
 
 
-async def _render_download(
-    render: Any, payload: PagePayload, *, label: str, auth: AuthContext
-) -> bytes:
+async def _render_download[T](
+    render: Callable[[PagePayload], T], payload: PagePayload, *, label: str, auth: AuthContext
+) -> T:
     """Draw ``payload`` under the render slots (#358) and map their refusals to the answers the
-    download routes document (504, 503, 429)."""
+    download routes (and the page layout summary) document (504, 503, 429)."""
     try:
-        pdf: bytes = await render_slots.render_bounded(
+        pdf: T = await render_slots.render_bounded(
             render,
             payload,
             label=label,

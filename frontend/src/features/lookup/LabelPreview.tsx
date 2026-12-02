@@ -20,7 +20,7 @@ function usePreviewProblem(error: unknown, layout: LayoutOptions | undefined): s
       : t`The link in the QR code is too long for this layout.`;
   }
   // Only when the person asked for across; for any other print an unsupported tape stays the plain "no preview".
-  if (error.code === "unsupported_tape" && layout?.orientation === "across") return t`The across direction is only available for 62 mm tape. Pick along or load 62 mm tape.`;
+  if (error.code === "unsupported_tape" && layout?.orientation === "across") return t`The across direction is only available for 62 mm and 102 mm tape. Pick along or load such a tape.`;
   return null;
 }
 

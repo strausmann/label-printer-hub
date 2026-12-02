@@ -80,6 +80,50 @@ MAX_HELD_RUNS_PER_KEY_PER_PRINTER = 2
 (browser sessions, SSO) count as one key."""
 
 
+def check_secret_key(text: str) -> bytes:
+    """The D5 key rule: base64url text that decodes to exactly 32 bytes (AES-256).
+
+    Returns the raw key. ``Settings`` and ``load_secret_key`` both use it, so a migration
+    refuses exactly what the hub refuses. The messages never contain the value.
+    """
+    text = text.strip()
+    try:
+        raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("LABELYARD_SECRET_KEY must be base64url text") from exc
+    if len(raw) != 32:
+        raise ValueError(
+            "LABELYARD_SECRET_KEY must decode to exactly 32 bytes "
+            "(generate with: python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
+        )
+    return raw
+
+
+def _settings_sources(
+    settings_cls: type[BaseSettings],
+    init_settings: PydanticBaseSettingsSource,
+    env_settings: PydanticBaseSettingsSource,
+    dotenv_settings: PydanticBaseSettingsSource,
+    file_secret_settings: PydanticBaseSettingsSource,
+) -> tuple[PydanticBaseSettingsSource, ...]:
+    """Order: init, LABELYARD_ env/.env, PRINTER_HUB_ env/.env, secrets.
+
+    The two ``.env`` readers are rebuilt with the same file settings as the default one
+    (so ``Settings(_env_file=...)`` keeps working) but filter the other prefix's keys.
+    """
+    assert isinstance(dotenv_settings, DotEnvSettingsSource)
+    env_file = dotenv_settings.env_file
+    encoding = dotenv_settings.env_file_encoding
+    return (
+        init_settings,
+        env_settings,
+        PrefixFilteredDotEnvSource(settings_cls, env_file=env_file, env_file_encoding=encoding),
+        LegacyPrefixEnvSource(settings_cls),
+        LegacyPrefixDotEnvSource(settings_cls, env_file=env_file, env_file_encoding=encoding),
+        file_secret_settings,
+    )
+
+
 class Settings(BaseSettings):
     """Application-wide runtime configuration.
 
@@ -264,21 +308,9 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Order: init, LABELYARD_ env/.env, PRINTER_HUB_ env/.env, secrets.
-
-        The two ``.env`` readers are rebuilt with the same file settings as the default one
-        (so ``Settings(_env_file=...)`` keeps working) but filter the other prefix's keys.
-        """
-        assert isinstance(dotenv_settings, DotEnvSettingsSource)
-        env_file = dotenv_settings.env_file
-        encoding = dotenv_settings.env_file_encoding
-        return (
-            init_settings,
-            env_settings,
-            PrefixFilteredDotEnvSource(settings_cls, env_file=env_file, env_file_encoding=encoding),
-            LegacyPrefixEnvSource(settings_cls),
-            LegacyPrefixDotEnvSource(settings_cls, env_file=env_file, env_file_encoding=encoding),
-            file_secret_settings,
+        """Order: init, LABELYARD_ env/.env, PRINTER_HUB_ env/.env, secrets (see below)."""
+        return _settings_sources(
+            settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
         )
 
     @field_validator("secret_key")
@@ -286,15 +318,7 @@ class Settings(BaseSettings):
     def validate_secret_key(cls, v: SecretStr) -> SecretStr:
         """Require base64url text that decodes to exactly 32 bytes (AES-256)."""
         text = v.get_secret_value().strip()
-        try:
-            raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
-        except (binascii.Error, ValueError) as exc:
-            raise ValueError("LABELYARD_SECRET_KEY must be base64url text") from exc
-        if len(raw) != 32:
-            raise ValueError(
-                "LABELYARD_SECRET_KEY must decode to exactly 32 bytes "
-                "(generate with: python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
-            )
+        check_secret_key(text)
         return SecretStr(text)
 
     @field_validator("bootstrap_admin_key")
@@ -345,3 +369,43 @@ def get_settings() -> Settings:
     mutating environment variables.
     """
     return Settings()  # type: ignore[call-arg]  # required fields come from the environment
+
+
+class _SecretKeySettings(BaseSettings):
+    """Only ``secret_key``, from the same sources as ``Settings`` (``load_secret_key``).
+
+    ``extra="ignore"``: the other ``LABELYARD_`` keys of a ``.env`` belong to ``Settings``.
+    """
+
+    model_config = SettingsConfigDict(
+        env_prefix=ENV_PREFIX, env_ignore_empty=True, env_file=".env", extra="ignore"
+    )
+
+    secret_key: SecretStr | None = None
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return _settings_sources(
+            settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
+        )
+
+
+def load_secret_key() -> bytes:
+    """The raw D5 key (``LABELYARD_SECRET_KEY``) without building the full ``Settings``.
+
+    For the data migrations (#412): an unrelated missing setting (``LABELYARD_PUBLIC_URL``) must
+    not stop them, and no ``get_settings()`` cache is involved. Same env prefix, legacy prefix
+    and ``.env`` sources as ``Settings``; the same rule (``check_secret_key``). Raises
+    ``ValueError`` when the key is missing or malformed, never with the value in the message.
+    """
+    value = _SecretKeySettings().secret_key
+    if value is None or not value.get_secret_value().strip():
+        raise ValueError("LABELYARD_SECRET_KEY is not set")
+    return check_secret_key(value.get_secret_value())

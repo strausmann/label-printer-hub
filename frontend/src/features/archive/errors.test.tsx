@@ -46,6 +46,8 @@ describe("useArchiveErrorText", () => {
     [api(409, "backing_design_differs", "x", { design: "ultragrip" }), "The backing design of this type was changed here and differs from the catalog's. Nothing was changed."],
     [api(409, "backing_design_shared", "x", { design: "ultragrip", types: ["t1", "t2"] }), "Other types use the same backing design and cannot take the catalog's change: t1, t2. Nothing was changed."],
     [api(409, "backing_design_shared", "x", { design: "ultragrip" }), "Other types use the same backing design and cannot take the catalog's change. Nothing was changed."],
+    [api(409, "preprint_preset_differs", "x", { preset: "p", types: [] }), "The preprint preset of this type was changed here and differs from the catalog's. Nothing was changed."],
+    [api(409, "preprint_preset_differs", "x", { preset: "p", types: ["t1"] }), "Other types use the same preprint preset and cannot take the catalog's change: t1. Nothing was changed."],
     [api(409, "prefix_taken", "x", { reason: "sheets_exist" }), "The code prefix cannot change while sheets of this type exist."],
     [api(409, "prefix_taken", "x", { reason: "prefix_in_use" }), "Another type already uses this code prefix."],
   ])("%#: reads the server's code", (error, sentence) => {

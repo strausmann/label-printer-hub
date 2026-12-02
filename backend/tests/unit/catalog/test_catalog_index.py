@@ -371,4 +371,4 @@ def test_unknown_or_hostile_keys_are_not_found() -> None:
         with pytest.raises(CatalogEntryNotFoundError):
             loader.load_preset(key)
     with pytest.raises(CatalogEntryNotFoundError):
-        loader.load_preset("avery-7160")  # no preset is shipped yet (Task 10a adds the first)
+        loader.load_preset("avery-7160")  # a catalog type that ships no preset

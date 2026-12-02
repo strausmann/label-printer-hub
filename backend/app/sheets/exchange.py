@@ -506,11 +506,17 @@ async def import_type(
         if mode == "strict":
             raise TypeExistsError()
         if mode == "new_version":
-            added = await ts.add_version_locked(
-                session, existing_key, geometry, actor=actor, change_note=note
-            )
             # Nobody checked the imported numbers against paper: the type is no longer verified
-            # (#204 note 5). The sheet-type log entry for this arrives with the log (Task 18).
+            # (#204 note 5); its log entry says so (design 7.6).
+            was_verified = existing.verified
+            added = await ts.add_version_locked(
+                session,
+                existing_key,
+                geometry,
+                actor=actor,
+                change_note=note,
+                log_note=f"{note}. No longer verified." if was_verified else None,
+            )
             existing.verified = False
             await session.commit()
             return ImportResult("version_added", existing_key, added.version)
@@ -541,7 +547,7 @@ async def _apply_placement(session: AsyncSession, t: SheetType, doc: ExportDoc) 
 
     t.id_placement = doc.type.id_placement
     t.id_cell = doc.type.id_cell
-    await _apply_position(session, t, doc)
+    await apply_position(session, t, doc)
     wanted = doc.type.backing_design
     if wanted is None:
         await session.flush()
@@ -563,7 +569,7 @@ async def _apply_placement(session: AsyncSession, t: SheetType, doc: ExportDoc) 
     await session.flush()
 
 
-async def _apply_position(session: AsyncSession, t: SheetType, doc: ExportDoc) -> None:
+async def apply_position(session: AsyncSession, t: SheetType, doc: ExportDoc) -> None:
     """The version-3 keys of a created type (#246); checked by ``parse_import`` already.
 
     A preset key that exists here is linked as stored (the local zones win, like a backing

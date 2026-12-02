@@ -59,6 +59,7 @@ def _ql_printer(monkeypatch: pytest.MonkeyPatch, fake: FakeIppPrinter, tape_mm: 
     monkeypatch.setattr("app.printer_backends.brother_ql_backend._helpers_send", lambda *a, **k: {})
     backend = BrotherQLBackend(
         host="192.0.2.50",
+        model_id="QL-820NWB",
         ipp_transport=httpx.ASGITransport(app=fake),  # type: ignore[arg-type]
     )
     printer = QL820NWBDriver(backend=backend).make_queue_printer(TapeRegistry(), printer_id=uuid4())

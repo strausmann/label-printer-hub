@@ -99,6 +99,7 @@ async def _submitted(factory: Factory, printer_id: UUID, tray: str = "tray-1") -
             type_version_id=uuid4(),
             actor="user:admin",
             submit=ok,
+            time_zone="UTC",
         )
     return run
 
@@ -228,7 +229,7 @@ async def test_failed_submit_at_the_retention_bound_keeps_the_oldest_run(
         with pytest.raises(RuntimeError):
             await runs.submit_with_run(
                 s, _payload(), printer_id=pid, kind="calibration_page", type_version_id=uuid4(),
-                actor="user:admin", submit=failing,
+                actor="user:admin", submit=failing, time_zone="UTC",
             )  # fmt: skip
     async with async_session_factory() as s:
         nos = (await s.execute(select(CalibrationRun.run_no))).scalars().all()
@@ -321,6 +322,7 @@ async def test_failed_submit_leaves_a_gap_not_a_reuse(async_session_factory: Fac
                 type_version_id=uuid4(),
                 actor="user:admin",
                 submit=failing,
+                time_zone="UTC",
             )
     async with async_session_factory() as s:
         count = (await s.execute(select(func.count()).select_from(CalibrationRun))).scalar_one()
@@ -348,6 +350,7 @@ async def test_submit_with_run_stamps_the_payload_and_uses_the_run_job_id(
             type_version_id=uuid4(),
             actor="user:admin",
             submit=submit,
+            time_zone="UTC",
         )
     [(payload, sent_id)] = seen
     assert sent_id == job_id == run.job_id
@@ -396,6 +399,7 @@ async def test_cancel_after_the_job_row_keeps_the_run(async_session_factory: Fac
                 type_version_id=uuid4(),
                 actor="user:admin",
                 submit=cancelled,
+                time_zone="UTC",
             )
     [listed] = await _listed(async_session_factory, pid)
     assert listed.run_no == 1 and listed.submitted is False
@@ -422,6 +426,7 @@ async def test_failed_submit_after_the_job_row_keeps_the_run(
                 type_version_id=uuid4(),
                 actor="user:admin",
                 submit=stored_then_failed,
+                time_zone="UTC",
             )
     [listed] = await _listed(async_session_factory, pid)
     assert listed.submitted is True
@@ -465,7 +470,7 @@ async def test_a_failing_compensation_keeps_the_submit_error(
         with pytest.raises(ValueError, match="queue full"):
             await runs.submit_with_run(
                 s, _payload(), printer_id=pid, kind="calibration_page", type_version_id=uuid4(),
-                actor="user:admin", submit=failing,
+                actor="user:admin", submit=failing, time_zone="UTC",
             )  # fmt: skip
     [listed] = await _listed(async_session_factory, pid)
     assert listed.run_no == 1 and listed.submitted is False
@@ -503,7 +508,7 @@ async def test_the_counter_is_read_fresh_in_a_long_lived_session(
 async def test_actual_tray_differs_is_stored(async_session_factory: Factory) -> None:
     pid = await _printer(async_session_factory)
     run = await _alloc(async_session_factory, pid)
-    payload = runs.stamp(_payload(), run)
+    payload = runs.stamp(_payload(), run, time_zone="UTC")
     async with async_session_factory() as s:
         await runs.record_media_source(s, payload, "tray-2")
     [listed] = await _listed(async_session_factory, pid)
@@ -516,7 +521,7 @@ async def test_actual_tray_equal_to_the_request_is_reported_without_a_value(
     pid = await _printer(async_session_factory)
     run = await _alloc(async_session_factory, pid)
     async with async_session_factory() as s:
-        await runs.record_media_source(s, runs.stamp(_payload(), run), "tray-1")
+        await runs.record_media_source(s, runs.stamp(_payload(), run, time_zone="UTC"), "tray-1")
     [listed] = await _listed(async_session_factory, pid)
     assert listed.media_source_reported is True and listed.actual_media_source is None
 
@@ -527,7 +532,7 @@ async def test_printer_without_media_source_reports_not_reported(
     pid = await _printer(async_session_factory)
     run = await _alloc(async_session_factory, pid)
     async with async_session_factory() as s:
-        await runs.record_media_source(s, runs.stamp(_payload(), run), None)
+        await runs.record_media_source(s, runs.stamp(_payload(), run, time_zone="UTC"), None)
     [listed] = await _listed(async_session_factory, pid)
     assert listed.media_source_reported is False and listed.actual_media_source is None
 
@@ -540,7 +545,7 @@ async def test_printer_supplied_media_source_is_bounded_text(
     run = await _alloc(async_session_factory, pid)
     hostile = "tray‮-9\x00\n" + "x" * 300
     async with async_session_factory() as s:
-        await runs.record_media_source(s, runs.stamp(_payload(), run), hostile)
+        await runs.record_media_source(s, runs.stamp(_payload(), run, time_zone="UTC"), hostile)
     [listed] = await _listed(async_session_factory, pid)
     assert listed.media_source_reported is True
     assert listed.actual_media_source is not None
@@ -556,7 +561,7 @@ async def test_an_unusable_media_source_stays_not_reported(
     pid = await _printer(async_session_factory)
     run = await _alloc(async_session_factory, pid)
     async with async_session_factory() as s:
-        await runs.record_media_source(s, runs.stamp(_payload(), run), answer)
+        await runs.record_media_source(s, runs.stamp(_payload(), run, time_zone="UTC"), answer)
     [listed] = await _listed(async_session_factory, pid)
     assert listed.media_source_reported is False and listed.actual_media_source is None
 
@@ -569,7 +574,7 @@ async def test_a_retry_without_a_source_clears_the_first_answer(
     usable source leaves the run "not reported" instead of keeping the first print's tray."""
     pid = await _printer(async_session_factory)
     run = await _alloc(async_session_factory, pid)
-    payload = runs.stamp(_payload(), run)
+    payload = runs.stamp(_payload(), run, time_zone="UTC")
     async with async_session_factory() as s:
         await runs.record_media_source(s, payload, "tray-2")
     async with async_session_factory() as s:

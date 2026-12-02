@@ -241,6 +241,7 @@ export function CartPage() {
                     preset={layout.choice.preset}
                     onOrientation={layout.setOrientation}
                     onPreset={layout.setPreset}
+                    widthMm={tapeMm}
                   />
                 )}
                 {cart.items.length > 0 && <CartPreviews items={cart.items} tapeMm={tapeMm} layout={layout.options} />}

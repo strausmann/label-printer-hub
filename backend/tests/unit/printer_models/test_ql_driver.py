@@ -10,8 +10,18 @@ from uuid import uuid4
 
 import pytest
 from app.printer_models.ql import QL820NWBDriver
+from app.printer_models.registry import ModelRegistry
 from app.services.tape_registry import TapeRegistry
 from PIL import Image
+
+
+@pytest.fixture(autouse=True)
+def _discovered(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The package conftest empties ``_models``; the QL adapter looks its roll up by model id
+    # (#259), so walk the entry points again into that empty list.
+    monkeypatch.setattr(ModelRegistry, "_discovered", False)
+    ModelRegistry.ensure_discovered()
+
 
 # ---------------------------------------------------------------------------
 # Phase 1k.2 Task 7: print_images adapter

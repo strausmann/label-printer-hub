@@ -81,3 +81,16 @@ def test_payload_without_connection_block_unchanged() -> None:
     result = redact_secrets(payload)
 
     assert result == payload
+
+
+def test_audit_redaction_drops_community_sealed() -> None:
+    """#412: the stored community is a sealed token; the audit trail keeps neither form."""
+    token = "v1.fake-nonce.fake-ciphertext"
+    payload = {
+        "connection": {"host": "192.0.2.10", "snmp": {"discover": True, "community_sealed": token}}
+    }
+    result = redact_secrets(payload)
+
+    assert result["connection"]["snmp"]["community_sealed"] == REDACTED
+    assert result["connection"]["snmp"]["discover"] is True
+    assert token not in repr(result)

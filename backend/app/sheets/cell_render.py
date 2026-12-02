@@ -295,13 +295,14 @@ def build_qr_preview(
     return canvas
 
 
-def _box_px(box_w_mm: float, box_h_mm: float, dpi: int) -> tuple[int, int]:
+def box_px(box_w_mm: float, box_h_mm: float, dpi: int) -> tuple[int, int]:
+    """The pixel size of a content box of ``box_w_mm`` x ``box_h_mm`` at ``dpi``."""
     return max(1, round(box_w_mm / 25.4 * dpi)), max(1, round(box_h_mm / 25.4 * dpi))
 
 
 def qr_edge_px(box_w_mm: float, box_h_mm: float, dpi: int) -> int:
     """Edge of the QR square in a box: the shorter side of the rendered image, in pixels."""
-    return min(_box_px(box_w_mm, box_h_mm, dpi))
+    return min(box_px(box_w_mm, box_h_mm, dpi))
 
 
 def qr_fits(payload: str, box_w_mm: float, box_h_mm: float, dpi: int) -> bool:
@@ -420,7 +421,7 @@ class RasterCellRenderer:
             raise ContentTypeDataMismatchError(
                 content_type=str(content_type), missing_fields=("label_size",)
             )
-        width, height = _box_px(box_w_mm, box_h_mm, dpi)
+        width, height = box_px(box_w_mm, box_h_mm, dpi)
         if content_type is ContentType.SPOOL_SWATCH:
             return _swatch_cell(box_w_mm, box_h_mm, width, height, dpi, data, qr_mask)
         canvas = Image.new("1", (width, height), 1)

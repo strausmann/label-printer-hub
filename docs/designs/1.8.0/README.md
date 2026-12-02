@@ -86,6 +86,14 @@ Spec section 8.1, 11. Sheet detail with the text-only cell grid and the cell pan
 [![M13 Cell panel, 1280 px, light](png/m13-cell-panel-1280-light.png)](png/m13-cell-panel-1280-light.png)
 Links: [page](./m13-cell-panel.html), [1280 dark](png/m13-cell-panel-1280-dark.png), [390 light](png/m13-cell-panel-390-light.png), [390 dark](png/m13-cell-panel-390-dark.png), [old 1280](png/m13-cell-panel-old-1280-light.png), [old 1280 dark](png/m13-cell-panel-old-1280-dark.png), [old 390](png/m13-cell-panel-old-390-light.png), [old 390 dark](png/m13-cell-panel-old-390-dark.png)
 
+## Built: release the cells of a failed page job
+
+Spec section 8.2, #298. No mockup was drawn for it; the build follows the existing confirmation dialogs and their
+sticky footer. Job view with the release section, the confirmation that names the cells, and the section in a sheet's
+cell panel.
+[![Release the cells, job view, 1280 px, light](png/release-cells-built-job-1280-light.png)](png/release-cells-built-job-1280-light.png)
+Links: [job 1280 dark](png/release-cells-built-job-1280-dark.png), [job 390 light](png/release-cells-built-job-390-light.png), [job 390 dark](png/release-cells-built-job-390-dark.png), [confirmation 1280](png/release-cells-built-confirm-1280-light.png), [confirmation 1280 dark](png/release-cells-built-confirm-1280-dark.png), [confirmation 390](png/release-cells-built-confirm-390-light.png), [confirmation 390 dark](png/release-cells-built-confirm-390-dark.png), [cell panel 1280](png/release-cells-built-panel-1280-light.png), [cell panel 1280 dark](png/release-cells-built-panel-1280-dark.png)
+
 ## Decisions (the spec left them open)
 
 - Sheet-code and cell QR codes are real LYC1 codes (alphanumeric, 5-M page, 1-M cell) made with segno.

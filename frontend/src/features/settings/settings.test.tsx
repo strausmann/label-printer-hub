@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp, SIGNED_IN, widenAppWaits } from "../../test-utils";
-import { ADMIN_PRINTER, KEY_ADMIN, KEY_KEPT, mockApi, PAGE_PRINTER, PRINTER_A, respond, settingsList, SHEET_TYPE } from "../test-api";
+import { ADMIN_PRINTER, KEY_ADMIN, KEY_KEPT, mockApi, PAGE_PRINTER, PRINTER_A, PRINTER_MODELS, respond, settingsList, SHEET_TYPE } from "../test-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -452,6 +452,7 @@ describe("Printers", () => {
     let printers = [ADMIN_PRINTER];
     const { calls } = mockApi({
       "GET /api/v1/admin/printers": () => printers,
+      "GET /api/v1/printer-models": PRINTER_MODELS,
       "POST /api/v1/admin/printers": (init: RequestInit) => {
         const body = JSON.parse(String(init.body)) as Record<string, unknown>;
         const created = { ...ADMIN_PRINTER, ...body, id: "33333333-3333-4333-8333-333333333333" };
@@ -474,6 +475,7 @@ describe("Printers", () => {
       name: "Office QL-820NWB",
       slug: "office-ql",
       backend: "ptouch",
+      model: "PT-P750W", // the first tested model of the driver, from GET /api/v1/printer-models (#413)
       connection: { host: "192.0.2.11", port: 9100 },
       cut_defaults: { half_cut: false },
       enabled: true,
@@ -560,6 +562,7 @@ describe("Printers", () => {
   it("explains a duplicate slug", async () => {
     mockApi({
       "GET /api/v1/admin/printers": [],
+      "GET /api/v1/printer-models": PRINTER_MODELS,
       "POST /api/v1/admin/printers": () => respond(409, { detail: { error_code: "duplicate_slug", error_message: "taken" } }),
     });
     await renderApp({ path: "/settings/printers" });

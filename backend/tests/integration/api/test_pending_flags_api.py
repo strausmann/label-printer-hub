@@ -27,10 +27,12 @@ from tests.integration.api.test_sheet_types_api import _factory
 
 pytestmark = pytest.mark.asyncio
 
-# Both ends of the top band of an acme-t1 sheet are preprinted: the feed mark finds no place.
+# Both ends of the top band and the whole bottom band of an acme-t1 sheet are preprinted: the
+# feed mark finds no place (with a free bottom band it would go there).
 BOTH_ENDS = [
     {"x": 985, "y": 500, "w": 3000, "h": 1530, "note": "Left"},
     {"x": 17000, "y": 500, "w": 3015, "h": 1530, "note": "Right"},
+    {"x": 0, "y": 27600, "w": 21000, "h": 2100, "note": "Footer"},
 ]
 
 

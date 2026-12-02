@@ -710,7 +710,7 @@ async def test_the_printer_view_shows_the_live_counter_state(live: Live) -> None
 
     # The state a restart builds: a fresh QL backend wired from the stored row. (The hub's test
     # backend is the mock, which has no confirmation state.)
-    backend = BrotherQLBackend(host="192.0.2.16")
+    backend = BrotherQLBackend(host="192.0.2.16", model_id="QL-820NWB")
     live.runtime._router._backends["bench-ql"] = backend
     async with _factory()() as session:
         row = await session.get(Printer, pid)
@@ -767,7 +767,7 @@ async def test_detaching_a_printer_settles_its_record_write(
         resp = await live.client.post(ADMIN, json=body)
         assert resp.status_code == 201, resp.text
     pid = UUID(resp.json()["id"])
-    backend = BrotherQLBackend(host="192.0.2.17")
+    backend = BrotherQLBackend(host="192.0.2.17", model_id="QL-820NWB")
     live.runtime._router._backends["desk-ql"] = backend
     state = backend.send_state
 
@@ -830,7 +830,7 @@ async def test_a_cancel_during_the_record_wait_still_cleans_up(
         resp = await live.client.post(ADMIN, json=body)
         assert resp.status_code == 201, resp.text
     pid = UUID(resp.json()["id"])
-    backend = BrotherQLBackend(host="192.0.2.18")
+    backend = BrotherQLBackend(host="192.0.2.18", model_id="QL-820NWB")
     live.runtime._router._backends["cart-ql"] = backend
     state = backend.send_state
 

@@ -563,6 +563,53 @@ test.describe("short viewport (on-screen keyboard)", () => {
         await expect(dialog).toHaveCount(0);
       });
 
+      test("verdict select opens upward with the keyboard open", async () => {
+        await prepare(mode);
+        await page.goto("/sheets/archive?type=avery-zweckform-l4736rev");
+        // Exact: "Catalog" contains "log".
+        await page.getByRole("tab", { name: "Log", exact: true }).click();
+        await page.getByRole("button", { name: "Add a note" }).click();
+        const dialog = dialogOf(page);
+        await expect(dialog).toBeVisible();
+        const note = dialog.getByRole("textbox", { name: "Note" });
+        await note.click();
+        await keyboard(mode);
+        await page.keyboard.type("Feeds differently");
+        await expectInSight(page, frameOf(dialog), "the dialog");
+        await expectInSightOnceSettled(page, note, "the note field");
+        // The note sits under the verdict: with the keyboard up, the room is above the verdict, so its list opens upward
+        // (mockup M12, note view). Bring the verdict down to the keyboard first, as typing in the note leaves it.
+        const verdict = dialog.getByRole("button", { name: /Verdict$/ });
+        const frame = frameOf(dialog);
+        const view = await visible(page);
+        const placed = await verdict.boundingBox();
+        await frame.evaluate((el, dy) => el.scrollBy(0, dy), placed!.y + placed!.height - (view.bottom - 120));
+        await verdict.click();
+        const list = page.locator('[role="listbox"]');
+        await expect(list).toBeVisible();
+        const first = page.locator('[role="option"]').first();
+        await expectInSightOnceSettled(page, first, "the first verdict");
+        await expectInSightOnceSettled(page, list, "the verdict list");
+        await expectInSight(page, verdict, "the Verdict select");
+        // The list opens upward when about four options (44 px each, 12 px gap: useListRoom) do not fit between the select
+        // and the keyboard: the case of the mockup, and of every mode where the dialog scrolls the select down to the
+        // keyboard. Where they fit (the 1280 x 500 dialog does not scroll) it opens below. Never over the select.
+        const box = (await verdict.boundingBox())!;
+        const roomBelow = view.bottom - (box.y + box.height);
+        const fitsBelow = roomBelow >= 4 * 44 + 12;
+        if (mode.visible) expect(fitsBelow, "the select sits by the keyboard").toBe(false);
+        const listBox = async () => (await list.boundingBox())!;
+        if (!fitsBelow) {
+          await expect.poll(async () => (await listBox()).y + (await listBox()).height, { message: "the list ends above the select" }).toBeLessThanOrEqual(box.y + 1);
+        } else {
+          await expect.poll(async () => (await listBox()).y, { message: "the list starts below the select" }).toBeGreaterThanOrEqual(box.y + box.height - 1);
+        }
+        await page.keyboard.press("Escape");
+        await expect(list).toHaveCount(0);
+        await buttonIn(dialog, "Cancel").click();
+        await expect(dialog).toHaveCount(0);
+      });
+
       test("zone editor fields and sticky Save stay in view", async () => {
         await prepare(mode);
         await page.goto("/sheets/archive?type=avery-zweckform-l4736rev");
@@ -700,6 +747,62 @@ test.describe("short viewport (on-screen keyboard)", () => {
         await buttonIn(dialog, "Cancel").scrollIntoViewIfNeeded();
         await expectInSight(page, buttonIn(dialog, "Cancel"), "the Cancel button");
         await page.keyboard.press("Escape");
+      });
+
+      test("release confirmation footer in view", async () => {
+        // #298: a failed page job that still holds the 69 free cells of the 189-cell L4731-0001 (stubbed: the seed has
+        // no such job). The confirmation names them all, so on a short screen the dialog is taller than what is
+        // visible and only the sticky footer keeps Release and Cancel in reach.
+        await prepare(mode);
+        const code = "L4731-0001";
+        const jobId = "e2e00000-0000-4000-8000-000000000298";
+        const held = Array.from({ length: 69 }, (_, i) => i + 121);
+        const printers = (await (await page.request.get("/api/v1/printers")).json()) as Array<{ id: string; backend: string }>;
+        const printerId = printers.find((p) => p.backend === "ipp")!.id;
+        await page.route(`**/api/v1/jobs/${jobId}`, (route) =>
+          route.fulfill({
+            json: {
+              id: jobId,
+              printer_id: printerId,
+              template_key: null,
+              state: "failed",
+              payload: { kind: "sheet_page", detail: { sheet_code: code, cells: held.map((cell) => ({ cell })), job_summary: { sheet_code: code, cell_count: held.length } } },
+              result: { started: true },
+              error: "ipp_aborted: the printer aborted the job",
+              created_at: "2026-11-30T10:00:00Z",
+              updated_at: "2026-11-30T10:05:00Z",
+              started_at: "2026-11-30T10:01:00Z",
+              finished_at: "2026-11-30T10:05:00Z",
+            },
+          }),
+        );
+        await page.route(`**/api/v1/sheets/${code}`, async (route) => {
+          const sheet = (await (await route.fetch()).json()) as { cells: Array<Record<string, unknown>> };
+          const extra = held.map((cell) => ({ cell, state: "reserved", source: "hub", ref: null, purpose: null, marked_by_hand: false, is_id_cell: false, job_id: jobId, updated_at: "2026-11-30T10:00:00Z", printed_at: null, summary: null }));
+          await route.fulfill({ json: { ...sheet, cells: [...sheet.cells, ...extra] } });
+        });
+        try {
+          await page.goto(`/jobs/${jobId}`);
+          await page.getByRole("button", { name: "Release the cells" }).click();
+          const dialog = dialogOf(page);
+          await expect(dialog).toBeVisible();
+          await expect(dialog.getByText(new RegExp(`^Release cells 121, 122, .*, 189 on sheet ${code}\\?$`))).toBeVisible();
+          await keyboard(mode);
+          await expectInSight(page, frameOf(dialog), "the dialog");
+          if (isPhone(mode)) {
+            // The dialog is taller than the visible area: without the sticky footer the buttons would be below it.
+            const frame = frameOf(dialog);
+            expect(await frame.evaluate((el) => el.scrollHeight > el.clientHeight + 40), "the dialog scrolls inside").toBe(true);
+          }
+          // The buttons sit in a sticky footer: in sight without scrolling the list of cells.
+          await expectInSightOnceSettled(page, buttonIn(dialog, "Release"), "the Release button");
+          await expectInSightOnceSettled(page, buttonIn(dialog, "Cancel"), "the Cancel button");
+          await buttonIn(dialog, "Cancel").click();
+          await expect(dialog).toBeHidden();
+        } finally {
+          await page.unroute(`**/api/v1/jobs/${jobId}`);
+          await page.unroute(`**/api/v1/sheets/${code}`);
+        }
       });
 
       test("Printer form: the community field and the Save button can be brought into sight (inline form, page scrolls)", async () => {

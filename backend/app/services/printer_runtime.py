@@ -64,6 +64,7 @@ from app.repositories import printer_identity as identity_repo
 from app.repositories.write_lock import write_transaction
 from app.schemas.label_layout import parse_layout_defaults
 from app.schemas.printer import WiringReason, WiringState
+from app.security.secret_box import SecretBox, UndecryptableSecret, secret_box_from_settings
 from app.services.backend_router import (
     BackendRouter,
     CutDefaults,
@@ -86,6 +87,7 @@ from app.services.producers.status_probe_producer import StatusProbeProducer
 from app.services.producers.tape_change_producer import TapeChangeProducer
 from app.services.producers.tape_description import TapeDescription
 from app.services.roll_tracker import RollTracker
+from app.services.snmp_secret import DEFAULT_SNMP_COMMUNITY, snmp_community
 from app.services.tape_registry import TapeRegistry
 
 if TYPE_CHECKING:
@@ -111,8 +113,13 @@ def shutdown_wait_s(tape_timeouts_s: Sequence[int], page_timeouts_s: Sequence[in
     return float(max([*tape_timeouts_s, *page_timeouts_s], default=_DEFAULT_SHUTDOWN_WAIT_S))
 
 
-def tape_config(p: Any) -> PrinterYAMLConfig:
-    """The runtime config of a stored tape printer (missing connection fields get defaults)."""
+def tape_config(p: Any, *, box: SecretBox | None = None) -> PrinterYAMLConfig:
+    """The runtime config of a stored tape printer (missing connection fields get defaults).
+
+    The one place that opens the sealed SNMP community (D36, #412): discovery, the status
+    producer and the backend router read ``cfg.snmp.community``. Raises ``UndecryptableSecret``
+    when it does not open (no plaintext fallback); *box* defaults to the hub's D5 key.
+    """
     conn: dict[str, Any] = p.connection or {}
     snmp_raw: dict[str, Any] = conn.get("snmp", {}) or {}
     try:
@@ -128,7 +135,8 @@ def tape_config(p: Any) -> PrinterYAMLConfig:
         port=port,
         snmp=SNMPConfig(
             discover=snmp_raw.get("discover", False),
-            community=snmp_raw.get("community") or "public",
+            # A stored "" asks with ``public``, as 1.7.x did (the SNMP default).
+            community=snmp_community(p, box=box) or DEFAULT_SNMP_COMMUNITY,
         ),
         queue=QueueConfig(timeout_s=getattr(p, "queue_timeout_s", 30)),
         cut_defaults=CutDefaults(
@@ -147,6 +155,7 @@ _DISCOVERY_ERRORS = (SnmpDiscoveryError, PySnmpError, PyAsn1Error, OSError, Mode
 # ``ModelNotFoundError`` is a ``ValueError`` too). A further reason is one more row here and one
 # more literal in ``WiringReason``; the exception text is never kept.
 _WIRING_REASONS: tuple[tuple[tuple[type[BaseException], ...], WiringReason], ...] = (
+    ((UndecryptableSecret,), "secret_undecryptable"),  # D36: the sealed community (#412)
     ((ModelNotFoundError,), "model_unknown"),
     ((SnmpDiscoveryError, PySnmpError, PyAsn1Error, OSError), "discovery_failed"),
     ((ValueError,), "invalid_config"),
@@ -310,6 +319,7 @@ class PrinterRuntime:
         # it had when the re-wire began, so a save does not flash "not wired" for a healthy printer.
         self._holding: dict[UUID, tuple[WiringState, WiringReason | None, datetime | None]] = {}
         self._ipp_limiter = asyncio.Semaphore(_IPP_PROBE_CONCURRENCY)
+        self._box: SecretBox | None = None  # D5, built on first use from the settings
         self._tape_registry = TapeRegistry()
         self._started = False
         self._closed = False
@@ -416,14 +426,19 @@ class PrinterRuntime:
         else:
             self._failures.pop(printer_id, None)
 
-    @staticmethod
-    def _producer_missing(row: Printer, wiring: _Wiring) -> bool:
+    def _secret_box(self) -> SecretBox:
+        """The D5 box of this hub's settings; opens the sealed SNMP communities (D36)."""
+        if self._box is None:
+            self._box = secret_box_from_settings(self._settings)
+        return self._box
+
+    def _producer_missing(self, row: Printer, wiring: _Wiring) -> bool:
         """True iff *row* is polled by design but *wiring* has no producer."""
         if wiring.producer is not None:
             return False
         if is_page_printer(row):
             return True
-        cfg = tape_config(row)
+        cfg = tape_config(row, box=self._secret_box())
         return bool(cfg.host and cfg.snmp.discover)
 
     async def start(self) -> None:
@@ -616,9 +631,14 @@ class PrinterRuntime:
 
     async def _attach_tape(self, printer: Printer, paused_since: datetime | None) -> _Wiring | None:
         try:
-            cfg = tape_config(printer)  # a malformed stored row (port, snmp) fails here
+            # A malformed stored row (port, snmp) or a sealed community this key cannot open
+            # (D36) fails here.
+            cfg = tape_config(printer, box=self._secret_box())
             model_id = await _resolve_model_id_from_config(cfg)
             driver_cls: Any = ModelRegistry.find_by_model_id(model_id)
+        except UndecryptableSecret as exc:  # D36: slug and class only, never the token
+            self._record_not_wired(printer.id, printer.slug, exc, "SNMP community unreadable")
+            return None
         except Exception as exc:
             self._record_not_wired(printer.id, printer.slug, exc, "tape model unresolved")
             return None

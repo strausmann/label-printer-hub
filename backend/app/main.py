@@ -108,6 +108,7 @@ from app.api.routes import info as info_routes
 from app.api.routes import jobs as jobs_routes
 from app.api.routes import lookup as lookup_routes
 from app.api.routes import notices as notices_routes
+from app.api.routes import printer_models as printer_models_routes
 from app.api.routes import printer_roll as printer_roll_routes
 from app.api.routes import printers as printers_routes
 from app.api.routes import qr as qr_routes
@@ -783,6 +784,7 @@ def create_app() -> _LifespanManager:
         admin_api_keys_router,
         auth_session_routes.router,
         admin_printers_api_router,
+        printer_models_routes.router,
         settings_api_router,
         sheet_types_router,
         sheet_catalog_router,

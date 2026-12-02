@@ -8,8 +8,11 @@ import { queryString } from "../../api/queryString";
 import type { components } from "../../api/schema.gen";
 import { watchPrint } from "../jobs/printWatch";
 import { statusKey } from "../printers/api";
+import { toDataUrl } from "../lookup/api";
 import {
   capabilitiesKey,
+  cellLabelKey,
+  cellPreviewKey,
   marginCheckKey,
   nextCodeKey,
   SHEET_PREVIEW_KEY,
@@ -44,6 +47,7 @@ export type SheetPrintResponse = Schemas["SheetPrintResponse"];
 export type NextCode = Schemas["NextCode"];
 export type MarginCheck = Schemas["MarginCheckRead"];
 export type MarkedCellIn = Schemas["MarkedCellIn"];
+export type CellLabelRead = Schemas["CellLabelRead"];
 
 export interface SheetFilters {
   type?: string;
@@ -121,6 +125,29 @@ export const useSheet = (code: string) =>
     queryKey: sheetKey(code),
     queryFn: () => apiFetch<SheetRead>(`/api/v1/sheets/${encode(code)}`),
     enabled: !!code,
+  });
+
+/** What was printed on one cell (#248). Read only when the cell is opened, never for the grid. */
+export const useCellLabel = (code: string, cell: number, enabled = true) =>
+  useQuery({
+    queryKey: cellLabelKey(code, cell),
+    queryFn: () => apiFetch<CellLabelRead>(`/api/v1/sheets/${encode(code)}/cells/${cell}`),
+    enabled,
+    retry: false,
+  });
+
+/**
+ * The cell's stored label drawn at cell size, as a data URL. Asked for only when the cell is opened: the page never
+ * renders on load (#248). It is not asked again by itself; a failed drawing waits for "Draw it again".
+ */
+export const useCellPreview = (code: string, cell: number, stamp: string | null, enabled = true) =>
+  useQuery({
+    queryKey: cellPreviewKey(code, cell, stamp),
+    queryFn: () => apiFetch<Blob>(`/api/v1/sheets/${encode(code)}/cells/${cell}/preview.png`, { as: "blob" }).then(toDataUrl),
+    enabled,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 
 /** The code the next sheet of this type will get, and a hint for the ID placement. */

@@ -337,12 +337,23 @@ jobs:
             exit 0
           fi
           gh release view "v${VERSION}" --json body --jq .body > "$work/body.md"
-          if grep -qF '<!-- labelyard:licence-changes -->' "$work/body.md"; then
-            echo "The notes already carry the licence changes"
-            exit 0
+          # Only the block this step appends, at the very end of the notes, counts as already
+          # there: merged text (a commit subject, the highlights) can carry the marker anywhere
+          # else and must not suppress the section (audit run 31, R31-4). Exit 3: a re-run.
+          status=0
+          env -u GH_TOKEN python3 scripts/licence_snapshot.py attach --body "$work/body.md" --section "$work/section.md" --out "$work/notes.md" || status=$?
+          if [ "$status" -eq 0 ]; then
+            gh release edit "v${VERSION}" --notes-file "$work/notes.md"
+          elif [ "$status" -ne 3 ]; then
+            echo "::error::Could not add the licence changes to the release notes"
+            exit 1
           fi
-          { cat "$work/body.md"; echo; echo '<!-- labelyard:licence-changes -->'; cat "$work/section.md"; } > "$work/notes.md"
-          gh release edit "v${VERSION}" --notes-file "$work/notes.md"
+          # The published notes must end with the section; anything else fails the release.
+          gh release view "v${VERSION}" --json body --jq .body > "$work/after.md"
+          if ! env -u GH_TOKEN python3 scripts/licence_snapshot.py verify --body "$work/after.md" --section "$work/section.md"; then
+            echo "::error::The release notes of v${VERSION} do not end with the licence changes"
+            exit 1
+          fi
 
   # Publishes the draft once the images and the SBOM asset are in place. Runs
   # only when every job before it succeeded (no always()), so a failed image or

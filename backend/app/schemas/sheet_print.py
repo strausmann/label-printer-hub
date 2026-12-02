@@ -214,8 +214,13 @@ class PreviewPage(BaseModel):
         default=None,
         description="The rectangle the margin code takes on this page; the job stores the same.",
     )
-    feed_mark_end: Literal["top_right", "top_left"] | None = Field(
-        default=None, description="The end of the top band the feed mark takes, or `null`."
+    feed_mark_end: Literal["top_right", "top_left", "bottom"] | None = Field(
+        default=None,
+        description=(
+            "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, "
+            "a free place in the bottom band, clear of the preprinted areas; `null` if it is not "
+            "printed."
+        ),
     )
     id_pending: bool = Field(
         default=False,
@@ -241,8 +246,8 @@ class PreviewPage(BaseModel):
         default=None,
         description=(
             "Why the mark is not on this page: `in_flight`, another job carries it; "
-            "`no_free_place`, no end of the top band is free of zones and the code. It stays due "
-            "for a later page. `null` when the mark is printed or not due."
+            "`no_free_place`, neither end of the top band nor a place in the bottom band is free. "
+            "It stays due for a later page. `null` when the mark is printed or not due."
         ),
     )
 
@@ -345,8 +350,8 @@ class PrintedPage(BaseModel):
         default=None,
         description=(
             "Why the mark is not on this page: `in_flight`, another job carries it; "
-            "`no_free_place`, no end of the top band is free of zones and the code. It stays due "
-            "for a later page. `null` when the mark is printed or not due."
+            "`no_free_place`, neither end of the top band nor a place in the bottom band is free. "
+            "It stays due for a later page. `null` when the mark is printed or not due."
         ),
     )
 

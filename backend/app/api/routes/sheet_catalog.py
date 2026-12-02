@@ -135,14 +135,17 @@ async def get_catalog_entry(
         "whose newest entry carries the same new design, else `409 backing_design_shared` "
         "(`error_detail.types`); a design no type links is brought to the entry's state while it "
         "still holds a shipped state, else `409 backing_design_differs` "
-        "(`error_detail.design`)."
+        "(`error_detail.design`). The entry's preprint preset is created when its key is free "
+        "and linked when the local one holds the entry's state, else `409 "
+        "preprint_preset_differs` (`error_detail.preset`, `error_detail.types`); under "
+        "`as_new_key` a local preset of that key is linked as stored."
     ),
     responses={
         **_NOT_FOUND,
         409: {
             "description": (
-                "`type_exists`, `prefix_taken`, `backing_design_shared` or "
-                "`backing_design_differs`."
+                "`type_exists`, `prefix_taken`, `backing_design_shared`, "
+                "`backing_design_differs` or `preprint_preset_differs`."
             )
         },
         422: {"description": "`as_new_key` is reserved or invalid."},

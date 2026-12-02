@@ -25,14 +25,17 @@ import unicodedata
 from dataclasses import asdict, dataclass, fields
 from typing import Any, Final, NamedTuple
 
+import ptouch
 import qrcode
 import qrcode.constants
 import qrcode.exceptions
 from PIL import Image, ImageDraw
 
+from app.models.tape import TapeSpec
 from app.printer_backends.exceptions import UnsupportedTapeError
-from app.printer_backends.ptouch_raw import _PTOUCH_PRINTER_CLASSES, _PTOUCH_TAPE_CLASSES
+from app.printer_backends.ptouch_raw import _PTOUCH_TAPE_CLASSES, _ptouch_class
 from app.printer_models.ql import QL_DK_ENDLESS_TAPES
+from app.printer_models.registry import ModelNotFoundError, ModelRegistry
 from app.services.spool_swatch.font import Weight, draw_glyphs, text_mm
 
 RULER_MM: Final = 50
@@ -51,7 +54,7 @@ NUMBERS_FROM_TAPE_MM: Final = 12
 """The ruler carries numbers and the text runs in lines from this tape width on."""
 
 QL_DPI: Final = 300
-_STANDARD_PT: Final = _PTOUCH_PRINTER_CLASSES["PT-E550W"]
+_STANDARD_PT: Final = ptouch.PTE550W
 """The pin table of a P-touch model the hub does not know: the 128-pin, 180 dpi standard."""
 _MARGIN_MM: Final = 2.0
 _GAP_MM: Final = 1.5
@@ -73,24 +76,37 @@ class TapeBand(NamedTuple):
 def test_label_band(backend: str, model: str, tape_mm: int) -> TapeBand:
     """The band the test label is drawn on for ``model`` of ``backend`` and ``tape_mm``.
 
-    ``brother_ql``: the DK endless tape's printable dots at 300 dpi, whatever the model.
+    ``brother_ql``: the DK endless tape's printable dots at 300 dpi, from the rolls the model's
+    driver declares (``supported_tapes``, #259: 102 mm only on the model that takes it); a QL
+    model the hub has no driver for uses the endless DK table of the standard QL head.
     ``ptouch``: the pins of the tape in the model's pin table at the model's resolution; a model
-    the hub has no pin table for falls back to the standard P-touch pins at 180 dpi
+    the hub has no driver for falls back to the standard P-touch pins at 180 dpi
     (``_STANDARD_PT``), so an unknown model never breaks the test print. Any other tape backend
     (``mock``) is treated as QL when the model is a QL, else as P-touch. Raises
     ``UnsupportedTapeError`` only for a width the table in use does not have.
     """
     if backend == "brother_ql" or (backend != "ptouch" and model.upper().startswith("QL")):
-        for spec in QL_DK_ENDLESS_TAPES:
+        for spec in _ql_tapes(model):
             if spec.width_mm == tape_mm:
                 return TapeBand(spec.print_area_dots, QL_DPI)
         raise UnsupportedTapeError(tape_mm=tape_mm)
-    printer_cls: Any = _PTOUCH_PRINTER_CLASSES.get(model, _STANDARD_PT)
+    printer_cls: Any
+    try:
+        printer_cls = _ptouch_class(model)  # the class of the model's driver (#413)
+    except ModelNotFoundError:
+        printer_cls = _STANDARD_PT
     tape_cls = _PTOUCH_TAPE_CLASSES.get(tape_mm)
     config = printer_cls.PIN_CONFIGS.get(tape_cls) if tape_cls is not None else None
     if config is None:
         raise UnsupportedTapeError(tape_mm=tape_mm)
     return TapeBand(int(config.print_pins), int(printer_cls.RESOLUTION_DPI))
+
+
+def _ql_tapes(model: str) -> tuple[TapeSpec, ...]:
+    """The endless rolls of the QL *model*'s driver (``ModelRegistry.supported_tapes``); a model
+    without a driver gets the standard QL table, as a P-touch model without one gets the standard
+    pins (``_STANDARD_PT``), so an unknown model never breaks the test print."""
+    return ModelRegistry.supported_tapes(model) or QL_DK_ENDLESS_TAPES
 
 
 test_label_band.__test__ = False  # type: ignore[attr-defined]  # a function of the hub, not a test

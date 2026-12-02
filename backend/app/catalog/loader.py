@@ -26,12 +26,14 @@ from typing import Annotated, Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.models.backing_design import BackingDesign
+from app.models.preprint_preset import PreprintPreset
 from app.models.sheet import SheetType
 from app.sheets.backing_design_service import to_doc
 from app.sheets.errors import CatalogEntryNotFoundError
-from app.sheets.exchange import ExportDoc, TypeDoc, parse_import
+from app.sheets.exchange import ExportDoc, PreprintPresetDoc, TypeDoc, parse_import
 from app.sheets.geometry import hmm_to_mm
 from app.sheets.naming import KEY_PATTERN
+from app.sheets.preprint_service import to_doc as preset_to_doc
 from app.sheets.preprint_service import zones_to_mm
 
 CATALOG_ROOT = importlib.resources.files("app.catalog")
@@ -92,12 +94,17 @@ def fields_hash(type_doc: TypeDoc) -> str:
     return hashlib.sha256(_canonical(data).encode("utf-8")).hexdigest()
 
 
-def type_doc_of(t: SheetType, design: BackingDesign | None) -> TypeDoc | None:
-    """The type fields of an installed type, its linked design always embedded.
+def type_doc_of(
+    t: SheetType, design: BackingDesign | None, preset: PreprintPreset | None = None
+) -> TypeDoc | None:
+    """The type fields of an installed type, its linked design and preset always embedded.
 
     ``export_type`` leaves out a shipped type's default design (a version-1 document); a hash
     comparison with the catalog document, which embeds it, must not, so a shipped link never
-    counts as an edit (S14). ``design`` is the design the type links to, or ``None``.
+    counts as an edit (S14). ``design`` is the design the type links to, or ``None``; ``preset``
+    the preprint preset it links to, or ``None`` (#246). A preset the catalog shipped with the
+    type hashes like the entry's embedded copy, so the link counts as unedited; a preset linked by
+    hand, or one whose zones were changed here, gives another hash.
 
     ``None`` when the row holds a value an exchange document can no longer carry, such as a
     source URL with user info that 1.7.x accepted and #427 refuses. No catalog revision ships
@@ -107,17 +114,17 @@ def type_doc_of(t: SheetType, design: BackingDesign | None) -> TypeDoc | None:
         raise ValueError("the design is not the one this type links to")
     if design is None and t.backing_design_id is not None:
         raise ValueError("the type links a design that was not passed")
-    if t.preprint_preset_id is not None:
-        # No catalog entry links a preprint preset yet (#246; Task 10c ships the first): a type
-        # that links one differs from every shipped state and counts as edited.
-        return None
+    if preset is not None and preset.id != t.preprint_preset_id:
+        raise ValueError("the preset is not the one this type links to")
+    if preset is None and t.preprint_preset_id is not None:
+        raise ValueError("the type links a preset that was not passed")
     try:
-        return _type_doc(t, design)
+        return _type_doc(t, design, preset)
     except ValidationError:
         return None
 
 
-def _type_doc(t: SheetType, design: BackingDesign | None) -> TypeDoc:
+def _type_doc(t: SheetType, design: BackingDesign | None, preset: PreprintPreset | None) -> TypeDoc:
     return TypeDoc(
         key=t.key,
         prefix=t.prefix,
@@ -137,6 +144,7 @@ def _type_doc(t: SheetType, design: BackingDesign | None) -> TypeDoc:
         id_margin_align=cast(Literal["start", "end"], t.id_margin_align),
         id_margin_offset_mm=hmm_to_mm(t.id_margin_offset_hmm or 0),
         preprint_zones=zones_to_mm(t.preprint_zones or []),
+        preprint_preset=None if preset is None else preset_to_doc(preset),
     )
 
 
@@ -180,14 +188,18 @@ def load_meta(key: str) -> CatalogMeta:
     return meta
 
 
-def load_preset(key: str) -> dict[str, Any]:
-    """A preprint preset as stored (its model arrives with the presets, Task 10a)."""
+def load_preset(key: str) -> PreprintPresetDoc:
+    """A preprint preset the catalog ships (``presets/<key>.json``, #246).
+
+    The catalog documents embed the preset they link; this file is the same preset on its own,
+    and a test pins the two together.
+    """
     if not KEY_PATTERN.fullmatch(key):
         raise CatalogEntryNotFoundError()
     path = CATALOG_ROOT.joinpath("presets", f"{key}.json")
     if not path.is_file():
         raise CatalogEntryNotFoundError()
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise CatalogEntryNotFoundError()
-    return data
+    try:
+        return PreprintPresetDoc.model_validate_json(path.read_bytes())
+    except ValidationError:
+        raise CatalogEntryNotFoundError() from None

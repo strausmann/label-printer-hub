@@ -58,9 +58,12 @@ def test_every_action_is_pinned_by_sha(path: Path) -> None:
 
 def test_release_yml_licence_marker_is_unique() -> None:
     text = (REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    assert text.count(LICENCE_MARKER) == 2, "the marker is written once and checked once"
-    # The skip check looks for the marker only, not for the visible heading.
+    # Audit run 31, R31-4: the workflow never searches the notes for the marker; the tool
+    # writes it once and only counts it right before the section at the end of the notes.
+    assert LICENCE_MARKER not in text
     assert "grep -q '^## Licence changes'" not in text
+    tool = (REPO / "scripts" / "licence_snapshot.py").read_text(encoding="utf-8")
+    assert tool.count(LICENCE_MARKER) == 1, "one constant in the tool"
 
 
 def _run_blocks(workflow: dict[str, Any]) -> list[tuple[str, str]]:

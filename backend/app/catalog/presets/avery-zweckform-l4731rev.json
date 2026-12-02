@@ -1,0 +1,56 @@
+{
+  "key": "avery-zweckform-l4731rev",
+  "name": "Avery Zweckform L4731REV preprint",
+  "page_size": "A4",
+  "zones": [
+    {
+      "x_mm": 11.4,
+      "y_mm": 1.6,
+      "w_mm": 15.0,
+      "h_mm": 10.2,
+      "note": "Logo"
+    },
+    {
+      "x_mm": 37.3,
+      "y_mm": 2.8,
+      "w_mm": 22.5,
+      "h_mm": 4.6,
+      "note": "Product number"
+    },
+    {
+      "x_mm": 62.9,
+      "y_mm": 2.8,
+      "w_mm": 87.9,
+      "h_mm": 9.2,
+      "note": "Product description"
+    },
+    {
+      "x_mm": 174.2,
+      "y_mm": 2.9,
+      "w_mm": 27.7,
+      "h_mm": 4.9,
+      "note": "Size text"
+    },
+    {
+      "x_mm": 12.8,
+      "y_mm": 288.6,
+      "w_mm": 42.5,
+      "h_mm": 5.2,
+      "note": "Bottom line: usage"
+    },
+    {
+      "x_mm": 88.2,
+      "y_mm": 288.2,
+      "w_mm": 39.8,
+      "h_mm": 5.8,
+      "note": "Bottom line: web address"
+    },
+    {
+      "x_mm": 172.2,
+      "y_mm": 288.9,
+      "w_mm": 31.3,
+      "h_mm": 4.6,
+      "note": "Bottom line: software code"
+    }
+  ]
+}

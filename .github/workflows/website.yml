@@ -151,12 +151,20 @@ jobs:
           name: website-dist
           path: website/dist
       # Root-relative links resolve against the built site (internal links are already checked by
-      # the build). labelyard.app and github.com/strausmann/labelyard are excluded until the first Pages
-      # deploy is live with HTTPS and the repository is renamed (both in Task 13).
+      # the build). The site's own absolute links (labelyard.app) and links into this repository stay
+      # excluded: on a pull request or a milestone push they point at pages and files that reach the
+      # live site and main only with the merge, so checking them against the live state reports
+      # changes that are correct. The token (the action's default, set here so the step shows it)
+      # raises the GitHub rate limit for every other github.com link; retries ride out a slow
+      # third-party site. The job only has `contents: read`.
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           args: >-
             --no-progress
+            --max-retries 3
+            --retry-wait-time 5
             --root-dir '${{ github.workspace }}/website/dist'
             --index-files index.html
             --exclude '^https://(www\.)?labelyard\.app'

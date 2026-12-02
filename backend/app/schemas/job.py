@@ -47,3 +47,15 @@ class JobRead(BaseModel):
     @field_serializer("finished_at")
     def _serialise_finished_at(self, dt: datetime | None, _info: object) -> str | None:
         return serialize_datetime_utc(dt, _info) if dt is not None else None
+
+
+class CellsReleased(BaseModel):
+    """What ``POST /api/v1/jobs/{id}/release-cells`` changed, in cell numbers (#298)."""
+
+    job_id: UUID
+    freed: list[int]
+    """Cells that certainly did not print: free again."""
+    unconfirmed: list[int]
+    """Cells that may have printed: to be settled on the sheet."""
+    used: list[int]
+    """Cells of a job that completed: used."""

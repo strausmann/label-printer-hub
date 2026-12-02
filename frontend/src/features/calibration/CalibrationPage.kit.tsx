@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
@@ -68,9 +69,18 @@ export function routes(extra: Record<string, unknown> = {}) {
   };
 }
 
+/**
+ * A query that fails with a 5xx or a dropped connection is asked again twice (`app/queryClient.ts`), and the default
+ * backoff waits 1 s and 2 s of real time first. The tests here want the outcome of the retries, not the wait: the
+ * retries still happen, at once.
+ */
+function retryAtOnce(queryClient: QueryClient): void {
+  queryClient.setDefaultOptions({ ...queryClient.getDefaultOptions(), queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 } });
+}
+
 export async function open(extra: Record<string, unknown> = {}, session = SIGNED_IN, path = `/calibration?printer=${P}&tray=main`) {
   const api = mockApi(routes(extra));
-  const app = await renderApp({ path, session });
+  const app = await renderApp({ path, session, seed: retryAtOnce });
   await screen.findByRole("heading", { level: 1, name: "Calibration" });
   return { ...api, ...app };
 }

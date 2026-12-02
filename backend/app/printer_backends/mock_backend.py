@@ -171,6 +171,7 @@ class MockPrinterBackend:
         last_page: bool = True,  # noqa: ARG002
         orientation: LabelOrientation | None = None,
         detect_confirmation: bool = False,  # noqa: ARG002 - the mock has nothing to detect
+        drawn_dpi: int | None = None,  # noqa: ARG002 - the mock records the image as drawn
     ) -> None:
         # Like the PT backend's preflight: a refusal here means nothing was sent (#277).
         if not self._in_batch:

@@ -109,7 +109,7 @@ async def test_payload_fixture_matches_1_7_1_calibration_page(
         )
         await s.commit()
         payload = await calibration_page.build_payload(
-            s, printer.id, "auto", type_key="acme-48", version=None, corrected=True
+            s, printer.id, "auto", type_key="acme-48", version=None, corrected=True, time_zone="UTC"
         )
     read = _read_by_1_7_1(payload.model_dump(mode="json"))
     assert read.kind == "calibration_page"
@@ -142,7 +142,7 @@ async def test_calibration_payload_with_run_validates_with_the_1_7_1_models(
         )
         await s.commit()
         payload = await calibration_page.build_payload(
-            s, printer.id, "auto", type_key="acme-48", version=None, corrected=True
+            s, printer.id, "auto", type_key="acme-48", version=None, corrected=True, time_zone="UTC"
         )
     run = CalibrationRun(
         printer_id=printer.id,
@@ -154,7 +154,7 @@ async def test_calibration_payload_with_run_validates_with_the_1_7_1_models(
         requested_tray="auto",
         created_at=datetime(2026, 11, 21, 14, 5, tzinfo=UTC),
     )
-    raw = runs.stamp(payload, run).model_dump(mode="json")
+    raw = runs.stamp(payload, run, time_zone="UTC").model_dump(mode="json")
     assert raw["detail"]["run_no"] == 7 and raw["detail"]["run_id"] == str(run.id)
     assert set(raw["calibration"]) == set(v171.CalibrationSnapshot.model_fields)
     read = _read_by_1_7_1(raw)
@@ -164,7 +164,7 @@ async def test_calibration_payload_with_run_validates_with_the_1_7_1_models(
     # ``detail`` only, so 1.7.1 still reads (and draws the full check page from) the payload.
     payload.detail["passes_total"] = 3
     passed = run.model_copy(update={"pass_no": 2})
-    stamped = runs.stamp(payload, passed, crossings=[(2, 3), (3, 3), (2, 10)])
+    stamped = runs.stamp(payload, passed, crossings=[(2, 3), (3, 3), (2, 10)], time_zone="UTC")
     stamped.detail["run_line_box"] = {"x": 1559.0, "y": 26717.4, "w": 5706.7, "h": 264.6}
     raw = stamped.model_dump(mode="json")
     assert raw["detail"]["pass_no"] == 2 and raw["detail"]["pass_crossings"][0] == [2, 3]
@@ -188,7 +188,7 @@ async def test_payload_with_history_id_validates_with_the_1_7_1_models(
             s, printer.id, "auto", CalibrationIn(offset_x_mm=0.12), measured_on=None, actor="t"
         )
         payload = await calibration_page.build_payload(
-            s, printer.id, "auto", type_key="acme-48", version=None, corrected=True
+            s, printer.id, "auto", type_key="acme-48", version=None, corrected=True, time_zone="UTC"
         )
     raw = payload.model_dump(mode="json")
     assert raw["calibration_history_id"] is not None
@@ -266,7 +266,10 @@ async def test_payload_fixture_matches_1_7_1_sheet_page() -> None:
         calibration=None,
         scan=lambda code: f"https://hub.example.invalid/s/{code}",
     )
-    read = _read_by_1_7_1(payload.model_dump(mode="json"))
+    raw = payload.model_dump(mode="json")
+    # #248: the requested content type rides in the tolerant ``SheetCellPayload`` (ADR 0034)
+    assert raw["detail"]["cells"][0]["requested_content_type"] == "qr_two_lines"
+    read = _read_by_1_7_1(raw)
     detail = v171.SheetPageDetail.model_validate(read.detail)
     assert detail.margin_id is not None and detail.feed_mark is not None
     assert detail.id_cell is not None and [c.cell for c in detail.cells] == [2]
@@ -345,6 +348,25 @@ async def test_mark_at_the_left_end_validates_with_the_1_7_1_models() -> None:
     assert raw["detail"]["feed_mark"]["x_hmm"] == 985
     detail = v171.SheetPageDetail.model_validate(_read_by_1_7_1(raw).detail)
     assert detail.feed_mark is not None and detail.feed_mark.x_hmm == 985
+    assert detail.feed_mark.anchor == "top_right"
+
+
+async def test_mark_in_the_bottom_band_validates_with_the_1_7_1_models() -> None:
+    """#246: a mark in the bottom band (``feed_mark_end`` ``bottom``, the Avery presets) is read
+    by 1.7.1 as before: the value is not typed there, the mark keeps ``anchor="top_right"``."""
+    placement = MarginPlacement(
+        band="top", corner="top_left", depth_hmm=900, qr=False, x_hmm=10000, y_hmm=1130,
+        w_hmm=6000, content="code",
+    )  # fmt: skip
+    mark = FeedMarkPlacement(
+        text="Feed", x_hmm=9000, baseline_y_hmm=28900, size_pt=7.0, width_hmm=800, end="bottom"
+    )
+    raw = _page_with(placement, mark)
+    assert raw["detail"]["feed_mark_end"] == "bottom"
+    assert raw["detail"]["feed_mark"]["x_hmm"] == 9000
+    assert raw["detail"]["feed_mark"]["baseline_y_hmm"] == 28900
+    detail = v171.SheetPageDetail.model_validate(_read_by_1_7_1(raw).detail)
+    assert detail.feed_mark is not None and detail.feed_mark.x_hmm == 9000
     assert detail.feed_mark.anchor == "top_right"
 
 
@@ -467,7 +489,13 @@ async def test_non_probe_payloads_validate_with_the_1_7_1_models(
         await s.commit()
         built = [
             await calibration_page.build_payload(
-                s, printer.id, "auto", type_key="acme-48", version=None, corrected=corrected
+                s,
+                printer.id,
+                "auto",
+                type_key="acme-48",
+                version=None,
+                corrected=corrected,
+                time_zone="UTC",
             )
             for corrected in (False, True)
         ]
@@ -483,14 +511,21 @@ async def test_non_probe_payloads_validate_with_the_1_7_1_models(
             s, sheet, tray_key="auto", printer_id=printer.id, scan=lambda c: f"https://x/{c}"
         )
         probe_payload = await probe.build_probe_payload(
-            s, printer.id, "auto", type_key="acme-48", version=None, grid=False, time_zone="UTC"
+            s,
+            printer.id,
+            "auto",
+            type_key="acme-48",
+            version=None,
+            grid=False,
+            time_zone="UTC",
+            language="en",
         )
     run = CalibrationRun(
         printer_id=printer.id, tray="auto", run_no=7, kind="check_page", job_id=uuid4(),
         type_version_id=v.id, requested_tray="auto",
         created_at=datetime(2026, 11, 21, 14, 5, tzinfo=UTC),
     )  # fmt: skip
-    stamped = [runs.stamp(p, run).model_dump(mode="json") for p in built]
+    stamped = [runs.stamp(p, run, time_zone="UTC").model_dump(mode="json") for p in built]
     for raw in stamped:
         calibration_page.check_run_codes(PagePayload.model_validate(raw))
         assert raw["detail"]["printable_area"] and raw["detail"]["run_no"] == 7
@@ -521,7 +556,11 @@ async def test_non_probe_payloads_validate_with_the_1_7_1_models(
     for pass_no in range(1, total + 1):
         pass_run = run.model_copy(update={"pass_no": pass_no, "check_sheet_id": sheet_id})
         one = runs.stamp(
-            check, pass_run, crossings=choice.crossings(pass_no), reserved=choice.reserved(pass_no)
+            check,
+            pass_run,
+            crossings=choice.crossings(pass_no),
+            reserved=choice.reserved(pass_no),
+            time_zone="UTC",
         )
         if pass_no > 1:
             box = calibration_page.later_run_line_box(one, passes[0])
@@ -555,4 +594,4 @@ async def test_non_probe_payloads_validate_with_the_1_7_1_models(
             v171.Geometry(**read.detail["geometry"])
     # The probe page is the one kind 1.7.1 refuses; the P1 downgrade removes its jobs.
     with pytest.raises(ValueError):
-        _read_by_1_7_1(runs.stamp(probe_payload, run).model_dump(mode="json"))
+        _read_by_1_7_1(runs.stamp(probe_payload, run, time_zone="UTC").model_dump(mode="json"))

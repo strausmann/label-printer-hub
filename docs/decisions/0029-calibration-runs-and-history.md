@@ -174,8 +174,8 @@ cell:  LYC1:<run>:<cell>
   other entry (`user:<name>` or `key:<id>`), never the admin audit string.
 - The history (`GET …/calibration/{tray}/history`) needs `read` and the printer access; restore
   (`POST …/history/{id}/restore`) needs `admin` and writes a `revert` entry.
-- Follow-up in 1.8.0: the check passes and the page layout with the `LYC1` codes (#240), the run
-  picker of the reading form and the history view.
+- Built in 1.8.0 on top of this decision: the check passes and the page layout with the `LYC1`
+  codes (#240), the run picker of the reading form and the history view (#336).
 
 ## References
 

@@ -27,6 +27,8 @@ export function useWiringWords(): (reason: string | null | undefined) => string 
         return t`the printer did not answer when the hub looked for it`;
       case "invalid_config":
         return t`the saved settings are not valid`;
+      case "secret_undecryptable":
+        return t`the stored SNMP community cannot be read`;
       case "unexpected":
         return t`something unexpected stopped the connection`;
       default:
@@ -42,6 +44,8 @@ export function useWiringAdvice(): (reason: string | null | undefined) => string
     switch (reason) {
       case "invalid_config":
         return t`Open the printer settings, correct the address, then save the printer again.`;
+      case "secret_undecryptable":
+        return t`Open the printer settings, enter the SNMP community again, then save the printer.`;
       case "unexpected":
         return t`Check Jobs and the hub log, then save the printer again.`;
       default:

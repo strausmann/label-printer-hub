@@ -33,12 +33,20 @@ Das Protokoll steht in `backend/app/printer_models/base.py`. Eine Treiberklasse 
 | `snmp_model_oid_value_substr` | Teil des SNMP-Modellwerts, der diesen Treiber auswählt; nicht leer |
 | `dpi` | `(width_dpi, height_dpi)` |
 | `print_head_pins` | Zahl der Nadeln im Druckkopf |
+| `backend` | das Raster-Backend, das ihn steuert: `ptouch` oder `brother_ql` |
+| `family` | `pt` oder `ql`; die Web-App bildet den Anzeigenamen des Modells aus der Vorlage dieser Familie |
+| `supported_tapes` | die Bänder oder Rollen, die er nimmt (Einträge vom Typ `TapeSpec`); ein QL-Druck und das Testetikett suchen die Rolle hier, je Modell |
+| `has_cutter`, `two_color` | Fähigkeiten des Modells |
+| `untested` | `True` für ein Modell, das der Hub wie ein getestetes steuert, auf dem aber noch niemand gedruckt hat; das Druckerformular markiert es als „nicht getestet“ |
+| `ptouch_class` | nur P-touch-Treiber: die Klasse der Bibliothek `ptouch`, mit der das Band-Backend druckt |
 
 und diese Methoden: `query_status`, `width_to_pixels`, `build_print_job` und `describe_tape`. `describe_tape` darf nie eine Ausnahme werfen: Für eine Breite, die sie nicht kennt, gibt sie eine sichere Bezeichnung wie `"<N>mm"` zurück.
 
 Ein Treiber wird beim Anlegen an genau ein Drucker-Backend gebunden (`PTP750WDriver(backend=...)`). Er bietet außerdem `make_queue_printer()`, das der Warteschlange das Objekt gibt, über das sie druckt (`backend/app/services/print_queue.py`).
 
-Ein leerer Eintrag in `pjl_signatures` oder ein leeres `snmp_model_oid_value_substr` wird bei der Registrierung abgewiesen: Ein leerer Teilstring passt auf jeden Drucker und würde die anderen Treiber verdecken.
+Ein leerer Eintrag in `pjl_signatures` oder ein leeres `snmp_model_oid_value_substr` wird bei der Registrierung abgewiesen: Ein leerer Teilstring passt auf jeden Drucker und würde die anderen Treiber verdecken. Passen mehrere Signaturen, gewinnt die längste, damit `PT-P900` nie einen `PT-P900W` für sich beansprucht.
+
+Der Treiber ist die einzige Stelle, an der ein Modell beschrieben wird: Die Backends, das Testetikett und das Druckerformular lesen die Angaben von ihm (`GET /api/v1/printer-models`). Ein Wächtertest (`backend/tests/unit/test_no_model_id_literal_outside_plugins.py`) schlägt fehl, sobald eine Modellkennung irgendwo sonst als Zeichenkette steht.
 
 ### 3. Ihn registrieren
 
@@ -47,10 +55,11 @@ Das Modul registriert seine Treiberklasse, sobald es importiert wird, mit `Model
 ```toml
 [project.entry-points."label_hub.printer_models"]
 pt-series = "app.printer_models.pt"
+ql-series = "app.printer_models.ql"
 my-family = "app.printer_models.my_family"
 ```
 
-`pyproject.toml` registriert heute nur `pt-series`. `ql.py` meldet seinen Treiber beim Import an (anderer Code des Hubs importiert es), hat aber keinen eigenen Entry Point. Eine neue Familie, die du aus einer der beiden Dateien kopierst, braucht deshalb einen eigenen Entry Point wie oben.
+`pyproject.toml` registriert heute `pt-series` und `ql-series`; eine neue Familie braucht einen eigenen Entry Point wie oben.
 
 Der Wert darf ein Modul nennen (der Hub sucht darin nach Treiberklassen) oder eine Treiberklasse. Installier das Paket neu (`uv sync`), damit der Entry Point erkannt wird. Ein Paket von Dritten trägt dieselbe Gruppe in seine eigene `pyproject.toml` ein; ein Plugin, das sich nicht laden lässt, wird protokolliert und übersprungen, es hält den Hub nicht an.
 

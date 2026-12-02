@@ -27,8 +27,13 @@ from app.sheets.planner import (
 )
 
 L4736 = Geometry("A4", 21000, 29700, 4570, 2120, 4, 12, 4820, 2120, 2130, 985, None, "rectangle")
-# Both ends of the top band are preprinted: the feed mark finds no place.
-BOTH_ENDS = (Rect(985, 500, 3000, 1530), Rect(17000, 500, 3015, 1530))
+# Both ends of the top band and the whole bottom band are preprinted: the feed mark finds no place
+# (with a free bottom band it would go there, see ``test_feed_mark_bottom``).
+BOTH_ENDS = (
+    Rect(985, 500, 3000, 1530),
+    Rect(17000, 500, 3015, 1530),
+    Rect(0, 27500, 21000, 2200),
+)
 
 
 def _view(
