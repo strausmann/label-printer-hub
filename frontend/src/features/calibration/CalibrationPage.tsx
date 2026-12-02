@@ -111,8 +111,9 @@ export function CalibrationPage() {
     (key: string | undefined) => void navigate({ to: "/calibration", search: { printer: printerId, tray, type: key, view: search.view }, replace: true }),
     [navigate, printerId, tray, search.view],
   );
-  const chooseTab = (next: CalibrationTab) =>
-    void navigate({ to: "/calibration", search: { printer: printerId, tray, type: search.type, view: next }, replace: true });
+  // A tab change is a step of its own, as on the sheet archive: Back opens the tab before. The choices above only say
+  // what the page already shows, so they replace the entry.
+  const chooseTab = (next: CalibrationTab) => void navigate({ to: "/calibration", search: { printer: printerId, tray, type: search.type, view: next } });
 
   // The sheet type belongs to the page head (mockups M7, M8): every tab works on it.
   const types = useSheetTypes();
@@ -266,7 +267,11 @@ function Workbench({ printer, tray, trayLabel, labelOf, lastSheetTray, lastCalib
       print.mutate({ tray, request: { type: type.key, version: type.current_version, corrected, ...(sheet ? { check_sheet: sheet } : {}) } });
   };
 
-  const active: CalibrationTab = tab ?? (hasStored ? "result" : "print");
+  // Without a tab in the address the page opens on Result when a correction is stored, else on Print page. The choice
+  // is made once, when this printer and tray open: a correction saved later (here or in another session) does not move
+  // the page to another tab under the user's eyes.
+  const [defaultTab] = useState<CalibrationTab>(() => (hasStored ? "result" : "print"));
+  const active: CalibrationTab = tab ?? defaultTab;
 
   return (
     <>

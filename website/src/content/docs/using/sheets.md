@@ -7,9 +7,9 @@ A page printer prints onto label sheets: A4 or letter pages with a grid of label
 
 ## Sheet types
 
-A **sheet type** describes a product: page size, the number of rows and columns and the measurements of a cell. Open **Sheets** to create one or to import one. Sheet types are versioned: when you correct a measurement, you add a version, and sheets that were already in use keep the version they were printed with.
+A **sheet type** describes a product: page size, the number of rows and columns and the measurements of a cell. Create one with **New type** or import one with **Import type** in the **Sheet archive**. Sheet types are versioned: when you correct a measurement, you add a version, and sheets that were already in use keep the version they were printed with.
 
-Sheet types marked **verified** were measured on real sheets. Labelyard 1.7.0 adds Avery Zweckform 6121, 3490 and L4737REV (3490 has its sheet code printed on the back of the liner, see [Where the sheet code goes](#where-the-sheet-code-goes)) and corrects L4731REV (sheets you already have keep the old measurement). A type you created or imported under the same key is taken over with your prefix and its older versions kept, and the bell tells you once. A taken-over type counts as shipped from then on.
+Sheet types come from the catalog in the **Sheet archive** (see below). Entries marked **verified** — Avery Zweckform 3490, 6121, L4731REV and L4737REV — were measured on real sheets; 3490 has its sheet code printed on the back of the liner, see [Where the sheet code goes](#where-the-sheet-code-goes). Labelyard never adds or changes a type on start: a newer catalog version is offered as **Update** on types you did not change.
 
 You can export a sheet type to a file and import it in this or another hub, so a product only has to be measured once.
 

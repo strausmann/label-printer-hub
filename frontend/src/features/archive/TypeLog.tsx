@@ -11,6 +11,7 @@ import { SECONDARY_BUTTON, SECTION_HEADING } from "../ui";
 import { useRunTime } from "../calibration/RunsTable";
 import { LOG_KEPT, useTypeLog, type LogFilters, type LogKind, type LogVerdict, type SheetTypeLogEntry } from "./api";
 import { TypeLogEntryDialog, useVerdictNames } from "./TypeLogEntryDialog";
+import { uniqueEntries } from "../shared/pages";
 
 const SMALL_BUTTON =
   "press inline-flex min-h-11 items-center justify-center gap-2 rounded-r2 border border-line-strong bg-surface px-3 text-small font-bold text-ink transition-colors duration-150 hover:bg-sunken data-[disabled]:opacity-60 data-[focus-visible]:outline-3 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-link";
@@ -193,7 +194,7 @@ export function TypeLog({ typeKey, typeName, admin, fixed, heading }: TypeLogPro
     ...(kind !== "all" ? { kind } : {}),
   };
   const log = useTypeLog(typeKey, filters);
-  const entries = log.data?.pages.flat() ?? [];
+  const entries = uniqueEntries(log.data?.pages);
   const more = log.hasNextPage;
   const headingId = `type-log-h-${fixed ? "cal" : "type"}`;
 
