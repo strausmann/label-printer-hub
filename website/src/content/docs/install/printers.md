@@ -11,7 +11,7 @@ Labelyard reaches every printer over the network. USB-only printers are not supp
 
 Brother PT-Series and QL-Series printers on the network, for example the PT-P750W and the QL-820NWB. The hub prints on TCP port 9100 and reads the printer's status, including the loaded tape or label roll, over SNMP (UDP port 161).
 
-The Brother QL-1110NWB prints on 102 mm continuous DK rolls. The hub drives it like the QL-820NWB, but nobody has printed on one with the hub yet, so the printer form marks it "not tested" ([#259](https://github.com/strausmann/labelyard/issues/259)). On this model the hub offers only the 102 mm roll for now; the narrower rolls follow once they are tested. A label runs across the roll by default, with the same three arrangements as on 62 mm, drawn larger:
+The Brother QL-1110NWB is the wide model of the same family. It takes the continuous DK rolls of the QL-820NWB (12, 29, 38, 50, 54 and 62 mm, so Grocy labels print on 62 mm) and the 102 mm roll. The hub drives it like the QL-820NWB, but nobody has printed on one with the hub yet, so the printer form marks it "not tested" ([#259](https://github.com/strausmann/labelyard/issues/259)). As on every QL model, die-cut rolls are refused. On 102 mm a label runs across the roll by default, with the same three arrangements as on 62 mm, drawn larger:
 
 ![A label on 102 mm tape, laid across the roll with the Compact arrangement: QR code on the left, asset tag, title and two detail lines beside it (rendered by the hub, not printed)](../../../assets/printers/ql102-across-compact.png)
 

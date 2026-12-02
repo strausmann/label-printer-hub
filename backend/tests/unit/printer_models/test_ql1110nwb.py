@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The Brother QL-1110NWB on 102 mm continuous DK rolls (#259).
+"""The Brother QL-1110NWB on continuous DK rolls: the QL-820NWB's widths plus 102 mm (#259).
 
 The model is added in one place, its driver in ``app/printer_models/ql.py`` (ADR 0004). The tape
 widths are per model (``supported_tapes``): the QL-820NWB's 62 mm head cannot print 102 mm, so a
@@ -42,7 +42,7 @@ def test_ql1110nwb_registered_through_the_ql_entry_point() -> None:
         "assert d.__module__ == 'app.printer_models.ql', d.__module__\n"
         "assert d.backend == 'brother_ql' and d.family == 'ql'\n"
         "assert d.dpi == (300, 300) and d.print_head_pins == 1164\n"
-        "assert [t.width_mm for t in d.supported_tapes] == [102]\n"
+        "assert [t.width_mm for t in d.supported_tapes] == [12, 29, 38, 50, 54, 62, 102]\n"
     )
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=False
@@ -57,7 +57,7 @@ def test_ql1110nwb_declares_its_metadata() -> None:
     assert driver.untested is True  # type: ignore[attr-defined]  # no print on hardware yet
     assert driver.has_cutter is True  # type: ignore[attr-defined]
     assert driver.two_color is False  # type: ignore[attr-defined]  # brother_ql: two_color=False
-    (spec,) = driver.supported_tapes  # type: ignore[attr-defined]
+    spec = driver.supported_tapes[-1]  # type: ignore[attr-defined]
     assert spec.width_mm == 102
     assert spec.media_type is MediaType.CONTINUOUS_LENGTH_TAPE
     assert spec.print_area_pins == spec.print_area_dots == 1164
@@ -88,10 +88,24 @@ def test_102_mm_found_for_ql1110nwb() -> None:
     assert spec.print_area_dots == 1164
 
 
-def test_ql1110nwb_has_only_102_mm_in_1_8_0() -> None:
-    """The narrower rolls are #155's to verify on this model; 62 mm is not offered yet."""
+def test_ql1110nwb_takes_the_ql820nwb_rolls_plus_102_mm() -> None:
+    """The QL-1110NWB is the wide model of the same family: every continuous DK roll the
+    QL-820NWB takes fits it too (62 mm for Grocy labels), plus 102 mm."""
+    narrow = [t.width_mm for t in ModelRegistry.supported_tapes(QL1110) if t.width_mm != 102]
+    assert narrow == [t.width_mm for t in QL_DK_ENDLESS_TAPES]
+    assert ModelRegistry.supported_tapes(QL1110)[: len(QL_DK_ENDLESS_TAPES)] == QL_DK_ENDLESS_TAPES
+
+
+def test_62_mm_found_for_ql1110nwb() -> None:
+    spec = TapeRegistry.lookup_ql(QL1110, 62, MediaType.CONTINUOUS_LENGTH_TAPE)
+    assert spec.width_mm == 62
+    assert spec.print_area_dots == 696
+
+
+def test_ql1110nwb_has_no_die_cut_roll() -> None:
+    """Die-cut rolls are refused on every QL model (``media_type_mismatch``)."""
     with pytest.raises(UnknownTapeError):
-        TapeRegistry.lookup_ql(QL1110, 62, MediaType.CONTINUOUS_LENGTH_TAPE)
+        TapeRegistry.lookup_ql(QL1110, 62, MediaType.DIE_CUT_LABEL)
 
 
 def test_lookup_ql_of_an_unknown_model_is_an_unknown_tape() -> None:
@@ -122,5 +136,5 @@ async def test_queue_printer_looks_the_tape_up_for_its_own_model() -> None:
 def test_supported_tapes_is_the_one_driver_lookup() -> None:
     """Review minor 3: tape registry, QL backend and test label share this lookup."""
     assert ModelRegistry.supported_tapes(QL820) == QL_DK_ENDLESS_TAPES
-    assert [t.width_mm for t in ModelRegistry.supported_tapes(QL1110)] == [102]
+    assert [t.width_mm for t in ModelRegistry.supported_tapes(QL1110)] == [12, 29, 38, 50, 54, 62, 102]
     assert ModelRegistry.supported_tapes("QL-9999") == ()
