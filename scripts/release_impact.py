@@ -339,6 +339,11 @@ def strip_comments(text: str) -> str:
 
 def _fenced(lines: list[str]) -> list[bool]:
     """Per line: True for fence delimiters and the lines inside a fenced code block."""
+    return _fence_scan(lines)[0]
+
+
+def _fence_scan(lines: list[str]) -> tuple[list[bool], str | None]:
+    """``_fenced``'s mask, and the opening fence still open after the last line (or None)."""
     mask: list[bool] = []
     fence: str | None = None
     for line in lines:
@@ -352,7 +357,51 @@ def _fenced(lines: list[str]) -> list[bool]:
         if opener:
             fence = opener.group(1)
         mask.append(opener is not None)
-    return mask
+    return mask, fence
+
+
+# Elements without content: they never need a closing tag.
+_VOID_ELEMENTS: Final = frozenset(
+    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
+     "track", "wbr"}
+)  # fmt: skip
+# An HTML start or end tag as CommonMark reads raw HTML: a name right after "<" or "</",
+# then attributes or nothing. An autolink (<https://…>) has ":" after the name and no match.
+_TAG_RE = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?:\s[^<>]*)?(/?)>")
+_CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1).)+?\1")
+
+
+def _unclosed(lines: list[str], fenced: list[bool], open_fence: str | None) -> list[str]:
+    """Constructs that would swallow everything printed after the highlights.
+
+    The generated lists and the licence section follow the file in the same document, so an
+    open fence turns them into code, an open comment hides them and an open HTML element
+    (``<details>``, ``<pre>``, ...) wraps them (review of #471). HTML is matched by tag name
+    in nesting order outside fenced blocks and code spans; void and self-closing tags need no
+    end tag.
+    """
+    reasons: list[str] = []
+    if open_fence is not None:
+        reasons.append("unclosed_fence")
+    text = "\n".join(line for line, in_fence in zip(lines, fenced, strict=True) if not in_fence)
+    text = _CODE_SPAN_RE.sub("", text)
+    if "<!--" in text:
+        reasons.append("unclosed_comment")
+    stack: list[str] = []
+    for match in _TAG_RE.finditer(text):
+        closing, name, self_closing = match.group(1), match.group(2).lower(), match.group(3)
+        if name in _VOID_ELEMENTS or self_closing:
+            continue
+        if not closing:
+            stack.append(name)
+        elif name in stack:
+            # Close the element; anything opened inside it and not closed is unclosed.
+            while (inner := stack.pop()) != name:
+                reasons.append(f"unclosed_html (<{inner}>)")
+        else:
+            reasons.append(f"unclosed_html (</{name}>)")  # an end tag without its start
+    reasons += [f"unclosed_html (<{name}>)" for name in reversed(stack)]
+    return reasons
 
 
 def _is_paragraph_line(line: str) -> bool:
@@ -452,7 +501,7 @@ def validate_highlights(text: str, *, template: bool = False) -> list[str]:
     if not body.strip():
         return ["empty"]
     lines = body.split("\n")
-    fenced = _fenced(lines)
+    fenced, open_fence = _fence_scan(lines)
     headings = _headings(lines, fenced)
     reasons: list[str] = []
 
@@ -505,6 +554,9 @@ def validate_highlights(text: str, *, template: bool = False) -> list[str]:
     # 7. no licence marker (release.yml appends the licence changes behind it)
     if licence:
         reasons.append("licence_marker")
+
+    # 8. nothing left open that would swallow the notes printed after the file
+    reasons += _unclosed(lines, fenced, open_fence)
     return _dedupe(reasons)
 
 

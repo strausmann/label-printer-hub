@@ -1159,6 +1159,36 @@ class ValidateHighlightsTest(unittest.TestCase):
         ):
             self.assertNotIn("<!--", ri.strip_comments(text), text)
 
+    def test_refuses_a_construct_that_swallows_the_text_after_it(self) -> None:
+        """Review of #471: the notes and the licence section follow the highlights, so an
+        unclosed fence, comment or HTML element would turn them into code or hide them."""
+        for after, reason in (
+            ("```\ncode", "unclosed_fence"),
+            ("~~~python\ncode", "unclosed_fence"),
+            ("````\ncode\n```", "unclosed_fence"),  # a shorter fence does not close it
+            ("<!-- open", "unclosed_comment"),
+            ("Text <!-- open\nmore", "unclosed_comment"),
+            ("<details>\n<summary>More</summary>\n\nHidden.", "unclosed_html (<details>)"),
+            ("<pre>\ntext", "unclosed_html (<pre>)"),
+            ("<div>\n<details>\n\nx\n\n</div>", "unclosed_html (<details>)"),
+            ("Some </details> text.", "unclosed_html (</details>)"),
+        ):
+            self.assertIn(reason, ri.validate_highlights(notes(after=after)), after)
+
+    def test_accepts_closed_fences_and_html_and_tags_in_code(self) -> None:
+        for after in (
+            "```\ncode with <details>\n```",
+            "~~~\n<!-- not a comment\n~~~",
+            "<details>\n<summary>More</summary>\n\nShown on click.\n\n</details>",
+            'Line one<br>line two, an image <img src="x.png" alt="x"> and <br/>.',
+            "Inline `<details>` and a link <https://labelyard.app> stay text.",
+        ):
+            self.assertEqual(ri.validate_highlights(notes(after=after)), [], after)
+
+    def test_the_template_has_no_unclosed_construct(self) -> None:
+        text = (ri.REPO_ROOT / ri.TEMPLATE_NOTES).read_text(encoding="utf-8")
+        self.assertEqual(ri.validate_highlights(text, template=True), [])
+
     def test_refuses_licence_changes_heading(self) -> None:
         text = notes(after="## Licence changes\n\nSomething.")
         self.assertIn("licence_marker", ri.validate_highlights(text))
