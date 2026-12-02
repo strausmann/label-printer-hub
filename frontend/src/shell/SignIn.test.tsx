@@ -97,7 +97,7 @@ describe("SignIn", () => {
   });
 
   describe("where the first key comes from (newcomer walkthrough)", () => {
-    const CMD = "docker compose exec labelyard labelyard admin create-key --scope admin --name first-admin";
+    const CMD = "docker exec labelyard labelyard admin create-key --scope admin --name first-admin";
 
     it("on a hub without an admin key shows the command, copies it and links the install guide", async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);

@@ -11,8 +11,11 @@ import { messages } from "../i18n/messages";
 import { useInfo } from "../app/session";
 import { docsUrl } from "./docsUrl";
 
-/** The command that prints the first admin key (the install guide shows the same). */
-export const CREATE_KEY_COMMAND = "docker compose exec labelyard labelyard admin create-key --scope admin --name first-admin";
+/**
+ * The command that prints the first admin key. `docker exec` with the container name every example compose file sets
+ * (`labelyard`), so it works from any directory and whichever compose file started the hub (Codex review of #475).
+ */
+export const CREATE_KEY_COMMAND = "docker exec labelyard labelyard admin create-key --scope admin --name first-admin";
 
 /**
  * Where the first key comes from (newcomer walkthrough of 1.8.0-rc.1): the command while the hub has no admin key,

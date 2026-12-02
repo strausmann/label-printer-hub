@@ -136,5 +136,6 @@ async def test_queue_printer_looks_the_tape_up_for_its_own_model() -> None:
 def test_supported_tapes_is_the_one_driver_lookup() -> None:
     """Review minor 3: tape registry, QL backend and test label share this lookup."""
     assert ModelRegistry.supported_tapes(QL820) == QL_DK_ENDLESS_TAPES
-    assert [t.width_mm for t in ModelRegistry.supported_tapes(QL1110)] == [12, 29, 38, 50, 54, 62, 102]
+    widths = [t.width_mm for t in ModelRegistry.supported_tapes(QL1110)]
+    assert widths == [12, 29, 38, 50, 54, 62, 102]
     assert ModelRegistry.supported_tapes("QL-9999") == ()
