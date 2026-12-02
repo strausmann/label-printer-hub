@@ -56,6 +56,24 @@ describe("model choice in the printer form", () => {
     expect(calls.some((c) => c.path === "/api/v1/printer-models")).toBe(true);
   });
 
+  it("explains \"not tested\" under an untested model and links where to report (newcomer walkthrough)", async () => {
+    await openAdd();
+    const form = screen.getByRole("form", { name: "Add a printer" });
+    await userEvent.click(screen.getByRole("button", { name: /Driver/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Brother QL" }));
+    // The tested QL-820NWB is chosen first: no note.
+    await waitFor(() => expect(screen.getByRole("button", { name: /Model/ })).toHaveTextContent(/QL-820NWB/));
+    expect(within(form).queryByText(/Nobody has printed on this model/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Model/ }));
+    await userEvent.click(screen.getByRole("option", { name: /QL-1110NWB/ }));
+    expect(
+      await within(form).findByText(
+        "Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not.",
+      ),
+    ).toBeVisible();
+    expect(within(form).getByRole("link", { name: /Where to report it/ })).toHaveAttribute("href", "https://labelyard.app/install/printers/#models-marked-not-tested");
+  });
+
   it("a model list that cannot be loaded says so, not that no model is chosen", async () => {
     const { calls } = mockApi({
       "GET /api/v1/admin/printers": [],

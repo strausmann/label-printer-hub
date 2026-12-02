@@ -15,6 +15,7 @@ import { ApiError } from "../../api/client";
 import { SaveFeedback, useErrorText } from "./feedback";
 import { snmpPayload, storedSnmp, supportsDiscovery, targetChanged, type SnmpProblem } from "./snmp";
 import { IppPrinterFields, trayPayload, trayProblem, useIppDraft, useTrayProblemText, useUriProblemText } from "./IppPrinterFields";
+import { docsUrl } from "../../shell/docsUrl";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
 
@@ -198,6 +199,7 @@ export function PrinterForm({
               errorMessage={modelsError ?? undefined}
             />
           )}
+          {!isIpp && !editing && models.find((m) => m.model_id === model)?.untested === true && <UntestedNote />}
         </div>
       )}
       {isIpp ? (
@@ -294,3 +296,23 @@ export function PrinterForm({
     </form>
   );
 }
+
+/** Why a model is marked "not tested" and where to report a first print (newcomer walkthrough of 1.8.0-rc.1). */
+function UntestedNote() {
+  const { t, i18n } = useLingui();
+  return (
+    <p className="m-0 max-w-prose text-small text-ink-2 [overflow-wrap:anywhere] sm:col-span-2">
+      {t`Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not.`}{" "}
+      <a
+        href={`${docsUrl("install/printers", i18n.locale)}#${i18n.locale === "de" ? "als-nicht-getestet-markierte-modelle" : "models-marked-not-tested"}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-bold text-link underline underline-offset-2"
+      >
+        {t`Where to report it`}
+        <span className="sr-only"> {t`(opens in a new tab)`}</span>
+      </a>
+    </p>
+  );
+}
+

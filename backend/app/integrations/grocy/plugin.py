@@ -81,6 +81,7 @@ class GrocyPlugin(StoreBoundPlugin):
     display_name = "Grocy"
 
     secret_suffix = "api_key"
+    strip_api = True  # Grocy's API page shows the address with "/api"; the paths add it
 
     def __init__(self) -> None:
         self._init_live()

@@ -80,6 +80,24 @@ MAX_HELD_RUNS_PER_KEY_PER_PRINTER = 2
 (browser sessions, SSO) count as one key."""
 
 
+def is_placeholder_secret(value: str) -> bool:
+    """Whether *value* is a placeholder from the examples, never a real secret.
+
+    ``examples/.env.example`` ships ``CHANGE_ME`` values; one of them was long enough to pass the
+    length check of the webhook key, so a copied ``.env`` opened the webhooks with a key published
+    in the repository. Any value that starts with ``CHANGE_ME`` (any case) is a placeholder.
+    """
+    return value.strip().upper().startswith("CHANGE_ME")
+
+
+def _placeholder_message(env_name: str, how: str) -> str:
+    """Why a placeholder is refused; never repeats the value."""
+    return (
+        f"{env_name} still holds the placeholder from .env.example. "
+        f"Set a real value ({how}) or leave it empty."
+    )
+
+
 def check_secret_key(text: str) -> bytes:
     """The D5 key rule: base64url text that decodes to exactly 32 bytes (AES-256).
 
@@ -326,6 +344,10 @@ class Settings(BaseSettings):
     def validate_bootstrap_key(cls, v: SecretStr) -> SecretStr:
         """Empty disables bootstrap; otherwise at least 32 non-whitespace characters."""
         value = v.get_secret_value().strip()
+        if is_placeholder_secret(value):
+            raise ValueError(
+                _placeholder_message("LABELYARD_BOOTSTRAP_ADMIN_KEY", "openssl rand -hex 32")
+            )
         if value and len(value) < 32:
             raise ValueError("bootstrap_admin_key must be empty or at least 32 characters")
         return SecretStr(value)
@@ -354,11 +376,25 @@ class Settings(BaseSettings):
         if not secret:
             return v
         stripped = secret.strip()
+        if is_placeholder_secret(stripped):
+            raise ValueError(
+                _placeholder_message("LABELYARD_WEBHOOK_API_KEY", "openssl rand -hex 32")
+            )
         if len(stripped) < 32:
             raise ValueError(
                 "LABELYARD_WEBHOOK_API_KEY must be at least 32 non-whitespace characters"
             )
         return SecretStr(stripped)
+
+    @field_validator("sso_trust_token")
+    @classmethod
+    def refuse_placeholder_trust_token(cls, v: str) -> str:
+        """A published placeholder would let anyone who sends the trust header pass as the proxy."""
+        if is_placeholder_secret(v):
+            raise ValueError(
+                _placeholder_message("LABELYARD_SSO_TRUST_TOKEN", "openssl rand -hex 32")
+            )
+        return v
 
 
 @lru_cache

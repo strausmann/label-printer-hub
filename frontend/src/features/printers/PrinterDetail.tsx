@@ -27,6 +27,7 @@ import { RollColourEdit, RollColourPrompt } from "./RollColourPrompt";
 import { unsupportedRoll } from "./roll";
 import { TapeSwatch } from "./TapeSwatch";
 import { WiringSections } from "./wiring";
+import { useViewDetail } from "./offlineDetail";
 
 const route = getRouteApi("/printers/$printerId");
 
@@ -59,6 +60,7 @@ function PrinterDetail({ printer }: { printer: Printer }) {
   const printing = (queue.data ?? []).some((j) => j.state === "printing");
   const waitingOf = usePrinterWaiting();
   const view = describePrinter(printer, status.data, printing, waitingOf(printer.id, status.data));
+  const detailText = useViewDetail()(view);
   const page = isPagePrinter(printer, status.data);
   // The union is wider than what the server sends: an IPP printer's address is left out for keys below admin.
   const connection: Record<string, unknown> = printer.connection;
@@ -101,7 +103,7 @@ function PrinterDetail({ printer }: { printer: Printer }) {
         <div className="flex flex-col gap-2">
           <h1 className="text-title font-bold">{printer.name}</h1>
           <StatusBadge state={view.badge} label={kinds[view.kind]} />
-          {view.detail && <p className="text-small text-ink-2">{view.detail}</p>}
+          {detailText && <p className="text-small text-ink-2">{detailText}</p>}
           <FlagLine flags={view.flags} as="p" />
           <RollLine roll={view.roll} as="p" />
           {view.kind === "not_polled" && <NotMonitoredHint printer={printer} page={page} linked />}
@@ -119,7 +121,7 @@ function PrinterDetail({ printer }: { printer: Printer }) {
           <PauseResumeButton printer={printer} />
         </div>
       </header>
-      <TestPrintFeedback mutation={testPrint} />
+      <TestPrintFeedback mutation={testPrint} printer={printer} />
       <WiringSections printer={printer} />
       {mismatch && <IdentityMismatchBanner printer={printer} onSettled={() => setSettledNotice(true)} />}
       {settledNotice && !mismatch && <SettledNotice />}

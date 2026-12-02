@@ -50,7 +50,7 @@ Other containers on the same Docker network call the hub directly at `http://<se
 ```yaml
 services:
   hub:
-    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.6.0}
+    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.8.0}
     user: "1000:1000"
     environment:
       - "LABELYARD_SECRET_KEY=${LABELYARD_SECRET_KEY:?set LABELYARD_SECRET_KEY}"

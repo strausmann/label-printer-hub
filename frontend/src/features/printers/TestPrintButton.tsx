@@ -7,12 +7,13 @@ import { useState } from "react";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { ApiError } from "../../api/client";
 import { useSession } from "../../app/session";
+import { docsUrl } from "../../shell/docsUrl";
 import { SelectField } from "../settings/controls";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "../ui";
 import type { Printer, PrinterStatus, useTestPrint } from "./api";
 import { notePrintError } from "./coverRefusals";
 import { isPagePrinter, printerStopReasons, unknownKind } from "./model";
-import { printErrorText } from "./printErrorText";
+import { normalise, printErrorText } from "./printErrorText";
 import { useReasonWord } from "./reasons";
 import { unsupportedRoll, useRollWords } from "./roll";
 
@@ -109,14 +110,38 @@ export function TestPrintButton({ printer, status, mutation }: { printer: Printe
   );
 }
 
-/** The answer to the last press, in its own row under the header: a link to the job, or the hub's own words (wrapped, never cut). */
-export function TestPrintFeedback({ mutation }: { mutation: TestPrintMutation }) {
-  const { t } = useLingui();
+/** The tape printer's address and port, or null for a page printer (its IPP address is not shown to every key). */
+function tapeAddress(printer: Printer): { host: string; port: number } | null {
+  const connection: Record<string, unknown> = printer.connection;
+  const host = connection.host;
+  const port = connection.port;
+  return typeof host === "string" && host !== "" && typeof port === "number" ? { host, port } : null;
+}
+
+/** Whether a refusal says the hub could not reach the printer at all. */
+function isUnreachable(error: unknown): boolean {
+  const code = error instanceof ApiError ? normalise(error.code ?? "") : "";
+  return code === "printer_offline" || code === "snmp_query_failed";
+}
+
+/**
+ * The answer to the last press, in its own row under the header: a line while the hub checks the printer (that takes
+ * a few seconds on an unreachable one), then a link to the job or the hub's own words (wrapped, never cut). A tape
+ * printer that did not answer also gets its address and port and a link to the docs on connecting printers.
+ */
+export function TestPrintFeedback({ mutation, printer }: { mutation: TestPrintMutation; printer: Printer }) {
+  const { t, i18n } = useLingui();
   const errorText = useErrorText(mutation.error);
   // Nothing at rest: an empty row would still take a gap in the page's column.
-  if (!mutation.isSuccess && !mutation.isError) return null;
+  if (!mutation.isPending && !mutation.isSuccess && !mutation.isError) return null;
+  const address = mutation.isError && isUnreachable(mutation.error) ? tapeAddress(printer) : null;
   return (
     <div className="text-small [overflow-wrap:anywhere]">
+      {mutation.isPending && (
+        <p role="status" className="text-ink-2">
+          {t`Sending the test print. The hub checks the printer first; this can take a few seconds.`}
+        </p>
+      )}
       {mutation.isSuccess && (
         <p role="status">
           {t`Test print sent.`}{" "}
@@ -126,9 +151,23 @@ export function TestPrintFeedback({ mutation }: { mutation: TestPrintMutation })
         </p>
       )}
       {mutation.isError && (
-        <p role="alert" className="max-w-prose text-bad">
-          {errorText}
-        </p>
+        <div role="alert" className="flex max-w-prose flex-col gap-1 text-bad">
+          <p className="m-0">{errorText}</p>
+          {address && (
+            <p className="m-0">
+              {t`The hub got no answer from ${address.host} on port ${address.port}. Check the address in the printer settings, and that the Docker host can reach this port.`}{" "}
+              <a
+                href={docsUrl("install/printers", i18n.locale)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-link underline underline-offset-2"
+              >
+                {t`How to connect a printer`}
+                <span className="sr-only"> {t`(opens in a new tab)`}</span>
+              </a>
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

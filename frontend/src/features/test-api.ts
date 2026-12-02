@@ -210,7 +210,7 @@ export const PRINTER_MODELS: Schemas["PrinterModelRead"][] = [
     model_id: "QL-1110NWB",
     backend: "brother_ql",
     family: "ql",
-    tape_widths_mm: [102],
+    tape_widths_mm: [12, 29, 38, 50, 54, 62, 102],
     max_tape_mm: 102,
     has_cutter: true,
     two_color: false,

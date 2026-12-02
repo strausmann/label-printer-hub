@@ -6,7 +6,7 @@
 // Screens: 1280 and 390 px wide, light and dark, full page; every view with `kb: true` also at 390x500 (on-screen keyboard open).
 // Paper pages (paper: true): light only, 1280 px, plus the first A4 sheet on its own.
 
-import { readdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
@@ -25,7 +25,9 @@ for (const f of files) {
   const views = page.viewSpecs ?? [{ id: "default" }];
   for (const v of views) {
     const suffix = v.id === "default" ? "" : `-${v.id}`;
-    const url = (theme) => `${pathToFileURL(join(root, `${page.file}.html`)).href}?shot&theme=${theme}&view=${v.id}`;
+    const url = (theme) => `${pathToFileURL(join(root, page.dir ?? "", `${page.file}.html`)).href}?shot&theme=${theme}&view=${v.id}`;
+    const png = join(root, page.dir ?? "", "png");
+    mkdirSync(png, { recursive: true });
     const sizes = page.paper ? [[1280, 900]] : [[1280, 800], [390, 844]];
     const themes = page.paper ? ["light"] : ["light", "dark"];
     for (const [w, h] of sizes) {
@@ -34,14 +36,14 @@ for (const f of files) {
         const p = await ctx.newPage();
         await p.goto(url(theme));
         await p.evaluate(() => document.fonts.ready);
-        await p.screenshot({ path: join(root, "png", `${page.file}${suffix}-${w}-${theme}.png`), fullPage: true });
+        await p.screenshot({ path: join(png, `${page.file}${suffix}-${w}-${theme}.png`), fullPage: true });
         if (page.paper && v.id === "default") {
           const hi = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: "light", deviceScaleFactor: 3 });
           const hp = await hi.newPage();
           await hp.goto(url(theme));
           await hp.evaluate(() => document.fonts.ready);
           const el = hp.locator(".paper").first();
-          if (await el.count()) await el.screenshot({ path: join(root, "png", `${page.file}${suffix}-a4-light.png`) });
+          if (await el.count()) await el.screenshot({ path: join(png, `${page.file}${suffix}-a4-light.png`) });
           await hi.close();
         }
         await ctx.close();
@@ -52,7 +54,7 @@ for (const f of files) {
       const p = await ctx.newPage();
       await p.goto(url("light").replace("view=" + v.id, "view=" + v.id));
       await p.evaluate(() => { document.documentElement.style.setProperty("--vvh", "500px"); return document.fonts.ready; });
-      await p.screenshot({ path: join(root, "png", `${page.file}${suffix}-390x500-light.png`) });
+      await p.screenshot({ path: join(png, `${page.file}${suffix}-390x500-light.png`) });
       await ctx.close();
     }
   }

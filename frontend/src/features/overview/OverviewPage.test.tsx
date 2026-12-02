@@ -17,6 +17,36 @@ const base = (jobs: unknown[] = []) => ({
 });
 
 describe("Overview", () => {
+  describe("a fresh install without printers (newcomer walkthrough)", () => {
+    const empty = { "GET /api/v1/printers": [], "GET /api/v1/jobs": [] };
+
+    it("shows an admin the first steps, with the printer form as the main action", async () => {
+      mockApi(empty);
+      await renderApp({ path: "/" });
+      const panel = await screen.findByRole("region", { name: "Set up this hub" });
+      const steps = within(panel).getAllByRole("listitem");
+      expect(steps.map((s) => within(s).getAllByText(/./)[0]!.textContent)).toEqual(["Add a printer", "Connect an app", "Print a test label"]);
+      expect(within(steps[0]!).getByRole("link", { name: "Add a printer" })).toHaveAttribute("href", "/settings/printers");
+      expect(within(steps[1]!).getByRole("link", { name: "Open Settings › Integrations" })).toHaveAttribute("href", "/settings/integrations");
+      expect(within(steps[2]!).queryByRole("link")).toBeNull();
+      expect(within(panel).getByRole("link", { name: /Getting started on labelyard.app/ })).toHaveAttribute("href", "https://labelyard.app/install/getting-started/");
+    });
+
+    it("tells a key below admin who adds printers, without steps it cannot take", async () => {
+      mockApi(empty);
+      await renderApp({ path: "/", session: { ...SIGNED_IN, scope: "print" } });
+      expect(await screen.findByText("No printers yet. An admin adds them under Settings › Printers.")).toBeVisible();
+      expect(screen.queryByRole("region", { name: "Set up this hub" })).toBeNull();
+    });
+
+    it("is gone once a printer exists", async () => {
+      mockApi(base());
+      await renderApp({ path: "/" });
+      await screen.findByRole("heading", { level: 2, name: "Printers" });
+      expect(screen.queryByRole("region", { name: "Set up this hub" })).toBeNull();
+    });
+  });
+
   it("answers its three questions in order", async () => {
     mockApi(base());
     await renderApp({ path: "/" });

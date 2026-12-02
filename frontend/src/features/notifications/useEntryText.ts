@@ -6,6 +6,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useStoredJobErrorText } from "../jobs/jobErrorText";
 import { useFlagText } from "../printers/flags";
 import { useKindLabel, type PrinterKind } from "../printers/model";
+import { offlineDetailText } from "../printers/offlineDetail";
 import { useWiringWords } from "../printers/wiring";
 import { useReasonWord } from "../printers/reasons";
 import { useRollWords } from "../printers/roll";
@@ -26,7 +27,7 @@ function detailOf(json: string | undefined): Record<string, unknown> | null {
 }
 
 export function useEntryText(): (entry: Pick<Notification, "textKey" | "values">) => string {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const kinds = useKindLabel();
   const reasonWord = useReasonWord();
   const flagText = useFlagText();
@@ -108,7 +109,8 @@ export function useEntryText(): (entry: Pick<Notification, "textKey" | "values">
         if (textKey.startsWith("printer.")) {
           const kind = kinds[textKey.slice("printer.".length) as PrinterKind];
           if (kind) {
-            const more = [values.detail, ...(values.reasons ? values.reasons.split(",").map(reasonWord) : [])].filter(Boolean).join(" · ");
+            const detail = textKey === "printer.offline" ? offlineDetailText(values.detail ?? null, (d) => i18n._(d)) : values.detail;
+            const more = [detail, ...(values.reasons ? values.reasons.split(",").map(reasonWord) : [])].filter(Boolean).join(" · ");
             return more ? t`${printer}: ${kind} (${more})` : t`${printer}: ${kind}`;
           }
         }

@@ -49,3 +49,22 @@ describe("a printer the hub could not wire (#401)", () => {
     expect(await text("en", "a_future_code")).toBe("Desk inkjet: Not wired: the hub is not connected to this printer");
   });
 });
+
+describe("an offline printer (newcomer walkthrough, 1.8.0-rc.1)", () => {
+  const text = async (lang: "en" | "de", detail: string) => {
+    await initI18n(lang);
+    const { result } = renderHook(() => useEntryText(), {
+      wrapper: ({ children }) => <I18nProvider i18n={i18n}>{children}</I18nProvider>,
+    });
+    return result.current({ textKey: "printer.offline", values: { printer: "Kitchen QL", detail, reasons: "" } });
+  };
+
+  it("names an SNMP failure in words, never the exception class", async () => {
+    const en = await text("en", "SnmpQueryError");
+    expect(en).toContain("No answer over SNMP (UDP 161)");
+    expect(en).not.toContain("SnmpQueryError");
+    const de = await text("de", "SnmpQueryError");
+    expect(de).toContain("Keine Antwort über SNMP (UDP 161)");
+    expect(de).not.toContain("SnmpQueryError");
+  });
+});

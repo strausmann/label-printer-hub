@@ -18,24 +18,22 @@ import { SettingField } from "./SettingField";
 import { Section, WithSettings } from "./sections";
 import { SPOOLMAN_LABEL_KEYS, SpoolmanLabelFields } from "./SpoolmanLabelFields";
 import { webUrlHost, webUrlProblem } from "./webUrl";
+import { probeDetailText } from "./probeDetail";
 
 type Integration = "snipeit" | "grocy" | "spoolman" | "paperless";
 const SECRET_SUFFIX: Record<Integration, string | null> = { snipeit: "api_key", grocy: "api_key", spoolman: null, paperless: "token" };
 const NAMES: Record<Integration, string> = { snipeit: "Snipe-IT", grocy: "Grocy", spoolman: "Spoolman", paperless: "Paperless" };
+const EXAMPLE_HOST: Record<Integration, string> = { snipeit: "snipe-it", grocy: "grocy", spoolman: "spoolman", paperless: "paperless" };
 // The order of the approved mockup (M11): the integrations that print items first, Paperless last.
 const ORDER: Integration[] = ["snipeit", "grocy", "spoolman", "paperless"];
 
 const isRedirect = (status: number | null | undefined): boolean => status != null && status >= 300 && status < 400;
 
-/** The probe's detail, unless it only repeats the status that is shown next to it ("HTTP 302 HTTP 302"). */
-function distinctDetail(result: IntegrationTestResult): string | null {
-  const detail = result.detail?.trim();
-  if (!detail || (result.status != null && detail === `HTTP ${result.status}`)) return null;
-  return detail;
-}
 
 function IntegrationCard({ name, views }: { name: Integration; views: SettingView[] }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
+  // The probe's detail in words, unless it only repeats the status shown next to it ("HTTP 302 HTTP 302").
+  const distinctDetail = (result: IntegrationTestResult) => probeDetailText(result, (d) => i18n._(d));
   const errorText = useErrorText();
   const draft = useSettingsDraft(views);
   const save = useSaveSettings();
@@ -138,7 +136,7 @@ function IntegrationCard({ name, views }: { name: Integration; views: SettingVie
           label={label("url")}
           value={draft.valueOf(urlKey)}
           onChange={change(urlKey)}
-          description={t`Internal. Only admins see this address.`}
+          description={t`The base address of ${NAMES[name]}, without /api, for example ${`https://${EXAMPLE_HOST[name]}.example.invalid`}. Internal. Only admins see this address.`}
           envName={envName("URL")}
         />
         {webUrlView ? (
