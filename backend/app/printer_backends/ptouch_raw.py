@@ -119,13 +119,16 @@ def _ptouch_print(  # pragma: no cover - real-hardware-only, tests monkeypatch t
         printer.print(label, auto_cut=auto_cut, high_resolution=high_resolution)
 
 
-def _print_half_cut_batch(printer: Any, labels: list[Any], *, high_resolution: bool) -> None:
+def _print_half_cut_batch(
+    printer: Any, labels: list[Any], *, auto_cut: bool, high_resolution: bool
+) -> None:
     """Half cut between the labels, a full cut after the last one.
 
     The same single job as ``print_multi`` (one connection, one initialisation, no feed between
     labels, so the 5 mm half cut instead of the 22.5 mm pre-roll stays), with one difference: the
     last page is sent with the auto-cut bit on and the half-cut bit off, and ends with
-    print-and-feed. A batch of one label gets that full cut too.
+    print-and-feed. A batch of one label gets that full cut too. With *auto_cut* off the last
+    label stays uncut, as the caller asked.
     """
     last = len(labels) - 1
     for i, label in enumerate(labels):
@@ -134,7 +137,7 @@ def _print_half_cut_batch(printer: Any, labels: list[Any], *, high_resolution: b
             label,
             high_resolution=high_resolution,
             feed=is_last,
-            auto_cut=is_last,
+            auto_cut=is_last and auto_cut,
             half_cut=not is_last,
         )
 
@@ -178,7 +181,9 @@ def _ptouch_print_multi(  # pragma: no cover - real-hardware-only, tests monkeyp
     labels = [ptouch.Label(image=img, tape=tape_cls) for img in images]
     try:
         if half_cut and labels:
-            _print_half_cut_batch(printer, labels, high_resolution=high_resolution)
+            _print_half_cut_batch(
+                printer, labels, auto_cut=auto_cut, high_resolution=high_resolution
+            )
         else:
             printer.print_multi(
                 labels,

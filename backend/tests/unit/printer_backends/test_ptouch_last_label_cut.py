@@ -33,13 +33,15 @@ def _images(count: int) -> list[Image.Image]:
     return [Image.new("1", (200, 76), color=1) for _ in range(count)]
 
 
-def _render(count: int, *, half_cut: bool) -> bytes:
+def _render(
+    count: int, *, half_cut: bool, auto_cut: bool = True, high_resolution: bool = False
+) -> bytes:
     return _ptouch_render(
         _images(count),
         12,
         model_id=_MODEL,
-        auto_cut=True,
-        high_resolution=False,
+        auto_cut=auto_cut,
+        high_resolution=high_resolution,
         half_cut=half_cut,
         multi=True,
     )
@@ -113,9 +115,17 @@ def test_without_half_cut_the_bytes_are_the_librarys_own() -> None:
     assert _half_cut(data) == [False, False, False]
 
 
-@pytest.mark.parametrize("count", [2, 5])
-def test_only_the_last_page_differs_from_the_librarys_half_cut_stream(count: int) -> None:
-    data = _render(count, half_cut=True)
+def test_with_auto_cut_off_the_last_label_stays_uncut() -> None:
+    """The caller's ``auto_cut=False`` is kept: half cut between, nothing cut after the last."""
+    data = _render(3, half_cut=True, auto_cut=False)
 
-    assert _half_cut(data) == [True] * (count - 1) + [False]
-    assert _auto_cut(data) == [False] * (count - 1) + [True]
+    assert _auto_cut(data) == [False, False, False]
+    assert _half_cut(data) == [True, True, False]
+    assert _pages(data)[2].endswith(b"\x1a")
+
+
+def test_with_auto_cut_off_a_single_label_stays_uncut() -> None:
+    data = _render(1, half_cut=True, auto_cut=False)
+
+    assert _auto_cut(data) == [False]
+    assert _half_cut(data) == [False]
