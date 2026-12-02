@@ -58,6 +58,7 @@ Printers are not configured in `.env`. Open **Settings > Printers** and add one:
 | Trays | page printers only, after **Read printer**: turn off the trays you do not use and choose the default tray |
 | Status discovery and SNMP community | tape printers only: reads the printer's state and tape over SNMP, see [Turn on status discovery](#turn-on-status-discovery) |
 | Queue timeout (seconds) | how long the queue waits for the printer, 1 to 600 |
+| Half cut by default | PT printers only, off for a new printer: a half cut cuts the tape but leaves the backing, so the labels of a print stay on one strip. It is the default of every print with several labels on this printer; a single label is always cut fully. A request can override it per print through the API (`options.half_cut`, or `half_cut_override` for a batch); the web interface cannot yet. A printer without a half cutter never half-cuts |
 
 A page printer appears on the overview with its state and supplies, read over IPP. A tape printer added with status discovery off shows **Not monitored** and **Tape not known**: the hub does not read its status until status discovery is on, see [Turn on status discovery](#turn-on-status-discovery). Once it is on and the printer still shows as offline, check that the hub's container can reach the printer's address on the port.
 
