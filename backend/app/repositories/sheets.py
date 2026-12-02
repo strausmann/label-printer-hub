@@ -270,6 +270,18 @@ async def purge_candidates(
     return rows[:limit], len(rows) > limit
 
 
+async def purge_state_of(
+    session: AsyncSession, codes: Sequence[str]
+) -> dict[str, tuple[UUID, str, datetime | None]]:
+    """``code -> (id, state, discarded_at)`` of the named sheets that exist (#204, review F10)."""
+    result = await session.execute(
+        select(col(Sheet.code), col(Sheet.id), col(Sheet.state), col(Sheet.discarded_at))
+        .where(col(Sheet.code).in_(list(codes)))
+        .execution_options(**_FRESH)
+    )
+    return {code: (sid, state, at) for code, sid, state, at in result.all()}
+
+
 async def delete_sheets(session: AsyncSession, sheet_ids: Sequence[UUID]) -> None:
     """Delete the sheets and their cells; the prefix counters stay as they are."""
     ids = list(sheet_ids)

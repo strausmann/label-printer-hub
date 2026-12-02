@@ -460,6 +460,21 @@ _TERMINAL_JOB_STATES = frozenset({JobState.COMPLETED, JobState.FAILED, JobState.
 _BATCH_OPTION_KEYS = ("auto_cut", "high_resolution", "half_cut", "orientation")
 
 
+def queued_options(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """The send options of a stored row that is queued again (a restart, a retry).
+
+    The stored ``options``; a test label (#377) adds ``drawn_dpi``, the resolution it was
+    drawn at (``test_label.dpi``), so the P-touch backend does not scale it a second time
+    (whole-branch review 1.8.0, M3). The option is not stored in ``options`` itself, which
+    1.7.x reads with a strict schema.
+    """
+    options = dict(payload.get("options") or {})
+    stored = payload.get("test_label")
+    if isinstance(stored, dict) and stored.get("dpi") is not None:
+        options["drawn_dpi"] = int(stored["dpi"])
+    return options
+
+
 def _recovered_run_id(payload: Mapping[str, Any]) -> UUID | None:
     """The run a stored row belongs to (``tape_run.run_id``), or ``None`` (single label)."""
     tape_run = payload.get("tape_run")
@@ -942,7 +957,7 @@ class PrintQueue:
                 printer_id=db_job.printer_id,
                 rerender=self._lazy_render(db_job.payload),
                 tape_mm=db_job.payload.get("tape_mm"),
-                options=db_job.payload.get("options", {}),
+                options=queued_options(db_job.payload),
             )
             self._jobs[str(db_job.id)] = wrapper
             run_id = _recovered_run_id(db_job.payload)
@@ -2547,7 +2562,7 @@ class PrintQueue:
             id=job_key,
             printer_id=printer_id,
             tape_mm=db_job.payload.get("tape_mm"),
-            options=db_job.payload.get("options", {}),
+            options=queued_options(db_job.payload),
         )
         self._jobs[job_key] = job
         try:

@@ -42,6 +42,7 @@ from app.schemas.sheets import (
     PageJobQueued,
     PurgeRequest,
     PurgeResult,
+    PurgeSkip,
     ResolveAllRequest,
     ResolveRequest,
     SheetBackPrint,
@@ -265,16 +266,27 @@ async def list_sheets(
         "`more` says further sheets match. `dry_run` defaults to true: the answer lists the codes "
         "and nothing is deleted. Active sheets are never touched. A purged code is never issued "
         "again, and jobs that name a purged sheet keep their payload (a retry answers 409 "
-        "`sheet_purged`). Needs admin scope."
+        "`sheet_purged`). With `codes` (the codes a dry run showed) only those sheets are "
+        "purged, each only while it still matches; the others are listed in `skipped` with the "
+        "reason. Needs admin scope."
     ),
     responses={403: {"description": "Not an admin key."}},
 )
 async def purge_sheets(body: PurgeRequest, session: SessionDep, _auth: AdminDep) -> PurgeResult:
     with mapped():
         out = await ss.purge_discarded(
-            session, older_than_days=body.older_than_days, limit=body.limit, dry_run=body.dry_run
+            session,
+            older_than_days=body.older_than_days,
+            limit=body.limit,
+            dry_run=body.dry_run,
+            codes=body.codes,
         )
-    return PurgeResult(codes=out.codes, dry_run=body.dry_run, more=out.more)
+    return PurgeResult(
+        codes=out.codes,
+        dry_run=body.dry_run,
+        more=out.more,
+        skipped=[PurgeSkip(code=c, reason=r) for c, r in out.skipped],  # type: ignore[arg-type]
+    )
 
 
 @router.get(

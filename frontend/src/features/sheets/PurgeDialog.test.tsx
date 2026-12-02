@@ -15,7 +15,7 @@ const PRINT = { ...SIGNED_IN, scope: "print" as const };
 
 const purgeCalls = (calls: Call[]) => calls.filter((c) => c.path === "/api/v1/sheets/purge").map((c) => JSON.parse(c.body ?? "{}"));
 
-function setup(purge: (body: { older_than_days: number; dry_run: boolean; limit: number }) => unknown) {
+function setup(purge: (body: { older_than_days: number; dry_run: boolean; limit?: number; codes?: string[] }) => unknown) {
   return mockApi({
     "GET /api/v1/sheets": [sheetSummary("L4736-0001")],
     "GET /api/v1/sheet-types": [SHEET_TYPE],
@@ -45,7 +45,23 @@ describe("purge discarded sheets (#204)", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Purge 2 sheets" }));
     expect(await within(dialog).findByText("2 sheets purged.")).toBeVisible();
     expect(within(dialog).getByText("No further discarded sheet matches.")).toBeVisible();
-    expect(purgeCalls(calls).at(-1)).toEqual({ older_than_days: 90, dry_run: false, limit: 2 });
+    // Review F10: the confirmation names the codes it showed, never "the oldest 2".
+    expect(purgeCalls(calls).at(-1)).toEqual({ older_than_days: 90, dry_run: false, limit: 1000, codes: ["L4736-0007", "L4736-0003"] });
+  });
+
+  it("says which shown sheets the server kept because they no longer match", async () => {
+    const { calls } = setup((b) =>
+      b.dry_run
+        ? { codes: ["L4736-0007", "L4736-0003"], dry_run: true, more: false, skipped: [] }
+        : { codes: ["L4736-0007"], dry_run: false, more: false, skipped: [{ code: "L4736-0003", reason: "not_discarded" }] },
+    );
+    const dialog = await open();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Check what would go" }));
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Purge 2 sheets" }));
+
+    expect(await within(dialog).findByText("1 sheet purged.")).toBeVisible();
+    expect(within(dialog).getByText("Kept, as it no longer matches: L4736-0003")).toBeVisible();
+    expect(purgeCalls(calls).at(-1)).toEqual({ older_than_days: 365, dry_run: false, limit: 1000, codes: ["L4736-0007", "L4736-0003"] });
   });
 
   it("repeats the dry run while the server says more match", async () => {

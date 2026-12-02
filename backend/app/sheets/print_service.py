@@ -163,6 +163,7 @@ from app.sheets.planner import (
     feed_mark_text,
     margin_bands_hmm,
     margin_id_text,
+    margin_placement_beside_mark,
     margin_placement_with_reason,
     plan,
     printed_boxes,
@@ -197,7 +198,7 @@ from app.sheets.sheet_page import (
     render_preview_png,
 )
 from app.sheets.sheet_service import ID_CELL_PURPOSE
-from app.sheets.submissions import tracks_page_submission
+from app.sheets.submissions import page_submission
 from app.sheets.text import log_value, sanitise_text
 from app.sheets.type_service import version_geometry
 
@@ -952,9 +953,9 @@ async def draw_page_bounded(*args: Any, timeout_s: float | None = None) -> Any:
     until it ends: a key whose render hangs gets 429 ``too-many-previews`` meanwhile, so one
     key cannot hang every render slot by retrying. A key with a stuck page job gets 429 as
     well (stuck renders count per key, ``render_slots.owner_of``). Each owner holds at most
-    ``render_slots.OWNER_LIMIT`` slots at once, previews and page jobs together. With every
-    slot stuck, or no turn and slot within the limit, the caller gets
-    ``RenderUnavailableApiError`` (503).
+    ``render_slots.capacity() - 1`` slots at once (the configured slot count less one), previews
+    and page jobs together. With every slot stuck, or no turn and slot within the limit, the
+    caller gets ``RenderUnavailableApiError`` (503).
     """
     # The caller's preview slot (``preview_slot``) stays taken with the render (F3).
     owner = _preview_owner.get()
@@ -1020,7 +1021,7 @@ def preview_slot(owner: Hashable, render_owner: Hashable | None = None) -> Itera
     without a key are grouped by source, user and address (see the route). ``render_owner``
     (default: ``owner``) is whom the preview's renders count against (#293): the key, or
     ``render_slots.NO_KEY`` for every caller without a key, one group that holds at most
-    ``render_slots.OWNER_LIMIT`` slots (each of those callers is held to one preview by
+    ``render_slots.capacity() - 1`` slots (each of those callers is held to one preview by
     ``owner``).
     """
     if owner in _previews_in_progress:
@@ -1876,7 +1877,6 @@ async def _queue_pages(
     return batch_id, printed
 
 
-@tracks_page_submission
 async def print_sheets(
     session_factory: async_sessionmaker[AsyncSession],
     *,
@@ -1947,55 +1947,57 @@ async def print_sheets(
             if request.expected_cells is None
             else [ExpectedPage(e.sheet, list(e.cells), e.id_cell) for e in request.expected_cells]
         )
-        reserved = await reserve(
-            session,
-            placements=[
-                _placement_request(p, v, i)
-                for p, v, i in zip(request.placements, pinned, resolved, strict=True)
-            ],
-            items=[i.meta for i in items],
-            expected=expected,
-            hw_margins_hmm=facts.margins_hmm,
-            margin=margin,
-            required_type_key=None,
-            actor=actor,
-            bus=bus,
-            job_ids=None if job_id is None else [job_id],
-        )
-        await _recheck_id_cells(
-            session_factory,
-            reserved,
-            [v.sheet for v in views],
-            scan=scan,
-            render_dpi=facts.render_dpi,
-            bus=bus,
-        )
+        # #298: from the reservation until the pages are handed over, not during the lookups
+        # above (whole-branch review 1.8.0, M2).
+        async with page_submission():
+            reserved = await reserve(
+                session,
+                placements=[
+                    _placement_request(p, v, i)
+                    for p, v, i in zip(request.placements, pinned, resolved, strict=True)
+                ],
+                items=[i.meta for i in items],
+                expected=expected,
+                hw_margins_hmm=facts.margins_hmm,
+                margin=margin,
+                required_type_key=None,
+                actor=actor,
+                bus=bus,
+                job_ids=None if job_id is None else [job_id],
+            )
+            await _recheck_id_cells(
+                session_factory,
+                reserved,
+                [v.sheet for v in views],
+                scan=scan,
+                render_dpi=facts.render_dpi,
+                bus=bus,
+            )
 
-        batch_id, printed = await _queue_pages(
-            session_factory,
-            session,
-            printer=printer,
-            reserved=reserved,
-            items=items,
-            tray=tray,
-            facts=facts,
-            snapshot=snapshot,
-            calibration_history_id=history_id,
-            scan=scan,
-            queue=queue,
-            api_key_id=api_key_id,
-            source_ip=source_ip,
-            actor=actor,
-            bus=bus,
-            stored=job_id is not None,
-            retry_of=retry_of,
-        )
+            batch_id, printed = await _queue_pages(
+                session_factory,
+                session,
+                printer=printer,
+                reserved=reserved,
+                items=items,
+                tray=tray,
+                facts=facts,
+                snapshot=snapshot,
+                calibration_history_id=history_id,
+                scan=scan,
+                queue=queue,
+                api_key_id=api_key_id,
+                source_ip=source_ip,
+                actor=actor,
+                bus=bus,
+                stored=job_id is not None,
+                retry_of=retry_of,
+            )
     return SheetPrintResponse(
         batch_id=batch_id, pages=printed, placed=placed, remaining=total - placed
     )
 
 
-@tracks_page_submission
 async def create_sheet_with_id_label(
     session_factory: async_sessionmaker[AsyncSession],
     *,
@@ -2053,51 +2055,52 @@ async def create_sheet_with_id_label(
             scan=scan,
             render_dpi=facts.render_dpi,
         )
-        reserved = await reserve(
-            session,
-            placements=[PlacementRequest(sheet_code=None, new_sheet=new)],
-            items=[],
-            expected=None,
-            hw_margins_hmm=facts.margins_hmm,
-            margin=margin,
-            required_type_key=None,
-            actor=actor,
-            bus=bus,
-        )
-        (page,) = reserved
-        try:
-            await _recheck_id_cells(
-                session_factory,
-                reserved,
-                [view],
-                scan=scan,
-                render_dpi=facts.render_dpi,
-                bus=bus,
-            )
-            await _queue_pages(
-                session_factory,
+        async with page_submission():  # #298: from the reservation until the hand-off
+            reserved = await reserve(
                 session,
-                printer=printer,
-                reserved=reserved,
+                placements=[PlacementRequest(sheet_code=None, new_sheet=new)],
                 items=[],
-                tray=tray_key,
-                facts=facts,
-                snapshot=snapshot,
-                calibration_history_id=history_id,
-                scan=scan,
-                queue=queue,
-                api_key_id=api_key_id,
-                source_ip=source_ip,
+                expected=None,
+                hw_margins_hmm=facts.margins_hmm,
+                margin=margin,
+                required_type_key=None,
                 actor=actor,
                 bus=bus,
             )
-        except SheetApiError as exc:
-            exc.detail = {**(exc.detail or {}), "sheet_code": page.sheet_code}
-            raise
-        except Exception as exc:
-            # The cell is free again (``_undo_partial_print``); the client still gets the sheet.
-            logger.exception("ID-only job of sheet %s failed unexpectedly", page.sheet_code)
-            raise SheetIdJobFailedError(page.sheet_code) from exc
+            (page,) = reserved
+            try:
+                await _recheck_id_cells(
+                    session_factory,
+                    reserved,
+                    [view],
+                    scan=scan,
+                    render_dpi=facts.render_dpi,
+                    bus=bus,
+                )
+                await _queue_pages(
+                    session_factory,
+                    session,
+                    printer=printer,
+                    reserved=reserved,
+                    items=[],
+                    tray=tray_key,
+                    facts=facts,
+                    snapshot=snapshot,
+                    calibration_history_id=history_id,
+                    scan=scan,
+                    queue=queue,
+                    api_key_id=api_key_id,
+                    source_ip=source_ip,
+                    actor=actor,
+                    bus=bus,
+                )
+            except SheetApiError as exc:
+                exc.detail = {**(exc.detail or {}), "sheet_code": page.sheet_code}
+                raise
+            except Exception as exc:
+                # The cell is free again (``_undo_partial_print``); the client still gets the sheet.
+                logger.exception("ID-only job of sheet %s failed unexpectedly", page.sheet_code)
+                raise SheetIdJobFailedError(page.sheet_code) from exc
     return page.sheet_code, page.job_id
 
 
@@ -2509,6 +2512,34 @@ def _place_id_with_reason(
     )
 
 
+def _place_new_id_with_reason(
+    geometry: Geometry,
+    rule: MarginRule,
+    facts: PrinterFacts,
+    deviation: Any,
+    scan: Callable[[str], str],
+    code: str,
+    type_label: str,
+    language: str | None,
+) -> tuple[MarginPlacement | None, IdPlacementReason | None]:
+    """The margin ID of a new sheet's first page, decided beside the feed mark it still owes
+    (``margin_placement_beside_mark``), as the print and the probe decide it (re-review N1)."""
+    return margin_placement_beside_mark(
+        geometry,
+        hw=facts.margins_hmm,
+        dev=deviation,
+        payload=scan(code),
+        dpi=facts.render_dpi,
+        mark_text=feed_mark_text(language),
+        zones=rule.zones,
+        band_rule=rule.band,
+        align=rule.align,
+        offset_hmm=rule.offset_hmm,
+        text=margin_id_text(code, type_label),
+        code_text=code,
+    )
+
+
 async def _type_and_geometry(
     session: AsyncSession, type_key: str
 ) -> tuple[SheetType, Geometry, MarginRule]:
@@ -2549,8 +2580,8 @@ async def margin_check(
     scan = scan_payload_builder(str(get_settings().public_url))
     code = await ss.peek_next_code(session, sheet_type.key)
     label = sheet_type_label(sheet_type.vendor, sheet_type.product_codes, sheet_type.key)
-    placement, id_reason = _place_id_with_reason(
-        geometry, rule, facts, deviation, scan, code, label
+    placement, id_reason = _place_new_id_with_reason(
+        geometry, rule, facts, deviation, scan, code, label, language
     )
     mark, mark_reason = choose_feed_mark(
         geometry,
@@ -2598,13 +2629,18 @@ class IdPlacementResult:
 
 
 async def id_placement_rows(
-    session: AsyncSession, *, type_key: str, printers: Sequence[Printer], tray: str | None
+    session: AsyncSession,
+    *,
+    type_key: str,
+    printers: Sequence[Printer],
+    tray: str | None,
+    language: str | None,
 ) -> list[IdPlacementResult]:
     """Whether and where the margin ID of a new sheet of ``type_key`` fits each printer.
 
     One row per printer, with its default tray or ``tray`` (a printer without that tray is
-    evaluated on its default). The same decision ``margin_check`` makes, without the feed mark.
-    Read-only.
+    evaluated on its default). The same decision ``margin_check`` makes, beside the feed mark in
+    ``language`` that a new sheet still owes; the mark itself is not reported. Read-only.
     """
     sheet_type, geometry, rule = await _type_and_geometry(session, type_key)
     scan = scan_payload_builder(str(get_settings().public_url))
@@ -2620,8 +2656,8 @@ async def id_placement_rows(
             await calibration_service.snapshot(session, printer.id, tray_key)
         )
         facts = await load_printer_facts(session, printer.id)
-        placement, reason = _place_id_with_reason(
-            geometry, rule, facts, deviation, scan, code, label
+        placement, reason = _place_new_id_with_reason(
+            geometry, rule, facts, deviation, scan, code, label, language
         )
         offset = None
         if placement is not None:
@@ -2694,7 +2730,6 @@ def _check_retry_fits(detail: SheetPageDetail, render_dpi: int) -> None:
         )
 
 
-@tracks_page_submission
 async def retry_sheet_page(
     session_factory: async_sessionmaker[AsyncSession],
     queue: PageQueue,
@@ -2745,58 +2780,63 @@ async def retry_sheet_page(
             render_dpi=facts.render_dpi,
             language=None if language is None else str(language),
         )
-        try:
-            page = await reserve_exact(
-                session,
-                job_id=new_id,
-                sheet_code=detail.sheet_code,
-                cells=[(c.cell, _retry_meta(c)) for c in detail.cells],
-                id_cell=None if detail.id_cell is None else detail.id_cell.cell,
-                hw_margins_hmm=facts.margins_hmm,
-                margin=margin,
-                actor=actor,
-                bus=bus,
-            )
-        except SheetNotFoundError:
-            # #204: the sheet was purged; the job keeps its payload, nothing was reserved.
-            raise SheetPurgedError(detail.sheet_code) from None
-        try:
-            info = await _type_info(session, page.type_version_id, {})
-            retry_margin = reserved_margin_id_payload(page, info.label, scan)
-            new_detail = detail.model_copy(
-                update={
-                    "id_cell": detail.id_cell if page.id_cell is not None else None,
-                    "margin_id": retry_margin,
-                    "feed_mark": (
-                        feed_mark_payload(page.feed_mark) if page.feed_mark is not None else None
-                    ),
-                    # Spec S2: the retry decides again for its printer and stores its own.
-                    **_decision_keys(page, retry_margin),
-                }
-            )
-            new_payload = payload.model_copy(
-                update={
-                    "render_dpi": facts.render_dpi,
-                    "calibration": snapshot,
-                    "calibration_history_id": history_id,
-                    "detail": new_detail.model_dump(mode="json"),
-                    # model_copy(update=) skips validation: a UUID is what the field holds,
-                    # and the payload is dumped with mode="json" (a str in the row).
-                    "retry_of": job.id,
-                }
-            )
-            await session.commit()  # no pooled connection is held while the job is submitted
+        async with page_submission():  # #298: from the reservation until the hand-off
             try:
-                await queue.submit_page_job(
-                    job.printer_id,
-                    new_payload,
-                    api_key_id=api_key_id,
-                    source_ip=source_ip,
+                page = await reserve_exact(
+                    session,
                     job_id=new_id,
+                    sheet_code=detail.sheet_code,
+                    cells=[(c.cell, _retry_meta(c)) for c in detail.cells],
+                    id_cell=None if detail.id_cell is None else detail.id_cell.cell,
+                    hw_margins_hmm=facts.margins_hmm,
+                    margin=margin,
+                    actor=actor,
+                    bus=bus,
                 )
-            except KeyError:
-                raise PrinterUnavailableError() from None
-        except BaseException as exc:
-            await asyncio.shield(_undo_partial_print(session_factory, [page], [], None, bus, exc))
-            raise
+            except SheetNotFoundError:
+                # #204: the sheet was purged; the job keeps its payload, nothing was reserved.
+                raise SheetPurgedError(detail.sheet_code) from None
+            try:
+                info = await _type_info(session, page.type_version_id, {})
+                retry_margin = reserved_margin_id_payload(page, info.label, scan)
+                new_detail = detail.model_copy(
+                    update={
+                        "id_cell": detail.id_cell if page.id_cell is not None else None,
+                        "margin_id": retry_margin,
+                        "feed_mark": (
+                            feed_mark_payload(page.feed_mark)
+                            if page.feed_mark is not None
+                            else None
+                        ),
+                        # Spec S2: the retry decides again for its printer and stores its own.
+                        **_decision_keys(page, retry_margin),
+                    }
+                )
+                new_payload = payload.model_copy(
+                    update={
+                        "render_dpi": facts.render_dpi,
+                        "calibration": snapshot,
+                        "calibration_history_id": history_id,
+                        "detail": new_detail.model_dump(mode="json"),
+                        # model_copy(update=) skips validation: a UUID is what the field holds,
+                        # and the payload is dumped with mode="json" (a str in the row).
+                        "retry_of": job.id,
+                    }
+                )
+                await session.commit()  # no pooled connection is held while the job is submitted
+                try:
+                    await queue.submit_page_job(
+                        job.printer_id,
+                        new_payload,
+                        api_key_id=api_key_id,
+                        source_ip=source_ip,
+                        job_id=new_id,
+                    )
+                except KeyError:
+                    raise PrinterUnavailableError() from None
+            except BaseException as exc:
+                await asyncio.shield(
+                    _undo_partial_print(session_factory, [page], [], None, bus, exc)
+                )
+                raise
     return new_id

@@ -7,7 +7,7 @@ description: What Labelyard protects, what it does not, the access log for Crowd
 
 - **Every API call and every page is authenticated** with an API key or a trusted SSO proxy (see [users and SSO](/admin/users-and-sso/)). Scopes (`read`, `print`, `admin`) and per-key printer lists limit what a key can do.
 - **Keys are stored as bcrypt hashes.** The plaintext is shown once, when the key is created.
-- **Stored secrets are encrypted** with `LABELYARD_SECRET_KEY` (32 bytes), for example the API keys of integrations.
+- **Stored secrets are encrypted** with `LABELYARD_SECRET_KEY` (32 bytes): the API keys of integrations and the SNMP community of tape printers. Without the key, integrations cannot sign in and tape printers stay "Not wired".
 - **Secrets stay out of logs, error messages and pages.** The web UI shows a saved secret as stored, never its value.
 - **Browser sessions are guarded against CSRF.** With an `https` public address the session cookies are `Secure` and `__Host-` prefixed; state-changing requests must come from the configured origin.
 - **Proxy headers count only with the trust token,** and forwarded client addresses only from the one proxy in `FORWARDED_ALLOW_IPS`.

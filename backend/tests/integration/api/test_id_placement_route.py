@@ -235,3 +235,123 @@ async def test_id_placement_on_a_chosen_tray_and_without_a_read_status() -> None
         # page-silent has no "manual" tray: its row is evaluated on its default tray.
         assert by_name["P page-silent"]["tray"] == "auto"
         assert {r["printer_name"] for r in default.json()} == {"P page-1", "P page-silent"}
+
+
+# ------------------------------------------------- every route that adds a version (review M9)
+
+# On the top band of acme-t1, off every cell while the top margin is 21.3 mm.
+TOP_ZONE = {"x_mm": 9.85, "y_mm": 6, "w_mm": 40, "h_mm": 10}
+
+
+def _refused_for_the_zone(resp: httpx.Response) -> None:
+    assert resp.status_code == 422, resp.text
+    assert _err(resp)["error_code"] == "preprint_zone_overlaps_cell"
+    assert _err(resp)["error_detail"] == {"field": "preprint_zones.0"}
+
+
+async def test_every_version_route_answers_the_zone_refusal() -> None:
+    """Whole-branch review 1.8.0, M9: adding a version, restoring an older one and importing a
+    new version all refuse a geometry whose first row would lie under a keep-out zone, with the
+    code and field PATCH answers (the routes document it in their 422 description)."""
+    async with running() as rig:
+        admin = await _admin()
+        base = "/api/v1/sheet-types/acme-t1"
+        doc = (await rig.client.get(f"{base}/export", headers=admin)).json()
+        low = {**doc["version"]["geometry"], "margin_top": 10.0}  # the first row from 10 mm
+        added = await rig.client.post(
+            f"{base}/versions", json={"geometry": low, "change_note": "Lower"}, headers=admin
+        )
+        assert added.status_code == 201, added.text  # no zone yet: version 2
+        back = {**low, "margin_top": doc["version"]["geometry"]["margin_top"]}
+        again = await rig.client.post(
+            f"{base}/versions", json={"geometry": back, "change_note": "Back"}, headers=admin
+        )
+        assert again.status_code == 201, again.text  # version 3, the first row at 21.3 mm
+        assert (await _patch(rig, "acme-t1", {"preprint_zones": [TOP_ZONE]}, admin)).is_success
+
+        _refused_for_the_zone(
+            await rig.client.post(
+                f"{base}/versions", json={"geometry": low, "change_note": "Lower"}, headers=admin
+            )
+        )
+        _refused_for_the_zone(await rig.client.post(f"{base}/versions/2/restore", headers=admin))
+        doc["version"]["geometry"] = {**low, "margin_top": 10.5}  # no version has it yet
+        _refused_for_the_zone(
+            await rig.client.post(
+                "/api/v1/sheet-types/import",
+                params={"mode": "new_version"},
+                json=doc,
+                headers=admin,
+            )
+        )
+        async with _factory()() as s:
+            assert (await ts.current_version(s, (await ts.get_type(s, "acme-t1")).id)).version == 3
+
+
+async def test_the_version_routes_document_the_zone_and_position_refusals() -> None:
+    async with running() as rig:
+        spec = (await rig.client.get("/openapi.json")).json()
+    paths = {
+        ("/api/v1/sheet-types/{key}/versions", "post"),
+        ("/api/v1/sheet-types/{key}/versions/{n}/restore", "post"),
+        ("/api/v1/sheet-types/{key}/versions/from-suggestion", "post"),
+        ("/api/v1/sheet-types/import", "post"),
+        ("/api/v1/sheet-types/{key}/catalog-update", "post"),
+        ("/api/v1/sheet-types/{key}", "patch"),
+    }
+    for path, method in paths:
+        text = spec["paths"][path][method]["responses"]["422"]["description"]
+        for code in (
+            "preprint_zone_off_page",
+            "preprint_zone_overlaps_cell",
+            "id_position_off_page",
+            "id_position_overlaps_cell",
+        ):
+            assert code in text, (path, code)
+
+
+# ---------------------------------------- the routes decide beside the feed mark (re-review N1)
+
+# Two columns on A4: a top band of about 94 mm, which the code and the feed mark share.
+NARROW = Geometry("A4", 21000, 29700, 4570, 2120, 2, 12, 4820, 2120, 2130, 985, None, "rectangle")
+
+
+async def test_margin_check_and_id_placement_match_the_probe_beside_the_mark() -> None:
+    """Re-review of #469, N1: a realistic code (prefix of ten) and type on a two-column sheet.
+    The margin check and the per-printer view decide the code beside the feed mark, as the
+    print and the probe do: the mark is placed and the code's rectangle is the probe's."""
+    from app.calibration import probe
+
+    async with running() as rig:
+        admin = await _admin()
+        async with _factory()() as s:
+            await ts.create_type(
+                s,
+                ts.TypeFields(
+                    "avery-narrow", "ABCDEFGHIJ", "Avery Zweckform", ["L4736REV"], None, None
+                ),
+                NARROW,
+                actor="t",
+            )
+        assert (await _patch(rig, "avery-narrow", {"id_margin_band": "top"}, admin)).is_success
+
+        check = await rig.client.get(
+            "/api/v1/sheets/margin-check",
+            params={"type": "avery-narrow", "printer": "page-1"},
+            headers=rig.reader,
+        )
+        rows = await _rows(rig, "avery-narrow")
+        async with _factory()() as s:
+            payload = await probe.build_probe_payload(
+                s, rig.printer_id, "auto", type_key="avery-narrow", version=None, grid=False,
+                time_zone="UTC", language="en",
+            )  # fmt: skip
+
+        assert check.status_code == 200, check.text
+        body = check.json()
+        assert body["feed_mark"] is True and body["feed_mark_reason"] is None
+        r = payload.detail["id_rect"]
+        want = {"x_mm": r["x"] / 100, "y_mm": r["y"] / 100, "w_mm": r["w"] / 100}
+        assert {k: body["rect"][k] for k in want} == want
+        (row,) = [x for x in rows.json() if x["printer_id"] == str(rig.printer_id)]
+        assert {k: row[k] for k in want} == want

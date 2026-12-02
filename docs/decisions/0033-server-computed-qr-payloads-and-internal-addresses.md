@@ -67,7 +67,11 @@ addresses are only answered to admin callers.
   addresses: a payload stored under an earlier base, or of an integration that was cleared since,
   is `null`. A payload of any other label (`manual`, `hub`) that carries no internal base of any
   integration, and a Grocy code, is answered unchanged. An internal host is recognised in every
-  spelling (case, trailing dot, user info, port, percent-encoding, IDNA), and the longer of two
+  spelling (case, trailing dot, user info, port, percent-encoding, IDNA, and without a scheme
+  wherever the character before it cannot belong to a host name, as in `?next=host:9283/x`,
+  `#host`, `a,host` or `/go/host/`; a single-word host such as a Compose service name `api`
+  counts only in URL form, `//api` or `user@api`, or with its port, `api:8000`, since the bare
+  word is an ordinary path segment of a public link), and the longer of two
   matching prefixes decides whether a payload is public or internal. The stored row is never
   changed; an admin sees it as stored.
 - **Two rules, on purpose.** Job answers are redacted for every scope below `admin`, print keys
@@ -118,7 +122,9 @@ Printed paper is out of scope: it is not a response.
   prints; setting `web_url` makes the preview and the print agree for every caller. (Found by the
   security review of the first draft, which drew the printed code for every caller.)
 - `redact_job_payload` is the single walk over a job payload; a new nested place for label data
-  is added there (the cell-label read joins it in a later task of 1.8.0).
+  is added there. The cell-label read (#248) redacts one stored label with `redact_label_data`;
+  both use the same per-label rule (`_redact_label`), so a label reads the same in a job answer
+  and in the cell panel.
 - Code that follows this decision cites it as "ADR 0033" until it is accepted with the milestone.
 
 ## References

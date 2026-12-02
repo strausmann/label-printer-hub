@@ -22,6 +22,10 @@ jobs:
   python:
     name: Python — lint, type, test
     runs-on: ubuntu-24.04
+    # Twice the normal duration of this job (38–52 min on the runs of 2026-12-01): a hung test
+    # fails the job instead of holding it until GitHub's six-hour limit. The per-test limit is
+    # `timeout` in backend/pyproject.toml.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

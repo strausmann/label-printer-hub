@@ -197,16 +197,16 @@ async def test_a_corrected_page_names_the_newest_history_entry(api_client_with_s
         )
     async with _factory()() as s:
         plain = await calibration_page.build_payload(
-            s, pid, "auto", type_key="jcf-test", version=None, corrected=True
+            s, pid, "auto", type_key="jcf-test", version=None, corrected=True, time_zone="UTC"
         )
     assert plain.calibration_history_id is None  # no entry yet
     first, second = await _two_entries(c, pid, admin)
     async with _factory()() as s:
         corrected = await calibration_page.build_payload(
-            s, pid, "auto", type_key="jcf-test", version=None, corrected=True
+            s, pid, "auto", type_key="jcf-test", version=None, corrected=True, time_zone="UTC"
         )
         measuring = await calibration_page.build_payload(
-            s, pid, "auto", type_key="jcf-test", version=None, corrected=False
+            s, pid, "auto", type_key="jcf-test", version=None, corrected=False, time_zone="UTC"
         )
         snap, entry = await service.snapshot_with_history(s, pid, "auto")
     assert corrected.calibration_history_id == second == entry

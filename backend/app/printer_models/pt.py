@@ -352,6 +352,8 @@ class _PTPQueuePrinter:
         # hat beide Kwargs still aus options.pop() geworfen ohne sie weiterzureichen.
         # #393: the test print decides how this printer confirms its prints.
         detect = bool(options.pop("detect_confirmation", False))
+        # M3: the test label is drawn at the model's pins and says so; others at 180 dpi.
+        drawn = options.pop("drawn_dpi", None)
         backend: Any = self._backend  # the protocol has no ``detect_confirmation``
         await backend.print_image(
             image,
@@ -361,6 +363,7 @@ class _PTPQueuePrinter:
             half_cut=bool(options.pop("half_cut", False)),
             last_page=bool(options.pop("last_page", True)),
             **({"detect_confirmation": True} if detect else {}),
+            **({"drawn_dpi": int(drawn)} if drawn is not None else {}),
         )
 
     async def print_images(
@@ -404,10 +407,12 @@ class _PTPQueuePrinter:
         check = getattr(self._backend, "check_label_lengths", None)
         if check is None:
             return
+        drawn = options.get("drawn_dpi")
         check(
             images,
             tape_spec,
             high_resolution=bool(options.get("high_resolution", False)),
+            **({"drawn_dpi": int(drawn)} if drawn is not None else {}),
         )
 
     post_send_settle_s: float | None = None

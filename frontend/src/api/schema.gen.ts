@@ -1873,7 +1873,7 @@ export interface paths {
         put?: never;
         /**
          * Purge sheets discarded long ago
-         * @description Deletes discarded sheets that were discarded more than `older_than_days` days ago, with their cells, oldest discard first, at most `limit` (default and largest 1000) per call; `more` says further sheets match. `dry_run` defaults to true: the answer lists the codes and nothing is deleted. Active sheets are never touched. A purged code is never issued again, and jobs that name a purged sheet keep their payload (a retry answers 409 `sheet_purged`). Needs admin scope.
+         * @description Deletes discarded sheets that were discarded more than `older_than_days` days ago, with their cells, oldest discard first, at most `limit` (default and largest 1000) per call; `more` says further sheets match. `dry_run` defaults to true: the answer lists the codes and nothing is deleted. Active sheets are never touched. A purged code is never issued again, and jobs that name a purged sheet keep their payload (a retry answers 409 `sheet_purged`). With `codes` (the codes a dry run showed) only those sheets are purged, each only while it still matches; the others are listed in `skipped` with the reason. Needs admin scope.
          */
         post: operations["purge_sheets_api_v1_sheets_purge_post"];
         delete?: never;
@@ -5266,6 +5266,11 @@ export interface components {
          */
         PurgeRequest: {
             /**
+             * Codes
+             * @description Only these sheets, as a dry run listed them: each is purged only while it still matches (discarded more than `older_than_days` ago); every other code is answered in `skipped`. Without it, the oldest matching sheets are purged. At most `limit` different codes, else the request is refused (422).
+             */
+            codes?: string[] | null;
+            /**
              * Dry Run
              * @description List the sheets that would be purged and delete nothing (the default).
              * @default true
@@ -5297,6 +5302,22 @@ export interface components {
              * @description Further sheets match: call again to purge them.
              */
             more: boolean;
+            /**
+             * Skipped
+             * @description The named `codes` that were not purged, in the order given, with why.
+             */
+            skipped?: components["schemas"]["PurgeSkip"][];
+        };
+        /** PurgeSkip */
+        PurgeSkip: {
+            /** Code */
+            code: string;
+            /**
+             * Reason
+             * @description `not_found`: no such sheet (or purged meanwhile); `not_discarded`: the sheet is active; `discarded_recently`: discarded less than `older_than_days` ago.
+             * @enum {string}
+             */
+            reason: "not_found" | "not_discarded" | "discarded_recently";
         };
         /**
          * QlLayoutPreset
@@ -10950,7 +10971,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The document is invalid, or with `mode=new_version` a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11175,7 +11196,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description When the entry adds a geometry version, a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11530,7 +11551,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The geometry is invalid or unchanged (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11584,7 +11605,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description The run is not a check print of this type (`run_not_for_this_type`, `run_not_a_check_print`), gives no suggestion (`suggestion_unavailable`), no value was sent (request validation), or the geometry is invalid or unchanged (`invalid_geometry`). */
+            /** @description The run is not a check print of this type (`run_not_for_this_type`, `run_not_a_check_print`), gives no suggestion (`suggestion_unavailable`), no value was sent (request validation), the geometry is invalid or unchanged (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11677,7 +11698,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The geometry is the newest version's (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;

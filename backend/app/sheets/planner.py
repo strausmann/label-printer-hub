@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Final, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from app.page_render.pdf import text_width_mm
@@ -407,9 +407,15 @@ def _content(
     dpi: int,
     text: str | None,
     code_text: str | None,
+    keep_free_hmm: int = 0,
 ) -> tuple[MarginContent, int, int]:
     """What the ID draws in a piece ``usable`` deep and ``room`` long: content, length, and the
     text length the order compares.
+
+    ``keep_free_hmm`` (the top band's feed mark, whole-branch review 1.8.0, M5): a text that fits
+    is drawn smaller, down to its smallest size, and a text shortened with an ellipsis keeps at
+    least ``MIN_MARGIN_TEXT_RUN_HMM``, when that leaves the mark its space; otherwise the length
+    stays as it was.
 
     The degradation of #246: QR, code and type; QR and code; the text alone. The QR needs 9 mm of
     depth, a module the printer draws and 10 mm of text beside it (OC-48), as in 1.7.x. Without
@@ -429,19 +435,50 @@ def _content(
         if text is None:
             return "qr_code_type", lead + min(run, MIN_MARGIN_TEXT_RUN_HMM), MIN_MARGIN_TEXT_RUN_HMM
         smallest = _width_hmm(text, MARGIN_TEXT_MIN_PT)
+        code = None if code_text is None else _width_hmm(code_text, MARGIN_TEXT_MIN_PT)
         if smallest <= run:
-            return "qr_code_type", lead + min(run, _width_hmm(text, start)), smallest
-        if code_text is not None and (code := _width_hmm(code_text, MARGIN_TEXT_MIN_PT)) <= run:
-            return "qr_code", lead + min(run, _width_hmm(code_text, start)), code
-        return "qr_code_type", room, run  # shortened with an ellipsis, as 1.7.x
+            full = lead + min(run, _width_hmm(text, start))
+            length = _leave(room, full, lead + smallest, keep_free_hmm)
+            # The code and the type leave the mark no room even at their smallest size, the code
+            # alone would: the code alone, so the mark keeps its end (M5).
+            if not (
+                keep_free_hmm > 0
+                and room - length < keep_free_hmm
+                and code is not None
+                and room - keep_free_hmm >= lead + code
+            ):
+                return "qr_code_type", length, smallest
+        if code_text is not None and code is not None and code <= run:
+            full = lead + min(run, _width_hmm(code_text, start))
+            return "qr_code", _leave(room, full, lead + code, keep_free_hmm), code
+        # Shortened with an ellipsis, as 1.7.x; it leaves the feed mark its end (M5).
+        length = _shortened(room, lead + MIN_MARGIN_TEXT_RUN_HMM, keep_free_hmm)
+        return "qr_code_type", length, length - lead
     if text is None:
         length = min(room, MIN_MARGIN_TEXT_RUN_HMM)
         return "code", length, length
-    return (
-        "code",
-        min(room, _width_hmm(text, start)),
-        min(room, _width_hmm(text, MARGIN_TEXT_MIN_PT)),
-    )
+    if (smallest := _width_hmm(text, MARGIN_TEXT_MIN_PT)) > room:
+        length = _shortened(room, MIN_MARGIN_TEXT_RUN_HMM, keep_free_hmm)
+        return "code", length, length
+    full = min(room, _width_hmm(text, start))
+    return "code", _leave(room, full, smallest, keep_free_hmm), smallest
+
+
+def _leave(room: int, length: int, least: int, keep_free_hmm: int) -> int:
+    """``length`` of a text that fits, drawn smaller (down to ``least``, its smallest size) when
+    that leaves ``keep_free_hmm`` of the piece free; unchanged when it already does or cannot
+    (review 1.8.0, M5: the feed mark keeps its end while the code fits beside it)."""
+    if keep_free_hmm <= 0 or room - length >= keep_free_hmm or room - keep_free_hmm < least:
+        return length
+    return room - keep_free_hmm
+
+
+def _shortened(room: int, least: int, keep_free_hmm: int) -> int:
+    """The length of a text shortened with an ellipsis: the piece less ``keep_free_hmm``, but
+    never below ``least``; the whole piece when that does not leave the space free."""
+    if keep_free_hmm <= 0 or room - keep_free_hmm < least:
+        return room
+    return room - keep_free_hmm
 
 
 def _pieces(
@@ -491,8 +528,12 @@ def margin_placement_with_reason(
     taken: Sequence[Rect] = (),
     text: str | None = None,
     code_text: str | None = None,
+    keep_free_hmm: int = 0,
 ) -> tuple[MarginPlacement | None, IdPlacementReason | None]:
     """The rectangle the margin ID goes into, or ``None`` with the reason (spec 5.2, D33).
+
+    ``keep_free_hmm``: what the feed mark needs at an end of the top band (its width and the
+    text gap); an ID shortened with an ellipsis there leaves it free (``_content``, M5).
 
     Each band (``band_rect``) is cut into free rectangles around the zones and ``taken`` (grown
     by ``SAFETY_HMM`` and ``|offset|``); a piece at least 4 mm deep and 10 mm long is a
@@ -534,7 +575,13 @@ def margin_placement_with_reason(
                 continue
             usable = min(a_hi - a_lo, MAX_MARGIN_ID_HMM)
             content, length, text_len = _content(
-                usable, room, payload=payload, dpi=dpi, text=text, code_text=code_text
+                usable,
+                room,
+                payload=payload,
+                dpi=dpi,
+                text=text,
+                code_text=code_text,
+                keep_free_hmm=keep_free_hmm if band == "top" else 0,
             )
             start = lo if align == "start" else hi - length
             if band == "top":
@@ -563,6 +610,60 @@ def margin_placement_with_reason(
     return None, "overlaps_preprint" if room_without_zones else "too_small"
 
 
+def margin_placement_beside_mark(
+    g: Geometry,
+    *,
+    hw: Margins | None,
+    dev: Deviation,
+    payload: str | None,
+    dpi: int,
+    mark_text: str,
+    zones: Sequence[Rect] = (),
+    band_rule: MarginBandRule = "auto",
+    align: Literal["start", "end"] = "start",
+    offset_hmm: int = 0,
+    text: str | None = None,
+    code_text: str | None = None,
+) -> tuple[MarginPlacement | None, IdPlacementReason | None]:
+    """``margin_placement_with_reason`` for a sheet whose feed mark is still due: the rule of
+    ``decide_margin_and_mark`` (review 1.8.0, M5) for a caller that decides the ID alone, such as
+    the probe print, so its rectangle is the one a first page of a new sheet gets."""
+    common: dict[str, Any] = {
+        "hw": hw,
+        "dev": dev,
+        "payload": payload,
+        "dpi": dpi,
+        "zones": zones,
+        "band_rule": band_rule,
+        "align": align,
+        "offset_hmm": offset_hmm,
+        "text": text,
+        "code_text": code_text,
+    }
+    first = margin_placement_with_reason(g, **common)
+    placement = first[0]
+    if placement is None or placement.band != "top":
+        return first
+    mark, _ = choose_feed_mark(
+        g, hw=hw, dev=dev, text=mark_text, zones=zones, taken=(placement.rect,)
+    )
+    if mark is not None:
+        return first
+    alone, _ = choose_feed_mark(g, hw=hw, dev=dev, text=mark_text, zones=zones)
+    if alone is None:
+        return first
+    second = margin_placement_with_reason(
+        g, **common, keep_free_hmm=alone.width_hmm + MARGIN_TEXT_GAP_HMM
+    )
+    shorter = second[0]
+    if shorter is None or shorter == placement:
+        return first
+    beside, _ = choose_feed_mark(
+        g, hw=hw, dev=dev, text=mark_text, zones=zones, taken=(shorter.rect,)
+    )
+    return second if beside is not None else first
+
+
 def choose_margin_placement(
     g: Geometry,
     *,
@@ -577,6 +678,7 @@ def choose_margin_placement(
     taken: Sequence[Rect] = (),
     text: str | None = None,
     code_text: str | None = None,
+    keep_free_hmm: int = 0,
 ) -> MarginPlacement | None:
     """The rectangle the margin ID goes into, or ``None`` (``margin_placement_with_reason``).
 
@@ -596,6 +698,7 @@ def choose_margin_placement(
         taken=taken,
         text=text,
         code_text=code_text,
+        keep_free_hmm=keep_free_hmm,
     )[0]
 
 
@@ -845,9 +948,11 @@ def decide_margin_and_mark(
     reason: FeedMarkWait | None = None
     # What is already on the sheet, or on its way there, stays free (``printed_boxes``).
     printed = printed_boxes(view, margin, hw_margins_hmm) if margin is not None else ()
-    if due and margin is not None:
-        code = view.code or view.code_hint
-        placement = choose_margin_placement(
+    code = view.code or view.code_hint
+
+    def place_id(keep_free: int) -> MarginPlacement | None:
+        assert margin is not None
+        return choose_margin_placement(
             g,
             hw=hw_margins_hmm,
             dev=margin.deviation,
@@ -860,25 +965,45 @@ def decide_margin_and_mark(
             text=margin_id_text(code, view.type_label) if code and view.type_label else None,
             code_text=code,
             taken=printed,
+            keep_free_hmm=keep_free,
         )
+
+    def place_mark(
+        beside: MarginPlacement | None,
+    ) -> tuple[FeedMarkPlacement | None, FeedMarkReason | None]:
+        assert margin is not None
+        taken = printed if beside is None else (beside.rect, *printed)
+        key = (g, rule.zones, taken)
+        if feed_marks is not None and key in feed_marks:
+            return feed_marks[key]
+        found = choose_feed_mark(
+            g,
+            hw=hw_margins_hmm,
+            dev=margin.deviation,
+            text=feed_mark_text(margin.language),
+            zones=rule.zones,
+            taken=taken,
+        )
+        if feed_marks is not None:
+            feed_marks[key] = found
+        return found
+
+    if due and margin is not None:
+        placement = place_id(0)
         margin_id = placement is not None
         id_not_printed = placement is None
     if mark_due and margin is not None:
-        taken = printed if placement is None else (placement.rect, *printed)
-        key = (g, rule.zones, taken)
-        if feed_marks is not None and key in feed_marks:
-            feed_mark, reason = feed_marks[key]
-        else:
-            feed_mark, reason = choose_feed_mark(
-                g,
-                hw=hw_margins_hmm,
-                dev=margin.deviation,
-                text=feed_mark_text(margin.language),
-                zones=rule.zones,
-                taken=taken,
-            )
-            if feed_marks is not None:
-                feed_marks[key] = (feed_mark, reason)
+        feed_mark, reason = place_mark(placement)
+        if feed_mark is None and placement is not None and placement.band == "top":
+            # M5: an ID shortened with an ellipsis took the mark's end of the top band. Shorten
+            # it further when that gives the mark its end; otherwise the ID keeps its length.
+            alone, _ = place_mark(None)
+            if alone is not None:
+                shorter = place_id(alone.width_hmm + MARGIN_TEXT_GAP_HMM)
+                if shorter is not None and shorter != placement:
+                    mark, why = place_mark(shorter)
+                    if mark is not None:
+                        placement, feed_mark, reason = shorter, mark, why
     id_reason = id_pending_of(view)
     if id_reason is None and id_queued and not view.id_printed:
         id_reason = "in_flight"  # an earlier page of this plan carries it

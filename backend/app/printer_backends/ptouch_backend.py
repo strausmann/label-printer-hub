@@ -44,7 +44,7 @@ from app.printer_backends.tape_confirmation import (
     label_length_mm,
 )
 from app.printer_models.registry import ModelNotFoundError, ModelRegistry
-from app.schemas.tape_geometry import GEOMETRY_DPI, TAPE_GEOMETRY
+from app.schemas.tape_geometry import GEOMETRY_DPI
 from app.services.status_block import StatusBlock
 
 
@@ -99,31 +99,43 @@ class PTouchBackend:
         # #393: IPP or TCP 9100, the labels sent and the IPP jobs to confirm after sending.
         self.send_state = TapeSendState(host, TapeIppTransport(host, transport=ipp_transport))
 
-    def at_head_resolution(self, image: Image.Image, tape_mm: int) -> Image.Image:
-        """*image* in dots of this model's head (#413, review I1).
+    def at_head_resolution(
+        self, image: Image.Image, *, drawn_dpi: int = GEOMETRY_DPI
+    ) -> Image.Image:
+        """*image*, drawn at *drawn_dpi*, in dots of this model's head (#413, review I1).
 
-        The layout engine draws a tape label for the 180 dpi geometry (``TAPE_GEOMETRY``) and
-        ``ptouch`` pastes it unscaled into the model's pins: on a 360 dpi model (PT-P900 family)
-        it would print at half size. An image no taller than the geometry of its tape was drawn
-        for 180 dpi and is scaled by ``dpi // 180`` in both directions, nearest neighbour, so QR
-        modules and text stay sharp and the length on the tape stays the same. A taller image
-        (the test label, drawn at the model's own pins) and a 180 dpi model pass unchanged.
+        The layout engine draws a tape label for the 180 dpi geometry (``TAPE_GEOMETRY``, the
+        default) and ``ptouch`` pastes it unscaled into the model's pins: on a 360 dpi model
+        (PT-P900 family) it would print at half size, so it is scaled by ``dpi // drawn_dpi`` in
+        both directions, nearest neighbour, so QR modules and text stay sharp and the length on
+        the tape stays the same. The test label is drawn at the model's own pins
+        (``test_label_band``) and its caller says so with ``drawn_dpi=dpi``: it passes unchanged.
+        The caller decides, never the image's height (whole-branch review 1.8.0, M3); each print
+        path scales exactly once.
         """
-        factor = self._dpi // GEOMETRY_DPI
-        geometry = TAPE_GEOMETRY.get(tape_mm)
-        if factor == 1 or geometry is None or image.height > geometry.printable_px:
+        if drawn_dpi <= 0 or self._dpi % drawn_dpi:
+            raise ValueError(
+                f"an image drawn at {drawn_dpi} dpi cannot be scaled to {self._dpi} dpi by a "
+                "whole factor"
+            )
+        factor = self._dpi // drawn_dpi
+        if factor == 1:
             return image
         return image.resize((image.width * factor, image.height * factor), Image.Resampling.NEAREST)
 
     def check_label_lengths(
-        self, images: list[Image.Image], tape_spec: TapeSpec, **_options: Any
+        self,
+        images: list[Image.Image],
+        tape_spec: TapeSpec,
+        *,
+        drawn_dpi: int = GEOMETRY_DPI,
+        **_options: Any,
     ) -> list[float]:
-        """The tape length of each label; ``TapeLabelTooLongError`` (``nothing_sent``) for a
-        label longer than the tape allows (R26-2). Called at submit and again by the send."""
-        lengths = [
-            label_length_mm(self.at_head_resolution(image, tape_spec.width_mm), self.dpi)
-            for image in images
-        ]
+        """The tape length of each label, drawn at *drawn_dpi*; ``TapeLabelTooLongError``
+        (``nothing_sent``) for a label longer than the tape allows (R26-2). Called at submit
+        and again by the send, both times with the image as drawn: the length of an image is
+        its long side at the resolution it was drawn at, so nothing is scaled here."""
+        lengths = [label_length_mm(image, drawn_dpi) for image in images]
         check_label_lengths(lengths, tape_spec.max_length_mm)
         return lengths
 
@@ -220,6 +232,7 @@ class PTouchBackend:
         half_cut: bool = False,
         last_page: bool = True,
         detect_confirmation: bool = False,
+        drawn_dpi: int = GEOMETRY_DPI,
     ) -> None:
         """SNMP preflight, then one label (#393: IPP Print-Job when the printer takes it, else TCP
         9100; ``detect_confirmation`` (the test print) tries IPP and the check after sending
@@ -228,8 +241,9 @@ class PTouchBackend:
         the ~22.5mm pre-roll between batch items).
         """
         self.last_send_status = None
-        image = self.at_head_resolution(image, tape_spec.width_mm)  # #413: in head dots
-        (length,) = self.check_label_lengths([image], tape_spec)  # R26-2, before any SNMP
+        # R26-2, before any SNMP; measured on the image as drawn, then scaled once (#413, M3).
+        (length,) = self.check_label_lengths([image], tape_spec, drawn_dpi=drawn_dpi)
+        image = self.at_head_resolution(image, drawn_dpi=drawn_dpi)
         if detect_confirmation:
             self.send_state.reset_counter_gate()  # R3-2: the read below asks for the counter
         try:
@@ -304,14 +318,17 @@ class PTouchBackend:
         auto_cut: bool = True,
         high_resolution: bool = False,
         half_cut: bool = True,
+        drawn_dpi: int = GEOMETRY_DPI,
     ) -> None:
         """Batch-print via ptouch ``print_multi`` — atomic: one SNMP preflight at the start, a
-        tape mismatch raises before anything is sent, 5mm half-cut between labels."""
+        tape mismatch raises before anything is sent, 5mm half-cut between labels. *drawn_dpi*:
+        see :meth:`at_head_resolution`."""
         if not images:
             raise ValueError("print_images requires at least one image")
         self.last_send_status = None
-        images = [self.at_head_resolution(i, tape_spec.width_mm) for i in images]  # #413
-        lengths = self.check_label_lengths(images, tape_spec)  # R26-2: the whole batch or none
+        # R26-2: the whole batch or none, measured as drawn; then scaled once (#413, M3).
+        lengths = self.check_label_lengths(images, tape_spec, drawn_dpi=drawn_dpi)
+        images = [self.at_head_resolution(i, drawn_dpi=drawn_dpi) for i in images]
         try:
             _require_tape_class(tape_spec.width_mm)
             await self._check_before_send(tape_spec)

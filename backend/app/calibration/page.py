@@ -80,7 +80,7 @@ __all__ = [
 MAX_CALIBRATION_CELLS: Final = 2500
 
 
-def today_iso(time_zone: str = "UTC") -> str:
+def today_iso(time_zone: str) -> str:
     """The hub's date in ``time_zone`` (the setting ``general.time_zone``, the same zone as the
     run time); the routes put it into the payload, the renderer never reads it."""
     from app.calibration.runs import hub_zone
@@ -404,7 +404,7 @@ async def build_payload(
     type_key: str,
     version: int | None,
     corrected: bool,
-    time_zone: str = "UTC",
+    time_zone: str,
 ) -> PagePayload:
     """Validate printer, tray and type and build the payload; the only place that does.
 

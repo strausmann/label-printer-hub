@@ -235,6 +235,7 @@ class PrintService:
             api_key_id=api_key_id,
             source_ip=source_ip,
             detect_confirmation=True,
+            drawn_dpi=tape_band.dpi,  # M3: drawn at the model's pins, never scaled again
         )
 
     async def _loaded_tape_mm(self) -> tuple[int, dict[str, Any]]:
@@ -287,12 +288,16 @@ class PrintService:
         api_key_id: UUID | None,
         source_ip: str | None,
         detect_confirmation: bool = False,
+        drawn_dpi: int | None = None,
     ) -> UUID:
         """Persist the job, then hand its image to the queue.
 
         *detect_confirmation* (#393, the test print): the backend finds out how the printer
-        confirms a print and stores it with the printer.
+        confirms a print and stores it with the printer. *drawn_dpi* (the test label): the
+        resolution the image was drawn at, when it is not the 180 dpi of the layout engine; a
+        P-touch backend then scales it by that, not by its height (whole-branch review, M3).
         """
+        drawn = {"drawn_dpi": drawn_dpi} if drawn_dpi is not None else {}
         # Audit run 27: a label longer than the tape allows is refused here, before it is
         # stored or queued (422 ``tape_label_too_long``); the send checks again.
         await self._check_label_lengths(
@@ -300,6 +305,7 @@ class PrintService:
             tape_mm=tape_mm,
             high_resolution=options.high_resolution,
             orientation=str(orientation),
+            **drawn,
         )
         job_id = uuid4()
         job = Job(
@@ -323,6 +329,7 @@ class PrintService:
             # The QL backend rotates on this flag only (#258); PT adapters ignore it.
             orientation=str(orientation),
             **({"detect_confirmation": True} if detect_confirmation else {}),
+            **drawn,
         )
         return job_id
 

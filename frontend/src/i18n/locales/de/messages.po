@@ -3238,6 +3238,14 @@ msgstr "Bleibt im Verlauf, zusammen mit dem, der wiederhergestellt hat."
 msgid "Kept only in this browser. Print adds the label to the cart."
 msgstr "Nur in diesem Browser gespeichert. „Drucken“ legt das Etikett in den Warenkorb."
 
+#: src/features/sheets/PurgeDialog.tsx
+msgid "Kept, as it no longer matches: {keptCodes}"
+msgstr "Behalten, weil er nicht mehr passt: {keptCodes}"
+
+#: src/features/sheets/PurgeDialog.tsx
+msgid "Kept, as they no longer match: {keptCodes}"
+msgstr "Behalten, weil sie nicht mehr passen: {keptCodes}"
+
 #: src/features/archive/ArchivePage.tsx
 #: src/features/archive/TypeForm.tsx
 #: src/features/settings/AccessKeys.tsx

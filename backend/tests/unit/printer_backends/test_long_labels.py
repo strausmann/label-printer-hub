@@ -292,5 +292,7 @@ async def test_a_360_dpi_model_measures_its_labels_at_360_dpi(
     spec = TapeRegistry.lookup_pt(12, MediaType.LAMINATED)
     backend = PTouchBackend(host="192.0.2.90", model_id="PT-P900W", ipp_transport=_refusing())
     # 700 mm at 360 dpi: 1400 mm if it were measured at 180 dpi, over the 1000 mm of TZe tape.
-    await backend.print_image(Image.new("1", (round(700 / 25.4 * 360), 152), 1), spec)
+    # Drawn at the head's resolution, and the caller says so (whole-branch review 1.8.0, M3).
+    image = Image.new("1", (round(700 / 25.4 * 360), 152), 1)
+    await backend.print_image(image, spec, drawn_dpi=360)
     assert backend.send_state.length_mm == pytest.approx(700.0, abs=0.5)
