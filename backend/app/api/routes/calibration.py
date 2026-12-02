@@ -743,6 +743,13 @@ def _setting(request: Request, key: str) -> object:
     return store.get(key) if store is not None else SETTINGS[key].default
 
 
+def _language(request: Request) -> str | None:
+    """``general.language``: the feed mark's language, which the probe's ID rectangle leaves room
+    for (review 1.8.0, M5)."""
+    value = _setting(request, "general.language")
+    return None if value is None else str(value)
+
+
 def _job_retention_days(request: Request) -> int:
     return int(str(_setting(request, "jobs.retention_days")))
 
@@ -920,7 +927,7 @@ async def print_probe_page(
         time_zone = str(_setting(request, "general.time_zone"))
         payload = await probe.build_probe_payload(
             session, printer_id, tray, type_key=body.type, version=body.version, grid=body.grid,
-            time_zone=time_zone,
+            time_zone=time_zone, language=_language(request),
         )  # fmt: skip
         if queue is None:
             raise _printer_unavailable(printer_id)
@@ -981,6 +988,7 @@ async def download_probe_page(
         payload = await probe.build_probe_payload(
             session, printer_id, tray, type_key=type_key, version=version, grid=grid,
             time_zone=str(_setting(request, "general.time_zone")),
+            language=_language(request),
         )  # fmt: skip
     # No read transaction stays open while the page draws (#405).
     await session.commit()

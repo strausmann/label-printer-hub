@@ -492,7 +492,14 @@ async def test_non_probe_payloads_validate_with_the_1_7_1_models(
             s, sheet, tray_key="auto", printer_id=printer.id, scan=lambda c: f"https://x/{c}"
         )
         probe_payload = await probe.build_probe_payload(
-            s, printer.id, "auto", type_key="acme-48", version=None, grid=False, time_zone="UTC"
+            s,
+            printer.id,
+            "auto",
+            type_key="acme-48",
+            version=None,
+            grid=False,
+            time_zone="UTC",
+            language="en",
         )
     run = CalibrationRun(
         printer_id=printer.id, tray="auto", run_no=7, kind="check_page", job_id=uuid4(),

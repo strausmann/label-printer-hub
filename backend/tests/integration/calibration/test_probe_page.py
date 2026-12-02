@@ -89,7 +89,14 @@ async def _calibrate(factory: Factory, printer_id: UUID, dev: Deviation = DEV) -
 async def _payload(factory: Factory, pid: UUID, key: str, *, grid: bool = False) -> Any:
     async with factory() as s:
         return await probe.build_probe_payload(
-            s, pid, "auto", type_key=key, version=None, grid=grid, time_zone="UTC"
+            s,
+            pid,
+            "auto",
+            type_key=key,
+            version=None,
+            grid=grid,
+            time_zone="UTC",
+            language="en",
         )
 
 
@@ -515,3 +522,33 @@ def test_every_catalog_measurement_sheet_says_no_correction(hw: int) -> None:
             assert left <= x0 and x1 <= right and top <= y0 and y1 <= bottom, (key, hw)
             for lx0, ly0, lx1, ly1 in labels:
                 assert lx1 <= x0 or x1 <= lx0 or ly1 <= y0 or y1 <= ly0, (key, hw)
+
+
+# Two columns on A4: a top band of about 94 mm, which the code and the feed mark share.
+NARROW = Geometry("A4", 21000, 29700, 4570, 2120, 2, 12, 4820, 2120, 2130, 985, None, "rectangle")
+
+
+async def test_probe_id_rectangle_leaves_the_feed_mark_its_end(
+    async_session_factory: Factory,
+) -> None:
+    """Review 1.8.0, M5: the probe's ID rectangle is the one a first page of a new sheet gets,
+    decided beside the feed mark that page still owes, not the whole top band."""
+    from app.sheets.free_rects import Rect
+    from app.sheets.planner import choose_feed_mark, feed_mark_text
+    from app.sheets.printer_facts import load_printer_facts
+
+    pid = await _printer(async_session_factory)
+    await _type(
+        async_session_factory, "probe-narrow", NARROW, id_placement="margin", id_margin_band="top",
+        vendor="Acme Industrial Labels for the Workshop and Storeroom",
+    )  # fmt: skip
+    payload = await _payload(async_session_factory, pid, "probe-narrow")
+    r = payload.detail["id_rect"]
+    assert r is not None
+    async with async_session_factory() as s:
+        hw = (await load_printer_facts(s, pid)).margins_hmm
+    mark, reason = choose_feed_mark(
+        NARROW, hw=hw, dev=Deviation(), text=feed_mark_text("en"),
+        taken=(Rect(r["x"], r["y"], r["w"], r["h"]),),
+    )  # fmt: skip
+    assert mark is not None, reason
