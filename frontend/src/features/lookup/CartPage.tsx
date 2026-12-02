@@ -186,6 +186,7 @@ export function CartPage() {
       )}
 
       {(cart.items.length > 0 || sheetPrinted) && (
+        <div className="flex flex-col gap-6">
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_28rem] xl:items-start">
           {cart.items.length > 0 && <ul aria-label={t`Cart`} className="flex flex-col gap-2">
             {cart.items.map((item) => {
@@ -270,7 +271,9 @@ export function CartPage() {
             {readOnly && !pagePrinter && cart.items.length > 0 && <p className={`${HINT} m-0`}>{t`Printing needs a print or admin key.`}</p>}
             {outcome?.kind === "failed" && <p role="alert" className="text-bad">{errorText(outcome.error)}</p>}
           </section>
+        </div>
 
+          {/* Full width below the cart and the Print panel: the printer picker always comes first. */}
           {pagePrinter && selected && (
             <SheetSection
               items={cart.items}
