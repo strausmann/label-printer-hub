@@ -4748,6 +4748,10 @@ msgstr "Andere Typen verwenden dasselbe Trägerdesign und können die Änderung 
 msgid "Other types use the same backing design and cannot take the catalog's change. Nothing was changed."
 msgstr "Andere Typen verwenden dasselbe Trägerdesign und können die Änderung des Katalogs nicht übernehmen. Nichts wurde geändert."
 
+#: src/features/archive/errors.ts
+msgid "Other types use the same preprint preset and cannot take the catalog's change: {types}. Nothing was changed."
+msgstr "Andere Typen verwenden dieselbe Herstellervorgabe und können die Änderung des Katalogs nicht übernehmen: {types}. Nichts wurde geändert."
+
 #: src/features/printers/flags.ts
 msgid "Output tray full"
 msgstr "Ausgabefach voll"
@@ -7551,6 +7555,10 @@ msgstr "Die Stelle liegt außerhalb dessen, was dieser Drucker drucken kann."
 #: src/features/archive/TypeForm.tsx
 msgid "The prefix is fixed once sheets of this type exist."
 msgstr "Das Präfix ist fest, sobald es Bögen dieses Typs gibt."
+
+#: src/features/archive/errors.ts
+msgid "The preprint preset of this type was changed here and differs from the catalog's. Nothing was changed."
+msgstr "Die Herstellervorgabe dieses Typs wurde hier geändert und weicht vom Katalog ab. Nichts wurde geändert."
 
 #: src/features/archive/MarginPlacement.tsx
 msgid "The preprinted areas leave no room for the code on this printer."

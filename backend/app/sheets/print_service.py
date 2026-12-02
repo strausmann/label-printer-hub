@@ -2461,7 +2461,7 @@ class MarginCheck:
     default_placement: ResolvedPlacement = "margin"
     placement: MarginPlacement | None = None
     id_reason: IdPlacementReason | None = None
-    feed_mark_end: Literal["top_right", "top_left"] | None = None
+    feed_mark_end: Literal["top_right", "top_left", "bottom"] | None = None
     feed_mark_reason: FeedMarkReason | None = None
 
 

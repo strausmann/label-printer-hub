@@ -4523,7 +4523,8 @@
               {
                 "enum": [
                   "top_right",
-                  "top_left"
+                  "top_left",
+                  "bottom"
                 ],
                 "type": "string"
               },
@@ -4531,7 +4532,7 @@
                 "type": "null"
               }
             ],
-            "description": "The end of the top band the feed mark takes, or `null`.",
+            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.",
             "title": "Feed Mark End"
           },
           "feed_mark_reason": {
@@ -4544,7 +4545,7 @@
                 "type": "null"
               }
             ],
-            "description": "`no_free_place`: the top band has room, but no end free of zones and code.",
+            "description": "`no_free_place`: the top band has room, but no end free of zones and code, and the bottom band has no free gap either.",
             "title": "Feed Mark Reason"
           },
           "printable": {
@@ -5582,7 +5583,8 @@
               {
                 "enum": [
                   "top_right",
-                  "top_left"
+                  "top_left",
+                  "bottom"
                 ],
                 "type": "string"
               },
@@ -5590,7 +5592,7 @@
                 "type": "null"
               }
             ],
-            "description": "The end of the top band the feed mark takes, or `null`.",
+            "description": "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.",
             "title": "Feed Mark End"
           },
           "feed_mark_pending": {
@@ -5612,7 +5614,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, no end of the top band is free of zones and the code. It stays due for a later page. `null` when the mark is printed or not due.",
+            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.",
             "title": "Feed Mark Reason"
           },
           "geometry": {
@@ -5981,7 +5983,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, no end of the top band is free of zones and the code. It stays due for a later page. `null` when the mark is printed or not due.",
+            "description": "Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.",
             "title": "Feed Mark Reason"
           },
           "id_cell": {
@@ -17024,7 +17026,7 @@
     },
     "/api/v1/sheet-catalog/{key}/install": {
       "post": {
-        "description": "Under its own key the type is `seed` with catalog provenance; with `as_new_key` it is `imported` without provenance. Both keep the entry's `verified` (the catalog's own evidence, ADR 0028). `409 type_exists` when the key is taken; `409 prefix_taken` when the prefix is, with a free one in `error_detail.suggested_prefix`. When the local backing design of the entry's key differs from the entry's: other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`); a design no type links is brought to the entry's state while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`).",
+        "description": "Under its own key the type is `seed` with catalog provenance; with `as_new_key` it is `imported` without provenance. Both keep the entry's `verified` (the catalog's own evidence, ADR 0028). `409 type_exists` when the key is taken; `409 prefix_taken` when the prefix is, with a free one in `error_detail.suggested_prefix`. When the local backing design of the entry's key differs from the entry's: other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`); a design no type links is brought to the entry's state while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`). The entry's preprint preset is created when its key is free and linked when the local one holds the entry's state, else `409 preprint_preset_differs` (`error_detail.preset`, `error_detail.types`); under `as_new_key` a local preset of that key is linked as stored.",
         "operationId": "install_catalog_entry_api_v1_sheet_catalog__key__install_post",
         "parameters": [
           {
@@ -17073,7 +17075,7 @@
             "description": "No catalog entry under this key (`catalog_entry_not_found`)."
           },
           "409": {
-            "description": "`type_exists`, `prefix_taken`, `backing_design_shared` or `backing_design_differs`."
+            "description": "`type_exists`, `prefix_taken`, `backing_design_shared`, `backing_design_differs` or `preprint_preset_differs`."
           },
           "422": {
             "description": "`as_new_key` is reserved or invalid."
@@ -18021,7 +18023,7 @@
     },
     "/api/v1/sheet-types/{key}/catalog-update": {
       "post": {
-        "description": "Applies the catalog entry's type fields and backing design link; adds a geometry version only when the entry's geometry differs from the current one (sheets stay on their version). `409 locally_edited` when the type was edited here, `409 no_update` when the catalog has no higher revision or the type is not from the catalog. When the entry's backing design differs from the local one, the other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`). A design that only this type links follows (the unedited type proves its state); one no type links follows while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`).",
+        "description": "Applies the catalog entry's type fields, backing design link, sheet code position and preprint preset link; adds a geometry version only when the entry's geometry differs from the current one (sheets stay on their version). `409 locally_edited` when the type was edited here, `409 no_update` when the catalog has no higher revision or the type is not from the catalog. When the entry's backing design differs from the local one, the other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`). A design that only this type links follows (the unedited type proves its state); one no type links follows while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`). A local preprint preset of the entry's key that differs follows when this type alone links it, else `409 preprint_preset_differs` (`error_detail.preset`, `error_detail.types`).",
         "operationId": "catalog_update_sheet_type_api_v1_sheet_types__key__catalog_update_post",
         "parameters": [
           {
@@ -18065,7 +18067,7 @@
                 }
               }
             },
-            "description": "`locally_edited`, `no_update`, `backing_design_differs` or `backing_design_shared`."
+            "description": "`locally_edited`, `no_update`, `backing_design_differs`, `backing_design_shared` or `preprint_preset_differs`."
           },
           "422": {
             "content": {

@@ -908,12 +908,20 @@ class MarginCheckRead(BaseModel):
     rect: MarginRectMm | None = Field(
         default=None, description="The rectangle the margin code takes, or `null`."
     )
-    feed_mark_end: Literal["top_right", "top_left"] | None = Field(
-        default=None, description="The end of the top band the feed mark takes, or `null`."
+    feed_mark_end: Literal["top_right", "top_left", "bottom"] | None = Field(
+        default=None,
+        description=(
+            "Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, "
+            "a free place in the bottom band, clear of the preprinted areas; `null` if it is not "
+            "printed."
+        ),
     )
     feed_mark_reason: Literal["no_free_place"] | None = Field(
         default=None,
-        description="`no_free_place`: the top band has room, but no end free of zones and code.",
+        description=(
+            "`no_free_place`: the top band has room, but no end free of zones and code, and the "
+            "bottom band has no free gap either."
+        ),
     )
 
 

@@ -351,6 +351,25 @@ async def test_mark_at_the_left_end_validates_with_the_1_7_1_models() -> None:
     assert detail.feed_mark.anchor == "top_right"
 
 
+async def test_mark_in_the_bottom_band_validates_with_the_1_7_1_models() -> None:
+    """#246: a mark in the bottom band (``feed_mark_end`` ``bottom``, the Avery presets) is read
+    by 1.7.1 as before: the value is not typed there, the mark keeps ``anchor="top_right"``."""
+    placement = MarginPlacement(
+        band="top", corner="top_left", depth_hmm=900, qr=False, x_hmm=10000, y_hmm=1130,
+        w_hmm=6000, content="code",
+    )  # fmt: skip
+    mark = FeedMarkPlacement(
+        text="Feed", x_hmm=9000, baseline_y_hmm=28900, size_pt=7.0, width_hmm=800, end="bottom"
+    )
+    raw = _page_with(placement, mark)
+    assert raw["detail"]["feed_mark_end"] == "bottom"
+    assert raw["detail"]["feed_mark"]["x_hmm"] == 9000
+    assert raw["detail"]["feed_mark"]["baseline_y_hmm"] == 28900
+    detail = v171.SheetPageDetail.model_validate(_read_by_1_7_1(raw).detail)
+    assert detail.feed_mark is not None and detail.feed_mark.x_hmm == 9000
+    assert detail.feed_mark.anchor == "top_right"
+
+
 async def test_payload_fixture_matches_1_7_1_sheet_back_page(
     factory: async_sessionmaker[AsyncSession],
 ) -> None:

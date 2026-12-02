@@ -167,6 +167,12 @@ export function useArchiveErrorText(): (error: unknown, fallback?: string) => st
           return t`A preprinted area reaches outside the page.`;
         case "preprint_preset_page_size_mismatch":
           return t`That preset is for another paper size.`;
+        case "preprint_preset_differs": {
+          const types = listed("types");
+          return types
+            ? t`Other types use the same preprint preset and cannot take the catalog's change: ${types}. Nothing was changed.`
+            : t`The preprint preset of this type was changed here and differs from the catalog's. Nothing was changed.`;
+        }
         case "preprint_preset_not_found":
           return t`That preset no longer exists.`;
         case "sheet_type_archived":

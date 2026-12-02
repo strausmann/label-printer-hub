@@ -298,7 +298,9 @@ def test_id_first_then_mark_takes_the_free_end() -> None:
 
 
 def test_mark_without_free_place_reports_no_free_place() -> None:
-    ends = (Rect(985, 500, 3000, 1530), Rect(17000, 500, 3015, 1530))
+    # both top ends and the whole bottom band are preprint (a mark in the footer is the rule
+    # when only the top ends are blocked, see ``test_feed_mark_bottom``)
+    ends = (Rect(985, 500, 3000, 1530), Rect(17000, 500, 3015, 1530), Rect(0, 27500, 21000, 2200))
 
     mark, reason = choose_feed_mark(L4736, hw=None, dev=Deviation(), text=EN_MARK, zones=ends)
 
