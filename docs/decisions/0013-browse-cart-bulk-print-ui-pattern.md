@@ -171,17 +171,3 @@ CREATE TABLE cart_sessions (
 ## Amendment — 2026-11-10 (#252)
 
 The cart and bulk print exist and stay as decided. The browse grid was never built (#26 was closed). The direction for finding an item is free-text search (#242), not a browsable grid. Read the browse parts of this ADR as not implemented; the decision text above is left as written.
-
-## Amendment — 2026-11-28 (#242, #383)
-
-The listing endpoint exists, for Spoolman first: `GET /api/v1/lookup/{app}?q=&page=&page_size=` answers `{app, items, page, page_size, total, truncated}`, newest first, with read scope. An integration lists its items when its plugin implements the optional `SearchablePlugin.search` (`app/integrations/base.py`); the others answer 404 `integration_search_unsupported`, and `/api/v1/info` says which integrations can (`searchable`). The hits carry no links (ADR 0033): the item lookup has them.
-
-The integration page shows the items as a list with checkboxes, not as the tile grid above, and without item images (#28). The chosen items go into the cart with the layout and copies picked above the list, while a preview shows the label for the chosen printer's tape; every cart line can change its layout afterwards. The cart stays as decided.
-
-The limits of the search, as built for Spoolman (the rules a plugin that follows it keeps):
-
-- **Bounded scan.** A blank query uses Spoolman's own paging (one request). A query is matched in the hub over the newest spools Spoolman lists: pages of 250, at most 8 pages, so at most 2 000 spools. When that cap stops the scan, the answer says `truncated`, and the web UI asks for another word or an id range. The call stays under `LOOKUP_DEADLINE_S`.
-- **One scan for many searches.** The scan is kept for 30 seconds per plugin instance and Spoolman address. Typing, a longer query and "show more" reuse it; searches that arrive together wait for one scan and share it; a changed address reads again, and a failed scan is not kept.
-- **Only what the item lookup shows.** A search matches vendor, filament name, material, location and lot number, the texts the item lookup answers too (the lot number comes with the swatch). It does not match the comment: a read key could otherwise probe a field it can never read.
-- **No total header.** Without `x-total-count` a full page means there may be more, so the scan goes on until a short page; reaching the cap still marks the answer `truncated`.
-- **Honest preview.** When the printer answers without a tape width, the preview of the list and of the cart says that the 12 mm it draws is assumed.
