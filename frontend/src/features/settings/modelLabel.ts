@@ -22,8 +22,8 @@ export function modelLabel(facts: ModelFacts, i18n: I18n): string {
   return facts.untested ? i18n._(msg`${name} — not tested`) : name;
 }
 
-/** The model a new printer of `backend` starts with: the one its driver declares, never the first by name. */
+/** The model a new printer of `backend` starts with: the first tested one, else the first one. */
 export function defaultModel(models: readonly PrinterModel[], backend: string): string {
   const own = models.filter((m) => m.backend === backend);
-  return (own.find((m) => m.default_model) ?? own.find((m) => !m.untested) ?? own[0])?.model_id ?? "";
+  return (own.find((m) => !m.untested) ?? own[0])?.model_id ?? "";
 }

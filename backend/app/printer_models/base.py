@@ -45,7 +45,6 @@ class PrinterModel(Protocol):
     has_cutter: ClassVar[bool]
     half_cut_supported: ClassVar[bool]  # False: a full cutter only, a half cut is never sent
     two_color: ClassVar[bool]
-    default_model: ClassVar[bool]  # the model a new printer of its backend starts with (one each)
     untested: ClassVar[bool]  # driven like a tested model, never printed on
 
     async def query_status(

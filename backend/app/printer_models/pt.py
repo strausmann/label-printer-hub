@@ -177,7 +177,6 @@ class _PTouchDriver:
     # False: a full cutter only. A half cut sent to such a model switches the auto cut off, so the
     # tape backend cuts fully instead (``PTouchBackend.half_cut_supported``).
     half_cut_supported: ClassVar[bool] = True
-    default_model: ClassVar[bool] = False
     two_color: ClassVar[bool] = False
     untested: ClassVar[bool] = True
     ptouch_class: ClassVar[type]
@@ -264,7 +263,6 @@ class PTP750WDriver(_PTouchDriver):
     dpi = (180, 180)
     print_head_pins = 128
     untested: ClassVar[bool] = False
-    default_model = True  # the reference model: a new P-touch printer starts with it
     ptouch_class: ClassVar[type] = ptouch.PTP750W
 
 
@@ -345,7 +343,6 @@ class PTD600Driver(PTP750WDriver):
     # the printer then set up as PT-P750W, which sends the same bytes). What no hardware has run
     # yet is this driver itself (model id, PJL recognition, the full cut): covered by tests only.
     untested: ClassVar[bool] = False
-    default_model = False  # subclasses the PT-P750W driver: do not inherit its default flag
     half_cut_supported: ClassVar[bool] = False
     pjl_signatures: ClassVar[list[str]] = ["PT-D600"]
     snmp_model_oid_value_substr = "PT-D600"

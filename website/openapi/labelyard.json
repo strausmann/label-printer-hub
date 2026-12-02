@@ -6219,11 +6219,6 @@
             "title": "Backend",
             "type": "string"
           },
-          "default_model": {
-            "description": "A new printer of this backend starts with this model (one per backend).",
-            "title": "Default Model",
-            "type": "boolean"
-          },
           "dpi": {
             "$ref": "#/components/schemas/TapeResolution"
           },
@@ -6282,7 +6277,6 @@
           "max_tape_mm",
           "has_cutter",
           "half_cut_supported",
-          "default_model",
           "two_color",
           "untested",
           "dpi"

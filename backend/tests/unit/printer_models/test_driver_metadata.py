@@ -203,16 +203,3 @@ def test_test_label_uses_the_drivers_class_and_the_standard_class_otherwise(
 
 def test_printer_model_registry_module_is_gone() -> None:
     assert importlib.util.find_spec("app.services.printer_model_registry") is None
-
-
-def test_each_backend_has_exactly_one_default_model() -> None:
-    # The model a new printer starts with is declared by the driver, not found by sorting (#457).
-    for backend, model_id in (("ptouch", "PT-P750W"), ("brother_ql", "QL-820NWB")):
-        defaults = [d.model_id for d in _drivers() if d.backend == backend and d.default_model]
-        assert defaults == [model_id]
-
-
-def test_the_pt_d600_is_tested_but_not_the_default() -> None:
-    d600 = ModelRegistry.find_by_model_id("PT-D600")
-    assert d600.untested is False
-    assert d600.default_model is False  # it subclasses the PT-P750W driver, which is the default
