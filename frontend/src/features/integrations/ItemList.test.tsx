@@ -9,6 +9,7 @@ import { CART_KEY, reloadCart } from "../lookup/cart";
 import { reloadRecent } from "../lookup/recent";
 import { mockApi, pngResponse, PRINTER_A, PRINTER_B, respond, status } from "../test-api";
 import { byLabelOrder, swatchBackground } from "./listApi";
+import { focusManager } from "@tanstack/react-query";
 
 widenAppWaits();
 
@@ -196,6 +197,42 @@ describe("spool list", () => {
     expect(screen.getByText("Select all shown (60)")).toBeVisible();
     expect(errors.mock.calls.some((c) => String(c[0]).includes("same key"))).toBe(false);
     errors.mockRestore();
+  });
+
+  it("stops asking for a search that a newer one has replaced", async () => {
+    const signals = new Map<string, AbortSignal | null | undefined>();
+    mockApi({
+      "GET /api/v1/lookup/spoolman": (init: RequestInit, url: URL) => {
+        const q = url.searchParams.get("q") ?? "";
+        signals.set(q, init.signal);
+        // "bambu" never answers: it is still running when the next word is typed.
+        return q === "bambu" ? new Promise(() => undefined) : listing()(init, url);
+      },
+    });
+    await renderApp({ path: "/integrations/spoolman" });
+    await list();
+    const field = screen.getByRole("searchbox", { name: "Filter the spools" });
+    await userEvent.type(field, "bambu");
+    await waitFor(() => expect(signals.has("bambu")).toBe(true));
+    expect(signals.get("bambu")?.aborted).toBe(false);
+    await userEvent.clear(field);
+    await userEvent.type(field, "elegoo");
+    await waitFor(() => expect(signals.get("bambu")?.aborted).toBe(true));
+  });
+
+  it("does not ask for every loaded page again when the window gets the focus back", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => hit(String(60 - i), `Spool ${60 - i}`));
+    const { calls } = mockApi({ "GET /api/v1/lookup/spoolman": listing(many) });
+    const { queryClient } = await renderApp({ path: "/integrations/spoolman" });
+    await waitFor(async () => expect(await rows()).toHaveLength(50));
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(async () => expect(await rows()).toHaveLength(60));
+    await queryClient.invalidateQueries({ queryKey: ["lookup-list"], refetchType: "none" }); // stale now
+    const before = calls.filter((c) => c.path === "/api/v1/lookup/spoolman").length;
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls.filter((c) => c.path === "/api/v1/lookup/spoolman").length).toBe(before);
   });
 
   it("says so when the search read only the newest spools", async () => {

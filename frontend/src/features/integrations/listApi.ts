@@ -23,12 +23,15 @@ export const useItemList = (app: LookupApp, query: string) =>
   useInfiniteQuery({
     queryKey: itemListKey(app, query),
     initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      apiFetch<LookupPage>(`/api/v1/lookup/${app}${queryString({ q: query.trim(), page: pageParam, page_size: LIST_PAGE_SIZE })}`),
+    // The signal ends a search a newer one has replaced; the hub's scan of the integration is not asked for again.
+    queryFn: ({ pageParam, signal }) =>
+      apiFetch<LookupPage>(`/api/v1/lookup/${app}${queryString({ q: query.trim(), page: pageParam, page_size: LIST_PAGE_SIZE })}`, { signal }),
     getNextPageParam: (last) => (last.page * last.page_size < last.total ? last.page + 1 : undefined),
     placeholderData: keepPreviousData,
     retry: false,
     staleTime: 30_000,
+    // A refetch asks for every page loaded so far; coming back to the tab is no reason for that.
+    refetchOnWindowFocus: false,
   });
 
 /** The items of all loaded pages, each id once (the first one wins): the list can move between two pages. */
