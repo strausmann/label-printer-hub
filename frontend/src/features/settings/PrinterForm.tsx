@@ -9,7 +9,7 @@ import { LayoutPicker } from "../layout/LayoutPicker";
 import { layoutDefaultFor, layoutWidthOf, type LayoutChoice } from "../layout/ql";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
 import { usePrinterAdmin, usePrinterModels, type AdminPrinter, type PrinterCreate } from "./api";
-import { defaultModel, modelLabel } from "./modelLabel";
+import { modelLabel } from "./modelLabel";
 import { SelectField, SwitchField, TextInput } from "./controls";
 import { ApiError } from "../../api/client";
 import { SaveFeedback, useErrorText } from "./feedback";
@@ -59,10 +59,14 @@ export function PrinterForm({
   const [name, setName] = useState(printer?.name ?? "");
   const [slug, setSlug] = useState("");
   const [backend, setBackend] = useState(printer?.backend ?? "ptouch");
-  // "" until the person picks one: then the first tested model of the driver is shown and sent.
-  const [modelPick, setModel] = useState(printer?.model ?? "");
-  const model = modelPick || defaultModel(models, backend);
-  const modelOptions = models.filter((m) => m.backend === backend).map((m) => ({ id: m.model_id, label: modelLabel(m, i18n) }));
+  // "" until the person picks one: the hub has no default model, a tape printer is saved with the one chosen.
+  const [model, setModel] = useState(printer?.model ?? "");
+  // Alphabetical by model name, numbers by value, so a model is quickly found. Not grouped.
+  const byName = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
+  const modelOptions = models
+    .filter((m) => m.backend === backend)
+    .sort((a, b) => byName(a.model_id, b.model_id))
+    .map((m) => ({ id: m.model_id, label: modelLabel(m, i18n) }));
   const [host, setHost] = useState(conn.host ?? "");
   const [port, setPort] = useState(String(conn.port ?? 9100));
   const [timeout, setTimeoutValue] = useState(String(numberIn(printer?.queue, "timeout_s", 30)));

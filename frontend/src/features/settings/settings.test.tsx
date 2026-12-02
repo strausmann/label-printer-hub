@@ -488,12 +488,14 @@ describe("Printers", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Office QL-820NWB");
     await userEvent.type(screen.getByRole("textbox", { name: "Slug" }), "office-ql");
     await userEvent.type(screen.getByRole("textbox", { name: "Host" }), "192.0.2.11");
+    await userEvent.click(screen.getByRole("button", { name: /Model/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /PT-P750W/ }));
     await userEvent.click(screen.getByRole("button", { name: "Create printer" }));
     await waitFor(() => expect(lastBody(calls, "POST", "/api/v1/admin/printers")).toMatchObject({
       name: "Office QL-820NWB",
       slug: "office-ql",
       backend: "ptouch",
-      model: "PT-P750W", // the first tested model of the driver, from GET /api/v1/printer-models (#413)
+      model: "PT-P750W", // chosen in the form from GET /api/v1/printer-models (#413)
       connection: { host: "192.0.2.11", port: 9100 },
       cut_defaults: { half_cut: false },
       enabled: true,
@@ -615,6 +617,8 @@ describe("Printers", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Office");
     await userEvent.type(screen.getByRole("textbox", { name: "Slug" }), "office-ql");
     await userEvent.type(screen.getByRole("textbox", { name: "Host" }), "192.0.2.11");
+    await userEvent.click(screen.getByRole("button", { name: /Model/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /PT-P750W/ }));
     await userEvent.click(screen.getByRole("button", { name: "Create printer" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/slug is already used/i);
   });

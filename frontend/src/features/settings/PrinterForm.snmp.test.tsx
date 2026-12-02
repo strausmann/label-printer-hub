@@ -221,6 +221,8 @@ describe("SNMP fields in the printer form", () => {
     await enter("Host", "192.0.2.20");
     await userEvent.click(screen.getByRole("switch", { name: "Status discovery" }));
     await enter("SNMP community", "bench");
+    await userEvent.click(screen.getByRole("button", { name: /Model/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /PT-P750W/ }));
     await userEvent.click(screen.getByRole("button", { name: "Create printer" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const body = JSON.parse(calls.find((c) => c.method === "POST")!.body!) as { connection: unknown };
