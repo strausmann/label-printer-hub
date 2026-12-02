@@ -679,7 +679,13 @@ def error_bits(b: bytes) -> bytes:
         o0 |= 0x08  # doorOpen
     if err1 & 0x04:  # cutter jam
         o0 |= 0x04  # jammed
-    if err1 & 0x80 or err2 & 0xA4:  # fan, overheating, system or transmission error
+    # Every other fault the hub's status block knows (PrinterError) is blocking too; only weak
+    # batteries (a warning) and "printer in use" (busy, not broken) are not. Table-tested against
+    # PrinterError in backend/tests/unit/test_usb_bridge_error_map.py.
+    #   err1: 0x80 fan motor, 0x40 high-voltage adapter, 0x20 printer turned off
+    #   err2: 0x80 system error, 0x40 media cannot be fed, 0x20 overheating,
+    #         0x04 communication error, 0x02 expansion buffer full
+    if err1 & 0xE0 or err2 & 0xE6:
         o0 |= 0x01  # serviceRequested
     if err2 & 0x01 or media == 0xFF:  # replace media, incompatible tape
         o1 |= 0x20  # markerSupplyMissing

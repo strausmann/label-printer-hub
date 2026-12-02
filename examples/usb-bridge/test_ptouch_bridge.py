@@ -127,6 +127,22 @@ class StatusMappingTest(unittest.TestCase):
         self.assertEqual(ptb.error_bits(status_block(err1=0x02)), b"\x40\x00")
         self.assertEqual(ptb.error_bits(status_block(err1=0x04)), b"\x04\x00")
 
+    def test_the_faults_of_the_status_block_all_request_service(self) -> None:
+        # (error info 1, error info 2): adapter, fan, turned off | system, cannot be fed,
+        # overheating, communication, expansion buffer. The hub refuses a job on serviceRequested.
+        for err1, err2 in [
+            (0x40, 0),
+            (0x80, 0),
+            (0x20, 0),
+            (0, 0x80),
+            (0, 0x40),
+            (0, 0x20),
+            (0, 0x04),
+            (0, 0x02),
+        ]:
+            with self.subTest(err1=err1, err2=err2):
+                self.assertEqual(ptb.error_bits(status_block(err1=err1, err2=err2)), b"\x01\x00")
+
     def test_weak_batteries_is_a_warning_only(self) -> None:
         self.assertEqual(ptb.error_bits(status_block(err1=0x08)), b"\x80\x00")
 
