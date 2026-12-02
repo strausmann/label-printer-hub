@@ -42,7 +42,7 @@ Setting('LABEL_PRINTER_RUN_SERVER', true);
 Setting('LABEL_PRINTER_HOOK_JSON', true);
 ```
 
-The panel fills in the address from `LABELYARD_PUBLIC_URL`. `LABEL_PRINTER_RUN_SERVER` must be `true`: Grocy then calls the hub from its server, not from the browser. `LABEL_PRINTER_HOOK_JSON` makes Grocy send the label as JSON, which the hub requires.
+The panel fills in the address from `LABELYARD_PUBLIC_URL`. When that is a `localhost` address, as in the standalone example, Grocy's server cannot reach it: the panel then says so, and you replace the part before `/api/v1/` with the hub's address in your network. `LABEL_PRINTER_RUN_SERVER` must be `true`: Grocy then calls the hub from its server, not from the browser. `LABEL_PRINTER_HOOK_JSON` makes Grocy send the label as JSON, which the hub requires.
 
 Use a key with the print scope, restricted to the label printer. Grocy writes the address with the key to its own log. It also shows the address to the Grocy user when the hub refuses a label or does not answer within 2 seconds.
 

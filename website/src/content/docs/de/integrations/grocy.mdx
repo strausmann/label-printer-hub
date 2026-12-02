@@ -42,7 +42,7 @@ Setting('LABEL_PRINTER_RUN_SERVER', true);
 Setting('LABEL_PRINTER_HOOK_JSON', true);
 ```
 
-Die Adresse füllt der Bereich aus `LABELYARD_PUBLIC_URL`. `LABEL_PRINTER_RUN_SERVER` muss `true` sein: Dann ruft Grocy den Hub von seinem Server aus auf, nicht aus dem Browser. `LABEL_PRINTER_HOOK_JSON` lässt Grocy das Etikett als JSON schicken, und das verlangt der Hub.
+Die Adresse füllt der Bereich aus `LABELYARD_PUBLIC_URL`. Ist das eine `localhost`-Adresse wie im Beispiel ohne Proxy, erreicht Grocys Server sie nicht: Der Bereich sagt das dann, und du ersetzt den Teil vor `/api/v1/` durch die Adresse des Hubs in deinem Netz. `LABEL_PRINTER_RUN_SERVER` muss `true` sein: Dann ruft Grocy den Hub von seinem Server aus auf, nicht aus dem Browser. `LABEL_PRINTER_HOOK_JSON` lässt Grocy das Etikett als JSON schicken, und das verlangt der Hub.
 
 Nimm einen Schlüssel mit dem Bereich `print`, beschränkt auf den Drucker für diese Etiketten. Grocy schreibt die Adresse mit dem Schlüssel in sein eigenes Protokoll. Außerdem zeigt Grocy sie dem Grocy-Nutzer, wenn der Hub ein Etikett ablehnt oder nicht innerhalb von 2 Sekunden antwortet.
 

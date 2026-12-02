@@ -339,6 +339,24 @@ describe("Grocy labels", { timeout: 15_000 }, () => {
     await waitFor(() => expect(within(grocy).getByRole("button", { name: /Default printer$/ })).toHaveTextContent(`${SPARE.slug} (not available)`));
   });
 
+  it("warns that Grocy cannot reach a localhost public URL (newcomer walkthrough)", async () => {
+    mockApi(routes({ "GET /api/v1/settings": settingsList({ "general.public_url": { value: "http://localhost:8000", is_set: true, locked: true } }) }));
+    await renderApp({ path: "/settings/integrations" });
+    const grocy = await panel();
+    expect(
+      within(grocy).getByText(
+        "This address points to the hub's own machine (localhost), which Grocy's server cannot reach. Replace the part before /api/v1/ with an address Grocy reaches: the hub's address in your network, or its container name when both run in the same Docker network.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("has no localhost warning for a public URL Grocy can reach", async () => {
+    mockApi(routes());
+    await renderApp({ path: "/settings/integrations" });
+    const grocy = await panel();
+    expect(within(grocy).queryByText(/points to the hub's own machine/)).toBeNull();
+  });
+
   it("the copy button copies the block", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

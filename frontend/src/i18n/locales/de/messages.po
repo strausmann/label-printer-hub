@@ -8208,6 +8208,10 @@ msgctxt "heading"
 msgid "Third-party software"
 msgstr "Software von Dritten"
 
+#: src/features/settings/GrocyLabelSettings.tsx
+msgid "This address points to the hub's own machine (localhost), which Grocy's server cannot reach. Replace the part before /api/v1/ with an address Grocy reaches: the hub's address in your network, or its container name when both run in the same Docker network."
+msgstr "Diese Adresse zeigt auf den Rechner des Hubs selbst (localhost), den Grocys Server nicht erreicht. Ersetze den Teil vor /api/v1/ durch eine Adresse, die Grocy erreicht: die Adresse des Hubs in deinem Netz oder seinen Containernamen, wenn beide im selben Docker-Netz laufen."
+
 #: src/features/scan/CameraScanner.tsx
 msgid "This browser blocked the camera for this site. Allow it in the site settings (the icon next to the address, then Camera), then try again."
 msgstr "Der Browser hat die Kamera für diese Seite gesperrt. Erlaube sie in den Website-Einstellungen (Symbol neben der Adresse, dann Kamera) und versuche es erneut."
