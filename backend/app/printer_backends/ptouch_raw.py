@@ -161,7 +161,7 @@ def _ptouch_print_multi(  # pragma: no cover - real-hardware-only, tests monkeyp
     ptouch-py 1.1.0: LabelPrinter.print_multi(labels, margin_mm=None,
     high_resolution=None, half_cut=True) — 1 Connection, 1 Init (=1 Pre-Roll),
     5mm Half-Cut zwischen Labels. Its docstring promises a full cut at the end, but it
-    sends the last label with the half-cut bit on and auto-cut off too, so it carries no is
+    sends the last label with the half-cut bit on and auto-cut off too, so it carries no
     full-cut command. With half_cut the batch therefore goes through
     ``_print_half_cut_batch``, which gives the last label the full cut; without half_cut
     ``print_multi`` is used as before (every label is cut).
