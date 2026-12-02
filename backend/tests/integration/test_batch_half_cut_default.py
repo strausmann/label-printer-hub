@@ -138,3 +138,31 @@ async def test_batch_never_half_cuts_on_a_printer_without_half_cutter(
     response = await client.post(f"/api/v1/print/{client.slug}/batch", json=_body(override))
     assert response.status_code == 202, response.text
     assert dispatch.await_args.kwargs["half_cut"] is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("copies", "items", "expected"),
+    [
+        (1, 1, False),  # one label: nothing to cut between, so it is cut off fully
+        (2, 1, True),  # one item, two copies: two labels
+        (1, 2, True),
+    ],
+)
+async def test_batch_default_half_cut_needs_a_neighbour(
+    make_client: Any, copies: int, items: int, expected: bool
+) -> None:
+    client, dispatch = await make_client(default_half_cut=True, supported=True)
+    body = {
+        "items": [
+            {
+                "content_type": "text_one_line",
+                "data": {"primary_id": f"A-{n}"},
+                "options": {"copies": copies},
+            }
+            for n in range(items)
+        ]
+    }
+    response = await client.post(f"/api/v1/print/{client.slug}/batch", json=body)
+    assert response.status_code == 202, response.text
+    assert dispatch.await_args.kwargs["half_cut"] is expected

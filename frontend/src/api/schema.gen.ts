@@ -4746,9 +4746,9 @@ export interface components {
             copies: number;
             /**
              * Half Cut
-             * @default false
+             * @description Half cut between the labels of this print. Omitted: the printer's 'Half cut by default' setting (cut_defaults.half_cut) decides, and a single label is cut fully. true or false is taken as asked. Never a half cut on a printer without a half cutter (QL printers, a PT model with a full cutter only): the value is ignored there.
              */
-            half_cut: boolean;
+            half_cut?: boolean | null;
             /**
              * High Resolution
              * @default false
@@ -4777,7 +4777,6 @@ export interface components {
              * @default {
              *       "auto_cut": true,
              *       "copies": 1,
-             *       "half_cut": false,
              *       "high_resolution": false,
              *       "last_page": true
              *     }

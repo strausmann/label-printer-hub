@@ -35,6 +35,7 @@ from app.repositories import print_batches as batches_repo
 from app.repositories import printers as printers_repo
 from app.schemas.print_batch import BatchRequest, BatchResponse
 from app.services.batch_dispatch import dispatch_batch
+from app.services.cut_resolution import backend_half_cut_supported, resolve_half_cut
 from app.services.print_error_codes import KNOWN_PRINT_ERROR_TYPES
 from app.services.print_queue import (
     MAX_LABELS_PER_TAPE_JOB,
@@ -161,13 +162,14 @@ async def create_batch(
             },
         ) from err
 
-    # 6. Dispatch. half_cut: the override, else the printer's "Half cut by default"
-    # (cut_defaults.half_cut); never on a backend without a half cutter.
-    backend_supports_half_cut: bool = getattr(backend, "half_cut_supported", False)
-    if body.half_cut_override is not None:
-        use_half_cut = body.half_cut_override and backend_supports_half_cut
-    else:
-        use_half_cut = bool(printer.cut_defaults_half_cut) and backend_supports_half_cut
+    # 6. Dispatch. The one resolver decides the cut between the labels (D39): the override,
+    # else the printer's "Half cut by default", never on a backend without a half cutter.
+    use_half_cut = resolve_half_cut(
+        body.half_cut_override,
+        printer_default=bool(printer.cut_defaults_half_cut),
+        backend_supports=backend_half_cut_supported(backend),
+        labels=sum(max(1, int(item.options.copies)) for item in body.items),
+    )
 
     # Every item with a lookup is one integration call; the request's token pays for the first.
     # 429 here, before the printer is asked and before any lookup.
