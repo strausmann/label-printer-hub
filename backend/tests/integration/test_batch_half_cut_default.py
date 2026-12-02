@@ -24,6 +24,7 @@ from app.auth.dependencies import AuthContext
 from app.auth.scope_deps import require_print
 from app.db.session import get_session
 from app.models.printer import Printer
+from app.printer_backends.brother_ql_backend import BrotherQLBackend
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
@@ -119,3 +120,21 @@ async def test_batch_half_cut_follows_printer_default(
     assert response.status_code == 202, response.text
     dispatch.assert_awaited_once()
     assert dispatch.await_args.kwargs["half_cut"] is expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("override", [None, True])
+async def test_batch_never_half_cuts_on_a_printer_without_half_cutter(
+    make_client: Any, override: bool | None
+) -> None:
+    """The capability comes from the real QL backend class, not from a hand-set mock flag.
+
+    The printer's "Half cut by default" is ON here (and the request may ask for a half cut):
+    a backend without a half cutter still gets a full cut.
+    """
+    client, dispatch = await make_client(
+        default_half_cut=True, supported=BrotherQLBackend.half_cut_supported
+    )
+    response = await client.post(f"/api/v1/print/{client.slug}/batch", json=_body(override))
+    assert response.status_code == 202, response.text
+    assert dispatch.await_args.kwargs["half_cut"] is False
