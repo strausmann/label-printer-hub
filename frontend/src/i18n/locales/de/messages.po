@@ -15,6 +15,7 @@ msgstr "„Öffnen in“ erscheint, sobald für {sourceName} eine öffentliche W
 #: src/features/calibration/guide/StillOff.tsx
 #: src/features/calibration/SuggestionCard.tsx
 #: src/features/printers/TestPrintButton.tsx
+#: src/features/settings/PrinterForm.tsx
 msgid "(opens in a new tab)"
 msgstr "(öffnet in einem neuen Tab)"
 
@@ -4332,6 +4333,10 @@ msgstr "nicht gesendet"
 #: src/features/printers/printConfirmation.ts
 msgid "Not tested yet — a test print finds out"
 msgstr "Noch nicht getestet – ein Testdruck findet es heraus"
+
+#: src/features/settings/PrinterForm.tsx
+msgid "Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not."
+msgstr "Nicht getestet: Der Hub steuert dieses Modell wie ein getestetes, aber mit dem Hub hat noch niemand darauf gedruckt. Bitte melde deinen ersten Druck, ob er klappt oder nicht."
 
 #: src/features/archive/ArchivePage.tsx
 msgid "Not used since"
@@ -9094,6 +9099,10 @@ msgstr "Wo der Bogencode hinkommt"
 #: src/features/archive/TypeForm.tsx
 msgid "Where the vendor printed on the front of the sheet. The hub keeps the sheet code, its QR code and the feed mark out of these areas."
 msgstr "Wo der Hersteller auf die Vorderseite des Bogens gedruckt hat. Der Hub hält Bogencode, QR-Code und Einzugsmarke aus diesen Bereichen heraus."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "Where to report it"
+msgstr "Wo du ihn meldest"
 
 #: src/features/calibration/CheckPrintDialog.tsx
 msgid "Which sheet?"

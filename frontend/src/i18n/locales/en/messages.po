@@ -15,6 +15,7 @@ msgstr "\"Open in\" appears once a public web address is set for {sourceName}."
 #: src/features/calibration/guide/StillOff.tsx
 #: src/features/calibration/SuggestionCard.tsx
 #: src/features/printers/TestPrintButton.tsx
+#: src/features/settings/PrinterForm.tsx
 msgid "(opens in a new tab)"
 msgstr "(opens in a new tab)"
 
@@ -4332,6 +4333,10 @@ msgstr "not submitted"
 #: src/features/printers/printConfirmation.ts
 msgid "Not tested yet — a test print finds out"
 msgstr "Not tested yet — a test print finds out"
+
+#: src/features/settings/PrinterForm.tsx
+msgid "Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not."
+msgstr "Not tested: the hub drives this model like a tested one, but nobody has printed on it with the hub yet. Please report your first print, whether it works or not."
 
 #: src/features/archive/ArchivePage.tsx
 msgid "Not used since"
@@ -9094,6 +9099,10 @@ msgstr "Where the sheet code goes"
 #: src/features/archive/TypeForm.tsx
 msgid "Where the vendor printed on the front of the sheet. The hub keeps the sheet code, its QR code and the feed mark out of these areas."
 msgstr "Where the vendor printed on the front of the sheet. The hub keeps the sheet code, its QR code and the feed mark out of these areas."
+
+#: src/features/settings/PrinterForm.tsx
+msgid "Where to report it"
+msgstr "Where to report it"
 
 #: src/features/calibration/CheckPrintDialog.tsx
 msgid "Which sheet?"

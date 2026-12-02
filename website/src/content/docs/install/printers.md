@@ -32,6 +32,10 @@ snmpwalk -v 2c -c public <printer-address> 1.3.6.1.4.1.2435.2.3.9.1.1.7.0
 
 If SNMP does not answer, open the printer's own web page and enable SNMPv1/v2c with the community `public` (on many models under **Network > Protocols > SNMP**).
 
+### Models marked not tested
+
+The printer form marks a model "not tested" when the hub drives it like a tested model of the same family, through the same printing library, but nobody has printed on one with the hub yet. It should work; it is not proven. Your first print is the test. Please report it, whether it works or not: for the QL-1110NWB in [#259](https://github.com/strausmann/labelyard/issues/259), for any other model with the [printer compatibility form](https://github.com/strausmann/labelyard/issues/new?template=printer-compatibility.yml). Name the model, the tape or roll, and what came out of the printer.
+
 ### Status discovery
 
 The hub reads the state and the tape of a tape printer over SNMP only when **Status discovery** is on for that printer. In the printer form under **Settings > Printers**, switch it on and enter the **SNMP community** (`public` unless you changed it on the printer). The hub stores the community and never shows it again: the field stays empty, and a note says that one is stored. Leave the field empty to keep it, or type a new one to replace it. If you change the host or the port, enter the community again; the hub does not send a stored community to another address. Printing works without discovery; the overview then shows the printer as not monitored.
