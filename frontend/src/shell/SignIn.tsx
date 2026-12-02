@@ -46,7 +46,7 @@ function FirstKeyHint() {
   return (
     <section aria-labelledby="first-key-heading" className="flex flex-col gap-2 border-t border-line pt-5">
       <h2 id="first-key-heading" className="font-bold">
-        {t`No key exists yet`}
+        {t`No admin key yet`}
       </h2>
       <p>{t`This hub has no admin key. Create the first one on the machine that runs the hub:`}</p>
       <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-r2 bg-sunken p-3 font-mono text-small">

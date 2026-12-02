@@ -4005,6 +4005,10 @@ msgstr "nein"
 msgid "No"
 msgstr "Nein"
 
+#: src/shell/SignIn.tsx
+msgid "No admin key yet"
+msgstr "Noch kein Admin-Schlüssel"
+
 #: src/features/printers/offlineDetail.ts
 msgid "No answer over SNMP (UDP 161). Check that the printer is on, that the community in its status discovery is right and that SNMP is on in the printer."
 msgstr "Keine Antwort über SNMP (UDP 161). Prüfe, ob der Drucker an ist, ob die Community in seiner Statuserkennung stimmt und ob SNMP im Drucker eingeschaltet ist."
@@ -4103,10 +4107,6 @@ msgstr "Noch keine Aufträge."
 #: src/features/jobs/JobsPage.tsx
 msgid "No jobs."
 msgstr "Keine Aufträge."
-
-#: src/shell/SignIn.tsx
-msgid "No key exists yet"
-msgstr "Es gibt noch keinen Schlüssel"
 
 #: src/shell/SignIn.tsx
 msgid "No key? Ask the person who runs this hub."

@@ -103,7 +103,7 @@ describe("SignIn", () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
       Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
       await renderSignIn(async () => undefined, "en", { first_run: true });
-      const block = screen.getByRole("region", { name: "No key exists yet" });
+      const block = screen.getByRole("region", { name: "No admin key yet" });
       expect(within(block).getByText(CMD)).toBeVisible();
       await userEvent.click(within(block).getByRole("button", { name: "Copy command" }));
       expect(writeText).toHaveBeenCalledWith(CMD);
@@ -113,7 +113,7 @@ describe("SignIn", () => {
 
     it("reads in German", async () => {
       await renderSignIn(async () => undefined, "de", { first_run: true });
-      const block = screen.getByRole("region", { name: "Es gibt noch keinen Schlüssel" });
+      const block = screen.getByRole("region", { name: "Noch kein Admin-Schlüssel" });
       expect(within(block).getByRole("link", { name: /So funktioniert die erste Anmeldung/ })).toHaveAttribute("href", "https://labelyard.app/de/install/#erste-anmeldung");
     });
 
