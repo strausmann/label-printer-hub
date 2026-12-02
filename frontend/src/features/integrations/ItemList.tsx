@@ -16,7 +16,7 @@ import { clampCopies, MAX_COPIES, useCart, type ContentType, type LookupApp } fr
 import { ItemPreview } from "../lookup/ItemPreview";
 import { usePrinterChoice } from "../lookup/PrinterPicker";
 import { PANEL, PRIMARY_BUTTON, SECONDARY_BUTTON, SECTION_HEADING } from "../ui";
-import { byLabelOrder, swatchBackground, useItemList, type LookupHit } from "./listApi";
+import { byLabelOrder, distinctItems, swatchBackground, useItemList, type LookupHit } from "./listApi";
 
 /** Typing settles for this long before the list asks again. */
 export const FILTER_DEBOUNCE_MS = 300;
@@ -66,7 +66,7 @@ export function ItemList({ app }: { app: LookupApp }) {
   const selectAll = useRef<HTMLInputElement>(null);
 
   const pages = list.data?.pages ?? [];
-  const items = pages.flatMap((p) => p.items);
+  const items = distinctItems(pages);
   const total = pages[0]?.total ?? 0;
   const truncated = pages.some((p) => p.truncated);
   const shownSelected = items.filter((item) => selected.has(item.id)).length;

@@ -31,6 +31,12 @@ export const useItemList = (app: LookupApp, query: string) =>
     staleTime: 30_000,
   });
 
+/** The items of all loaded pages, each id once (the first one wins): the list can move between two pages. */
+export function distinctItems(pages: readonly LookupPage[]): LookupHit[] {
+  const seen = new Set<string>();
+  return pages.flatMap((p) => p.items).filter((item) => !seen.has(item.id) && !!seen.add(item.id));
+}
+
 /** A filament colour as a CSS colour; anything that is not `RRGGBB` is dropped (it comes from another system). */
 export const cssColour = (hex: string): string | null => (/^[0-9a-f]{6}$/i.test(hex) ? `#${hex}` : null);
 

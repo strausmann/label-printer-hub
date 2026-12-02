@@ -177,6 +177,27 @@ describe("spool list", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
+  it("lists a spool once when the next page repeats one the page before had (the list moved)", async () => {
+    // A spool was added between the two requests: page 2 starts with the last row of page 1.
+    const many = Array.from({ length: 60 }, (_, i) => hit(String(60 - i), `Spool ${60 - i}`));
+    mockApi({
+      "GET /api/v1/lookup/spoolman": (_init: RequestInit, url: URL) => {
+        const page = Number(url.searchParams.get("page") ?? 1);
+        const items = page === 1 ? many.slice(0, 50) : many.slice(49);
+        return { app: "spoolman", items, page, page_size: 50, total: 60, truncated: false };
+      },
+    });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await renderApp({ path: "/integrations/spoolman" });
+    await waitFor(async () => expect(await rows()).toHaveLength(50));
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(async () => expect(await rows()).toHaveLength(60));
+    expect(screen.getAllByRole("link", { name: "Spool 11" })).toHaveLength(1);
+    expect(screen.getByText("Select all shown (60)")).toBeVisible();
+    expect(errors.mock.calls.some((c) => String(c[0]).includes("same key"))).toBe(false);
+    errors.mockRestore();
+  });
+
   it("says so when the search read only the newest spools", async () => {
     mockApi({ "GET /api/v1/lookup/spoolman": listing(SPOOLS, { truncated: true }) });
     await renderApp({ path: "/integrations/spoolman" });
