@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../../test-utils";
-import { ADMIN_PRINTER, mockApi, PAGE_PRINTER, PRINTER_MODELS, respond } from "../test-api";
+import { ADMIN_PRINTER, mockApi, PAGE_PRINTER, PRINTER_MODELS, PT_D600_MODEL, respond } from "../test-api";
 import formSource from "./PrinterForm.tsx?raw";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -25,7 +25,7 @@ describe("model choice in the printer form", () => {
   it("model select is filled from the api for the chosen backend", async () => {
     const { calls } = await openAdd();
     const model = await screen.findByRole("button", { name: /Model/ });
-    // The first tested model of the driver is chosen at first.
+    // The driver's reference model is chosen at first.
     await waitFor(() => expect(model).toHaveTextContent("Brother PT-P750W (the hub prints tape up to 24 mm)"));
     await userEvent.click(model);
     expect(optionNames()).toEqual([
@@ -54,6 +54,19 @@ describe("model choice in the printer form", () => {
     const sent = JSON.parse(calls.filter((c) => c.method === "POST").at(-1)!.body!) as Record<string, unknown>;
     expect(sent).toMatchObject({ backend: "brother_ql", model: "QL-820NWB" });
     expect(calls.some((c) => c.path === "/api/v1/printer-models")).toBe(true);
+  });
+
+  it("preselects the reference model of the driver, not the first tested one by name", async () => {
+    // The PT-D600 is tested and sorts before the PT-P750W: a new printer still starts with the PT-P750W.
+    mockApi({
+      "GET /api/v1/admin/printers": [],
+      "GET /api/v1/printer-models": [PT_D600_MODEL, ...PRINTER_MODELS],
+      "POST /api/v1/admin/printers": {},
+    });
+    await renderApp({ path: "/settings/printers" });
+    await userEvent.click(await screen.findByRole("button", { name: "Add printer" }));
+    const model = await screen.findByRole("button", { name: /Model/ });
+    await waitFor(() => expect(model).toHaveTextContent("Brother PT-P750W (the hub prints tape up to 24 mm)"));
   });
 
   it("explains \"not tested\" under an untested model and links where to report (newcomer walkthrough)", async () => {

@@ -148,6 +148,7 @@ class _QLDriverBase:
     supported_tapes: ClassVar[tuple[TapeSpec, ...]]
     has_cutter: ClassVar[bool] = True
     half_cut_supported: ClassVar[bool] = False  # the half cut is a P-touch feature
+    default_model: ClassVar[bool] = False
     two_color: ClassVar[bool] = False
     untested: ClassVar[bool] = True
 
@@ -232,6 +233,7 @@ class QL820NWBDriver(_QLDriverBase):
     """
 
     model_id = "QL-820NWB"
+    default_model = True  # the reference model: a new QL printer starts with it
     pjl_signatures: ClassVar[list[str]] = ["QL-820NWB"]
     snmp_model_oid_value_substr = "QL-820NWB"
     dpi = (300, 300)

@@ -4927,6 +4927,11 @@ export interface components {
              * @enum {string}
              */
             backend: "ptouch" | "brother_ql";
+            /**
+             * Default Model
+             * @description A new printer of this backend starts with this model (one per backend).
+             */
+            default_model: boolean;
             dpi: components["schemas"]["TapeResolution"];
             /**
              * Family
