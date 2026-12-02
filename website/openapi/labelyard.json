@@ -3843,6 +3843,7 @@
             "type": "boolean"
           },
           "first_run": {
+            "description": "True while no enabled, unexpired admin key exists. Public: it tells any caller whether the hub has a usable admin key (unlike bootstrap_open, which needs a bootstrap key to be set).",
             "title": "First Run",
             "type": "boolean"
           },
