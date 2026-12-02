@@ -605,3 +605,52 @@ def test_a_bare_internal_host_after_any_non_host_character_is_found(tail: str) -
 def test_a_host_that_only_contains_the_internal_one_stays(tail: str) -> None:
     payload = f"{GROCY_WEB}/x{tail}"
     assert redact_for(_auth("read"), "grocy", payload, _settings(grocy=GROCY_WEB)) == payload
+
+
+# -- a single-word internal host (a Compose service name), re-review round 2 of #469, N2 ------
+
+
+def _grocy(internal: str, web: str = GROCY_WEB) -> _Settings:
+    return _Settings({"integrations.grocy.url": internal, "integrations.grocy.web_url": web})
+
+
+@pytest.mark.parametrize(
+    ("internal", "payload"),
+    [
+        ("http://api:8000", f"{GROCY_WEB}/api/objects/products/12"),
+        ("http://web", f"{GROCY_WEB}/web/product/12"),
+        ("http://grocy:9283", f"{GROCY_WEB}/x#grocy"),
+        ("http://app", f"{GROCY_WEB}/x?next=a,app"),
+    ],
+)
+def test_a_word_that_names_a_service_host_stays_in_a_public_link(
+    internal: str, payload: str
+) -> None:
+    """A single-word host is an ordinary word in a path, a fragment or a list: the public link
+    stays. Only a URL form (``//host``, ``user@host``) or the word with a port betrays it."""
+    assert redact_for(_auth("read"), "grocy", payload, _grocy(internal)) == payload
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        f"{GROCY_WEB}/x?next=api:8000/x",  # the word with its port
+        f"{GROCY_WEB}/go/api:8000/x",
+        f"{GROCY_WEB}/x#api:8000",
+        f"{GROCY_WEB}/x?u=http://api/y",  # after //
+        f"{GROCY_WEB}/x?u=user@api/y",  # user info
+    ],
+)
+def test_a_service_host_in_url_form_or_with_its_port_is_found(payload: str) -> None:
+    assert redact_for(_auth("read"), "grocy", payload, _grocy("http://api:8000")) is None
+
+
+@pytest.mark.parametrize(
+    "tail",
+    ["#10.0.0.5:9283/y", "?next=a,10.0.0.5/y", "/go/10.0.0.5/y", "#10.0.0.5"],
+)
+def test_an_internal_ip_address_after_any_non_host_character_is_found(tail: str) -> None:
+    settings = _grocy("http://10.0.0.5:9283")
+    assert redact_for(_auth("read"), "grocy", f"{GROCY_WEB}/x{tail}", settings) is None
+    longer = f"{GROCY_WEB}/x/go/110.0.0.5/y"  # another address that ends with it
+    assert redact_for(_auth("read"), "grocy", longer, settings) == longer
