@@ -241,5 +241,35 @@ class PrinterStateTest(unittest.TestCase):
         self.assertEqual(printer.outstanding, 0)
 
 
+class SnmpSendFailureTest(unittest.TestCase):
+    """A reply that cannot be sent must not end the agent (spoofed or unreachable source)."""
+
+    class Sock:
+        def __init__(self, fail: Exception | None) -> None:
+            self.fail, self.sent = fail, []
+
+        def sendto(self, data: bytes, addr: Any) -> int:
+            if self.fail is not None:
+                raise self.fail
+            self.sent.append((data, addr))
+            return len(data)
+
+    def setUp(self) -> None:
+        self.printer = FakePrinter(status_block())
+        self.packet = request([HR_STATUS])
+
+    def test_a_reply_is_sent(self) -> None:
+        sock = self.Sock(None)
+        ptb.answer_snmp(sock, self.packet, ("192.0.2.9", 5000), self.printer)
+        self.assertEqual(len(sock.sent), 1)
+
+    def test_a_failing_send_is_survived_and_logged_once(self) -> None:
+        sock = self.Sock(PermissionError(13, "Permission denied"))
+        with self.assertLogs("ptouch-bridge", level="WARNING") as logs:
+            for _ in range(3):
+                ptb.answer_snmp(sock, self.packet, ("255.255.255.255", 5000), self.printer)
+        self.assertEqual(len(logs.records), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

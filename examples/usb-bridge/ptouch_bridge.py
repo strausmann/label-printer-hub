@@ -31,7 +31,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import ClassVar, Protocol
+from typing import Any, ClassVar, Protocol
 
 DEVICE = os.environ.get("PTB_DEVICE", "/dev/usb/lp0")
 BIND = os.environ.get("PTB_BIND", "0.0.0.0")  # a network bridge listens on the LAN
@@ -665,19 +665,37 @@ def handle_snmp(packet: bytes, printer: StatusSource) -> bytes | None:
     return tlv(0x30, enc_int(version) + enc_str(community) + tlv(0xA2, resp))
 
 
+_send_failure_logged = False
+
+
+def answer_snmp(sock: Any, packet: bytes, addr: tuple[str, int], printer: StatusSource) -> None:
+    """Answer one SNMP request. A reply that cannot be sent (a spoofed broadcast source, an
+    unreachable address) is logged once and dropped: it must never end the agent."""
+    global _send_failure_logged
+    try:
+        reply = handle_snmp(packet, printer)
+    except (ValueError, IndexError) as exc:
+        log.debug("%s: malformed SNMP packet (%s)", addr[0], exc)
+        return
+    if reply is None:
+        return
+    try:
+        sock.sendto(reply, addr)
+    except OSError as exc:
+        if not _send_failure_logged:
+            _send_failure_logged = True
+            log.warning(
+                "SNMP reply to %s not sent (%s); further failures are not logged", addr[0], exc
+            )
+
+
 def snmp_server(printer: Printer) -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((BIND, SNMP_PORT))
     log.info("SNMP agent listening on %s:%d/udp", BIND, SNMP_PORT)
     while True:
         packet, addr = sock.recvfrom(4096)
-        try:
-            reply = handle_snmp(packet, printer)
-        except (ValueError, IndexError) as exc:
-            log.debug("%s: malformed SNMP packet (%s)", addr[0], exc)
-            continue
-        if reply is not None:
-            sock.sendto(reply, addr)
+        answer_snmp(sock, packet, addr, printer)
 
 
 # --------------------------------------------------------------------------- main
