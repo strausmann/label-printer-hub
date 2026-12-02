@@ -434,6 +434,7 @@ async def get_sheet_type(key: KeyPath, session: SessionDep, _auth: ReadDep) -> S
     responses=_NOT_FOUND,
 )
 async def get_sheet_type_id_placement(
+    request: Request,
     key: KeyPath,
     session: SessionDep,
     auth: ReadDep,
@@ -447,8 +448,13 @@ async def get_sheet_type_id_placement(
             for p in (await session.execute(select(Printer).order_by(col(Printer.name)))).scalars()
             if p.enabled and is_page_printer(p) and (not allowed or str(p.id) in allowed)
         ]
+        language = request.app.state.settings_store.get("general.language")
         rows = await print_service.id_placement_rows(
-            session, type_key=key, printers=printers, tray=tray
+            session,
+            type_key=key,
+            printers=printers,
+            tray=tray,
+            language=None if language is None else str(language),
         )
     out: list[IdPlacementRow] = []
     for r in rows:

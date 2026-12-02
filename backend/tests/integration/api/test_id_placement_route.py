@@ -308,3 +308,50 @@ async def test_the_version_routes_document_the_zone_and_position_refusals() -> N
             "id_position_overlaps_cell",
         ):
             assert code in text, (path, code)
+
+
+# ---------------------------------------- the routes decide beside the feed mark (re-review N1)
+
+# Two columns on A4: a top band of about 94 mm, which the code and the feed mark share.
+NARROW = Geometry("A4", 21000, 29700, 4570, 2120, 2, 12, 4820, 2120, 2130, 985, None, "rectangle")
+
+
+async def test_margin_check_and_id_placement_match_the_probe_beside_the_mark() -> None:
+    """Re-review of #469, N1: a realistic code (prefix of ten) and type on a two-column sheet.
+    The margin check and the per-printer view decide the code beside the feed mark, as the
+    print and the probe do: the mark is placed and the code's rectangle is the probe's."""
+    from app.calibration import probe
+
+    async with running() as rig:
+        admin = await _admin()
+        async with _factory()() as s:
+            await ts.create_type(
+                s,
+                ts.TypeFields(
+                    "avery-narrow", "ABCDEFGHIJ", "Avery Zweckform", ["L4736REV"], None, None
+                ),
+                NARROW,
+                actor="t",
+            )
+        assert (await _patch(rig, "avery-narrow", {"id_margin_band": "top"}, admin)).is_success
+
+        check = await rig.client.get(
+            "/api/v1/sheets/margin-check",
+            params={"type": "avery-narrow", "printer": "page-1"},
+            headers=rig.reader,
+        )
+        rows = await _rows(rig, "avery-narrow")
+        async with _factory()() as s:
+            payload = await probe.build_probe_payload(
+                s, rig.printer_id, "auto", type_key="avery-narrow", version=None, grid=False,
+                time_zone="UTC", language="en",
+            )  # fmt: skip
+
+        assert check.status_code == 200, check.text
+        body = check.json()
+        assert body["feed_mark"] is True and body["feed_mark_reason"] is None
+        r = payload.detail["id_rect"]
+        want = {"x_mm": r["x"] / 100, "y_mm": r["y"] / 100, "w_mm": r["w"] / 100}
+        assert {k: body["rect"][k] for k in want} == want
+        (row,) = [x for x in rows.json() if x["printer_id"] == str(rig.printer_id)]
+        assert {k: row[k] for k in want} == want

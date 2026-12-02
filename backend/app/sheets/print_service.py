@@ -163,6 +163,7 @@ from app.sheets.planner import (
     feed_mark_text,
     margin_bands_hmm,
     margin_id_text,
+    margin_placement_beside_mark,
     margin_placement_with_reason,
     plan,
     printed_boxes,
@@ -2511,6 +2512,34 @@ def _place_id_with_reason(
     )
 
 
+def _place_new_id_with_reason(
+    geometry: Geometry,
+    rule: MarginRule,
+    facts: PrinterFacts,
+    deviation: Any,
+    scan: Callable[[str], str],
+    code: str,
+    type_label: str,
+    language: str | None,
+) -> tuple[MarginPlacement | None, IdPlacementReason | None]:
+    """The margin ID of a new sheet's first page, decided beside the feed mark it still owes
+    (``margin_placement_beside_mark``), as the print and the probe decide it (re-review N1)."""
+    return margin_placement_beside_mark(
+        geometry,
+        hw=facts.margins_hmm,
+        dev=deviation,
+        payload=scan(code),
+        dpi=facts.render_dpi,
+        mark_text=feed_mark_text(language),
+        zones=rule.zones,
+        band_rule=rule.band,
+        align=rule.align,
+        offset_hmm=rule.offset_hmm,
+        text=margin_id_text(code, type_label),
+        code_text=code,
+    )
+
+
 async def _type_and_geometry(
     session: AsyncSession, type_key: str
 ) -> tuple[SheetType, Geometry, MarginRule]:
@@ -2551,8 +2580,8 @@ async def margin_check(
     scan = scan_payload_builder(str(get_settings().public_url))
     code = await ss.peek_next_code(session, sheet_type.key)
     label = sheet_type_label(sheet_type.vendor, sheet_type.product_codes, sheet_type.key)
-    placement, id_reason = _place_id_with_reason(
-        geometry, rule, facts, deviation, scan, code, label
+    placement, id_reason = _place_new_id_with_reason(
+        geometry, rule, facts, deviation, scan, code, label, language
     )
     mark, mark_reason = choose_feed_mark(
         geometry,
@@ -2600,13 +2629,18 @@ class IdPlacementResult:
 
 
 async def id_placement_rows(
-    session: AsyncSession, *, type_key: str, printers: Sequence[Printer], tray: str | None
+    session: AsyncSession,
+    *,
+    type_key: str,
+    printers: Sequence[Printer],
+    tray: str | None,
+    language: str | None,
 ) -> list[IdPlacementResult]:
     """Whether and where the margin ID of a new sheet of ``type_key`` fits each printer.
 
     One row per printer, with its default tray or ``tray`` (a printer without that tray is
-    evaluated on its default). The same decision ``margin_check`` makes, without the feed mark.
-    Read-only.
+    evaluated on its default). The same decision ``margin_check`` makes, beside the feed mark in
+    ``language`` that a new sheet still owes; the mark itself is not reported. Read-only.
     """
     sheet_type, geometry, rule = await _type_and_geometry(session, type_key)
     scan = scan_payload_builder(str(get_settings().public_url))
@@ -2622,8 +2656,8 @@ async def id_placement_rows(
             await calibration_service.snapshot(session, printer.id, tray_key)
         )
         facts = await load_printer_facts(session, printer.id)
-        placement, reason = _place_id_with_reason(
-            geometry, rule, facts, deviation, scan, code, label
+        placement, reason = _place_new_id_with_reason(
+            geometry, rule, facts, deviation, scan, code, label, language
         )
         offset = None
         if placement is not None:
