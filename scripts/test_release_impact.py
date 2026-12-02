@@ -1182,6 +1182,8 @@ class ValidateHighlightsTest(unittest.TestCase):
             "<details>\n<summary>More</summary>\n\nShown on click.\n\n</details>",
             'Line one<br>line two, an image <img src="x.png" alt="x"> and <br/>.',
             "Inline `<details>` and a link <https://labelyard.app> stay text.",
+            'A self-closing tag with attributes <svg viewBox="0 0 10 10" /> needs no end tag.',
+            "A code span over two lines, `<details>\nopen`, is text too.",
         ):
             self.assertEqual(ri.validate_highlights(notes(after=after)), [], after)
 
