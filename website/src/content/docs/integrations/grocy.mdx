@@ -32,7 +32,7 @@ Grocy has a label printer feature of its own: a print button for products, stock
 3. Choose the **default printer**. **First enabled tape printer** picks the first tape printer that is enabled. A page printer also needs a **sheet type**, see [Printing Grocy labels onto sheets](#printing-grocy-labels-onto-sheets).
 4. For each label type, choose a layout and a printer. A type left at **Same as default** goes to the default printer, with its sheet type. The layout with a detail line needs a second line from Grocy, which Grocy sends only for a stock entry with a due date. Any other label with that layout prints without the detail line, and the job records the layout it printed.
 5. Press **Save**.
-6. Create an API key with the `print` scope under **Settings > Access and keys**, limited to the printers of these labels (see [keys in a URL](/admin/api-keys/#keys-in-a-url)).
+6. Create an API key with the `print` scope under **Settings > Access and keys**. Under **Printers** choose **Only these printers** and tick the printers of these labels (see [keys in a URL](/admin/api-keys/#keys-in-a-url)).
 7. Copy the lines the panel shows into Grocy's `data/config.php` and replace `<print-key>` with that key:
 
 ```php

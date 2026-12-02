@@ -8,7 +8,9 @@ import { useInfo } from "../../app/session";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
 import { StatusBadge } from "../../shell/StatusBadge";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
-import { useApiKeyAdmin, useApiKeys, useSaveSettings, type ApiKey, type SettingView } from "./api";
+import { useAdminPrinters, useApiKeyAdmin, useApiKeys, useSaveSettings, type ApiKey, type SettingView } from "./api";
+import { KeyPrinterChoice } from "./KeyPrinterChoice";
+import { createBody, printerNames, restrictionOf, type Restriction } from "./keyPrinters";
 import { CheckboxChoices, ModalDialog, TextInput } from "./controls";
 import { useSettingsDraft } from "./draft";
 import { SaveFeedback, useErrorText } from "./feedback";
@@ -61,7 +63,10 @@ function CreateKey({ onCreated }: { onCreated: (plaintext: string) => void }) {
   const admin = useApiKeyAdmin();
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>(["read"]);
+  const [printers, setPrinters] = useState<Restriction>({ mode: "all", ids: [] });
   const scopeOptions = SCOPES.map((id) => ({ id, label: id }));
+  const isAdmin = scopes.includes("admin");
+  const noPrinter = !isAdmin && printers.mode === "only" && printers.ids.length === 0;
 
   return (
     <form
@@ -70,12 +75,13 @@ function CreateKey({ onCreated }: { onCreated: (plaintext: string) => void }) {
       onSubmit={(event) => {
         event.preventDefault();
         admin.create.mutate(
-          { name: name.trim(), scopes },
+          createBody(name.trim(), scopes, printers),
           {
             onSuccess: (created) => {
               onCreated(created.plaintext);
               setName("");
               setScopes(["read"]);
+              setPrinters({ mode: "all", ids: [] });
             },
           },
         );
@@ -83,8 +89,9 @@ function CreateKey({ onCreated }: { onCreated: (plaintext: string) => void }) {
     >
       <TextInput label={t`Key name`} value={name} onChange={setName} description={t`A name that tells you who uses it, for example “Kept”.`} />
       <CheckboxChoices label={t`Scopes`} value={scopes} options={scopeOptions} onChange={setScopes} />
+      <KeyPrinterChoice value={printers} onChange={setPrinters} admin={isAdmin} />
       <div>
-        <Button type="submit" isDisabled={name.trim() === "" || scopes.length === 0 || admin.create.isPending} className={PRIMARY_BUTTON}>
+        <Button type="submit" isDisabled={name.trim() === "" || scopes.length === 0 || noPrinter || admin.create.isPending} className={PRIMARY_BUTTON}>
           {t`Create key`}
         </Button>
       </div>
@@ -99,7 +106,13 @@ function KeyList() {
   const keys = useApiKeys();
   const admin = useApiKeyAdmin();
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const printers = useAdminPrinters();
   const revokingName = revoking?.name ?? "";
+  const reach = (key: ApiKey) =>
+    key.scopes.includes("admin") || key.allowed_printer_ids.length === 0
+      ? t`All printers`
+      : t`Only ${printerNames(key.allowed_printer_ids, printers.data, t`a removed printer`)}`;
 
   if (keys.isPending) return <p role="status" className="text-ink-2">{t`Loading…`}</p>;
   if (keys.isError) return <p role="alert">{t`The keys could not be loaded.`}</p>;
@@ -111,7 +124,7 @@ function KeyList() {
             <div className="min-w-48 flex-1">
               <div className="font-bold">{key.name}</div>
               <div className="text-small text-ink-2">
-                <span className="font-mono">{key.key_prefix}…</span> · <LastUsed at={key.last_used_at} />
+                <span className="font-mono">{key.key_prefix}…</span> · {reach(key)} · <LastUsed at={key.last_used_at} />
               </div>
             </div>
             <span className="flex gap-2">
@@ -124,6 +137,11 @@ function KeyList() {
             {key.scopes.includes("admin") && key.allowed_printer_ids.length > 0 ? (
               <p className="basis-full text-small text-ink-2">{t`A printer list is stored on this key. Ignored for admin keys: an admin key acts on every printer.`}</p>
             ) : null}
+            {key.enabled && !key.scopes.includes("admin") && editing !== key.id ? (
+              <Button aria-label={t`Printers for ${key.name}`} onPress={() => setEditing(key.id)} className={SECONDARY_BUTTON}>
+                {t`Printers`}
+              </Button>
+            ) : null}
             {key.enabled ? (
               <Button aria-label={t`Revoke ${key.name}`} onPress={() => setRevoking(key)} className={SECONDARY_BUTTON}>
                 {t`Revoke`}
@@ -131,6 +149,7 @@ function KeyList() {
             ) : (
               <StatusBadge state="idle" label={t`Revoked`} />
             )}
+            {editing === key.id ? <EditPrinters apiKey={key} onDone={() => setEditing(null)} /> : null}
           </li>
         ))}
       </ul>
@@ -152,6 +171,33 @@ function KeyList() {
       </ModalDialog>
       {admin.revoke.isError ? <p role="alert">{errorText(admin.revoke.error, t`The key could not be revoked.`)}</p> : null}
     </>
+  );
+}
+
+/** Change which printers a key may print on, in place on its row (mockup N3); the key itself is never shown again. */
+function EditPrinters({ apiKey, onDone }: { apiKey: ApiKey; onDone: () => void }) {
+  const { t } = useLingui();
+  const errorText = useErrorText();
+  const admin = useApiKeyAdmin();
+  const [value, setValue] = useState<Restriction>(restrictionOf(apiKey.allowed_printer_ids));
+  const empty = value.mode === "only" && value.ids.length === 0;
+  return (
+    <div className="flex basis-full flex-col gap-3">
+      <KeyPrinterChoice value={value} onChange={setValue} admin={false} />
+      <div className="flex flex-wrap gap-3">
+        <Button
+          isDisabled={empty || admin.setPrinters.isPending}
+          onPress={() => admin.setPrinters.mutate({ id: apiKey.id, allowed: value.mode === "all" ? [] : value.ids }, { onSuccess: onDone })}
+          className={PRIMARY_BUTTON}
+        >
+          {t`Save printers`}
+        </Button>
+        <Button onPress={onDone} className={SECONDARY_BUTTON}>
+          {t`Cancel`}
+        </Button>
+      </div>
+      {admin.setPrinters.isError ? <p role="alert">{errorText(admin.setPrinters.error, t`The printers could not be saved.`)}</p> : null}
+    </div>
   );
 }
 

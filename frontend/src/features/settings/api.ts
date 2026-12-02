@@ -130,8 +130,14 @@ export function useApiKeyAdmin() {
   const done = () => client.invalidateQueries({ queryKey: apiKeysKey });
   return {
     create: useMutation({
-      mutationFn: (body: { name: string; scopes: string[] }) =>
+      mutationFn: (body: { name: string; scopes: string[]; allowed_printer_ids?: string[] }) =>
         apiFetch<ApiKeyCreated>("/api/v1/admin/api-keys", { method: "POST", json: body }),
+      onSuccess: done,
+    }),
+    // Which printers a key may print on (#283); an empty list is every printer.
+    setPrinters: useMutation({
+      mutationFn: ({ id, allowed }: { id: string; allowed: string[] }) =>
+        apiFetch<ApiKey>(`/api/v1/admin/api-keys/${encodeURIComponent(id)}`, { method: "PATCH", json: { allowed_printer_ids: allowed } }),
       onSuccess: done,
     }),
     revoke: useMutation({

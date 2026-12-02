@@ -14,8 +14,10 @@ msgstr "„Öffnen in“ erscheint, sobald für {sourceName} eine öffentliche W
 #: src/features/calibration/guide/ReadingGuide.tsx
 #: src/features/calibration/guide/StillOff.tsx
 #: src/features/calibration/SuggestionCard.tsx
+#: src/features/overview/OverviewPage.tsx
 #: src/features/printers/TestPrintButton.tsx
 #: src/features/settings/PrinterForm.tsx
+#: src/shell/SignIn.tsx
 msgid "(opens in a new tab)"
 msgstr "(öffnet in einem neuen Tab)"
 
@@ -860,6 +862,10 @@ msgstr "Ein Probedruck hat keine Messwerte, die eine Korrektur sein könnten. W�
 msgid "A product code is at most {0} characters."
 msgstr "Ein Produktcode hat höchstens {0} Zeichen."
 
+#: src/features/settings/AccessKeys.tsx
+msgid "a removed printer"
+msgstr "ein entfernter Drucker"
+
 #: src/features/calibration/LiveFit.tsx
 msgid "A residual over 0.3 mm is marked: read that crossing again before you save."
 msgstr "Ein Rest über 0,3 mm ist markiert: Lies diese Kreuzung noch einmal ab, bevor du speicherst."
@@ -887,6 +893,10 @@ msgstr "Ein Bogen nutzt eine neuere Version, deshalb wird diese nur angezeigt."
 #: src/features/archive/errors.ts
 msgid "A sheet uses a newer version, so this one cannot be restored."
 msgstr "Ein Bogen nutzt eine neuere Version, deshalb lässt sich diese nicht wiederherstellen."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "A tape printer (P-touch or QL) by its address, or a page printer for sheets of labels."
+msgstr "Einen Banddrucker (P-touch oder QL) über seine Adresse oder einen Seitendrucker für Etikettenbögen."
 
 #: src/features/archive/errors.ts
 msgid "A text is too long."
@@ -996,6 +1006,7 @@ msgstr "Hinzufügen"
 msgid "Add a note"
 msgstr "Notiz hinzufügen"
 
+#: src/features/overview/OverviewPage.tsx
 #: src/features/settings/PrinterForm.tsx
 msgid "Add a printer"
 msgstr "Drucker hinzufügen"
@@ -1108,6 +1119,10 @@ msgstr "Legt Version {next} von {typeName} an, mit einer Änderungsnotiz, die Dr
 msgid "After a restart"
 msgstr "Nach einem Neustart"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "After the first step"
+msgstr "Nach dem ersten Schritt"
+
 #: src/features/archive/ArchivePage.tsx
 #: src/features/archive/TypeLog.tsx
 #: src/features/jobs/JobsPage.tsx
@@ -1115,6 +1130,8 @@ msgid "All"
 msgstr "Alle"
 
 #: src/features/archive/TypeLog.tsx
+#: src/features/settings/AccessKeys.tsx
+#: src/features/settings/KeyPrinterChoice.tsx
 msgid "All printers"
 msgstr "Alle Drucker"
 
@@ -1137,6 +1154,10 @@ msgstr "Längs"
 #: src/features/archive/TypeDetail.tsx
 msgid "Also updated: {0}"
 msgstr "Ebenfalls aktualisiert: {0}"
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "An admin key always acts on every printer."
+msgstr "Ein Admin-Schlüssel wirkt immer auf alle Drucker."
 
 #: src/features/jobs/jobErrorText.ts
 msgid "An admin released the cells before the job printed."
@@ -1555,6 +1576,7 @@ msgstr "Lässt sich mit dem aktuellen Geheimschlüssel nicht lesen — bitte ern
 #: src/features/printers/IdentityMismatchBanner.tsx
 #: src/features/printers/PrinterDetail.tsx
 #: src/features/printers/RollColourPrompt.tsx
+#: src/features/settings/AccessKeys.tsx
 #: src/features/settings/PrinterForm.tsx
 #: src/features/sheets/AddSheetDialog.tsx
 #: src/features/sheets/backSide/ActivateBackSide.tsx
@@ -1960,6 +1982,10 @@ msgctxt "back side"
 msgid "confirmed"
 msgstr "bestätigt"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "Connect an app"
+msgstr "Eine App anbinden"
+
 #: src/features/settings/Integrations.tsx
 msgid "Connect the apps that labels are made from. A secret belongs to the URL it was saved with: change the URL and you enter the secret again."
 msgstr "Verbinde die Apps, aus denen Etiketten entstehen. Ein Geheimnis gehört zu der URL, mit der es gespeichert wurde: Ändert sich die URL, gibst du das Geheimnis erneut ein."
@@ -2007,6 +2033,7 @@ msgstr "Endlosband"
 #: src/features/settings/AccessKeys.tsx
 #: src/features/settings/GrocyLabelSettings.tsx
 #: src/shell/BootstrapKeyCreated.tsx
+#: src/shell/SignIn.tsx
 msgid "Copied"
 msgstr "Kopiert"
 
@@ -2023,6 +2050,14 @@ msgstr "Kopien von {itemName}"
 #: src/features/scan/ScanScreen.tsx
 msgid "Copy"
 msgstr "Kopieren"
+
+#: src/shell/SignIn.tsx
+msgid "Copy command"
+msgstr "Befehl kopieren"
+
+#: src/shell/SignIn.tsx
+msgid "Copy failed. Select the command and copy it by hand."
+msgstr "Kopieren fehlgeschlagen. Markiere den Befehl und kopiere ihn von Hand."
 
 #: src/features/settings/AccessKeys.tsx
 #: src/shell/BootstrapKeyCreated.tsx
@@ -2733,6 +2768,10 @@ msgstr "Erste freie Zellen"
 msgid "First missing label"
 msgstr "Erstes fehlendes Etikett"
 
+#: src/shell/SignIn.tsx
+msgid "First sign-in: sign in with the one-time key set in LABELYARD_BOOTSTRAP_ADMIN_KEY. It can only create the first admin key; remove the variable afterwards."
+msgstr "Erste Anmeldung: Melde dich mit dem Einmalschlüssel aus LABELYARD_BOOTSTRAP_ADMIN_KEY an. Er kann nur den ersten Admin-Schlüssel anlegen; entferne die Variable danach."
+
 #: src/features/archive/TypeVersions.tsx
 msgid "first version"
 msgstr "erste Version"
@@ -2850,6 +2889,10 @@ msgstr "Schlüssel erzeugen"
 #: src/features/calibration/SuggestionCard.tsx
 msgid "Geometry suggestion"
 msgstr "Vorschlag für die Maße"
+
+#: src/features/overview/OverviewPage.tsx
+msgid "Getting started on labelyard.app"
+msgstr "Erste Schritte auf labelyard.app"
 
 #: src/features/printers/model.ts
 msgid "Green"
@@ -2978,6 +3021,10 @@ msgstr "Wie es das Papier nimmt"
 #: src/features/settings/sections.tsx
 msgid "How long finished jobs stay in the history."
 msgstr "Wie lange abgeschlossene Aufträge im Verlauf bleiben."
+
+#: src/shell/SignIn.tsx
+msgid "How the first sign-in works"
+msgstr "So funktioniert die erste Anmeldung"
 
 #: src/features/printers/TestPrintButton.tsx
 msgid "How to connect a printer"
@@ -3170,6 +3217,10 @@ msgstr "Es ist nicht bekannt, auf welchem Bogentyp die gespeicherte Korrektur ge
 #: src/features/calibration/guide/StillOff.tsx
 msgid "It is the paper feed: push the sheet against the guide and print a second one. Change the correction only if it repeats."
 msgstr "Es ist der Papiereinzug: Leg das Blatt an die Führung an und drucke ein zweites. Ändere die Korrektur erst, wenn es sich wiederholt."
+
+#: src/shell/SignIn.tsx
+msgid "It prints the key once. Paste it above to sign in."
+msgstr "Er gibt den Schlüssel einmal aus. Füg ihn oben ein, um dich anzumelden."
 
 #: src/features/archive/PreprintZonesEditor.tsx
 msgid "It reaches outside the page. Keep it inside the sheet."
@@ -4053,6 +4104,14 @@ msgstr "Noch keine Aufträge."
 msgid "No jobs."
 msgstr "Keine Aufträge."
 
+#: src/shell/SignIn.tsx
+msgid "No key exists yet"
+msgstr "Es gibt noch keinen Schlüssel"
+
+#: src/shell/SignIn.tsx
+msgid "No key? Ask the person who runs this hub."
+msgstr "Kein Schlüssel? Frag die Person, die diesen Hub betreibt."
+
 #: src/features/sheets/CellPanel.tsx
 msgid "No label is stored for this cell any more, so there is nothing to print again."
 msgstr "Für diese Zelle ist kein Etikett mehr gespeichert, deshalb gibt es nichts noch einmal zu drucken."
@@ -4120,6 +4179,10 @@ msgstr "Kein Drucker verfügbar"
 #: src/features/settings/Printers.tsx
 msgid "No printers yet."
 msgstr "Noch keine Drucker."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "No printers yet. An admin adds them under Settings › Printers."
+msgstr "Noch keine Drucker. Ein Admin legt sie unter Einstellungen › Drucker an."
 
 #: src/features/calibration/LiveFit.tsx
 msgid "No probable misreads."
@@ -4584,6 +4647,10 @@ msgctxt "sheet code placement"
 msgid "On the back of the liner"
 msgstr "Auf der Rückseite des Trägerpapiers"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "On the printer's page, press Test print. The hub checks the printer first."
+msgstr "Drück auf der Seite des Druckers auf Testdruck. Der Hub prüft zuerst den Drucker."
+
 #: src/features/calibration/guide/ReadingGuide.tsx
 msgid "On this sheet all crossings lie on one line, so the readings cannot be fitted. Enter the values directly in the form below, then save them."
 msgstr "Auf diesem Bogen liegen alle Kreuzungen auf einer Linie, deshalb lassen sich die Messwerte nicht berechnen. Gib die Werte unten direkt ein und speichere sie."
@@ -4611,6 +4678,11 @@ msgstr "Eine dieser Zellen ist schon belegt. Der Bogen zeigt den aktuellen Stand
 #: src/features/archive/MarginPlacement.tsx
 msgid "One row per enabled page printer, with the tray its sheets use. Pick another tray on a row to check it."
 msgstr "Eine Zeile je aktiviertem Seitendrucker, mit dem Fach, das seine Bögen nutzen. Wähl in einer Zeile ein anderes Fach, um es zu prüfen."
+
+#. placeholder {0}: printerNames(key.allowed_printer_ids, printers.data, t`a removed printer`)
+#: src/features/settings/AccessKeys.tsx
+msgid "Only {0}"
+msgstr "Nur {0}"
 
 #: src/features/calibration/errors.ts
 msgid "Only a check print's readings are recorded in the log. Choose the check print the readings come from."
@@ -4655,6 +4727,10 @@ msgstr "Auf {tapeMm}-mm-Band druckt nur das Spulenetikett. Nimm die anderen Etik
 #: src/features/lookup/CartPage.tsx
 msgid "Only the spool label prints on {tapeMm} mm tape. Remove this label or load 62 mm tape."
 msgstr "Auf {tapeMm}-mm-Band druckt nur das Spulenetikett. Nimm dieses Etikett heraus oder leg 62-mm-Band ein."
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "Only these printers"
+msgstr "Nur diese Drucker"
 
 #: src/features/integrations/IntegrationPage.tsx
 msgid "Open"
@@ -4704,6 +4780,7 @@ msgstr "Drucker öffnen"
 
 #: src/features/integrations/IntegrationPage.tsx
 #: src/features/lookup/ItemView.tsx
+#: src/features/overview/OverviewPage.tsx
 #: src/features/scan/GrocycodePage.tsx
 msgid "Open Settings › Integrations"
 msgstr "Einstellungen › Integrationen öffnen"
@@ -4737,6 +4814,10 @@ msgstr "Bogen öffnen"
 #: src/features/about/DependencyLicences.tsx
 msgid "Operating system packages of the image are listed in its SBOM; their licence texts are in /usr/share/doc inside the image."
 msgstr "Die Betriebssystempakete des Images stehen in seiner SBOM; ihre Lizenztexte liegen im Image unter /usr/share/doc."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "Optional: Snipe-IT, Grocy or Spoolman, so a scan finds the item and its label."
+msgstr "Optional: Snipe-IT, Grocy oder Spoolman, damit ein Scan den Artikel und sein Etikett findet."
 
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "Optional. It checks where the ID can go, and it is needed to print the ID label."
@@ -4994,6 +5075,10 @@ msgstr "Druck #{0} kam aus {1}"
 msgid "print #{n}"
 msgstr "Druck #{n}"
 
+#: src/features/overview/OverviewPage.tsx
+msgid "Print a test label"
+msgstr "Ein Testetikett drucken"
+
 #: src/features/calibration/CalibrationPage.tsx
 msgid "Print a test page, read how far the ink landed from each crossing, and save the correction for this printer and tray."
 msgstr "Drucke eine Testseite, lies an jeder Kreuzung ab, wie weit die Tinte daneben liegt, und speichere die Korrektur für diesen Drucker und dieses Fach."
@@ -5218,14 +5303,25 @@ msgstr "Der Druckerstatus ist unbekannt"
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrintersPage.tsx
 #: src/features/search/printersSource.ts
+#: src/features/settings/AccessKeys.tsx
+#: src/features/settings/KeyPrinterChoice.tsx
 #: src/features/settings/Printers.tsx
 #: src/shell/labels.ts
 msgid "Printers"
 msgstr "Drucker"
 
+#. placeholder {0}: key.name
+#: src/features/settings/AccessKeys.tsx
+msgid "Printers for {0}"
+msgstr "Drucker für {0}"
+
 #: src/features/settings/Printers.tsx
 msgid "Printers live here; there is no configuration file. A disabled printer keeps its history but receives no jobs."
 msgstr "Drucker werden hier verwaltet; es gibt keine Konfigurationsdatei. Ein deaktivierter Drucker behält seinen Verlauf, bekommt aber keine Aufträge."
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "Printers this key may print on"
+msgstr "Drucker, auf denen dieser Schlüssel drucken darf"
 
 #: src/features/jobs/JobDetail.tsx
 #: src/features/jobs/JobsPage.tsx
@@ -5936,6 +6032,10 @@ msgid "Save printer"
 msgstr "Drucker speichern"
 
 #: src/features/settings/AccessKeys.tsx
+msgid "Save printers"
+msgstr "Drucker speichern"
+
+#: src/features/settings/AccessKeys.tsx
 msgid "Save webhook key"
 msgstr "Webhook-Schlüssel speichern"
 
@@ -6123,6 +6223,10 @@ msgstr "Für dieses Fach in den Druckereinstellungen festgelegt."
 #: src/features/settings/feedback.tsx
 msgid "Set the URL first; a secret belongs to its URL."
 msgstr "Setze zuerst die URL; ein Geheimnis gehört zu seiner URL."
+
+#: src/features/overview/OverviewPage.tsx
+msgid "Set up this hub"
+msgstr "Diesen Hub einrichten"
 
 #: src/features/settings/SettingsPage.tsx
 #: src/shell/labels.ts
@@ -7205,6 +7309,10 @@ msgstr "der Hub kennt dieses Druckermodell nicht"
 msgid "The hub got no answer from {0} on port {1}. Check the address in the printer settings, and that the Docker host can reach this port."
 msgstr "Der Hub hat von {0} auf Port {1} keine Antwort bekommen. Prüfe die Adresse in den Druckereinstellungen und ob der Docker-Host diesen Port erreicht."
 
+#: src/features/overview/OverviewPage.tsx
+msgid "The hub has no printer yet. These steps take a few minutes; the panel goes away once a printer is added."
+msgstr "Der Hub hat noch keinen Drucker. Die Schritte dauern ein paar Minuten; der Bereich verschwindet, sobald ein Drucker angelegt ist."
+
 #: src/features/sheets/CellPanel.tsx
 msgid "The hub is busy drawing other labels."
 msgstr "Der Hub zeichnet gerade andere Etiketten."
@@ -7311,6 +7419,10 @@ msgstr "Die Aufträge konnten nicht geladen werden."
 #: src/features/archive/errors.ts
 msgid "The key"
 msgstr "Der Schlüssel"
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "The key can print only on the printers you tick. Grocy's label key should be limited to the printer of its labels."
+msgstr "Der Schlüssel druckt nur auf den Druckern, die du ankreuzt. Den Etikettenschlüssel für Grocy beschränkst du auf den Drucker seiner Etiketten."
 
 #: src/features/settings/AccessKeys.tsx
 #: src/shell/BootstrapKeyCreated.tsx
@@ -7814,6 +7926,10 @@ msgstr "Die Drucker konnten nicht geladen werden."
 msgid "The printers could not be loaded. A saved printer is shown by its short name."
 msgstr "Die Drucker ließen sich nicht laden. Ein gespeicherter Drucker wird mit seinem Kurznamen angezeigt."
 
+#: src/features/settings/AccessKeys.tsx
+msgid "The printers could not be saved."
+msgstr "Die Drucker konnten nicht gespeichert werden."
+
 #: src/features/calibration/RunPicker.tsx
 msgid "The prints of this tray could not be loaded, so the readings cannot be tied to one. Reload the page to try again."
 msgstr "Die Drucke dieses Fachs konnten nicht geladen werden, die Messwerte lassen sich also keinem zuordnen. Lade die Seite neu, um es noch einmal zu versuchen."
@@ -8245,6 +8361,10 @@ msgstr "Dieser Kontrolldruck wurde ohne Korrektur gemacht, er zeigt also den Dru
 msgid "This code is not one the hub knows. Its text:"
 msgstr "Diesen Code kennt der Hub nicht. Sein Text:"
 
+#: src/shell/SignIn.tsx
+msgid "This hub has no admin key. Create the first one on the machine that runs the hub:"
+msgstr "Dieser Hub hat noch keinen Admin-Schlüssel. Leg den ersten auf dem Rechner an, auf dem der Hub läuft:"
+
 #: src/features/about/AboutPage.tsx
 msgid "This hub is free software under the GNU Affero General Public License, version 3 or later. You can get the source of exactly this version at any time."
 msgstr "Dieser Hub ist freie Software unter der GNU Affero General Public License, Version 3 oder neuer. Den Quellcode genau dieser Version bekommst du jederzeit."
@@ -8515,6 +8635,10 @@ msgstr "Diese Zellen warten nicht mehr auf Bestätigung."
 #: src/features/calibration/errors.ts
 msgid "Three readings are needed."
 msgstr "Es werden drei Messwerte gebraucht."
+
+#: src/features/settings/KeyPrinterChoice.tsx
+msgid "Tick at least one printer."
+msgstr "Kreuz mindestens einen Drucker an."
 
 #: src/features/settings/System.tsx
 msgid "Time"

@@ -70,7 +70,7 @@ Every other setting is optional and listed in the [configuration reference](/ref
 
 ## First sign-in
 
-A fresh install has no API key, and the web UI signs in with one. Choose one of two ways:
+A fresh install has no API key, and the web UI signs in with one. Until an admin key exists, the sign-in page shows how to get one. Choose one of two ways:
 
 - **In the browser.** Set `LABELYARD_BOOTSTRAP_ADMIN_KEY` to a one-time key of at least 32 characters (`openssl rand -hex 32`) and restart. Sign in with it; the bootstrap session can only create the first real admin key. Then sign in with the new key and remove the variable.
 - **In the container.** Create the key on the command line; it is printed once:

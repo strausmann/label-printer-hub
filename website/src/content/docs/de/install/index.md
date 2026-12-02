@@ -70,7 +70,7 @@ Alle anderen Einstellungen sind optional und stehen in der [Konfigurationsrefere
 
 ## Erste Anmeldung
 
-Eine frische Installation hat noch keinen API-Schlüssel, und die Weboberfläche meldet sich mit einem an. Du hast zwei Wege:
+Eine frische Installation hat noch keinen API-Schlüssel, und die Weboberfläche meldet sich mit einem an. Solange es keinen Admin-Schlüssel gibt, zeigt die Anmeldeseite, wie du einen bekommst. Du hast zwei Wege:
 
 - **Im Browser.** Setz `LABELYARD_BOOTSTRAP_ADMIN_KEY` auf einen Einmalschlüssel mit mindestens 32 Zeichen (`openssl rand -hex 32`) und starte neu. Melde dich damit an; die Bootstrap-Sitzung kann nur den ersten echten Admin-Schlüssel anlegen. Danach meldest du dich mit dem neuen Schlüssel an und entfernst die Variable.
 - **Im Container.** Leg den Schlüssel auf der Kommandozeile an; er wird einmal ausgegeben:

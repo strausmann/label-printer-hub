@@ -40,7 +40,7 @@ Eine frische Installation hat keinen API-Schlüssel. Leg den ersten Admin-Schlü
 docker exec labelyard labelyard admin create-key --scope admin --name first-admin
 ```
 
-Öffne den Hub im Browser und melde dich mit diesem Schlüssel an. (Alternative: Setz `LABELYARD_BOOTSTRAP_ADMIN_KEY` auf einen einmaligen Schlüssel mit mindestens 32 Zeichen und nimm ihn für die erste Anmeldung.) Weitere Schlüssel mit den Bereichen `read`, `print` oder `admin`, wahlweise auf bestimmte Drucker beschränkt, legst du unter **Einstellungen > Zugang und Schlüssel** an.
+Öffne den Hub im Browser und melde dich mit diesem Schlüssel an. (Alternative: Setz `LABELYARD_BOOTSTRAP_ADMIN_KEY` auf einen einmaligen Schlüssel mit mindestens 32 Zeichen und nimm ihn für die erste Anmeldung.) Solange es noch keinen Admin-Schlüssel gibt, zeigt auch die Anmeldeseite diesen Befehl. Weitere Schlüssel mit den Bereichen `read`, `print` oder `admin` und, unter **Drucker**, wahlweise auf bestimmte Drucker beschränkt, legst du unter **Einstellungen > Zugang und Schlüssel** an. Nach der ersten Anmeldung zeigt die Übersicht **Diesen Hub einrichten** mit den nächsten Schritten, bis es einen Drucker gibt.
 
 ## 2. Den ersten Drucker anlegen
 

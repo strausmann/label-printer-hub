@@ -40,7 +40,7 @@ A fresh install has no API key. Create the first admin key inside the container:
 docker exec labelyard labelyard admin create-key --scope admin --name first-admin
 ```
 
-Open the hub in a browser and sign in with that key. (Alternative: set `LABELYARD_BOOTSTRAP_ADMIN_KEY` to a one-time key of 32 or more characters and use it for the first sign-in.) Further keys, with the scopes `read`, `print` or `admin` and an optional restriction to chosen printers, are made under **Settings > Access and keys**.
+Open the hub in a browser and sign in with that key. (Alternative: set `LABELYARD_BOOTSTRAP_ADMIN_KEY` to a one-time key of 32 or more characters and use it for the first sign-in.) Until the first admin key exists, the sign-in page shows this command too. Further keys, with the scopes `read`, `print` or `admin` and, under **Printers**, an optional restriction to chosen printers, are made under **Settings > Access and keys**. After the first sign-in the overview shows **Set up this hub** with the next steps until a printer exists.
 
 ## 2. Add your first printer
 
