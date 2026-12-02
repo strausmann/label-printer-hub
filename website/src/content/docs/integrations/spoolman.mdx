@@ -26,6 +26,8 @@ Below the lookup field, **All spools** lists your spools, newest first, with col
 4. Pick the **Layout** and the **Copies** for these labels, the same choice the item view of one spool offers. The **Preview** beside the list draws the first ticked spool (or the first listed one) in that layout, for the tape of the printer you chose last. Until you pick a layout, it follows that printer like the item view: the spool label on a QL with a DK width it is drawn for, otherwise **QR code, code and title**. Then choose **Add N to the cart**. They go into the cart in ID order; spools already in the cart are not added twice.
 5. Open the cart. Each line has its own **Layout** there, so you can still change single labels and check them in the preview. Print them as one batch.
 
+A search reads at most the 2 000 newest spools. With more spools than that, the list says **Only the newest items were searched.** Add a word or an ID range to find older ones. The hub keeps what it read for 30 seconds, so a spool you just added can take up to 30 seconds to show up in a search.
+
 From a script, `GET /api/v1/lookup/spoolman?q=<words>&page=1&page_size=50` answers the same list (read scope).
 
 ## Spool label
