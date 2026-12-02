@@ -12,7 +12,7 @@
 
 services:
   labelyard:
-    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.6.0}
+    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.8.0}
     container_name: labelyard
     user: "1000:1000"
     networks:

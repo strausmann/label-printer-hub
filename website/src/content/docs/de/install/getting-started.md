@@ -26,11 +26,11 @@ Heb den geheimen Schlüssel gut auf: Ohne ihn lassen sich die gespeicherten Gehe
 
 ```bash
 docker compose -f compose.standalone.yml up -d
-curl http://localhost:8000/healthz
+until curl -fsS http://localhost:8000/healthz; do sleep 2; done
 curl http://localhost:8000/api/v1/info
 ```
 
-Beide Aufrufe antworten mit `200`. Willst du den Hub ohne Drucker und ohne Reverse Proxy ausprobieren, baut ihn `docker compose -f ../dev/docker-compose.smoke.yml up --build` (aus `examples/` heraus) aus dem lokalen Stand.
+Der erste Start dauert bis zu etwa 30 Sekunden; die Schleife wartet, bis der Hub antwortet, danach antworten beide Aufrufe mit `200`. Willst du einen Release Candidate testen, setz vorher `HUB_VERSION` in `.env` auf seinen vollen Tag, zum Beispiel `1.8.0-rc.2` ([Einen Release Candidate testen](/de/install/#einen-release-candidate-testen)). Willst du den Hub ohne Drucker und ohne Reverse Proxy ausprobieren, baut ihn `docker compose -f ../dev/docker-compose.smoke.yml up --build` (aus `examples/` heraus) aus dem lokalen Stand.
 
 ### Anmelden
 

@@ -26,11 +26,11 @@ Keep the secret key: without it the stored secrets cannot be decrypted.
 
 ```bash
 docker compose -f compose.standalone.yml up -d
-curl http://localhost:8000/healthz
+until curl -fsS http://localhost:8000/healthz; do sleep 2; done
 curl http://localhost:8000/api/v1/info
 ```
 
-Both calls answer with `200`. To try the hub without any printer or reverse proxy, `docker compose -f ../dev/docker-compose.smoke.yml up --build` (from `examples/`) builds it from the local tree.
+The first start takes up to about 30 seconds; the loop waits until the hub answers, then both calls answer with `200`. To test a release candidate, set `HUB_VERSION` in `.env` to its full tag first, for example `1.8.0-rc.2` ([testing a release candidate](/install/#testing-a-release-candidate)). To try the hub without any printer or reverse proxy, `docker compose -f ../dev/docker-compose.smoke.yml up --build` (from `examples/`) builds it from the local tree.
 
 ### Sign in
 
