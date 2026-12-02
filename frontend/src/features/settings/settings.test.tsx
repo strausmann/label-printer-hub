@@ -656,6 +656,8 @@ describe("AccessKeys", () => {
     await renderApp({ path: "/settings/access", info: { auth: { sso_configured: true, bootstrap_open: false } } });
     expect(await screen.findByText(/Sign-in through a reverse proxy is configured/)).toBeVisible();
     expect(screen.getByLabelText("Webhook key")).toHaveValue("");
+    // Grocy's stock-change webhook sends the same key as Spoolman's (newcomer walkthrough).
+    expect(screen.getByText("Spoolman and Grocy send this key with their webhooks. At least 32 characters.")).toBeVisible();
   });
 
   it("warns that a short webhook key is rejected before sending", async () => {

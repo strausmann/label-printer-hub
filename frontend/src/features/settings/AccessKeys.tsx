@@ -202,7 +202,7 @@ function WebhookForm({ views }: { views: SettingView[] }) {
           setGenerated(null);
           draft.set(WEBHOOK_KEY, next);
         }}
-        description={tooShort ? t`A webhook key needs at least ${MIN_WEBHOOK_KEY} characters.` : t`Spoolman sends this key with its webhook. At least ${MIN_WEBHOOK_KEY} characters.`}
+        description={tooShort ? t`A webhook key needs at least ${MIN_WEBHOOK_KEY} characters.` : t`Spoolman and Grocy send this key with their webhooks. At least ${MIN_WEBHOOK_KEY} characters.`}
         mono
       />
       {!view.locked ? (

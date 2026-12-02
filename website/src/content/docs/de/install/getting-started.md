@@ -120,7 +120,7 @@ Der Hub nimmt Ereignisse von Spoolman und Grocy an und druckt das Etikett des Ei
 
 Unbekannte zusätzliche Felder werden ignoriert; ein fehlendes oder falsch getyptes Pflichtfeld beantwortet der Hub mit `422`.
 
-1. Erzeug einen Schlüssel mit mindestens 32 Zeichen, zum Beispiel `openssl rand -hex 32`, und setz ihn in der `.env` des Hubs als `LABELYARD_WEBHOOK_API_KEY`. Starte den Hub neu.
+1. Öffne **Einstellungen > Zugang und Schlüssel**, drück neben **Webhook-Schlüssel** auf **Schlüssel erzeugen** und speichere ihn. Ein Neustart ist nicht nötig. (Oder setz einen Schlüssel mit mindestens 32 Zeichen, zum Beispiel aus `openssl rand -hex 32`, in der `.env` des Hubs als `LABELYARD_WEBHOOK_API_KEY` und starte neu; ein dort gesetzter Wert gewinnt und sperrt das Feld. Einen Wert, der mit `CHANGE_ME` beginnt, lehnt der Hub ab.)
 2. Schick ihn bei jedem Aufruf im Header `X-API-Key` mit. Ohne eingerichteten Schlüssel antworten die Webhooks mit `503`, mit einem falschen mit `401`.
 3. Mehr als `LABELYARD_WEBHOOK_LIMIT_PER_MINUTE` Aufrufe pro Minute (Standard 120, beide Routen zusammen) beantwortet der Hub mit `429` und `Retry-After`.
 

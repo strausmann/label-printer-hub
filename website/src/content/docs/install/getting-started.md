@@ -120,7 +120,7 @@ The hub accepts events from Spoolman and Grocy and prints the label of the item 
 
 Unknown extra fields are ignored; a missing or mistyped required field answers `422`.
 
-1. Generate a key of at least 32 characters, for example `openssl rand -hex 32`, and set it as `LABELYARD_WEBHOOK_API_KEY` in the hub's `.env`. Restart the hub.
+1. Open **Settings > Access and keys**, press **Generate a key** next to **Webhook key** and save it. No restart is needed. (Or set a key of at least 32 characters, for example from `openssl rand -hex 32`, as `LABELYARD_WEBHOOK_API_KEY` in the hub's `.env` and restart; a value set there wins and locks the field. A value that starts with `CHANGE_ME` is refused.)
 2. Send it as the `X-API-Key` header with every call. Without a configured key the webhooks answer `503`; with a wrong key `401`.
 3. More than `LABELYARD_WEBHOOK_LIMIT_PER_MINUTE` calls per minute (default 120, both routes together) answer `429` with `Retry-After`.
 

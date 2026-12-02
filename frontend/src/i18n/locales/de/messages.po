@@ -6533,8 +6533,8 @@ msgid "Spoolman"
 msgstr "Spoolman"
 
 #: src/features/settings/AccessKeys.tsx
-msgid "Spoolman sends this key with its webhook. At least {MIN_WEBHOOK_KEY} characters."
-msgstr "Spoolman sendet diesen Schlüssel mit seinem Webhook. Mindestens {MIN_WEBHOOK_KEY} Zeichen."
+msgid "Spoolman and Grocy send this key with their webhooks. At least {MIN_WEBHOOK_KEY} characters."
+msgstr "Spoolman und Grocy senden diesen Schlüssel mit ihren Webhooks. Mindestens {MIN_WEBHOOK_KEY} Zeichen."
 
 #: src/features/layout/LayoutPicker.tsx
 msgid "Standard"
