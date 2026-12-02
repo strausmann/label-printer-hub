@@ -11,6 +11,8 @@ and bottom, 9.85 mm left and right).
 
 from __future__ import annotations
 
+import threading
+import time
 from typing import Any
 
 import httpx
@@ -355,3 +357,91 @@ async def test_margin_check_and_id_placement_match_the_probe_beside_the_mark() -
         assert {k: body["rect"][k] for k in want} == want
         (row,) = [x for x in rows.json() if x["printer_id"] == str(rig.printer_id)]
         assert {k: row[k] for k in want} == want
+
+
+def _staircase_mm(first: int, count: int) -> list[dict[str, float]]:
+    """Keep-out zones of audit run 31 (R31-1): 120 x 1 mm, each 2.5 mm right of and 8.12 mm below
+    the one before."""
+    return [
+        {"x_mm": 5 + 2.5 * i, "y_mm": round(6 + 8.12 * i, 2), "w_mm": 120, "h_mm": 1}
+        for i in range(first, first + count)
+    ]
+
+
+async def _import_staircase(rig: Rig, admin: dict[str, str]) -> None:
+    doc = (await rig.client.get("/api/v1/sheet-types/acme-t1/export", headers=admin)).json()
+    doc["format_version"] = 3
+    doc["type"].update(
+        key="acme-strip-1",
+        prefix="STR",
+        preprint_zones=_staircase_mm(0, 16),
+        preprint_preset={
+            "key": "acme-pre",
+            "name": "Staircase",
+            "page_size": "A4",
+            "zones": _staircase_mm(16, 16),
+        },
+    )
+    doc["version"]["geometry"] = {
+        "page_size": "A4",
+        "label_w": 190,
+        "label_h": 10,
+        "cols": 1,
+        "rows": 1,
+        "pitch_x": 190,
+        "pitch_y": 10,
+        "margin_top": 280,
+        "margin_left": 10,
+        "shape": "rectangle",
+    }
+    imported = await rig.client.post("/api/v1/sheet-types/import", json=doc, headers=admin)
+    assert imported.status_code == 201, imported.text
+
+
+async def test_the_imported_staircase_of_the_audit_answers_in_bounded_time() -> None:
+    """R31-1: 16 zones of a type plus 16 of its preset held the event loop for about 100 s per
+    page printer on id-placement and margin-check. Both now answer within seconds."""
+    async with running() as rig:
+        admin = await _admin()
+        await _import_staircase(rig, admin)
+
+        started = time.perf_counter()
+        rows = await _rows(rig, "acme-strip-1")
+        check = await rig.client.get(
+            "/api/v1/sheets/margin-check",
+            params={"type": "acme-strip-1", "printer": "page-1"},
+            headers=rig.reader,
+        )
+        elapsed = time.perf_counter() - started
+
+        assert rows.status_code == 200, rows.text
+        assert check.status_code == 200, check.text
+        assert elapsed < 10.0, f"{elapsed:.1f} s"
+
+
+async def test_the_margin_planning_of_the_read_routes_runs_off_the_event_loop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R31-1: id-placement and margin-check plan in a worker thread, as the print paths do, so a
+    slow planning never stalls other requests."""
+    from app.sheets import print_service
+
+    loop_thread = threading.get_ident()
+    seen: list[int] = []
+    real = print_service._place_new_id_with_reason
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        seen.append(threading.get_ident())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(print_service, "_place_new_id_with_reason", spy)
+    async with running() as rig:
+        rows = await _rows(rig)
+        check = await rig.client.get(
+            "/api/v1/sheets/margin-check",
+            params={"type": "acme-t1", "printer": "page-1"},
+            headers=rig.reader,
+        )
+    assert rows.status_code == 200 and check.status_code == 200
+    assert len(seen) == 2
+    assert loop_thread not in seen
