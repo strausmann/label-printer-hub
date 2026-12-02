@@ -372,9 +372,6 @@ _VOID_ELEMENTS: Final = frozenset(
 _TAG_RE = re.compile(
     r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?:\s(?:\"[^\"]*\"|'[^']*'|[^<>\"'])*?)?\s*(/?)>"
 )
-# A code span may cross a line break (CommonMark) but not a block boundary: no blank line and
-# no line that starts with "<" (an HTML block interrupts a paragraph) inside the span.
-_CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1)(?!\n[ \t]*(?:\n|<)).)+?\1", re.DOTALL)
 
 
 def _unclosed(lines: list[str], fenced: list[bool], open_fence: str | None) -> list[str]:
@@ -383,14 +380,19 @@ def _unclosed(lines: list[str], fenced: list[bool], open_fence: str | None) -> l
     The generated lists and the licence section follow the file in the same document, so an
     open fence turns them into code, an open comment hides them and an open HTML element
     (``<details>``, ``<pre>``, ...) wraps them (review of #471). HTML is matched by tag name
-    in nesting order outside fenced blocks and code spans; void and self-closing tags need no
+    in nesting order everywhere outside fenced code blocks; void and self-closing tags need no
     end tag.
+
+    Fences are the only Markdown this check reads. A tag inside a code span or an indented
+    block counts as well: deciding where those begin and end (backtick runs, HTML blocks,
+    list indentation) is where a hand-written reader gets fooled, and a refused file only
+    costs a rewrite (``&lt;details&gt;`` or a fenced block), while a missed one hides the
+    release notes.
     """
     reasons: list[str] = []
     if open_fence is not None:
         reasons.append("unclosed_fence")
     text = "\n".join(line for line, in_fence in zip(lines, fenced, strict=True) if not in_fence)
-    text = _CODE_SPAN_RE.sub("", text)
     if "<!--" in text:
         reasons.append("unclosed_comment")
     stack: list[str] = []
