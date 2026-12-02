@@ -3875,6 +3875,11 @@
             ],
             "title": "Name",
             "type": "string"
+          },
+          "searchable": {
+            "default": false,
+            "title": "Searchable",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4382,6 +4387,125 @@
           "pass_no"
         ],
         "title": "LogRun",
+        "type": "object"
+      },
+      "LookupHit": {
+        "description": "One item of a listing or search (#242, #383): enough to recognise and pick it.\n\n``id`` is ready for ``GET /api/v1/lookup/{app}/{id}`` and for the batch print. The texts\ncome from the integration and are cut like a label's text; there is no link to the\nintegration here, the item view has it.",
+        "properties": {
+          "colors": {
+            "description": "Spools only: the filament colours as RRGGBB codes (several: multi-colour)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Colors",
+            "type": "array"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One line of context from the integration (for a spool: its material)",
+            "title": "Detail"
+          },
+          "id": {
+            "description": "The identifier the item lookup and the batch print take",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the item is, if the app knows",
+            "title": "Location"
+          },
+          "name": {
+            "description": "The item's name, the same title its label carries",
+            "title": "Name",
+            "type": "string"
+          },
+          "remaining_g": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spools only: the filament left on the spool, in grams",
+            "title": "Remaining G"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "LookupHit",
+        "type": "object"
+      },
+      "LookupPage": {
+        "description": "One page of an integration's items, newest first (ADR 0013, #242, #383).",
+        "properties": {
+          "app": {
+            "enum": [
+              "snipeit",
+              "grocy",
+              "spoolman"
+            ],
+            "title": "App",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LookupHit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "description": "The page asked for, from 1",
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many items match, over all pages",
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "description": "The search read only the newest items of a very large collection: older ones can match without being counted",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app",
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "title": "LookupPage",
         "type": "object"
       },
       "LookupResult": {
@@ -13829,6 +13953,95 @@
           }
         ],
         "summary": "Read a Grocy chore",
+        "tags": [
+          "lookup"
+        ]
+      }
+    },
+    "/api/v1/lookup/{app}": {
+      "get": {
+        "description": "One page of the integration's items, newest first, for picking several to print (#242, #383).  A blank ``q`` lists them all.  Spoolman matches every word of ``q`` against the spool id (a number, ``#12`` for the id only, ``41-50`` for a range) and against vendor, filament name, material, location and lot number.  An integration that cannot list its items answers 404 ``integration_search_unsupported``; errors otherwise map like the item lookup.  The hits carry no links: ``GET /api/v1/lookup/{app}/{id}`` has them.",
+        "operationId": "search_api_v1_lookup__app__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "enum": [
+                "snipeit",
+                "grocy",
+                "spoolman"
+              ],
+              "title": "App",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words to match",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Words to match",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The integration cannot list or search its items."
+          },
+          "422": {
+            "description": "The request names an integration this hub does not have."
+          },
+          "502": {
+            "description": "The integration failed or its upstream could not be reached."
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List or search an integration's items",
         "tags": [
           "lookup"
         ]
