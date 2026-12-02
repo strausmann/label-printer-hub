@@ -333,3 +333,22 @@ async def test_named_codes_are_bounded() -> None:
         empty = await _purge(rig, admin, older_than_days=30, codes=[])
         long_code = await _purge(rig, admin, older_than_days=30, codes=["X" * 65])
         assert (too_many.status_code, empty.status_code, long_code.status_code) == (422, 422, 422)
+
+
+async def test_more_named_codes_than_the_limit_are_refused() -> None:
+    """Re-review of #469, T3: the named codes beyond ``limit`` would be neither purged nor listed
+    in ``skipped``; such a request is refused instead, and nothing is deleted."""
+    async with running() as rig:
+        first, second = await _sheet(), await _sheet()
+        await _discarded(first, 40)
+        await _discarded(second, 40)
+        admin = await _admin()
+
+        resp = await _purge(
+            rig, admin, older_than_days=30, dry_run=False, limit=1, codes=[first, second]
+        )
+
+        assert resp.status_code == 422, resp.text
+        assert await _codes() == sorted([first, second])
+        ok = await _purge(rig, admin, older_than_days=30, dry_run=False, limit=2, codes=[first])
+        assert ok.json()["codes"] == [first]

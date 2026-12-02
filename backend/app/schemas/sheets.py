@@ -762,9 +762,17 @@ class PurgeRequest(_Body):
         description=(
             "Only these sheets, as a dry run listed them: each is purged only while it still "
             "matches (discarded more than `older_than_days` ago); every other code is answered "
-            "in `skipped`. Without it, the oldest matching sheets are purged."
+            "in `skipped`. Without it, the oldest matching sheets are purged. At most `limit` "
+            "different codes, else the request is refused (422)."
         ),
     )
+
+    @model_validator(mode="after")
+    def _codes_within_limit(self) -> PurgeRequest:
+        # Codes beyond ``limit`` would be neither purged nor listed in ``skipped`` (re-review T3).
+        if self.codes is not None and len(set(self.codes)) > self.limit:
+            raise ValueError("codes: more different codes than limit")
+        return self
 
 
 class PurgeSkip(BaseModel):
