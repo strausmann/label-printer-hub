@@ -27,6 +27,7 @@ The decision register had D11, "No global part-size or half-cut setting in the f
 4. Never a half cut where the backend or the driver has no half cutter (QL printers, the PT-D600), whatever the request or the setting says.
 5. The printer's default cuts between labels, so a print of one label is cut fully. An explicit value is taken as asked.
 6. A stored job keeps the cut resolved when it was submitted. A retry, a reprint and a restart recovery replay it and never decide again from the current setting.
+7. In a batch the last label always ends with a full cut when auto cut is on; half cuts only fall between labels. On a PT printer our own backend enforces this, not the `ptouch` library's `print_multi`, which gives the last label the same flags as the others ([#479](https://github.com/strausmann/labelyard/pull/479)).
 
 One function, `resolve_half_cut` in `backend/app/services/cut_resolution.py`, carries the rule. The batch route, the print service (single print, webhook labels, the deferred Grocy label) and the retry path call it; no route has its own `if`.
 
@@ -50,7 +51,7 @@ One function, `resolve_half_cut` in `backend/app/services/cut_resolution.py`, ca
 - The webhook and Grocy labels are single labels and stay fully cut; they follow the setting as soon as a route submits several.
 - `PrintOptions.half_cut` is `null` by default; the OpenAPI description says so. An explicit `true` or `false` behaves as before, except that it is now ignored on a printer without a half cutter.
 - The web UI cannot choose per print yet. The form help text says the default applies to every print and the API can override it.
-- Supersedes the half-cut part of D11 (register row D39). D11 itself stays as written, as the register asks.
+- Supersedes the half-cut part of D11. D11's register row stays untouched; the new row D39 carries the supersession.
 
 ## References
 
