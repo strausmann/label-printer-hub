@@ -32,10 +32,16 @@ is off or unplugged, it does not answer, so the hub shows the printer as offline
 
 ## Who can print
 
-The bridge has no sign-in. **Any host that can reach TCP port 9100 sends raw bytes to the printer**:
-print jobs, but also any other command the printer understands. Port 161 gives away the printer's
-model, serial number, the bridge's MAC address and the label counter to anyone who knows the SNMP
-community (`public` unless `PTB_COMMUNITY` is changed).
+> **The bridge has no login.** Anyone who can reach TCP port 9100 can send raw data to the printer,
+> and anyone who can reach UDP port 161 gets SNMP answers that can be larger than the request, so
+> the bridge can be abused to amplify traffic towards a third host. Run it only on a network that the
+> hub and the bridge share alone: a dedicated Docker network, a VLAN, or a firewall rule that admits
+> only the hub. Set `PTB_BIND` to the bridge's address on that network. This is a decision for this
+> example, not a general rule ([ADR 0036](../../docs/decisions/0036-usb-bridge-network-exposure.md)).
+
+Port 9100 takes any bytes the printer understands: print jobs, but also any other command. Port 161
+gives away the printer's model, serial number, the bridge's MAC address and the label counter to
+anyone who knows the SNMP community (`public` unless `PTB_COMMUNITY` is changed).
 
 - The bridge listens on all addresses (`PTB_BIND=0.0.0.0`) so that the hub, which runs on another
   computer, reaches it without further setup. On a computer with more than one network, set

@@ -42,7 +42,11 @@ The hub reads the state and the tape of a tape printer over SNMP only when **Sta
 
 ## USB printers through a bridge
 
-A P-touch that has USB only, such as the PT-D600, is plugged into a small Linux computer next to it, for example a Raspberry Pi. The bridge on it offers the printer on TCP port 9100 and answers the hub's SNMP questions with the printer's own status, so the hub treats it like a network printer, status discovery and the label counter included. The bridge is a single Python script without dependencies, in [`examples/usb-bridge/`](https://github.com/strausmann/labelyard/tree/main/examples/usb-bridge) of the repository. Tested with the PT-D600; other P-touch models with USB will likely work. Tested one? Please tell us with a [printer compatibility report](https://github.com/strausmann/labelyard/issues/new?template=printer-compatibility.yml).
+A P-touch that has USB only, such as the PT-D600, is plugged into a small Linux computer next to it, for example a Raspberry Pi. The bridge on it offers the printer on TCP port 9100 and answers the hub's SNMP questions with the printer's own status, so the hub treats it like a network printer, status discovery and the label counter included. The bridge is a single Python script without dependencies, in [`examples/usb-bridge/`](https://github.com/strausmann/labelyard/tree/milestone/1.8.0/examples/usb-bridge) of the repository. Tested by a contributor with the PT-D600; other P-touch models with USB will likely work. Tested one? Please tell us with a [printer compatibility report](https://github.com/strausmann/labelyard/issues/new?template=printer-compatibility.yml).
+
+:::caution[The bridge has no login]
+Anyone who can reach TCP port 9100 can send raw data to the printer, and anyone who can reach UDP port 161 gets SNMP answers that can be larger than the request, so the bridge can be abused to amplify traffic towards a third host. Run it only on a network that the hub and the bridge share alone: a dedicated Docker network, a VLAN, or a firewall rule that admits only the hub. Set `PTB_BIND` to the bridge's address on that network.
+:::
 
 The computer needs Linux with Python 3.10 or later; Raspberry Pi OS has both, and its kernel module `usblp` makes the printer `/dev/usb/lp0`.
 
@@ -63,14 +67,14 @@ The computer needs Linux with Python 3.10 or later; Raspberry Pi OS has both, an
 3. Add the printer under **Settings > Printers** like a network printer: the computer's address as the host, port `9100`, model `PT-D600`, **Status discovery** on with the community `public`. The checks above work the same way; the SNMP answer names the model the bridge found on USB.
 4. Make a test print.
 
-The bridge's settings are in the service file: `PTB_DEVICE` (the printer device), `PTB_COMMUNITY` (the SNMP community), `PTB_NET_IF` (the network interface whose address the bridge reports) and `PTB_LABEL_COUNTER`. The label counter counts the labels the printer reports as printed. With `auto` the bridge offers it once the printer has reported its first label, so the test print counts as printed and every later job is confirmed by the counter; `on` offers it at once, `off` never. `journalctl -u ptouch-bridge -f` shows every job with its pages and what the printer reports.
+The bridge's settings are in the service file: `PTB_DEVICE` (the printer device), `PTB_BIND` (the address the bridge listens on, `0.0.0.0` by default: all interfaces), `PTB_COMMUNITY` (the SNMP community), `PTB_NET_IF` (the network interface whose address the bridge reports), `PTB_MAX_CONNECTIONS` (connections served at once, 4 by default), `PTB_JOB_DEADLINE_S` (the longest a print job may take, 120 seconds by default), `PTB_FIRST_BYTE_TIMEOUT_S` (how long a new connection may stay silent, 10 seconds by default) and `PTB_LABEL_COUNTER`. The label counter counts the labels the printer reports as printed. With `auto` the bridge offers it once the printer has reported its first label, so the test print counts as printed and every later job is confirmed by the counter; `on` offers it at once, `off` never. `journalctl -u ptouch-bridge -f` shows every job with its pages and what the printer reports.
 
 Good to know:
 
-- The bridge has no sign-in: anyone who reaches port 9100 can print. Let only the hub's host reach ports 9100 and 161, for example with a firewall on the bridge.
+- The bridge has no sign-in, see the warning above. A client that holds the connection without sending data is dropped, and at most 4 connections are served at once.
 - The PT-D600 has a full cutter only. The hub cuts its labels fully, also when a half cut is asked for.
 - The PT-D600 does not notice when a tape cassette runs out: labels printed on an empty cassette count as printed.
-- One connection at a time. The hub's queue sends one job after the other anyway.
+- One print job at a time. The hub's queue sends one job after the other anyway.
 
 ## Page printers
 
