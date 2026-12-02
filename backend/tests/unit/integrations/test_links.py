@@ -647,10 +647,10 @@ def test_a_service_host_in_url_form_or_with_its_port_is_found(payload: str) -> N
 
 @pytest.mark.parametrize(
     "tail",
-    ["#10.0.0.5:9283/y", "?next=a,10.0.0.5/y", "/go/10.0.0.5/y", "#10.0.0.5"],
+    ["#192.0.2.5:9283/y", "?next=a,192.0.2.5/y", "/go/192.0.2.5/y", "#192.0.2.5"],
 )
 def test_an_internal_ip_address_after_any_non_host_character_is_found(tail: str) -> None:
-    settings = _grocy("http://10.0.0.5:9283")
+    settings = _grocy("http://192.0.2.5:9283")
     assert redact_for(_auth("read"), "grocy", f"{GROCY_WEB}/x{tail}", settings) is None
-    longer = f"{GROCY_WEB}/x/go/110.0.0.5/y"  # another address that ends with it
+    longer = f"{GROCY_WEB}/x/go/1192.0.2.5/y"  # another address that ends with it
     assert redact_for(_auth("read"), "grocy", longer, settings) == longer
