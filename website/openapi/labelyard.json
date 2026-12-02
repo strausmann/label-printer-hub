@@ -3842,6 +3842,10 @@
             "title": "Bootstrap Open",
             "type": "boolean"
           },
+          "first_run": {
+            "title": "First Run",
+            "type": "boolean"
+          },
           "sso_configured": {
             "title": "Sso Configured",
             "type": "boolean"
@@ -3849,7 +3853,8 @@
         },
         "required": [
           "sso_configured",
-          "bootstrap_open"
+          "bootstrap_open",
+          "first_run"
         ],
         "title": "InfoAuth",
         "type": "object"

@@ -3822,6 +3822,8 @@ export interface components {
         InfoAuth: {
             /** Bootstrap Open */
             bootstrap_open: boolean;
+            /** First Run */
+            first_run: boolean;
             /** Sso Configured */
             sso_configured: boolean;
         };

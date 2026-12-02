@@ -15,6 +15,7 @@ import bcrypt
 import pytest
 from app.config import get_settings
 from app.models.api_key import ApiKey
+from sqlalchemy import select
 
 FAKE_BOOTSTRAP = "fake-bootstrap-key-for-tests-0123456789ab"
 FAKE_TRUST = "fake-trust-token-for-tests-0123456789abcdef"
@@ -63,7 +64,7 @@ async def test_info_shape(api_client_with_seed) -> None:
         "license",
         "source_url",
     }
-    assert set(body["auth"]) == {"sso_configured", "bootstrap_open"}
+    assert set(body["auth"]) == {"sso_configured", "bootstrap_open", "first_run"}
     assert set(body["features"]) == FEATURE_KEYS
     assert [k for k, v in body["features"].items() if v] == [
         "jobs",
@@ -74,7 +75,7 @@ async def test_info_shape(api_client_with_seed) -> None:
     ]
     assert body["default_language"] == "en"
     assert body["display_name"] == "Labelyard"
-    assert body["auth"] == {"sso_configured": False, "bootstrap_open": False}
+    assert body["auth"] == {"sso_configured": False, "bootstrap_open": False, "first_run": True}
     # The drawing numbers of the calibration page are behind sign-in (the calibration routes).
     assert "calibration_scale" not in body
 
@@ -218,3 +219,51 @@ async def test_openapi_license(api_client_with_seed) -> None:
         "name": "AGPL-3.0-or-later",
         "identifier": "AGPL-3.0-or-later",
     }
+
+
+# -- auth.first_run (newcomer walkthrough of 1.8.0-rc.1) --------------------------------------
+
+
+async def _first_run(client) -> bool:  # type: ignore[no-untyped-def]
+    resp = await client.get("/api/v1/info")
+    assert resp.status_code == 200
+    value = resp.json()["auth"]["first_run"]
+    assert isinstance(value, bool)
+    return value
+
+
+async def test_first_run_is_true_until_an_enabled_admin_key_exists(api_client_with_seed) -> None:
+    """The sign-in page shows the create-key command only while the hub has no admin key."""
+    assert await _first_run(api_client_with_seed) is True
+    await _insert_admin_key(enabled=False)  # a disabled admin key signs nobody in
+    assert await _first_run(api_client_with_seed) is True
+    await _insert_admin_key(expires_in=timedelta(seconds=-60))  # nor does an expired one
+    assert await _first_run(api_client_with_seed) is True
+    await _insert_admin_key()
+    assert await _first_run(api_client_with_seed) is False
+
+
+async def test_first_run_does_not_need_a_bootstrap_key(
+    api_client_with_seed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Unlike bootstrap_open it does not depend on LABELYARD_BOOTSTRAP_ADMIN_KEY."""
+    monkeypatch.delenv("LABELYARD_BOOTSTRAP_ADMIN_KEY", raising=False)
+    get_settings.cache_clear()
+    assert await _first_run(api_client_with_seed) is True
+
+
+async def test_first_run_tells_an_anonymous_caller_nothing_more(api_client_with_seed) -> None:
+    """Without credentials the answer is one boolean: no count of keys, no names, no prefixes,
+    and the same body for one admin key as for several."""
+    await _insert_admin_key()
+    first = (await api_client_with_seed.get("/api/v1/info")).json()
+    assert set(first["auth"]) == {"sso_configured", "bootstrap_open", "first_run"}
+    async with _factory()() as s:
+        names = [k.name for k in (await s.execute(select(ApiKey))).scalars()]
+    await _insert_admin_key()
+    await _insert_admin_key()
+    second = (await api_client_with_seed.get("/api/v1/info")).json()
+    assert first == second
+    text = str(second)
+    assert all(name not in text for name in names)
+    assert "lh_pat_" not in text

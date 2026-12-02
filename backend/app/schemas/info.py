@@ -16,6 +16,10 @@ class InfoAuth(BaseModel):
 
     sso_configured: bool
     bootstrap_open: bool
+    first_run: bool
+    """No enabled, unexpired admin key exists yet: the sign-in page shows how to create the
+    first one (newcomer walkthrough of 1.8.0-rc.1). One boolean for anonymous callers, no count
+    and no names; ``bootstrap_open`` already says as much whenever a bootstrap key is set."""
 
 
 class InfoIntegration(BaseModel):
