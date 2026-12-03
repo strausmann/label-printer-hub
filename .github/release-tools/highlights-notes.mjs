@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // semantic-release plugin: the release notes generator plus the maintainer-written highlights
-// (#408, ADR 0025 amendment). It takes the place of @semantic-release/release-notes-generator in
+// (#408, ADR 0057). It takes the place of @semantic-release/release-notes-generator in
 // .releaserc.json and passes the generator's options through unchanged.
 //
 // Why a wrapper and not a second plugin: semantic-release concatenates the notes of every plugin

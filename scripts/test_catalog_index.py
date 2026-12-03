@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Tests for scripts/catalog_index.py (the sheet-type catalog index, ADR 0028)."""
+"""Tests for scripts/catalog_index.py (the sheet-type catalog index, ADR 0060)."""
 
 import io
 import json

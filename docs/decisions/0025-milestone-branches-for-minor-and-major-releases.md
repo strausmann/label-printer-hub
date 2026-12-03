@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0025 — Minor and major releases come from milestone branches
 
-- **Status:** Accepted
+- **Status:** Superseded by 0057
 - **Date:** 2026-11-09
 - **Deciders:** maintainer
 - **Amends:** [0008](0008-conventional-commits-and-semantic-release.md) (squash-merge default; release guard before publishing)

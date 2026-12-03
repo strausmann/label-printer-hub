@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The printer models the hub has a driver for (#413, ADR 0004 amendment 2026-12-01).
+"""The printer models the hub has a driver for (#413, ADR 0038).
 
 Facts only, read from the drivers through ``ModelRegistry``: the admin form builds the display
 name of a model from its own translated templates, so a new model is added in its driver alone.

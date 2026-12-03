@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The SNMP community of a tape printer, sealed under D5 (#412, ADR 0017 amendment, D36).
+"""The SNMP community of a tape printer, sealed under D5 (#412, ADR 0049, D36).
 
 ``connection.snmp`` stores ``community_sealed``: a ``SecretBox`` token sealed with
 ``LABELYARD_SECRET_KEY``. The associated data names the printer id, so a token copied to another

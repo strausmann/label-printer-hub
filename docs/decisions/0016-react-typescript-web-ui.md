@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0016 — React + TypeScript web UI
 
-- **Status:** Accepted
+- **Status:** Superseded by 0048
 - **Date:** 2026-11-04
 - **Deciders:** maintainer
 - **Supersedes:** ADR-0003

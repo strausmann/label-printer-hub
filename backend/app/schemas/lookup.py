@@ -84,7 +84,7 @@ class LookupHit(BaseModel):
 
 
 class LookupPage(BaseModel):
-    """One page of an integration's items, newest first (ADR 0013, #242, #383)."""
+    """One page of an integration's items, newest first (ADR 0046, #242, #383)."""
 
     model_config = ConfigDict(frozen=True)
 

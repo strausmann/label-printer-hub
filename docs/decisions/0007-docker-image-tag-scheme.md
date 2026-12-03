@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0007 — Docker image tag scheme
 
-- **Status:** Accepted (amended by ADR-0015: a single image `label-printer-hub-backend` is published; the frontend image no longer exists)
+- **Status:** Superseded by 0041
 - **Date:** 2026-05-10
 - **Amended:** 2026-11-11 by [ADR 0026](0026-rename-to-labelyard.md): the single image is now published as `labelyard`; the tag scheme below is unchanged
 - **Deciders:** maintainer

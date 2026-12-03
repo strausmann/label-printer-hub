@@ -19,7 +19,7 @@ class SheetTypeNotice(BaseModel):
     Information only: it carries no secret and no write path. ``code`` is the type's product
     code without its pack-size suffix, as it stood when the notice was written.
 
-    ``catalog_migration_failed`` (#335, ADR 0028): the one-time step that links the installed
+    ``catalog_migration_failed`` (#335, ADR 0060): the one-time step that links the installed
     sheet types to the catalog failed and runs again on the next start; ``key`` and ``code``
     are empty, the notice names no type.
     """

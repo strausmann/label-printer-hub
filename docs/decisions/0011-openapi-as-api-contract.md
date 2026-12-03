@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0011 — OpenAPI as the canonical API contract
 
-- **Status:** Accepted (amended 2026-11: the interactive UI at `/docs` is Scalar, see "Amendment")
+- **Status:** Superseded by 0045
 - **Amended:** 2026-11-21 — the client types are generated with `openapi-typescript` for the React UI, not with `oapi-codegen` for a Go frontend, see "Amendment — 2026-11-21"
 - **Date:** 2026-05-10
 - **Deciders:** maintainer

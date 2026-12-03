@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The history of a tray's calibration: every save, reset, revert and import (#336, ADR 0029).
+"""The history of a tray's calibration: every save, reset, revert and import (#336, ADR 0061).
 
 ``record`` writes an entry in the caller's write transaction, the one that changes
 ``printer_calibrations``, so the row and its newest entry never disagree. ``seq`` counts per

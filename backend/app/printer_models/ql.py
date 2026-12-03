@@ -3,7 +3,7 @@
 
 """Phase 1i Sub-Task G: QL-Series Printer-Model.
 
-Naming follows pt.py (ADR 0004 — m2-Fix: ql.py, not ql_series.py).
+Naming follows pt.py (ADR 0038 — m2-Fix: ql.py, not ql_series.py).
 
 Tape data sourced from:
   brother_ql.labels.ALL_LABELS — endless (continuous) DK labels.
@@ -134,7 +134,7 @@ class _QLDriverBase:
 
     Implements PrinterModel structurally (duck-typed) and provides make_queue_printer() for the
     lifespan printer queue. Has no ``model_id``, so the registry scan never registers it; each
-    model is a subclass with its own ids, head and tapes (ADR 0004: the driver is the only place a
+    model is a subclass with its own ids, head and tapes (ADR 0038: the driver is the only place a
     model is named).
     """
 

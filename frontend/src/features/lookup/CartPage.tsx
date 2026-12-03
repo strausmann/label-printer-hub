@@ -83,7 +83,7 @@ function useFlagText(): (result: RenderCheckResult) => string {
 
 type Outcome = { kind: "sent"; labels: number; printer: string; batch: BatchRead | null } | { kind: "failed"; error: unknown };
 
-/** The cart: everything collected from item views, printed as ONE batch (ADR 0013). */
+/** The cart: everything collected from item views, printed as ONE batch (ADR 0046). */
 export function CartPage() {
   const { t } = useLingui();
   const appName = useAppName();

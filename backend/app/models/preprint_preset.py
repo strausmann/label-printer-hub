@@ -3,7 +3,7 @@
 
 """Preprint presets: the vendor print on the front of a sheet, where nothing is printed (#246).
 
-The front-side twin of ``backing_designs`` (ADR 0023, D33). ``zones`` lists keep-out rectangles
+The front-side twin of ``backing_designs`` (ADR 0055, D33). ``zones`` lists keep-out rectangles
 as ``{"x", "y", "w", "h", "note"}`` in hundredths of a millimetre (D16), in page coordinates
 (origin top left). A sheet type that links a preset keeps its zones and its own free (a union).
 """

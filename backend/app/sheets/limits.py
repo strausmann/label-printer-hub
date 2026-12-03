@@ -23,7 +23,7 @@ MAX_ACTIVE_LIMIT: Final = 10000
 
 LIST_PAGE_MAX: Final = 500
 """``GET /api/v1/sheets`` answers at most this many rows per request, with a ``Link`` to the next
-page (ADR 0021, amendment 2026-11-22). Above the per-type default, so an ordinary installation
+page (ADR 0051). Above the per-type default, so an ordinary installation
 never sees a second page."""
 
 PURGE_LIMIT_MAX: Final = 1000

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Free rectangles of a margin band around keep-out zones (#246, spec 5.2, ADR 0023 D33).
+"""Free rectangles of a margin band around keep-out zones (#246, spec 5.2, ADR 0055 D33).
 
 A band is cut into the rectangles where nothing is preprinted. The cutting is not unique; what
 ``free_rects`` promises is: every rectangle lies inside the band, overlaps no zone and is at

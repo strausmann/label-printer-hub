@@ -3,7 +3,7 @@
 
 """Preprint keep-out zones and presets, and the position rule of the margin sheet code (#246).
 
-ADR 0023, D33. A sheet type keeps its margin code off preprinted areas: its own zones and those
+ADR 0055, D33. A sheet type keeps its margin code off preprinted areas: its own zones and those
 of a linked preset count together (a union). Every write is checked here (patch, preset write,
 import): at most ``MAX_ZONES`` zones, each at least 1 mm wide and tall, on the page, and (for a
 type) over no label cell; the sheet code's minimal box (4 x 10 mm) at the requested position lies

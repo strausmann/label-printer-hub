@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0010 — PWA with progressive enhancement
 
-- **Status:** Accepted (restated for the React stack in ADR-0016)
+- **Status:** Superseded by 0044
 - **Date:** 2026-05-10
 - **Deciders:** maintainer
 

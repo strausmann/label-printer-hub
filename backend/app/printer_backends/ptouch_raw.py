@@ -40,7 +40,7 @@ _PTOUCH_TAPE_CLASSES: dict[int, type] = {
 
 
 def _ptouch_class(model_id: str) -> type:
-    """The ``ptouch`` printer class of *model_id*, read from its driver (#413, ADR 0004).
+    """The ``ptouch`` printer class of *model_id*, read from its driver (#413, ADR 0038).
 
     Raises ``ModelNotFoundError`` when no driver is registered for *model_id* or the driver is
     not a P-touch driver (it has no ``ptouch_class``). Looked up at call time, so a test that

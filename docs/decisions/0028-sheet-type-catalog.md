@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0028 — Sheet types ship as a catalog in the image instead of being seeded
 
-- **Status:** Proposed
+- **Status:** Superseded by 0060
 - **Date:** 2026-11-22
 - **Deciders:** maintainer
 - **Decision labels:** D32

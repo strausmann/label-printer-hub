@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The sheet-type catalog that ships in the image (ADR 0028, spec 6.1.2).
+"""The sheet-type catalog that ships in the image (ADR 0060, spec 6.1.2).
 
 Reads need ``read`` scope; installing needs ``admin``. An installed type is managed under
 ``/api/v1/sheet-types`` like any other, including its catalog update.
@@ -128,7 +128,7 @@ async def get_catalog_entry(
     description=(
         "Under its own key the type is `seed` with catalog provenance; with `as_new_key` it is "
         "`imported` without provenance. Both keep the entry's `verified` (the catalog's own "
-        "evidence, ADR 0028). `409 type_exists` when the key is taken; `409 prefix_taken` when "
+        "evidence, ADR 0060). `409 type_exists` when the key is taken; `409 prefix_taken` when "
         "the prefix is, with a free one in `error_detail.suggested_prefix`. When the local "
         "backing design of the entry's key differs from the entry's: other types that link it "
         "are updated with it and listed in `also_updated` when each is an unedited catalog type "

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The ``LYC1`` run codes printed on calibration and check pages (#240, design 7.2, ADR 0029).
+"""The ``LYC1`` run codes printed on calibration and check pages (#240, design 7.2, ADR 0061).
 
 A printed code is a durable format: once a release prints it, later releases must read it.
 

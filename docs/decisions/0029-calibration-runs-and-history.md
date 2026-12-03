@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0029 — Every calibration print is a numbered run; a saved correction is history
 
-- **Status:** Proposed
+- **Status:** Superseded by 0061
 - **Date:** 2026-11-24
 - **Deciders:** maintainer
 - **Decision labels:** D34, D35

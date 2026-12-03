@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0015 — Single-process deployment: the backend serves the UI
 
-- **Status:** Accepted
+- **Status:** Superseded by 0047
 - **Date:** 2026-11-04
 - **Deciders:** maintainer
 - **Supersedes:** ADR-0001

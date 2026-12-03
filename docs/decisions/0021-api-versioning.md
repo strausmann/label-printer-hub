@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0021 — Every API route lives under `/api/v1`
 
-- **Status:** Accepted
+- **Status:** Superseded by 0051
 - **Date:** 2026-11-10
 - **Deciders:** maintainer
 - **Decision labels:** D31

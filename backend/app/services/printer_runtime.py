@@ -150,7 +150,7 @@ def tape_config(p: Any, *, box: SecretBox | None = None) -> PrinterYAMLConfig:
 # (``OSError``, ``TimeoutError`` included), a malformed reply, a device no driver claims.
 _DISCOVERY_ERRORS = (SnmpDiscoveryError, PySnmpError, PyAsn1Error, OSError, ModelNotFoundError)
 
-# Why a stored printer could not be wired, mapped from the exception class (#401, ADR 0024).
+# Why a stored printer could not be wired, mapped from the exception class (#401, ADR 0056).
 # The first matching row wins, so the specific classes come before ``ValueError`` (a
 # ``ModelNotFoundError`` is a ``ValueError`` too). A further reason is one more row here and one
 # more literal in ``WiringReason``; the exception text is never kept.
@@ -535,7 +535,7 @@ class PrinterRuntime:
         The stored failure holds the reason code and the time, never the exception text (CWE-209):
         the text of a discovery error names the device address. The log names the printer slug and
         the error class; an ``unexpected`` error (a bug) is logged at ERROR with its traceback, as
-        before ADR 0024 was amended.
+        before wiring was one code path (ADR 0056).
         """
         reason = self._remember_failure(printer_id, exc)
         if reason != "unexpected":

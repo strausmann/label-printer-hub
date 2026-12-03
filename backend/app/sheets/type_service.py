@@ -709,7 +709,7 @@ async def _delete_locked(session: AsyncSession, types: list[SheetType]) -> None:
 
 
 async def delete_type(session: AsyncSession, key: str, *, actor: str) -> None:  # noqa: ARG001
-    """Delete any type without sheets (ADR 0028: catalog, imported or custom)."""
+    """Delete any type without sheets (ADR 0060: catalog, imported or custom)."""
     async with write_transaction(session):
         t = await get_type(session, key)
         if await repo.count_sheets(session, t.id) > 0:

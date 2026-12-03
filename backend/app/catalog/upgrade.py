@@ -3,7 +3,7 @@
 
 """Catalog provenance of installed sheet types and the upgrade of existing installations.
 
-ADR 0028, spec 6.1.3 and 6.1.4. An installed type remembers the catalog entry it is a copy of
+ADR 0060, spec 6.1.3 and 6.1.4. An installed type remembers the catalog entry it is a copy of
 (``catalog_key``), the installed revision (``catalog_revision``) and the fields hash of the
 entry's type fields at install (``catalog_fields_hash``).
 

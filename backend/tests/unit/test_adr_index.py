@@ -84,6 +84,8 @@ def test_every_adr_file_is_in_the_index() -> None:
 # Limits: a number is a four-digit token starting with 0, so it cannot tell an ADR number from
 # another such token in a field value; prose outside the header and other relations ("Related",
 # "Restates") are not read. It checks that both sides name each other, not that the link is right.
+# An "Amends" line that names a superseded ADR is exempt (history: that ADR's status line now only
+# says who replaced it); "Supersedes" and "Superseded by" are checked on both sides always.
 
 FIELD_RE = re.compile(r"^- \*\*(?P<field>[^*:]+):\*\*\s*(?P<value>.*)$")
 NUMBER_RE = re.compile(r"\b0\d{3}\b")
@@ -132,7 +134,17 @@ def _header_links(text: str) -> dict[str, set[str]]:
 def link_problems(decisions: Path) -> list[str]:
     """Every supersede or amend link that only one of the two ADRs names."""
     adrs = {p.name[:4]: p for p in sorted(decisions.glob("[0-9][0-9][0-9][0-9]-*.md"))}
-    links = {number: _header_links(p.read_text(encoding="utf-8")) for number, p in adrs.items()}
+    texts = {number: p.read_text(encoding="utf-8") for number, p in adrs.items()}
+    links = {number: _header_links(text) for number, text in texts.items()}
+    # A superseded ADR keeps its text as history and its status line is replaced by
+    # "Superseded by NNNN", so it no longer names the ADRs that once amended it. An "Amends" line
+    # that points at such an ADR is history, not a one-sided link. Supersede links are always
+    # checked.
+    superseded = {
+        number
+        for number, text in texts.items()
+        if (m := HEADER_RE.search(text)) and _keyword(m.group(1)) == "Superseded"
+    }
     problems = []
     for number, relations in links.items():
         for relation, targets in relations.items():
@@ -142,6 +154,8 @@ def link_problems(decisions: Path) -> list[str]:
                     problems.append(f"{number}: {relation} names itself")
                 elif target not in links:
                     problems.append(f"{number}: {relation} {target}, but there is no ADR {target}")
+                elif relation == "amends" and target in superseded:
+                    continue
                 elif number not in links[target][back]:
                     problems.append(
                         f"{number}: {relation} {target}, but {target} has no {back} {number}"
@@ -183,4 +197,25 @@ def test_status_and_amended_lines_count_as_links(tmp_path: Path) -> None:
     assert link_problems(tmp_path) == [
         "0001: superseded_by 0002, but 0002 has no supersedes 0001",
         "0001: amended_by 0003, but 0003 has no amends 0001",
+    ]
+
+
+def test_an_amends_line_on_a_superseded_adr_is_history(tmp_path: Path) -> None:
+    # Counter-test of the exemption: the amended ADR is superseded and no longer names its
+    # amender -> clean; the same one-sided link to an ADR that is still current is reported, and a
+    # one-sided supersede link is reported either way.
+    new = (
+        "# 0002 — New\n\n- **Status:** Accepted\n- **Amends:** [0001](0001-old.md)\n\n## Context\n"
+    )
+    (tmp_path / "0002-new.md").write_text(new, encoding="utf-8")
+    (tmp_path / "0003-newer.md").write_text(
+        "- **Status:** Accepted\n- **Supersedes:** 0001\n", encoding="utf-8"
+    )
+    (tmp_path / "0001-old.md").write_text("- **Status:** Superseded by 0003\n", encoding="utf-8")
+    assert link_problems(tmp_path) == []
+
+    (tmp_path / "0001-old.md").write_text("- **Status:** Accepted\n", encoding="utf-8")
+    assert link_problems(tmp_path) == [
+        "0002: amends 0001, but 0001 has no amended_by 0002",
+        "0003: supersedes 0001, but 0001 has no superseded_by 0003",
     ]

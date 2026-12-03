@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Generate and check the index of the sheet-type catalog (ADR 0028, spec 6.1.1).
+"""Generate and check the index of the sheet-type catalog (ADR 0060, spec 6.1.1).
 
 The catalog lives in ``backend/app/catalog/``: one exchange document per type under
 ``sheet_types/<key>.json``, the sidecar ``meta.json`` and the generated ``index.json``.
@@ -115,7 +115,7 @@ def geometry_hash_of(geometry: dict[str, Any]) -> str:
 
 
 def fields_hash_of(type_obj: dict[str, Any]) -> str:
-    """The fields hash of a document's ``type`` (ADR 0028): no key, no prefix, no defaults."""
+    """The fields hash of a document's ``type`` (ADR 0060): no key, no prefix, no defaults."""
     data = {
         name: value
         for name, value in type_obj.items()

@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Preprint presets
 
-One JSON file per preset, `<key>.json`, read by `app.catalog.loader.load_preset` (ADR 0028). A file
+One JSON file per preset, `<key>.json`, read by `app.catalog.loader.load_preset` (ADR 0060). A file
 holds a `PreprintPresetDoc` (`app.sheets.exchange`, #246): `key`, `name`, `page_size` and `zones`, each
 zone `x_mm`, `y_mm`, `w_mm`, `h_mm` and an optional `note`, from the page's top left.
 

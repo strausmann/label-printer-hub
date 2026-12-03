@@ -455,6 +455,14 @@ Patch releases come from `main`. Minor and major releases come from a **mileston
 
 **Fixes while a milestone is open.** Fixes go to `main` and ship as nightly patch releases. When `main` moves, the [Milestone sync](.github/workflows/milestone-sync.yml) workflow opens a PR `main` → `milestone/x.y.0` (`chore: sync main into milestone/x.y.0`) for every milestone branch that does not contain `main` yet. Merge it with a merge commit. The workflow opens these PRs with `GITHUB_TOKEN`, and GitHub does not start other workflows for them: close and reopen the PR to run the checks.
 
+**Pull requests from outside into a milestone.** A feature from a contributor targets `milestone/x.y.0` like any other (table above). The maintainer takes it over as far as needed, and the contributor's branch is never rewritten:
+
+1. A maintainer may edit the contributor's branch (the PR allows edits by maintainers) and push commits to it.
+2. To bring the branch up to date, the maintainer **merges the milestone branch into the contributor's branch**. A maintainer never rebases it or force-pushes to it: the contributor's history and any commits they have not pulled yet stay intact.
+3. The PR is merged into the milestone with **squash**, as every other PR (table above).
+4. CI for a PR from a fork waits until the maintainer approves the run.
+5. When Codex cannot review a fork's PR, the maintainer mirrors it: the PR head goes to a branch `review/pr<N>` of this repository, and a PR with the title `chore: review mirror of #N for Codex` is opened against the same milestone branch. Codex reviews the mirror (`@codex review`), the findings are passed on in the original PR, and the mirror is closed without merging. Only the original PR is ever merged.
+
 **Preview images.** Before a milestone is released, a maintainer can build a preview image from the milestone branch with the **Preview image** workflow (Actions → Preview image → Run workflow, branch `milestone/x.y.0`, version `x.y.0`). Each run publishes the next tag `x.y.0-rc.N` to GHCR and Docker Hub (the same tag on both; the rc number is counted from the GHCR tags):
 
 ```bash

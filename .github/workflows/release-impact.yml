@@ -23,7 +23,7 @@ name: Release impact
 #
 # Logic and tests: scripts/release_impact.py, scripts/test_release_impact.py.
 # The same script guards the release itself (verifyReleaseCmd in .releaserc.json).
-# See CONTRIBUTING.md, "Milestones, branches and releases", and ADR 0025.
+# See CONTRIBUTING.md, "Milestones, branches and releases", and ADR 0057.
 #
 # The job `release-notes` runs on pull requests into main AND milestone/**:
 # it validates release-notes/<version>.md against release-notes/TEMPLATE.md

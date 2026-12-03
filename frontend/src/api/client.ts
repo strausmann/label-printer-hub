@@ -237,7 +237,7 @@ export function nextLink(headers: Headers): string | null {
 }
 
 /**
- * Every page of a bounded list (ADR 0021, D31): follows `Link` until the last page, at most
+ * Every page of a bounded list (ADR 0051, D31): follows `Link` until the last page, at most
  * `maxPages` requests. A list longer than that is answered with what was read; the caller that
  * needs to know asks with `nextLink` itself. Only same-origin targets under `/api/v1/` are followed.
  */

@@ -427,7 +427,7 @@ async def print_calibration_page(
             return new_id
 
         # #336: the run (and its number) is committed before the job; a failed submit deletes
-        # it again and leaves a gap in the numbers (ADR 0029).
+        # it again and leaves a gap in the numbers (ADR 0061).
         try:
             _run, job_id = await runs.submit_with_run(
                 session,
@@ -965,7 +965,7 @@ async def print_probe_page(
             )
             return new_id
 
-        # #336: the run is committed before the job; a failed submit deletes it again (ADR 0029).
+        # #336: the run is committed before the job; a failed submit deletes it again (ADR 0061).
         try:
             run, job_id = await runs.submit_with_run(
                 session,

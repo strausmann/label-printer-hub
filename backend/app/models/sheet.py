@@ -82,13 +82,13 @@ class SheetType(SQLModel, table=True):
     backing_design_id: UUID | None = Field(
         default=None, sa_column=Column(Uuid, ForeignKey("backing_designs.id"), nullable=True)
     )
-    # Catalog provenance (ADR 0028, #335): the catalog entry this type is a copy of, the
+    # Catalog provenance (ADR 0060, #335): the catalog entry this type is a copy of, the
     # installed revision and the fields hash of the entry's type fields at install. ``None`` for
     # a custom or imported type, and for a type installed from the catalog under a new key.
     catalog_key: str | None = Field(default=None, sa_column=Column(String, nullable=True))
     catalog_revision: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))
     catalog_fields_hash: str | None = Field(default=None, sa_column=Column(String, nullable=True))
-    # Where the margin sheet code goes and what it keeps clear of (#246, ADR 0023 D33): the band
+    # Where the margin sheet code goes and what it keeps clear of (#246, ADR 0055 D33): the band
     # (``auto`` is the choice of 1.7.x), the end it starts from, the offset along the band in
     # hundredths of a millimetre (D16), the type's own keep-out zones on the front (``{"x", "y",
     # "w", "h", "note"}``, at most 16) and a linked preprint preset, whose zones add to them.
