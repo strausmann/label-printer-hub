@@ -223,10 +223,10 @@ async def test_unexpected_render_error_is_that_items_verdict(monkeypatch):
 
 
 def _swatch_lookups() -> _FakeLookups:
-    from tests.helpers.spool_swatch import SAMPLE_URL, every_row
+    from tests.helpers.spool_label import SAMPLE_URL, spool
 
     return _FakeLookups(
-        data=LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=every_row())
+        data=LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=spool())
     )
 
 
@@ -238,16 +238,16 @@ async def test_render_check_accepts_a_swatch_on_62mm():
 
 
 @pytest.mark.asyncio
-async def test_render_check_names_unsupported_tape_for_a_swatch_on_12mm(caplog):
+async def test_render_check_names_unsupported_tape_for_a_swatch_on_9mm(caplog):
     import logging
 
     item = _item(content_type=ContentType.SPOOL_SWATCH, app="spoolman")
     with caplog.at_level(logging.ERROR, logger="app.services.render_check"):
-        out = await check_items(_req(item, tape_mm=12), _swatch_lookups())
+        out = await check_items(_req(item, tape_mm=9), _swatch_lookups())
     r = out.results[0]
     assert (r.ok, r.error_code) == (False, "unsupported_tape")
     assert r.error_message == "This layout is not available for this tape."
-    assert r.error_detail == {"tape_mm": 12}
+    assert r.error_detail == {"tape_mm": 9}
     assert not [rec for rec in caplog.records if rec.levelno >= logging.ERROR]
 
 

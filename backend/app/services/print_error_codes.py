@@ -63,6 +63,7 @@ _FIXED_MESSAGES: dict[str, str] = {
 
 _UNSUPPORTED_WIDTH = "The currently loaded tape width is not supported by the layout engine."
 _UNSUPPORTED_ORIENTATION = "The selected orientation is not available for this tape width."
+_UNSUPPORTED_LAYOUT = "This spool label layout is not available for the loaded tape width."
 _NO_TAPE = "No tape loaded — insert a Brother TZe or DK cartridge."
 _MISSING_FIELDS = "The label data is missing fields required for the selected content type."
 _DIE_CUT = "The loaded roll is die-cut labels; the hub prints on continuous tape only."
@@ -115,6 +116,9 @@ def describe_print_error(exc: Exception) -> KnownPrintError:
     elif isinstance(exc, UnsupportedTapeError):
         message = _UNSUPPORTED_WIDTH if exc.orientation is None else _UNSUPPORTED_ORIENTATION
         detail = {"tape_mm": exc.tape_mm}
+        if exc.layout is not None:
+            message = _UNSUPPORTED_LAYOUT
+            detail["layout"] = exc.layout
     elif isinstance(exc, NoTapeLoadedError):
         message = _NO_TAPE
     elif isinstance(exc, ContentTypeDataMismatchError):
