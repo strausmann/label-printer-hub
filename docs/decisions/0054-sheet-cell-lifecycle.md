@@ -22,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 5. **Recovery.** A queued sheet page prints after a restart only while every cell it prints is still `reserved` for that job.
 6. **Admin release (`POST /api/v1/jobs/{id}/release-cells`, admin).** Settles the `reserved` cells of a job that is not running: a queued job the queue would not print and that never started frees them and ends `cancelled` with error `cells_released`; a job the queue holds as printing, or a row `printing` that the queue lost, leaves them `unconfirmed` (`409 job_running` while the queue holds it as runnable or at the printer); failed, cancelled and `failed_restart` jobs follow rule 3; a `done` job makes them `used`; a job with no row is `unconfirmed`. A job with no row and no queue entry answers `409 job_pending` while a page print is being submitted (its cells may be that print's), `404` when it holds no cells either. The result is recorded in `jobs.result.cells_released`; a second release changes nothing.
 7. **A retry reuses the job's own cells** and answers `409` for a `done` job, `cells_unconfirmed` while a cell waits, `cells_taken`, `sheet_discarded` or `sheet_purged`; nothing is reserved in those cases.
-8. **The label of a cell is remembered.** The label drawn for a cell is stored when it is reserved (source, ref, purpose, content type, label data, layout). `GET /api/v1/sheets/{code}/cells/{n}` (read scope) returns it; `recorded` is false for a free cell, a hand-marked cell, the sheet code cell and every cell printed before 1.8.0. A caller that is not an admin gets every QR in its public form (0033). "Print again" looks an integration item up again and prints any other label from its stored data. A stored label whose QR names an address the hub withholds from the caller is printed again by an admin key only: the server answers `403` to any other key, whatever the UI offers.
+8. **The label of a cell is remembered.** The label drawn for a cell is stored when it is reserved (source, ref, purpose, content type, label data, layout). `GET /api/v1/sheets/{code}/cells/{n}` (read scope) returns it; `recorded` is false for a free cell, a hand-marked cell, the sheet code cell and every cell printed before 1.8.0. A caller that is not an admin gets every QR in its public form (0033). "Print again" looks an integration item up again and prints any other label from its stored data. A retry of a sheet page (`POST /api/v1/jobs/{id}/retry`) that would print a stored label whose QR names an address the hub withholds from the caller, in any cell of the page, is for an admin key only: any other key gets `403 insufficient_scope` with `error_detail.reason` `qr_withheld`, whatever the UI offers.
 
 ## Context
 
@@ -49,7 +49,7 @@ A sheet is used over several print runs, and a page job can fail in ways the hub
 - `backend/tests/unit/sheets/test_reservation.py::test_explicit_taken`, `::test_plan_changed_writes_nothing`
 - `backend/tests/integration/api/test_cell_labels.py::test_old_cell_has_no_label_and_says_not_recorded`
 - `frontend/src/features/sheets/CellPanel.test.tsx` "a raw label whose code is withheld from the key is not offered to print again" (the UI side of the admin-only reprint)
-- Rule 8, the `403` for a non-admin reprint of a label with a withheld QR: tests in PR <to be linked> `TODO(enforced-by)`
+- `backend/tests/integration/api/test_retry_withheld_qr.py`: `test_a_print_key_cannot_print_a_withheld_code_again`, `::test_an_admin_key_prints_a_withheld_code_again`, `::test_a_page_without_a_withheld_code_is_retried_by_a_print_key`, `::test_a_withheld_code_in_a_later_cell_counts_too` (rule 8, the `403`; PR #490)
 
 ## Revisit when
 
@@ -58,4 +58,4 @@ A printer reports per-page results reliably enough that `unconfirmed` is no long
 ## References
 
 - Supersedes ADR 0023, which holds the history.
-- Issues: #150, #248, #282, #298, #461, #463, #465; spec `docs/superpowers/specs/2026-11-21-milestone-1-8-0-design.md` section 8.2
+- Issues: #150, #248, #282, #298, #461, #463, #465, #490 (server-side enforcement of rule 8); spec `docs/superpowers/specs/2026-11-21-milestone-1-8-0-design.md` section 8.2

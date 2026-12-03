@@ -48,7 +48,7 @@ The sheet archive prints label sheets on ordinary office page printers. They are
 - `backend/tests/unit/printer_backends/ipp/test_client.py`: `test_response_exactly_at_the_cap_is_read`, `test_declared_length_over_the_cap_is_refused_before_reading`, `test_redirect_is_not_followed`
 - `backend/tests/integration/api/test_page_job_cancel_api.py::test_cancel_route_tracked_page_job_sends_cancel_job`, `::test_job_responses_and_events_never_carry_the_printer_address`
 - `backend/tests/unit/printer_backends/test_tape_ipp_transport.py` (`test_a_printer_that_lists_octet_stream_gets_the_raster_bytes_over_ipp`, `test_a_printer_without_octet_stream_gets_tcp_9100`)
-- Rule 2, `409 media_kind_mismatch` on every tape route: tests in PR <to be linked> `TODO(enforced-by)`
+- `backend/tests/integration/api/test_tape_routes_refuse_page_printers.py` (rule 2, `409 media_kind_mismatch` on every tape route; PR #490): `test_the_batch_route_refuses_a_page_printer`, `::test_the_single_print_route_refuses_a_default_printer_that_is_a_page_printer`, `::test_continue_refuses_a_batch_of_a_page_printer`, `::test_reprint_refuses_a_batch_of_a_page_printer`, `::test_retry_refuses_a_finished_tape_job_of_a_page_printer`, `::test_retry_refuses_a_tape_job_that_ended_before_its_render_on_a_page_printer`
 - Not enforced: that the client adds no dependency (rule 3) and the no-proxy setting.
 
 ## Revisit when
@@ -59,5 +59,5 @@ A page printer that needs IPP authentication must be supported, or a family appe
 
 - Supersedes ADR 0020, which holds the history.
 - Spec: `docs/superpowers/specs/2026-11-05-sheet-archive-design.md` (sections 4, 7.1, 11, 14, 18, 20); interoperability note `docs/research/2026-11-05-ipp-client-interop.md`
-- #226 (paths under `/api/v1`), #252 (accepted, shipped in 1.2.0–1.4.0)
+- #226 (paths under `/api/v1`), #252 (accepted, shipped in 1.2.0–1.4.0), #490 (every tape route refuses a page printer)
 - RFC 8010, RFC 8011, PWG 5100.7
