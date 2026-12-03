@@ -63,15 +63,15 @@ button.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
   <div id="out"></div>
 
-  <p class="note">Portrait on tape: a short cut label with the content across the tape; the side band turns the text along the tape. On a sheet the cell stays 63.5 × 38.1 mm and the content is turned 90°. Lines without room are left out from the bottom up.</p>
+  <p class="note">Portrait on P-touch tape: a short cut label with the content across the tape. On wide QL tape the tape width is the label's height, so a portrait label uses only a few centimetres of tape; the side band turns the text along the tape. On a sheet the cell stays 63.5 × 38.1 mm and the content is turned 90°. Lines without room are left out from the bottom up.</p>
 </div>
 
 <script>
 const MEDIA=[
  {id:"pt12",name:"P-touch 12 mm",dim:"TZe 12 mm, print height about 9 mm",h:12,land:52,port:[12,46]},
  {id:"pt24",name:"P-touch 24 mm",dim:"TZe 24 mm, print height about 18 mm",h:24,land:72,port:[24,60]},
- {id:"ql62",name:"QL 62 mm",dim:"DK-22205 continuous, 62 mm",h:62,land:100,port:[62,92]},
- {id:"ql102",name:"QL 102 mm",dim:"DK-22243 continuous, 102 mm",h:102,land:150,port:[102,140]},
+ {id:"ql62",across:true,name:"QL 62 mm",dim:"DK-22205 continuous, 62 mm",h:62,land:100,port:[62,92]},
+ {id:"ql102",across:true,name:"QL 102 mm",dim:"DK-22243 continuous, 102 mm",h:102,land:150,port:[102,140]},
  {id:"sheet",name:"Sheet",dim:"cell 63.5 × 38.1 mm (L7160)",h:38.1,land:63.5,port:[63.5,38.1],sheet:true},
 ];
 const SAMPLES=[
@@ -113,7 +113,7 @@ let GID=0;
 function lines(x,top,H,W,arr,maxSize,minSize,anchor="start"){
   const {ls,s}=fitLines(arr,H,maxSize,minSize);let o="";const g=++GID;
   const block=ls.reduce((n,l)=>n+(l.k||1)*s*1.25,0);let y=top+(H-block)/2;
-  ls.forEach(l=>{const fs=s*(l.k||1);y+=fs*1.25;o+=t(x,y-fs*.3,fs,l.txt,{w:l.b?700:400,anchor,max:W}).replace("<text ",`<text data-g="${g}" data-k="${l.k||1}" `)});
+  ls.forEach(l=>{const fs=s*(l.k||1);y+=fs*1.25;o+=t(x,y-fs*.3,fs,l.txt,{w:l.b?700:400,anchor,max:W}).replace("<text ",`<text data-g="${g}" data-k="${l.k||1}" data-top="${top}" data-h="${H}" `)});
   return o;
 }
 const L=(s)=>[
@@ -178,6 +178,7 @@ const PORT=[
 ];
 
 let SVGN=0;
+const ACROSS=(w,h)=>`${w} mm of tape, ${h} mm high (printed across the tape)`;
 function labelSvg(w,h,body,{rotate=false,ow,oh}={}){
   const W=ow||w,H=oh||h, px=Math.min(5.2, 300/Math.max(W,1), 230/Math.max(H,1));
   const content=rotate?`<g transform="translate(0 ${H}) rotate(-90)">${body}</g>`:body;
@@ -194,13 +195,21 @@ function render(){
   for(const l of PORT){
     if(l.skip&&l.skip.includes(m.id))continue;
     if(m.sheet){const w=m.h,h=m.land;o+=card(labelSvg(w,h,l.draw(w,h,s),{rotate:true,ow:m.land,oh:m.h}),l,`cell ${f(m.land)} × ${f(m.h)} mm, content turned`)}
+    else if(m.across){
+      // Wide DK tape: the tape width is the label's height, the label stays as short as its content allows.
+      const h=m.h;let w=h*.45;
+      if(l.len){let lo=h*.2,hi=h;for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(l.len(mid)<=h)lo=mid;else hi=mid}w=lo}
+      w=Math.round(w*10)/10;o+=card(labelSvg(w,h,l.draw(w,h,s)),l,ACROSS(f(w),f(h)))}
     else{const w=m.port[0],h=l.len?Math.ceil(l.len(w)):m.port[1];o+=card(labelSvg(w,h,l.draw(w,h,s)),l,`${f(w)} × ${f(h)} mm`)}
   }
   o+=`</div></section>`;
   document.getElementById("out").innerHTML=o;
   document.querySelectorAll("text[data-max]").forEach(el=>{const max=+el.dataset.max;try{const len=el.getComputedTextLength();if(len>max&&len>0){el.setAttribute("font-size",(+el.getAttribute("font-size"))*max/len*.98)}}catch(e){}});
   const groups={};document.querySelectorAll("#out text[data-g]").forEach(el=>{const svg=el.ownerSVGElement;const key=svg.dataset.n+"-"+el.dataset.g;(groups[key]=groups[key]||[]).push(el)});
-  Object.values(groups).forEach(els=>{const m=Math.min(...els.map(e=>+e.getAttribute("font-size")/+e.dataset.k));els.forEach(e=>e.setAttribute("font-size",m*+e.dataset.k))});
+  Object.values(groups).forEach(els=>{const m=Math.min(...els.map(e=>+e.getAttribute("font-size")/+e.dataset.k));els.forEach(e=>e.setAttribute("font-size",m*+e.dataset.k));
+    // re-space the block for its final size, so shrunk lines do not keep the gaps of the larger size
+    const top=+els[0].dataset.top,H=+els[0].dataset.h,block=els.reduce((n,e)=>n+(+e.getAttribute("font-size"))*1.25,0);let y=top+(H-block)/2;
+    els.forEach(e=>{const fs=+e.getAttribute("font-size");y+=fs*1.25;e.setAttribute("y",y-fs*.3)})});
   document.querySelectorAll("#out svg").forEach(svg=>{const id=svg.querySelector(".bigid"),r=svg.querySelector(".idrule");if(id&&r){const b=id.getBBox();r.setAttribute("x",b.x-+id.dataset.gap)}});
   guard();
   chips();
