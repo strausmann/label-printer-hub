@@ -32,21 +32,24 @@ Aus einem Skript liefert `GET /api/v1/lookup/spoolman?q=<wörter>&page=1&page_si
 
 ## Spulenetikett
 
-Das **Spulenetikett** ist das erste Layout, das eine Spoolman-Spule anbietet. Es zeigt, was du am Drucker brauchst, direkt vom Regal ablesbar:
+Eine Spoolman-Spule bietet zwei Spulenetiketten: **Spulenetikett, QR-Code links** (Classic) und **Spulenetikett, QR-Code oben** (Tower). Beide drucken dieselben fünf Zeilen, lesbar vom Regal aus; eine Zeile ohne Wert entfällt:
 
-- den Hersteller, rechts daneben die Farbcodes des Filaments;
-- einen schwarzen Balken mit dem Material und darunter den Filamentnamen;
-- die Druckwerte: Düsen- und Betttemperatur, Pressure Advance (`PA (K)`) und Flussrate;
-- die Spule: Trocknung, Leerspulengewicht, Nettogewicht und Ort;
-- eine Fußzeile mit Durchmesser, Dichte, Charge und dem Tag, an dem die Spule geöffnet wurde;
-- den QR-Code mit der Spulen-ID darunter.
+1. der Hersteller;
+2. der Filamentname, wie Spoolman ihn hat (eine Klammer im Namen, etwa `Indigo Blue (31600)`, wird so gedruckt);
+3. `#<Spulen-ID> - <Material>`;
+4. `ET: <Temperatur> °C`, die Düsentemperatur; ein Bereich bleibt ein Bereich (`ET: 260–280 °C`);
+5. `BT: <Temperatur> °C`, die Betttemperatur.
+
+Die ersten drei Zeilen sind fett. Der Block hat eine einheitliche Schriftgröße, bei Classic mindestens 1,6 mm, bei Tower 1,5 mm. Ist das Band für fünf Zeilen in dieser Größe zu schmal, fallen Zeilen von unten weg (zuerst die Betttemperatur, der Hersteller bleibt zuletzt).
 
 <figure>
-  <Image src={samples} alt="Spoolman-Spulenetiketten für zwei Beispielspulen auf vier Medien: L4737REV-Bogen ohne Fußzeile, 62-mm-QL-Band mit Fußzeile und das kurze Etikett auf L4736REV und 6121" />
-  <figcaption>Ein Beispiel mit zwei ausgedachten Spulen. Das gedruckte Etikett folgt demselben Aufbau.</figcaption>
+  <Image src={samples} alt="Spoolman-Spulenetiketten für zwei Beispielspulen: Classic und Tower auf 62-mm-QL-Band und auf 24-mm-P-touch-Band" />
+  <figcaption>Zwei erfundene Spulen, vom Hub gezeichnet: Classic mit dem QR-Code links, Tower mit dem QR-Code oben.</figcaption>
 </figure>
 
-Zeilen ohne Wert fallen weg. Das Etikett ist in Atkinson Hyperlegible Next gesetzt; Text in Schriften, die sie nicht abdeckt (zum Beispiel Kyrillisch, Chinesisch oder Arabisch), druckt als leere Kästchen. Restgewicht und Preis stehen absichtlich nicht drauf: Sie ändern sich, und der QR-Code führt zu den aktuellen Werten in Spoolman.
+Das Etikett ist in Atkinson Hyperlegible Next gesetzt; Text in Schriften, die die Schrift nicht kennt (etwa Kyrillisch, Chinesisch oder Arabisch), druckt als leere Kästchen. Text, der für eine Bogenzelle zu breit ist, wird kleiner, bis zur Mindestgröße, und erst danach mit `…` gekürzt; die Vorschau markiert die Zelle dann als gekürzt. Restgewicht und Preis fehlen mit Absicht: Sie ändern sich, und der QR-Code führt zu den aktuellen Werten in Spoolman.
+
+Der API-Wert `spool_swatch` des früheren Etiketts funktioniert weiter und druckt Classic. Damit gespeicherte Aufträge drucken ebenfalls als Classic.
 
 ### Material und Filamentname
 
@@ -54,7 +57,7 @@ Die Spulenetiketten Classic und Tower drucken immer den Filamentnamen in Zeile 2
 
 ### Zusatzfelder
 
-Düsentemperatur, Pressure Advance, Flussrate und Trocknung kommen aus den Zusatzfeldern von Spoolman. Der Hub liest standardmäßig diese Schlüssel:
+Die Düsentemperatur (`ET`) kommt aus dem Zusatzfeld von Spoolman, sonst aus der Extrudertemperatur des Filaments. Die übrigen Schlüssel unten werden gelesen und mit den Etikettendaten gespeichert, die Etiketten Classic und Tower drucken sie aber nicht. Der Hub liest standardmäßig diese Schlüssel:
 
 | Wert | Standardschlüssel | Gelesen aus |
 |---|---|---|
@@ -68,41 +71,31 @@ Nutzt dein Spoolman andere Schlüssel, änderst du sie unter **Einstellungen > I
 
 ### Wo es passt
 
-Das Etikett ist für eine Bogenzelle von 63,5 × 29,6 mm (Avery Zweckform L4737REV) und für 62-mm-Endlosband auf einem Brother QL gemacht; die schmaleren DK-Endlosbänder bekommen es auch (siehe unten). Wird der Platz kleiner, lässt das Etikett Teile weg, immer in derselben Reihenfolge, damit jede Zelle eines Bogens gleich gedruckt wird:
-
-| Fassung | Zeigt | Beispiel |
+| Medium | Classic | Tower |
 |---|---|---|
-| Voll | alles | 62-mm-Band, bei 36 mm geschnitten |
-| Ohne Fußzeile | keine Fußzeile | L4737REV |
-| Erste Spalte | keine Fußzeile, keine Spulenspalte | Avery Zweckform 4780 |
-| Kurz | Hersteller, Balken, Filamentname, Farbcodes und QR-Code | L4736REV, 6121 |
+| P-touch 4, 6 und 9 mm | nein | nein |
+| P-touch 12 mm | ja | nein |
+| P-touch 18 und 24 mm | ja | ja, etwa 25 mm und 29 mm lang |
+| QL 29, 38, 50 und 54 mm | ja | nein |
+| QL 62 mm | ja | ja, etwa 37 mm lang |
+| QL 102 mm | ja | ja, etwa 62 mm lang |
+| Bogenzelle | ja | ja, um 90° gedreht, der QR-Code liegt am linken Rand |
 
-Eine Zelle, die kleiner ist als die kurze Fassung, wird abgelehnt, bevor eine Zelle reserviert wird. Lange Feldnamen brechen in eine zweite Zeile um; Text, der dann noch nicht passt, wird kleiner und erst als letzter Ausweg mit `…` gekürzt. Die Vorschau markiert die Zelle dann als gekürzt.
+Classic ist so lang, wie der Text es braucht; auf QL-Band nie kürzer als 30 mm. Jedes QL-Spulenetikett ist ein aufrechtes Bild in der druckbaren Höhe des Bands. Auf P-touch-Band liegt der QR-Code am Bandanfang, dem Ende, das den Drucker zuerst verlässt. Ein Layout, das ein Band nicht trägt, wird abgewiesen (409, `unsupported_tape`, im Detail das Layout); die Artikelansicht bietet nur an, was das eingelegte Band trägt. Eine Spule öffnet auf Classic, wo das Band es trägt. Bei einem P-touch unter 12 mm, auf anderem Band oder wenn Spoolman nichts für das Etikett geliefert hat, öffnet sie auf **QR-Code, Code und Titel**.
 
-Auf einem Brother QL druckt das Spulenetikett auf diesen DK-Endlosbändern, jeweils in fester Richtung:
+Auf 29, 38, 50 und 54 mm Band druckt bisher nur das Spulenetikett: Der Warenkorb markiert jedes andere Etikett mit „Auf 38 mm Band druckt nur das Spulenetikett“, und ein Warenkorb, der sie noch enthält, wird mit dieser Meldung abgewiesen, bevor etwas gedruckt wird. Entferne diese Etiketten oder leg 62-mm-Band ein. Auf 62 und 102 mm Band druckt ein Warenkorb mit anderen Etiketten jedes Spulenetikett in seiner eigenen Richtung. Die Einstellungen für Richtung und Anordnung gelten nicht für die Spulenetiketten, deshalb blenden Artikelansicht und Warenkorb sie aus.
 
-| Band | Richtung | Zeigt | Etikettlänge |
-|---|---|---|---|
-| 62 mm | quer | alles | 36 mm |
-| 54 mm | quer | alles außer der Fußzeile | 30 mm |
-| 50 mm | längs | alles | 30 bis 53 mm |
-| 38 mm | längs | alles | 30 bis 53 mm |
-| 29 mm | quer | die kurze Fassung: Hersteller, Balken, Filamentname, Farbcodes und QR-Code | 20 mm |
-
-Längs zum Band ist das Etikett so lang, wie seine Texte es brauchen, aber nie kürzer als 30 mm: Eine Spule mit allen Feldern braucht etwa 53 mm, eine mit nur Hersteller, Material und Farbe 30 mm. Richtung und Anordnung gelten für das Spulenetikett nicht, deshalb blenden die Artikelansicht und der Warenkorb sie aus. Auf 62-mm-Band druckt ein Warenkorb mit anderen Etiketten das Spulenetikett in seiner eigenen Richtung. Auf 29-, 38-, 50- und 54-mm-Band druckt bisher nur das Spulenetikett: Der Warenkorb markiert jedes andere Etikett mit „Auf 38-mm-Band druckt nur das Spulenetikett“, und ein Warenkorb, der sie noch enthält, wird mit dieser Meldung abgelehnt, bevor etwas gedruckt wird. Nimm diese Etiketten heraus oder leg 62-mm-Band ein. Auf anderem Band (12 mm, P-touch) sagt die Vorschau, dass das Spulenetikett nicht verfügbar ist.
-
-Der QR-Code behält Module von mindestens 0,25 mm, damit er lesbar bleibt. Ein längerer Link, als das Band fasst, wird abgelehnt, statt kleiner gedruckt zu werden; der Warenkorb meldet „Der QR-Code passt nicht auf dieses Band“ mit der Zahl der Bytes:
+Der QR-Code behält Module aus ganzen Pixeln, auf dem Bogen mindestens 0,25 mm, auf P-touch-Band mindestens 2 Pixel und auf QL-Band 4 Pixel, damit er lesbar bleibt. Ein längerer Link, als das Medium fasst, wird abgewiesen statt kleiner gedruckt; der Warenkorb meldet „Der QR-Code passt nicht auf dieses Band“ mit der Zahl der Bytes:
 
 | Band | Längster Link im QR-Code |
 |---|---|
-| 62 mm | 213 Bytes |
-| 50 und 38 mm | 122 Bytes |
-| 29 mm | 84 Bytes |
-| 54 mm | 62 Bytes |
+| P-touch 12 mm | 42 Bytes |
+| P-touch 18 mm | 122 Bytes |
+| P-touch 24 mm | 180 Bytes |
+| QL 29 mm | 287 Bytes |
+| QL 38 bis 102 mm | 504 Bytes und mehr |
 
-Ein Spoolman-Link wie `https://spoolman.example.org/spool/show/123` hat etwa 45 Bytes und passt auf jede Breite.
-
-Eine Spule öffnet mit dem Spulenetikett, wenn sie an einen Bogendrucker oder an einen QL mit einem dieser Bänder geht. Auf einem P-touch, auf anderem Band oder wenn Spoolman nichts für das Etikett geliefert hat, öffnet sie mit **QR-Code, Code und Titel**. Wechselst du Drucker oder Band, wird neu gewählt, bis du selbst ein Layout aussuchst; deine Wahl bleibt dann.
+Ein Spoolman-Link wie `https://spoolman.example.org/spool/show/123` hat 43 Bytes. Er passt auf jede Breite außer P-touch 12 mm, wo ein Link mit höchstens 42 Bytes nötig ist (ein kürzerer Hostname genügt).
 
 ## Drucken, wenn sich eine Spule ändert
 

@@ -219,7 +219,7 @@ Snipe-IT, Grocy and Spoolman each have a **Public web address** under **Settings
 A Spoolman spool prints as a **Spool label**: vendor and colour codes, the material on a black bar, the filament name, print settings, spool data and a QR code back to the spool. It is made for the L4737REV sheet cell and for 62 mm QL endless tape, and drops parts in a fixed order on smaller cells. The bar can show the filament name instead of the material, and the keys of Spoolman's extra fields are settings ([details](https://labelyard.app/integrations/spoolman/)).
 
 <p>
-  <img src="docs/screenshots/spoolman-swatch-samples.png" alt="Spoolman spool labels for two sample spools on four media: L4737REV sheet without footer, 62 mm QL tape with footer, and the short label on L4736REV and 6121">
+  <img src="docs/screenshots/spoolman-swatch-samples.png" alt="Spoolman spool labels Classic and Tower for two sample spools on 62 mm QL tape and 24 mm P-touch tape">
 </p>
 
 <p>
