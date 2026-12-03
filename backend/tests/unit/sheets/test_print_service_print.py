@@ -1452,10 +1452,11 @@ async def test_stored_row_cancelled_before_the_swap_releases_the_cell(
     assert [r for r in await cell_rows(factory) if r.state == "reserved"] == []
 
 
-async def test_too_small_swatch_cell_reserves_nothing(
+async def test_tower_in_a_cell_too_small_for_its_qr_reserves_nothing(
     factory: async_sessionmaker[AsyncSession], session: AsyncSession
 ) -> None:
-    """#346: below the ``core`` tier (Avery 5167) the swatch is refused before any reservation."""
+    """#493: a Tower in an Avery 5167 cell (41.5 x 9.7 mm) would need a QR module below 0.25 mm:
+    refused before any reservation, by the same arithmetic the drawing uses."""
     from tests.helpers.spool_swatch import SAMPLE_URL, every_row, seed_geometry
 
     await ts.create_type(
@@ -1467,12 +1468,12 @@ async def test_too_small_swatch_cell_reserves_nothing(
     printer = await make_printer(session, record())
     code = await make_sheet(session, key="acme-5167")
     queue = FakeQueue()
-    item = raw(0, ContentType.SPOOL_SWATCH, qr_payload=SAMPLE_URL, swatch=every_row())
+    item = raw(0, ContentType.SPOOL_TOWER, qr_payload=SAMPLE_URL, swatch=every_row())
 
     with pytest.raises(ItemContentMismatchError) as err:
         await run_print(factory, printer, req([item], [on(code)]), queue=queue)
 
-    assert err.value.detail == {"item_index": 0, "missing_fields": ["label_size"]}
+    assert err.value.detail == {"item_index": 0, "missing_fields": ["qr_payload"]}
     assert await cell_rows(factory) == []
     assert queue.submitted == []
 

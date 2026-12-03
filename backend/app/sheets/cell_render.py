@@ -39,11 +39,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 from app.page_render.pdf import resolve_font_path
 from app.printer_backends.exceptions import ContentTypeDataMismatchError
-from app.schemas.content_type import ContentType, has_qr
+from app.schemas.content_type import ContentType, SpoolKind, has_qr, spool_kind
 from app.schemas.label_data import LabelData
 from app.services.fonts import load_truetype
 from app.services.layout_engine import REQUIRED_FIELDS
-from app.services.spool_swatch import SHEET_METRICS, layout_for_box, render_swatch
+from app.services.spool_label.draw import render_spool_label
 from app.sheets.geometry import Geometry, cell_origin, max_corner_radius
 from app.sheets.text import sanitise_text
 
@@ -89,6 +89,8 @@ _MAPPED_WITHOUT_QR: Final[dict[ContentType, ContentType]] = {
     ContentType.QR_THREE_LINES: ContentType.TEXT_TWO_LINES,
     ContentType.QR_WITH_LISTING: ContentType.TEXT_TWO_LINES,
     ContentType.SPOOL_SWATCH: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_CLASSIC: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_TOWER: ContentType.TEXT_TWO_LINES,
 }
 
 # Font sizes (em, in px) as fractions of the box height; the cap height is about 0.73 em.
@@ -422,8 +424,9 @@ class RasterCellRenderer:
                 content_type=str(content_type), missing_fields=("label_size",)
             )
         width, height = box_px(box_w_mm, box_h_mm, dpi)
-        if content_type is ContentType.SPOOL_SWATCH:
-            return _swatch_cell(box_w_mm, box_h_mm, width, height, dpi, data, qr_mask)
+        kind = spool_kind(content_type)
+        if kind is not None:
+            return _spool_cell(kind, width, height, dpi, data, qr_mask)
         canvas = Image.new("1", (width, height), 1)
         text_x = 0
         if has_qr(content_type):
@@ -524,33 +527,53 @@ class RasterCellRenderer:
         return truncated
 
 
-def _swatch_cell(
-    box_w_mm: float,
-    box_h_mm: float,
-    width: int,
-    height: int,
-    dpi: int,
-    data: LabelData,
-    qr_mask: int | None,
-) -> CellImage:
-    """The swatch label (#346) with the sheet metrics; the tier comes from the box in hmm.
+SHEET_TOWER_TURN: Final = Image.Transpose.ROTATE_90
+"""How a Tower sits in a sheet cell (``png/sheet-light.png``): drawn upright in a box as tall as
+the cell is wide, then turned 90 degrees counter-clockwise, so the QR code is at the left edge and
+the lines read upwards."""
 
-    Raises ``ContentTypeDataMismatchError`` (``label_size``) below the ``core`` tier and
-    ``QrDoesNotFitError`` when no QR version fits the tier's QR box at ``dpi``.
+
+def sheet_min_module_px(dpi: int) -> int:
+    """The smallest QR module drawn on a sheet: ``MIN_QR_MODULE_HMM`` (0.25 mm) in whole pixels."""
+    from app.sheets.planner import MIN_QR_MODULE_HMM  # the planner imports this module
+
+    return max(1, math.ceil(MIN_QR_MODULE_HMM * dpi / 2540))
+
+
+def _spool_cell(
+    kind: SpoolKind, width: int, height: int, dpi: int, data: LabelData, qr_mask: int | None
+) -> CellImage:
+    """The Classic or Tower spool label (#493) filling the cell, drawn by ``spool_label.draw``.
+
+    Raises ``QrDoesNotFitError`` when the symbol needs finer modules than 0.25 mm.
     """
     assert data.swatch is not None  # check_required ran first
-    layout = layout_for_box(round(box_w_mm * 100), round(box_h_mm * 100), SHEET_METRICS)
-    image, truncated = render_swatch(
+    minimum = sheet_min_module_px(dpi)
+    if kind == "classic":
+        image, truncated = render_spool_label(
+            data.swatch,
+            data.qr_payload or "",
+            "classic",
+            width,
+            height,
+            dpi,
+            min_module_px=minimum,
+            qr_mask=qr_mask,
+            sheet=True,
+        )
+        return CellImage(image, truncated)
+    upright, truncated = render_spool_label(
         data.swatch,
         data.qr_payload or "",
-        layout=layout,
-        width_px=width,
-        height_px=height,
-        dpi=dpi,
-        metrics=SHEET_METRICS,
+        "tower",
+        height,
+        width,
+        dpi,
+        min_module_px=minimum,
         qr_mask=qr_mask,
+        sheet=True,
     )
-    return CellImage(image, truncated)
+    return CellImage(upright.transpose(SHEET_TOWER_TURN), truncated)
 
 
 DEFAULT_CELL_RENDERER: CellRenderer = RasterCellRenderer()

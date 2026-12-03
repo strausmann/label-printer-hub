@@ -122,6 +122,24 @@ def symbol_edge_px(kind: SpoolKind, box_w_px: int, box_h_px: int, dpi: int) -> i
     return round(geo.qr_box.edge / k)
 
 
+def symbol_fits(
+    kind: SpoolKind, modules: int, box_w_px: int, box_h_px: int, dpi: int, min_module_px: int
+) -> bool:
+    """Whether a symbol of ``modules`` x ``modules`` can be drawn into a box: the arithmetic of
+    ``_placed_symbol`` without building the symbol (the sheet planner asks before it reserves)."""
+    k = 25.4 / dpi
+    geo_fn = _geometry_fn(kind)
+    geo = geo_fn(box_w_px * k, box_h_px * k)
+    module = round(geo.qr_box.edge / k) // modules
+    if module < max(1, min_module_px):
+        return False
+    need = QUIET_RING_MODULES * module * k
+    if need > geo.margin + 1e-9:
+        geo = geo_fn(box_w_px * k, box_h_px * k, need)
+        module = round(geo.qr_box.edge / k) // modules
+    return module >= max(1, min_module_px)
+
+
 def _refusal(
     payload: str, edge_px: int, min_module_px: int, *, kind: SpoolKind, sheet: bool
 ) -> Exception:
