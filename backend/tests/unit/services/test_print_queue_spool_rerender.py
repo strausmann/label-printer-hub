@@ -139,6 +139,17 @@ async def test_recovered_across_batch_spool_label_is_turned() -> None:
         await queue.stop()
 
 
+async def test_recovered_tower_on_62mm_is_handed_as_drawn() -> None:
+    queue, backend, _ = await _queue_with_row("along", "spool_tower")
+    await queue.start()
+    try:
+        await _printed(backend)
+        native = _native(62, ContentType.SPOOL_TOWER)
+        assert backend.printed_images[-1].tobytes() == native.tobytes()
+    finally:
+        await queue.stop()
+
+
 async def test_recovered_along_spool_label_on_38mm_is_handed_as_rendered() -> None:
     queue, backend, _ = await _queue_with_row("along", tape_mm=38)
     await queue.start()

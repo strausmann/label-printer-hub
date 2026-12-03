@@ -30,12 +30,16 @@ from app.services.spool_label.draw import (
     QR_MIN_MODULE_PX_QL,
     render_spool_label,
 )
+from app.services.spool_label.geometry import tower_length_mm, tower_width_for_height_mm
+from app.services.spool_label.lines import spool_lines
 from app.services.spool_label.orientation import SPOOL_QL_DOTS
 
 QL_DPI: Final = 300
 CLASSIC_QL_MIN_LENGTH_MM: Final = 30.0
 """A QL Classic is as long as its text, but never shorter than this."""
 PTOUCH_CLASSIC_MIN_MM: Final = 12
+PTOUCH_TOWER_MIN_MM: Final = 18
+QL_TOWER_TAPES_MM: Final = (62, 102)
 
 
 def _not_offered(tape_mm: int, kind: SpoolKind) -> UnsupportedTapeError:
@@ -44,11 +48,12 @@ def _not_offered(tape_mm: int, kind: SpoolKind) -> UnsupportedTapeError:
 
 def offers_spool_label(tape_mm: int, kind: SpoolKind) -> bool:
     """Whether ``tape_mm`` (QL DK width or P-touch TZe width) carries the ``kind`` layout."""
-    if kind != "classic":
-        return False  # Tower follows in the next task
     if tape_mm in SPOOL_QL_DOTS:
-        return True
-    return tape_mm in TAPE_GEOMETRY and tape_mm >= PTOUCH_CLASSIC_MIN_MM
+        return kind == "classic" or tape_mm in QL_TOWER_TAPES_MM
+    if tape_mm in TAPE_GEOMETRY:
+        floor = PTOUCH_CLASSIC_MIN_MM if kind == "classic" else PTOUCH_TOWER_MIN_MM
+        return tape_mm >= floor
+    return False
 
 
 def render_tape_spool_label(
@@ -77,7 +82,17 @@ def render_tape_spool_label(
                 min_w_px=minimum,
             )
             return image
-        raise _not_offered(tape_mm, kind)
+        width_mm = tower_width_for_height_mm(dots * 25.4 / QL_DPI, len(spool_lines(swatch)))
+        image, _ = render_spool_label(
+            swatch,
+            qr_payload,
+            "tower",
+            round(width_mm * QL_DPI / 25.4),
+            dots,
+            QL_DPI,
+            min_module_px=QR_MIN_MODULE_PX_QL,
+        )
+        return image
     printable = TAPE_GEOMETRY[tape_mm].printable_px
     if kind == "classic":
         image, _ = render_spool_label(
@@ -90,4 +105,14 @@ def render_tape_spool_label(
             min_module_px=QR_MIN_MODULE_PX_PTOUCH,
         )
         return image
-    raise _not_offered(tape_mm, kind)
+    length_mm = tower_length_mm(printable * 25.4 / GEOMETRY_DPI, len(spool_lines(swatch)))
+    upright, _ = render_spool_label(
+        swatch,
+        qr_payload,
+        "tower",
+        printable,
+        round(length_mm * GEOMETRY_DPI / 25.4),
+        GEOMETRY_DPI,
+        min_module_px=QR_MIN_MODULE_PX_PTOUCH,
+    )
+    return upright.transpose(Image.Transpose.ROTATE_90)
