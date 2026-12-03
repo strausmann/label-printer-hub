@@ -49,7 +49,7 @@ test.describe("lookup", () => {
     await page.goto("/spool/7");
     await expect(page.getByRole("heading", { level: 1, name: "Spoolman item" })).toBeVisible();
     // On the P-touch (12 mm tape) a Spoolman item starts on Classic (#493).
-    await expect(page.getByRole("combobox", { name: "Layout" })).toHaveValue("qr_two_lines");
+    await expect(page.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_classic");
     await expect(page.getByRole("img", { name: "Label preview" })).toBeVisible();
     // Spoolman has no web address here, so there is no link to open.
     await expect(page.getByRole("link", { name: "Open in Spoolman" })).toHaveCount(0);
@@ -192,10 +192,10 @@ test.describe("the Spoolman spool label", () => {
     await page.goto("/spool/12");
     await expect(page.getByRole("heading", { level: 1, name: "Spoolman item" })).toBeVisible();
     await expect(page.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_classic");
-    await expect(page.getByRole("combobox", { name: "Layout" }).locator("option:checked")).toHaveText("Spool label");
+    await expect(page.getByRole("combobox", { name: "Layout" }).locator("option:checked")).toHaveText("Spool label, QR code left");
     await expect(page.getByRole("radiogroup", { name: "Direction" })).toHaveCount(0);
     const preview = page.getByRole("img", { name: "Label preview" });
-    await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && [img.naturalWidth, img.naturalHeight].join("x"))).toBe("696x425");
+    await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && [img.naturalWidth, img.naturalHeight].join("x"))).toBe("1277x696");
     await shot(page, "t15h-spool-label-1280.png");
 
     const response = page.waitForResponse((r) => r.url().includes(`/api/v1/print/${id}/batch`));
@@ -204,11 +204,11 @@ test.describe("the Spoolman spool label", () => {
     const job = (await (await page.request.get(`/api/v1/jobs/${accepted.job_ids[0]}`)).json()) as { payload?: Record<string, unknown>; content_type?: string; options?: Record<string, unknown> };
     const payload = (job.payload ?? job) as { content_type?: string; options?: { orientation?: string } };
     expect(payload.content_type).toBe("spool_classic");
-    expect(payload.options?.orientation).toBe("across");
+    expect(payload.options?.orientation).toBe("along");
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(696);
+    await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1277);
     await shot(page, "t15h-spool-label-390.png");
     expect(await noSideScroll(page)).toBe(true);
   });
@@ -222,7 +222,7 @@ test.describe("the Spoolman spool label", () => {
     });
     await page.goto("/spool/12");
     const preview = page.getByRole("img", { name: "Label preview" });
-    await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && [img.naturalWidth, img.naturalHeight].join("x"))).toBe("696x425");
+    await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && [img.naturalWidth, img.naturalHeight].join("x"))).toBe("1277x696");
     expect(requests.length).toBeGreaterThan(0);
     for (const body of requests) {
       expect(body).not.toHaveProperty("orientation");

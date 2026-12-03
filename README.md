@@ -216,7 +216,7 @@ Snipe-IT, Grocy and Spoolman each have a **Public web address** under **Settings
 
 ### Spoolman spool labels
 
-A Spoolman spool prints as a **Spool label**: vendor and colour codes, the material on a black bar, the filament name, print settings, spool data and a QR code back to the spool. It is made for the L4737REV sheet cell and for 62 mm QL endless tape, and drops parts in a fixed order on smaller cells. The bar can show the filament name instead of the material, and the keys of Spoolman's extra fields are settings ([details](https://labelyard.app/integrations/spoolman/)).
+A Spoolman spool prints as a **Spool label** in two layouts: **Classic** (QR code on the left, up to five lines of text: vendor, colour, spool ID with material, nozzle and bed temperature) and **Tower** (QR code on top, the lines centred below it). Classic is on every P-touch tape from 12 mm, every QL DK roll from 29 mm and on sheet cells; Tower is on P-touch tape from 18 mm, on 62 and 102 mm QL tape and on sheet cells ([details](https://labelyard.app/integrations/spoolman/)).
 
 <p>
   <img src="docs/screenshots/spoolman-swatch-samples.png" alt="Spoolman spool labels Classic and Tower for two sample spools on 62 mm QL tape and 24 mm P-touch tape">
@@ -225,7 +225,7 @@ A Spoolman spool prints as a **Spool label**: vendor and colour codes, the mater
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/spool-label-dark.png">
-    <img src="docs/screenshots/spool-label-light.png" alt="A Spoolman spool in the item view with the spool label previewed for 62 mm tape.">
+    <img src="docs/screenshots/spool-label-light.png" alt="A Spoolman spool in the item view with the Classic spool label previewed for 62 mm tape.">
   </picture>
 </p>
 
