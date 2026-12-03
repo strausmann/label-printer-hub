@@ -110,3 +110,14 @@ def test_opened_must_be_a_real_date() -> None:
 def test_spool_id_is_at_least_one() -> None:
     with pytest.raises(ValidationError):
         _swatch(spool_id=0)
+
+
+def test_an_empty_material_is_left_out_of_every_dump() -> None:
+    """1.7.1's swatch refuses a ``material`` key (ADR 0034): ``None`` is omitted, a value stays."""
+    without = _swatch()
+    assert "material" not in without.model_dump()
+    assert "material" not in without.model_dump(mode="json")
+    assert "material" not in json.loads(without.model_dump_json())
+    assert "material" not in LabelData(source_app="manual", swatch=without).model_dump()["swatch"]
+    assert _swatch(material="PETG").model_dump()["material"] == "PETG"
+    assert SpoolSwatch.model_validate(without.model_dump()) == without  # the round trip holds
