@@ -11,7 +11,7 @@ import { FIELD } from "../../shell/SignIn";
 import { tapeMmOfStatus, useDebounced, useLabelLayout } from "../layout/ql";
 import { usePrinters, usePrinterStatus, usePrinterStatuses } from "../printers/api";
 import { tapeWidthOf } from "../printers/model";
-import { contentTypesFor, defaultContentTypeFor, isSpoolLabel, useContentTypeLabel } from "../lookup/apps";
+import { contentTypesFor, defaultContentTypeFor, isSpoolLabel, spoolLabelOffered, useContentTypeLabel } from "../lookup/apps";
 import { clampCopies, MAX_COPIES, useCart, type ContentType, type LookupApp } from "../lookup/cart";
 import { ItemPreview } from "../lookup/ItemPreview";
 import { usePrinterChoice } from "../lookup/PrinterPicker";
@@ -58,7 +58,12 @@ export function ItemList({ app }: { app: LookupApp }) {
   // What the added labels carry, as the item view picks it for one item (#383); the cart can change each line. Until
   // the user picks one, it follows the printer and tape like the item view (the spool label on a QL with a DK width).
   const [chosen, setContentType] = useState<ContentType | null>(null);
-  const contentType = chosen ?? defaultContentTypeFor(app, { hasSwatch: app === "spoolman", backend: printer?.backend, tapeMm });
+  const medium = { backend: printer?.backend, tapeMm };
+  const startType = defaultContentTypeFor(app, { hasSwatch: app === "spoolman", ...medium });
+  // A pick the tape no longer carries (Tower after a change to 12 mm tape) falls back to the start layout, as in the item
+  // view, so the field, the preview and the labels added to the cart agree (#493).
+  const pickWasDropped = chosen !== null && !spoolLabelOffered(chosen, medium);
+  const contentType = chosen !== null && !pickWasDropped ? chosen : startType;
   // The field holds what is typed (it may be empty for a moment); the labels get the clamped number.
   const [copiesText, setCopiesText] = useState("1");
   const copies = clampCopies(Number(copiesText) || 1);
@@ -158,13 +163,14 @@ export function ItemList({ app }: { app: LookupApp }) {
         <label className="flex items-center gap-2 text-small">
           <span className="font-bold">{t`Layout`}</span>
           <select value={contentType} onChange={(event) => setContentType(event.target.value as ContentType)} className={`${FIELD} min-w-0 sm:min-w-56`}>
-            {contentTypesFor(app, { backend: printer?.backend, tapeMm }).map((c) => (
+            {contentTypesFor(app, medium).map((c) => (
               <option key={c} value={c}>
                 {contentLabel(c)}
               </option>
             ))}
           </select>
         </label>
+        {pickWasDropped && <span role="status" className="text-small text-ink-2">{t`This tape does not carry that layout; the label uses ${contentLabel(contentType)} instead.`}</span>}
         <label className="flex items-center gap-2 text-small">
           <span className="font-bold">{t`Copies`}</span>
           <input
