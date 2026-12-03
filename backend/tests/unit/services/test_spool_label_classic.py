@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+import zxingcpp
 from app.printer_backends.exceptions import QrPayloadTooLongError, UnsupportedTapeError
 from app.schemas.content_type import ContentType
 from app.schemas.label_data import LabelData
@@ -17,6 +18,7 @@ from app.schemas.tape_geometry import TAPE_GEOMETRY
 from app.services.layout_engine import LayoutEngine
 from app.services.print_error_codes import describe_print_error
 from app.services.spool_label import draw as draw_module
+from app.services.spool_label import tape as tape_module
 from app.services.spool_label.draw import render_spool_label, symbol_edge_px
 from app.services.spool_label.orientation import SPOOL_QL_DOTS, spool_label_for_batch
 from PIL import Image
@@ -198,14 +200,47 @@ def _payload(n: int) -> str:
     return "https://labels.example.org/s/" + "a" * (n - 29)
 
 
+def _ec_level(image: Image.Image) -> str:
+    """The error correction level the reader finds in the symbol's format information."""
+    framed = Image.new("L", (image.width + 40, image.height + 40), 255)
+    framed.paste(image.convert("L"), (20, 20))
+    found = zxingcpp.read_barcodes(framed, formats=zxingcpp.BarcodeFormat.QRCode)
+    assert found
+    return str(found[0].ec_level)
+
+
 def test_classic_12mm_payload_limit() -> None:
-    """42 bytes: version 3 at 2 px modules in the 59 px box; one byte more is refused."""
-    assert decode(_render(12, payload=_payload(42))) == [_payload(42)]
+    """53 bytes at error correction L: version 3 at 2 px modules in the 59 px box; one byte more
+    is refused (at M the limit would be 42)."""
+    assert decode(_render(12, payload=_payload(53))) == [_payload(53)]
     with pytest.raises(QrPayloadTooLongError) as info:
-        _render(12, payload=_payload(43))
-    assert info.value.max_bytes == 42
+        _render(12, payload=_payload(54))
+    assert info.value.max_bytes == 53
     known = describe_print_error(info.value)
     assert (known.status, known.code) == (422, "qr_payload_too_long")
+
+
+def test_classic_12mm_holds_a_50_byte_spoolman_link() -> None:
+    link = _payload(50)
+    image = _render(12, payload=link)
+    assert decode(image) == [link]
+    assert _module(image) >= 2
+    assert _ec_level(image) == "L"
+
+
+def test_classic_12mm_at_error_correction_m_would_refuse_the_50_byte_link() -> None:
+    """Counter-test: with M forced on 12 mm the same link does not fit."""
+    with (
+        patch.object(tape_module, "PTOUCH_ECC_L_TAPE_MM", -1),
+        pytest.raises(QrPayloadTooLongError),
+    ):
+        _render(12, payload=_payload(50))
+
+
+@pytest.mark.parametrize("tape_mm", [18, 24, *QL])
+def test_error_correction_is_m_everywhere_but_12mm(tape_mm: int) -> None:
+    assert _ec_level(_render(tape_mm)) == "M"
+    assert _ec_level(_render(12)) == "L"
 
 
 @pytest.mark.parametrize("make", SAMPLES)

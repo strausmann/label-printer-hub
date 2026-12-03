@@ -20,6 +20,9 @@ CLASSIC_GAP: Final = 1.4
 """Gap between the QR code and the text, in margins."""
 CLASSIC_MAX_SIZE: Final = 0.17
 CLASSIC_MIN_SIZE_MM: Final = 1.6
+CLASSIC_MIN_TEXT_MM: Final = 8.0
+"""The least width the text column keeps on a label of fixed width (a portrait sheet cell): the
+QR code gives way before the first line has no room at all."""
 TOWER_QR_SHARE: Final = 0.7
 TOWER_MAX_SIZE: Final = 0.11
 TOWER_MIN_SIZE_MM: Final = 1.5
@@ -60,15 +63,25 @@ class TowerGeometry(NamedTuple):
 
 
 def classic_geometry(
-    box_w_mm: float, box_h_mm: float, margin_mm: float | None = None
+    box_w_mm: float,
+    box_h_mm: float,
+    margin_mm: float | None = None,
+    *,
+    bound_width: bool = True,
 ) -> ClassicGeometry:
     """Classic: the QR code on the left at full height, the text block right of it.
 
     ``margin_mm`` replaces the margin ``max(0.8 mm, 7 % of the height)`` (the drawing enlarges it
-    where two QR modules would not fit into it).
+    where two QR modules would not fit into it). On a label of fixed width (``bound_width``) the
+    QR box is also bounded by the width, so that ``CLASSIC_MIN_TEXT_MM`` of text column remain:
+    a portrait cell gets a smaller symbol instead of one that is clipped. ``bound_width=False``
+    is the tape label that is as wide as its text needs (its width is not known yet).
     """
     p = margin_mm if margin_mm is not None else max(MIN_MARGIN_MM, MARGIN_FACTOR * box_h_mm)
     q = box_h_mm - 2 * p
+    if bound_width:
+        q = min(q, box_w_mm - 2 * p - CLASSIC_GAP * p - CLASSIC_MIN_TEXT_MM)
+    q = max(0.0, q)
     x = p + q + CLASSIC_GAP * p
     return ClassicGeometry(
         margin=p,

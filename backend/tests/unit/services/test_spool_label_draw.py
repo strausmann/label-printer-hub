@@ -57,13 +57,15 @@ def test_bare_qr_decodes() -> None:
 
 
 def test_max_payload_per_medium() -> None:
-    """Pinned from the drawn geometry: the QR box of each medium and what it holds at ECC M."""
+    """Pinned from the drawn geometry: the QR box of each medium and what it holds (ECC M; the
+    P-touch 12 mm label uses L, see ``test_12_mm_uses_error_correction_l``)."""
 
     def edge(tape: int) -> int:
         return symbol_edge_px("classic", 400, TAPE_GEOMETRY[tape].printable_px, PT_DPI)
 
     assert edge(12) == 59  # the plan estimated 58; both hold 29 modules of 2 px (version 3)
-    assert max_payload_bytes(edge(12), 2) == 42  # version 3: 29 modules x 2 px = 58 of 59 px
+    assert max_payload_bytes(edge(12), 2) == 42  # M: version 3: 29 modules x 2 px = 58 of 59 px
+    assert max_payload_bytes(edge(12), 2, "L") == 53  # L: the same version 3 holds 53 bytes
     assert max_payload_bytes(edge(18), 2) == 122  # 96 px: version 7 (45 modules)
     assert max_payload_bytes(edge(24), 2) == 180  # 110 px: version 9 (53 modules)
     # QL 62 / 102 at 4 px modules: bounded by the QR standard, far above any real payload
@@ -71,16 +73,34 @@ def test_max_payload_per_medium() -> None:
     assert max_payload_bytes(10, 2) == 0
 
 
-@pytest.mark.parametrize(("tape", "limit"), [(12, 42), (18, 122), (24, 180)])
-def test_payload_at_the_limit_draws_and_one_byte_more_is_refused(tape: int, limit: int) -> None:
+@pytest.mark.parametrize(
+    ("tape", "limit", "ecc"), [(12, 53, "L"), (12, 42, "M"), (18, 122, "M"), (24, 180, "M")]
+)
+def test_payload_at_the_limit_draws_and_one_byte_more_is_refused(
+    tape: int, limit: int, ecc: str
+) -> None:
     h = TAPE_GEOMETRY[tape].printable_px
     image, _ = render_spool_label(
-        spool(), _payload(limit), "classic", None, h, PT_DPI, min_module_px=2
+        spool(),
+        _payload(limit),
+        "classic",
+        None,
+        h,
+        PT_DPI,
+        min_module_px=2,
+        ecc=ecc,  # type: ignore[arg-type]
     )
     assert decode(image) == [_payload(limit)]
     with pytest.raises(QrPayloadTooLongError) as info:
         render_spool_label(
-            spool(), _payload(limit + 1), "classic", None, h, PT_DPI, min_module_px=2
+            spool(),
+            _payload(limit + 1),
+            "classic",
+            None,
+            h,
+            PT_DPI,
+            min_module_px=2,
+            ecc=ecc,  # type: ignore[arg-type]
         )
     assert info.value.max_bytes == limit
 

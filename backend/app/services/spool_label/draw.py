@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from typing import Final, NamedTuple
+from functools import lru_cache, partial
+from typing import Final, Literal, NamedTuple
 
 import qrcode
 import qrcode.constants
@@ -34,6 +35,11 @@ from app.services.spool_label.geometry import (
     tower_geometry,
 )
 from app.services.spool_label.lines import LINE_HEIGHT, SpoolLine, fit_block, spool_lines
+
+Ecc = Literal["L", "M"]
+"""The QR error correction. M everywhere; L on the P-touch 12 mm spool label only, where it is
+the difference between a ~43-53 byte Spoolman link fitting at 2 px modules and not."""
+_ECC: Final = {"L": qrcode.constants.ERROR_CORRECT_L, "M": qrcode.constants.ERROR_CORRECT_M}
 
 INK_THRESHOLD: Final = 115  # as the tape layouts (``ql_layout.INK_THRESHOLD``)
 ELLIPSIS: Final = "…"
@@ -55,36 +61,49 @@ class BareQr(NamedTuple):
     modules: int
 
 
-def _byte_capacity_m(version: int) -> int:
-    bits = qrcode.util.BIT_LIMIT_TABLE[qrcode.constants.ERROR_CORRECT_M][version]
+def _byte_capacity(version: int, ecc: Ecc) -> int:
+    bits = qrcode.util.BIT_LIMIT_TABLE[_ECC[ecc]][version]
     count_bits = qrcode.util.length_in_bits(qrcode.util.MODE_8BIT_BYTE, version)
     return int((bits - 4 - count_bits) // 8)
 
 
-def max_payload_bytes(edge_px: int, min_module_px: int) -> int:
-    """The longest payload (error correction M, byte mode) whose symbol fits an ``edge_px``
+@lru_cache(maxsize=512)
+def _version(payload: str, ecc: Ecc) -> int | None:
+    """The smallest QR version holding ``payload`` at ``ecc`` (M: the sheets' cached search)."""
+    if ecc == "M":
+        from app.sheets.cell_render import qr_version
+
+        return qr_version(payload)
+    qr = qrcode.QRCode(error_correction=_ECC[ecc], border=0)
+    try:
+        qr.add_data(payload)
+        return int(qr.best_fit())
+    except (qrcode.exceptions.DataOverflowError, ValueError):
+        return None
+
+
+def max_payload_bytes(edge_px: int, min_module_px: int, ecc: Ecc = "M") -> int:
+    """The longest payload (error correction ``ecc``, byte mode) whose symbol fits an ``edge_px``
     square with modules of at least ``min_module_px``; 0 if no symbol does."""
     floor = max(1, min_module_px)
     for version in range(40, 0, -1):
         if edge_px // (17 + 4 * version) >= floor:
-            return _byte_capacity_m(version)
+            return _byte_capacity(version, ecc)
     return 0
 
 
 def build_bare_qr(
-    payload: str, edge_px: int, min_module_px: int, mask: int | None = None
+    payload: str, edge_px: int, min_module_px: int, mask: int | None = None, ecc: Ecc = "M"
 ) -> BareQr | None:
     """The QR symbol for an ``edge_px`` square, or ``None`` if it cannot be drawn.
 
-    Error correction M, the smallest version that holds ``payload``; the module is
-    ``edge_px // modules`` whole pixels (the symbol is drawn once at that size and centred by the
-    caller, never resampled) and must reach ``min_module_px``. There is no quiet zone in the
-    image: the label's margin and gap provide it. ``mask`` fixes the mask pattern (the preview's
-    ``PREVIEW_QR_MASK``); ``None`` searches the best of eight.
+    Error correction ``ecc`` (M unless said otherwise), the smallest version that holds
+    ``payload``; the module is ``edge_px // modules`` whole pixels (the symbol is drawn once at
+    that size and centred by the caller, never resampled) and must reach ``min_module_px``.
+    There is no quiet zone in the image: the label's margin and gap provide it. ``mask`` fixes
+    the mask pattern (the preview's ``PREVIEW_QR_MASK``); ``None`` searches the best of eight.
     """
-    from app.sheets.cell_render import qr_version
-
-    version = qr_version(payload)
+    version = _version(payload, ecc)
     if version is None:
         return None
     modules = 17 + 4 * version
@@ -93,7 +112,7 @@ def build_bare_qr(
         return None
     qr = qrcode.QRCode(
         version=version,
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        error_correction=_ECC[ecc],
         border=0,
         mask_pattern=mask,
     )
@@ -111,8 +130,11 @@ def build_bare_qr(
     return BareQr(image.convert("1"), module, side)
 
 
-def _geometry_fn(kind: SpoolKind) -> Callable[..., _Geometry]:
-    return classic_geometry if kind == "classic" else tower_geometry
+def _geometry_fn(kind: SpoolKind, *, bound_width: bool = True) -> Callable[..., _Geometry]:
+    """The geometry function of ``kind``; ``bound_width`` only concerns Classic (see there)."""
+    if kind == "tower":
+        return tower_geometry
+    return partial(classic_geometry, bound_width=bound_width)
 
 
 def symbol_edge_px(kind: SpoolKind, box_w_px: int, box_h_px: int, dpi: int) -> int:
@@ -124,7 +146,7 @@ def symbol_edge_px(kind: SpoolKind, box_w_px: int, box_h_px: int, dpi: int) -> i
 
 def symbol_fits(
     kind: SpoolKind, modules: int, box_w_px: int, box_h_px: int, dpi: int, min_module_px: int
-) -> bool:
+) -> bool:  # a box of fixed width: the sheet cells
     """Whether a symbol of ``modules`` x ``modules`` can be drawn into a box: the arithmetic of
     ``_placed_symbol`` without building the symbol (the sheet planner asks before it reserves)."""
     k = 25.4 / dpi
@@ -141,7 +163,7 @@ def symbol_fits(
 
 
 def _refusal(
-    payload: str, edge_px: int, min_module_px: int, *, kind: SpoolKind, sheet: bool
+    payload: str, edge_px: int, min_module_px: int, *, kind: SpoolKind, sheet: bool, ecc: Ecc
 ) -> Exception:
     if sheet:
         from app.sheets.cell_render import QrDoesNotFitError
@@ -149,7 +171,7 @@ def _refusal(
         return QrDoesNotFitError(content_type=f"spool_{kind}")
     return QrPayloadTooLongError(
         length=len(payload.encode("utf-8")),
-        max_bytes=max_payload_bytes(edge_px, min_module_px),
+        max_bytes=max_payload_bytes(edge_px, min_module_px, ecc),
     )
 
 
@@ -162,6 +184,8 @@ def _placed_symbol(
     min_module_px: int,
     mask: int | None,
     sheet: bool,
+    ecc: Ecc,
+    bound_width: bool,
 ) -> tuple[_Geometry, BareQr]:
     """The geometry and the symbol, with the margin enlarged where two modules do not fit it.
 
@@ -169,19 +193,19 @@ def _placed_symbol(
     grow, and two modules of the smaller symbol fit the margin that was made for the larger one.
     """
     k = 25.4 / dpi
-    geo_fn = _geometry_fn(kind)
+    geo_fn = _geometry_fn(kind, bound_width=bound_width)
     geo = geo_fn(w_mm, h_mm)
     edge = round(geo.qr_box.edge / k)
-    symbol = build_bare_qr(payload, edge, min_module_px, mask)
+    symbol = build_bare_qr(payload, edge, min_module_px, mask, ecc)
     if symbol is None:
-        raise _refusal(payload, edge, min_module_px, kind=kind, sheet=sheet)
+        raise _refusal(payload, edge, min_module_px, kind=kind, sheet=sheet, ecc=ecc)
     need = QUIET_RING_MODULES * symbol.module_px * k
     if need > geo.margin + 1e-9:
         geo = geo_fn(w_mm, h_mm, need)
         edge = round(geo.qr_box.edge / k)
-        symbol = build_bare_qr(payload, edge, min_module_px, mask)
+        symbol = build_bare_qr(payload, edge, min_module_px, mask, ecc)
         if symbol is None:
-            raise _refusal(payload, edge, min_module_px, kind=kind, sheet=sheet)
+            raise _refusal(payload, edge, min_module_px, kind=kind, sheet=sheet, ecc=ecc)
     return geo, symbol
 
 
@@ -214,9 +238,11 @@ def render_spool_label(
     qr_mask: int | None = None,
     sheet: bool = False,
     min_w_px: int = 0,
+    ecc: Ecc = "M",
 ) -> tuple[Image.Image, bool]:
     """The label as a 1-bit image ``box_w_px`` x ``box_h_px``; second value: not everything shows.
 
+    ``ecc`` is the QR error correction (M; L only for the P-touch 12 mm label).
     ``box_w_px=None`` (Classic only) makes the label as wide as its text needs, but at least
     ``min_w_px``. Text that is too wide for a fixed box is shrunk to fit, down to the layout's
     minimum size, then cut with an ellipsis; lines without room are dropped from the bottom
@@ -234,7 +260,9 @@ def render_spool_label(
         w_mm = h_mm  # the symbol's box and the text's left edge do not depend on the width
     else:
         w_mm = box_w_px * k
-    geo, symbol = _placed_symbol(kind, w_mm, h_mm, qr_payload, dpi, min_module_px, qr_mask, sheet)
+    geo, symbol = _placed_symbol(
+        kind, w_mm, h_mm, qr_payload, dpi, min_module_px, qr_mask, sheet, ecc, box_w_px is not None
+    )
 
     lines = spool_lines(swatch)
     box = geo.text_box

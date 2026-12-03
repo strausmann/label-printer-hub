@@ -40,6 +40,9 @@ CLASSIC_QL_MIN_LENGTH_MM: Final = 30.0
 PTOUCH_CLASSIC_MIN_MM: Final = 12
 PTOUCH_TOWER_MIN_MM: Final = 18
 QL_TOWER_TAPES_MM: Final = (62, 102)
+PTOUCH_ECC_L_TAPE_MM: Final = 12
+"""On this tape the QR code uses error correction L (M elsewhere): a typical Spoolman link
+(~43-53 bytes) then fits at the same size with modules of 2 px (maintainer ruling, #493)."""
 
 
 def _not_offered(tape_mm: int, kind: SpoolKind) -> UnsupportedTapeError:
@@ -103,6 +106,7 @@ def render_tape_spool_label(
             printable,
             GEOMETRY_DPI,
             min_module_px=QR_MIN_MODULE_PX_PTOUCH,
+            ecc="L" if tape_mm == PTOUCH_ECC_L_TAPE_MM else "M",
         )
         return image
     length_mm = tower_length_mm(printable * 25.4 / GEOMETRY_DPI, len(spool_lines(swatch)))
