@@ -88,3 +88,12 @@ def test_fit_block_never_returns_a_size_below_the_minimum_with_lines() -> None:
         kept, size = fit_block(spool_lines(spool()), height, 3.0, 1.6)
         assert not kept or size >= 1.6
         assert isinstance(kept, tuple) and all(isinstance(ln, SpoolLine) for ln in kept)
+
+
+def test_fit_block_keeps_a_line_that_misses_the_minimum_only_by_rounding() -> None:
+    """One minimum-size line survives a height that misses it only by float error (#494)."""
+    one = (SpoolLine("#47", True),)
+    height = 1.8749999999999964  # the Tower sheet case from the review: 1.5 mm minus 3e-15
+    kept, size = fit_block(one, height, max_size_mm=5.0, min_size_mm=1.5)
+    assert kept == one
+    assert size == 1.5

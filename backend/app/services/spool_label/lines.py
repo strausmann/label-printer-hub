@@ -60,6 +60,10 @@ def spool_lines(swatch: SpoolSwatch) -> tuple[SpoolLine, ...]:
     return tuple(lines)
 
 
+# Float tolerance for the minimum font size check (mm); far below one printer dot.
+_SIZE_TOLERANCE_MM = 1e-9
+
+
 def fit_block(
     lines: tuple[SpoolLine, ...], height_mm: float, max_size_mm: float, min_size_mm: float
 ) -> tuple[tuple[SpoolLine, ...], float]:
@@ -72,7 +76,8 @@ def fit_block(
     kept = lines
     while kept:
         size = min(max_size_mm, height_mm / (len(kept) * LINE_HEIGHT))
-        if size >= min_size_mm:
-            return kept, size
+        # Geometry arrives as float sums: a size a few ulps under the minimum is the minimum.
+        if size >= min_size_mm - _SIZE_TOLERANCE_MM:
+            return kept, max(size, min_size_mm)
         kept = kept[:-1]
     return (), min_size_mm
