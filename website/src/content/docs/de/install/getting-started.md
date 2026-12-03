@@ -58,6 +58,7 @@ Drucker stehen nicht in `.env`. Öffne **Einstellungen > Drucker** und leg einen
 | Fächer | nur bei Seitendruckern, nach **Drucker auslesen**: Schalte die Fächer aus, die du nicht nutzt, und wähl das Standardfach |
 | Statuserkennung und SNMP-Community | nur bei Banddruckern: liest Zustand und Band des Druckers über SNMP, siehe [Statuserkennung einschalten](#statuserkennung-einschalten) |
 | Warteschlangen-Zeitlimit (Sekunden) | wie lange die Warteschlange auf den Drucker wartet, 1 bis 600 |
+| Halbschnitt als Standard | nur bei PT-Druckern, bei einem neuen Drucker aus: Ein Halbschnitt schneidet das Band an, lässt aber das Trägerpapier ganz, sodass die Etiketten eines Drucks auf einem Streifen bleiben. Er ist der Standard für jeden Druck mit mehreren Etiketten auf diesem Drucker; ein einzelnes Etikett wird immer ganz abgeschnitten. Eine Anfrage kann ihn über die API pro Druck überschreiben (`options.half_cut`, bei einem Stapel `half_cut_override`); die Weboberfläche kann das noch nicht. Ein Drucker ohne Halbschnitt-Messer schneidet nie halb |
 
 Ein Seitendrucker erscheint in der Übersicht mit seinem Zustand und seinem Verbrauchsmaterial, gelesen über IPP. Ein Banddrucker mit ausgeschalteter Statuserkennung zeigt **Nicht überwacht** und **Band unbekannt**: Der Hub liest seinen Status erst, wenn die Statuserkennung an ist, siehe [Statuserkennung einschalten](#statuserkennung-einschalten). Ist sie an und der Drucker erscheint trotzdem als offline, prüf, ob der Container des Hubs die Adresse des Druckers auf dem Port erreicht.
 

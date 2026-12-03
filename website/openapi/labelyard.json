@@ -499,7 +499,7 @@
                 "type": "null"
               }
             ],
-            "description": "Override half_cut for all items in this batch. If the printer backend does not support half_cut (e.g. QL-Series), the value is forced to False and a warning is logged.",
+            "description": "Override half_cut for all items in this batch. Omitted: the printer's 'Half cut by default' setting (cut_defaults.half_cut) decides. If the printer backend does not support half_cut (e.g. QL-Series), the value is forced to False and a warning is logged.",
             "title": "Half Cut Override"
           },
           "items": {
@@ -5866,9 +5866,16 @@
             "type": "integer"
           },
           "half_cut": {
-            "default": false,
-            "title": "Half Cut",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Half cut between the labels of this print. Omitted: the printer's 'Half cut by default' setting (cut_defaults.half_cut) decides, and a single label is cut fully. true or false is taken as asked. Never a half cut on a printer without a half cutter (QL printers, a PT model with a full cutter only): the value is ignored there.",
+            "title": "Half Cut"
           },
           "high_resolution": {
             "default": false,
@@ -5936,7 +5943,6 @@
             "default": {
               "auto_cut": true,
               "copies": 1,
-              "half_cut": false,
               "high_resolution": false,
               "last_page": true
             }
