@@ -20,9 +20,14 @@ def _swatch(**kw: object) -> SpoolSwatch:
     return SpoolSwatch.model_validate(base)
 
 
+def test_swatch_accepts_material_and_defaults_none() -> None:
+    assert _swatch().material is None
+    assert _swatch(material="PETG").material == "PETG"
+
+
 def test_text_over_64_characters_is_refused() -> None:
     _swatch(vendor="x" * 64)
-    for name in ("vendor", "title", "color_name", "location", "lot"):
+    for name in ("vendor", "title", "color_name", "material", "location", "lot"):
         with pytest.raises(ValidationError):
             _swatch(**{name: "x" * 65})
 

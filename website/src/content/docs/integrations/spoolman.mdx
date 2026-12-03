@@ -50,7 +50,7 @@ Rows without a value are left out. The label is set in Atkinson Hyperlegible Nex
 
 ### Material and filament name
 
-By default the bar shows the filament's material and the line under it the filament name. If your Spoolman keeps the product in the name, swap them: **Settings > Integrations > Spoolman > Label fields > Bar shows**, or set `LABELYARD_SPOOLMAN_LABEL_TITLE_SOURCE` to `name`.
+The Classic and Tower spool labels always print the filament name on line 2 and the material on line 3. The setting **Settings > Integrations > Spoolman > Label fields > Bar shows** (`LABELYARD_SPOOLMAN_LABEL_TITLE_SOURCE`) only selects which of the two goes into the legacy `title` field that old clients and stored jobs still read.
 
 ### Extra fields
 

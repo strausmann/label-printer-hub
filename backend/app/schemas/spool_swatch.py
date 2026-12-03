@@ -64,9 +64,13 @@ class SpoolSwatch(BaseModel):
     language: Literal["en", "de"] = "en"
     vendor: _Text | None = None
     title: _Text | None = None
-    """Text on the black bar (the material by default)."""
+    """Text on the black bar of the old swatch label (the material by default); the Classic and
+    Tower labels print it only where ``material`` is missing."""
     color_name: _Text | None = None
-    """The colour line under the bar (the filament name by default)."""
+    """The filament name (colour line); a bracket in it prints as it is."""
+    material: _Text | None = None
+    """The material (``PLA``, ``PETG``) on the id line of the Classic and Tower labels; stored
+    jobs and old clients have none and print ``title`` there."""
     location: _Text | None = None
     lot: _Text | None = None
     color_hexes: tuple[_Hex, ...] = Field(default=(), max_length=SWATCH_HEXES_MAX)

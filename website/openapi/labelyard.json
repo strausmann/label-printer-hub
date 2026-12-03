@@ -10426,6 +10426,17 @@
             ],
             "title": "Lot"
           },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
           "net_weight_g": {
             "anyOf": [
               {

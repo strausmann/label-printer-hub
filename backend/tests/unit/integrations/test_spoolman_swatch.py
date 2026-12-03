@@ -140,7 +140,40 @@ def test_title_source_name_puts_the_name_on_the_bar() -> None:
     payload["filament"]["name"] = "HT-PLA Pro"
     payload["filament"]["material"] = "PLA"
     swatch = _build(payload, title_source="name")
-    assert (swatch.title, swatch.color_name) == ("HT-PLA Pro", "PLA")
+    assert swatch.title == "HT-PLA Pro"
+    assert swatch.color_name == "HT-PLA Pro"
+    assert swatch.material == "PLA"
+
+
+def test_build_swatch_material_ignores_title_source() -> None:
+    for source in ("material", "name"):
+        assert _build(_full(), title_source=source).material == "PETG"
+
+
+def test_color_name_is_always_the_filament_name_for_both_title_sources() -> None:
+    # Regression of the old swap: with title_source="name" the colour line carried the material.
+    for source in ("material", "name"):
+        assert _build(_full(), title_source=source).color_name == "Orange"
+
+
+def test_color_name_kept_when_equal_to_title() -> None:
+    payload = _full()
+    payload["filament"]["name"] = "PETG"
+    swatch = _build(payload)
+    assert swatch.title == "PETG"
+    assert swatch.color_name == "PETG"
+
+
+def test_color_name_with_bracket_is_kept_verbatim() -> None:
+    payload = _full()
+    payload["filament"]["name"] = "Indigo Blue (31600)"
+    assert _build(payload).color_name == "Indigo Blue (31600)"
+
+
+def test_empty_material_leaves_material_none() -> None:
+    payload = _full()
+    payload["filament"]["material"] = ""
+    assert _build(payload).material is None
 
 
 def test_empty_bar_source_prints_the_id() -> None:

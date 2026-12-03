@@ -6736,6 +6736,8 @@ export interface components {
             location?: string | null;
             /** Lot */
             lot?: string | null;
+            /** Material */
+            material?: string | null;
             /** Net Weight G */
             net_weight_g?: number | null;
             /** Nozzle C */
