@@ -89,13 +89,13 @@ Der QR-Code behält Module aus ganzen Pixeln, auf dem Bogen mindestens 0,25 mm, 
 
 | Band | Längster Link im QR-Code |
 |---|---|
-| P-touch 12 mm | 42 Bytes |
+| P-touch 12 mm | 53 Bytes |
 | P-touch 18 mm | 122 Bytes |
 | P-touch 24 mm | 180 Bytes |
 | QL 29 mm | 287 Bytes |
 | QL 38 bis 102 mm | 504 Bytes und mehr |
 
-Ein Spoolman-Link wie `https://spoolman.example.org/spool/show/123` hat 43 Bytes. Er passt auf jede Breite außer P-touch 12 mm, wo ein Link mit höchstens 42 Bytes nötig ist (ein kürzerer Hostname genügt).
+Der QR-Code nutzt die Fehlerkorrektur M. Nur auf P-touch-Band mit 12 mm nutzt er die niedrigere Stufe L, damit ein üblicher Spoolman-Link von 43 bis 53 Bytes, etwa `https://spoolman.example.org/spool/show/123` (43 Bytes), in derselben Größe mit Modulen von mindestens 2 Pixeln passt; ein Link mit mehr als 53 Bytes wird dort abgewiesen. In einer Bogenzelle, die höher als breit ist, wird der Classic-QR-Code kleiner, wo er dem Text sonst keinen Platz ließe; eine Zelle, die für Code und Textspalte zu schmal ist, weist das Etikett ab.
 
 ## Drucken, wenn sich eine Spule ändert
 

@@ -89,13 +89,13 @@ The QR code keeps modules of whole pixels, at least 0.25 mm on a sheet, at least
 
 | Tape | Longest link in the QR code |
 |---|---|
-| P-touch 12 mm | 42 bytes |
+| P-touch 12 mm | 53 bytes |
 | P-touch 18 mm | 122 bytes |
 | P-touch 24 mm | 180 bytes |
 | QL 29 mm | 287 bytes |
 | QL 38 to 102 mm | 504 bytes and more |
 
-A Spoolman link such as `https://spoolman.example.org/spool/show/123` has 43 bytes. It fits every width except P-touch 12 mm, where a link of 42 bytes or fewer is needed (a shorter host name does it).
+The QR code uses error correction M. Only on P-touch 12 mm tape it uses the lower level L, so that a typical Spoolman link of 43 to 53 bytes, such as `https://spoolman.example.org/spool/show/123` (43 bytes), fits at the same size with modules of at least 2 pixels; a link of more than 53 bytes is refused there. On a sheet cell that is taller than wide, the Classic QR code is made smaller where it would otherwise leave no room for the text; a cell too narrow for the code and a text column refuses the label.
 
 ## Printing when a spool changes
 
