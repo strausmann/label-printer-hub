@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The run counter under concurrent submits (#336, ADR 0029), on the production engine settings.
+"""The run counter under concurrent submits (#336, ADR 0061), on the production engine settings.
 
 ``production_engine`` (Task 6a) gives the pragmas (WAL, ``busy_timeout``, foreign keys), the
 ``SERIALIZABLE`` isolation and the statement counter the sheet write lock checks; every allocation

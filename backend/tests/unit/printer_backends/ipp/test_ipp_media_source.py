@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The tray a job was printed from, as the printer reports it (#336, ADR 0029).
+"""The tray a job was printed from, as the printer reports it (#336, ADR 0061).
 
 ``get_job(..., media_source=True)`` asks for ``media-col-actual`` (PWG 5100.7) and the plain
 ``media-source``; the polls do not. The answer is printer input: bounded, never interpreted. The

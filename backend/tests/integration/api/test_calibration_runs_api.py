@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""HTTP tests of calibration runs (#336, #240 C; ADR 0029).
+"""HTTP tests of calibration runs (#336, #240 C; ADR 0061).
 
 Two apps, as in ``test_calibration_page_api.py``: the full app for keys and the printer
 restriction, and a small app with a real ``PrintQueue`` over the fake IPP printer, where a page

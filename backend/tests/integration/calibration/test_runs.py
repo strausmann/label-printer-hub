@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Calibration runs (#336, ADR 0029): numbering, gaps, retention, the derived ``submitted`` and
+"""Calibration runs (#336, ADR 0061): numbering, gaps, retention, the derived ``submitted`` and
 the submit with its compensation.
 
 ``submit_with_run`` is tested with fake submit functions: what the real queue does is covered by

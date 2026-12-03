@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The sheet-type catalog in the image (ADR 0028, #335, spec 6.1).
+"""The sheet-type catalog in the image (ADR 0060, #335, spec 6.1).
 
 The catalog is a folder of exchange documents, a ``meta.json`` sidecar and a generated
 ``index.json``. These tests pin that the three agree, that every document passes the write path

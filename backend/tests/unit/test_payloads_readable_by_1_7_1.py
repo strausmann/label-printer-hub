@@ -120,7 +120,7 @@ async def test_payload_fixture_matches_1_7_1_calibration_page(
 async def test_calibration_payload_with_run_validates_with_the_1_7_1_models(
     factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """#336 (ADR 0029): the run number, time and id go into ``detail`` only; 1.7.1 ignores them
+    """#336 (ADR 0061): the run number, time and id go into ``detail`` only; 1.7.1 ignores them
     and ``CalibrationSnapshot`` (``extra="forbid"``) is unchanged."""
     from app.calibration import runs
     from app.models.calibration_run import CalibrationRun
