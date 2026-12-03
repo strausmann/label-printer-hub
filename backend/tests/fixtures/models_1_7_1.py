@@ -36,6 +36,51 @@ ContentType = Literal[
     "spool_swatch",
 ]
 
+
+# ---------------------------------------------------------------- app/schemas/spool_swatch.py
+class SpoolSwatch(BaseModel):
+    """The 1.7.1 swatch data: ``extra="forbid"``, so a ``material`` key (1.8.0) is refused."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    spool_id: int
+    language: Literal["en", "de"] = "en"
+    vendor: str | None = None
+    title: str | None = None
+    color_name: str | None = None
+    location: str | None = None
+    lot: str | None = None
+    color_hexes: tuple[str, ...] = ()
+    nozzle_c: tuple[int, int] | None = None
+    bed_c: int | None = None
+    drying_c: int | None = None
+    drying_h: tuple[float, float] | None = None
+    pressure_advance: float | None = None
+    flow_ratio: float | None = None
+    spool_weight_g: float | None = None
+    net_weight_g: float | None = None
+    diameter_mm: float | None = None
+    density_g_cm3: float | None = None
+    opened: str | None = None
+
+
+class TapeJobPayload(BaseModel):
+    """What 1.7.1 needs of a stored tape job to draw it again, swatch data included."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    content_type: ContentType
+    label_data: dict[str, Any]
+    rendered_tape_mm: int
+
+    @model_validator(mode="after")
+    def _swatch_valid(self) -> TapeJobPayload:
+        swatch = self.label_data.get("swatch")
+        if swatch is not None:
+            SpoolSwatch.model_validate(swatch)
+        return self
+
+
 # ---------------------------------------------------------------- app/sheets/planner.py
 MarginBand = Literal["top", "bottom", "right", "left"]
 MarginCorner = Literal["top_left", "top_right", "bottom_left"]
@@ -106,6 +151,13 @@ class SheetCellPayload(BaseModel):
     source: str | None = None
     purpose: str | None = None
     ref: str | None = None
+
+    @model_validator(mode="after")
+    def _swatch_valid(self) -> SheetCellPayload:
+        swatch = self.label_data.get("swatch")
+        if swatch is not None:
+            SpoolSwatch.model_validate(swatch)
+        return self
 
 
 class MarginIdPayload(BaseModel):

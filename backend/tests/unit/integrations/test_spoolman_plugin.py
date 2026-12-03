@@ -337,7 +337,7 @@ async def test_lookup_reads_the_title_source_setting(monkeypatch: pytest.MonkeyP
     _mock_spool()
     data = await _store_lookup(monkeypatch, {"integrations.spoolman.label.title_source": "name"})
     swatch = data.swatch  # type: ignore[attr-defined]
-    assert (swatch.title, swatch.color_name) == ("Grau", "PLA+")
+    assert (swatch.title, swatch.color_name, swatch.material) == ("Grau", "Grau", "PLA+")
 
 
 @pytest.mark.asyncio

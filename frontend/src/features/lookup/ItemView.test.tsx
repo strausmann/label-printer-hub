@@ -241,9 +241,9 @@ describe("the spool label of a Spoolman item (#346)", () => {
     await renderApp({ path: "/spool/7" });
     await screen.findByRole("img", { name: "Label preview" });
     const body = previews(calls).at(-1)!;
-    expect(body).toMatchObject({ content_type: "spool_swatch", tape_mm: 62, data: { swatch: SWATCH }, item: { app: "spoolman", id: "7" } });
+    expect(body).toMatchObject({ content_type: "spool_classic", tape_mm: 62, data: { swatch: SWATCH }, item: { app: "spoolman", id: "7" } });
     expect(body.data).not.toHaveProperty("qr_payload"); // #247: the hub draws the printed code
-    expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_swatch");
+    expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_classic");
   });
 
   it("a stored along default does not reach the swatch preview", async () => {
@@ -258,7 +258,7 @@ describe("the spool label of a Spoolman item (#346)", () => {
     await screen.findByText(/Sent to Office QL-820NWB/);
     const post = calls.find((c) => c.path === `/api/v1/print/${PRINTER_B.id}/batch`)!;
     expect(JSON.parse(post.body!)).toEqual({
-      items: [{ content_type: "spool_swatch", options: { copies: 1 }, lookup: { app: "spoolman", identifier: "7" } }],
+      items: [{ content_type: "spool_classic", options: { copies: 1 }, lookup: { app: "spoolman", identifier: "7" } }],
     });
   });
 
@@ -291,38 +291,37 @@ describe("the spool label of a Spoolman item (#346)", () => {
       }),
     );
     await renderApp({ path: "/spool/7" });
-    // On 12 mm the item starts on the default; picking the spool label by hand says it is not available.
+    // On 12 mm the item starts on the default and the picker does not offer the spool labels (#493).
     const select = await screen.findByRole("combobox", { name: "Layout" });
     await waitFor(() => expect(select).toHaveValue("qr_two_lines"));
-    await userEvent.selectOptions(select, "spool_swatch");
-    expect(await screen.findByText("No preview for this tape.")).toBeVisible();
+    expect(within(select).queryByRole("option", { name: /Spool label/ })).toBeNull();
   });
 
-  it("a P-touch starts on the default, and switching to the QL brings the spool label", async () => {
+  it("a P-touch starts on classic, and the QL keeps it", async () => {
     localStorage.setItem("lph.printer", PRINTER_A.id);
     mockApi(spoolRoutes());
     await renderApp({ path: "/spool/7" });
     const layout = await screen.findByRole("combobox", { name: "Layout" });
     await screen.findByRole("img", { name: "Label preview" });
-    expect(layout).toHaveValue("qr_two_lines");
+    expect(layout).toHaveValue("spool_classic");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Printer" }), PRINTER_B.id);
-    await waitFor(() => expect(layout).toHaveValue("spool_swatch"));
+    await waitFor(() => expect(layout).toHaveValue("spool_classic"));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Printer" }), PRINTER_A.id);
-    await waitFor(() => expect(layout).toHaveValue("qr_two_lines"));
+    await waitFor(() => expect(layout).toHaveValue("spool_classic"));
   });
 
   it("a QL with 38 mm tape starts on the spool label", async () => {
     mockApi(spoolRoutes({ [`GET /api/v1/printers/${PRINTER_B.id}/status`]: status(PRINTER_B.id, { tape_loaded: "38mm", tape_width_mm: 38 }) }));
     await renderApp({ path: "/spool/7" });
     const layout = await screen.findByRole("combobox", { name: "Layout" });
-    await waitFor(() => expect(layout).toHaveValue("spool_swatch"));
+    await waitFor(() => expect(layout).toHaveValue("spool_classic"));
   });
 
   it("the user's own choice survives a printer change", async () => {
     mockApi(spoolRoutes());
     await renderApp({ path: "/spool/7" });
     const layout = await screen.findByRole("combobox", { name: "Layout" });
-    await waitFor(() => expect(layout).toHaveValue("spool_swatch"));
+    await waitFor(() => expect(layout).toHaveValue("spool_classic"));
     await userEvent.selectOptions(layout, "qr_one_line");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Printer" }), PRINTER_A.id);
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Printer" }), PRINTER_B.id);
@@ -343,7 +342,7 @@ describe("the spool label of a Spoolman item (#346)", () => {
     mockApi(spoolRoutes({ "GET /api/v1/printers": [PRINTER_A, QL(), PAGE_PRINTER], [`GET /api/v1/printers/${PAGE_PRINTER.id}/status`]: pageStatus(PAGE_PRINTER.id) }));
     await renderApp({ path: "/spool/7" });
     const layout = await screen.findByRole("combobox", { name: "Layout" });
-    await waitFor(() => expect(layout).toHaveValue("spool_swatch"));
+    await waitFor(() => expect(layout).toHaveValue("spool_classic"));
   });
 
   it("the content type label reads Spool label", async () => {

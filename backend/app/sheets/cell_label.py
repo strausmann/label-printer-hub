@@ -23,7 +23,7 @@ from typing import Any, Final
 from PIL import Image
 from pydantic import ValidationError
 
-from app.schemas.content_type import ContentType
+from app.schemas.content_type import ContentType, is_spool_label
 from app.schemas.label_data import LabelData
 from app.sheets.cell_render import (
     DEFAULT_CELL_RENDERER,
@@ -117,6 +117,14 @@ def _text(value: Any) -> str:
         return ""
 
 
+def _is_spool_value(content_type: str) -> bool:
+    """Whether ``content_type`` is one of the three spool label values (``spool_kind``)."""
+    try:
+        return is_spool_label(ContentType(content_type))
+    except ValueError:
+        return False
+
+
 def summary_of(label: dict[str, Any] | None) -> tuple[str, str] | None:
     """``(first line, content type)`` of a stored label, ``None`` without one.
 
@@ -130,8 +138,8 @@ def summary_of(label: dict[str, Any] | None) -> tuple[str, str] | None:
     content_type = label.get("content_type")
     content_type = content_type if isinstance(content_type, str) else ""
     swatch = data.get("swatch")
-    if content_type == ContentType.SPOOL_SWATCH.value and isinstance(swatch, dict):
-        # what the swatch draws: its title, else the spool number (``spool_swatch.text``)
+    if _is_spool_value(content_type) and isinstance(swatch, dict):
+        # what the spool label draws first: its title, else the spool number
         title = _text(swatch.get("title"))
         return title or f"#{swatch.get('spool_id')}", content_type
     first = next((t for t in map(_text, (data.get("primary_id"), data.get("title"))) if t), "")

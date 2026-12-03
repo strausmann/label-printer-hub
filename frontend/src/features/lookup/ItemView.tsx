@@ -14,6 +14,8 @@ import { PANEL } from "../ui";
 import {
   contentTypesFor,
   defaultContentTypeFor,
+  isSpoolLabel,
+  spoolLabelOffered,
   QR_PATH_APP,
   safeHref,
   useAppName,
@@ -146,11 +148,14 @@ function ItemDetail({ item }: { item: LookupResult }) {
   // A roll the hub cannot print on: the button is off, the picker says why (the hub refuses it with 409 too).
   const rollBlocked = !pagePrinter && unsupportedRoll(selected ? status.data : undefined) !== null;
   const tapeMm = tapeMmOfStatus(selected ? status.data : null);
-  const contentType =
-    chosen ?? defaultContentTypeFor(item.app, { hasSwatch: swatchOf(item) !== undefined, backend: selected?.backend, tapeMm });
+  const medium = { backend: selected?.backend, tapeMm };
+  const startType = defaultContentTypeFor(item.app, { hasSwatch: swatchOf(item) !== undefined, ...medium });
+  // A pick the printer's tape does not carry (Tower on 12 mm tape) falls back to the start layout, and the picker says so (#493).
+  const pickWasDropped = chosen !== null && !spoolLabelOffered(chosen, medium);
+  const contentType = chosen !== null && !pickWasDropped ? chosen : startType;
   const layout = useLabelLayout(selected, tapeMm);
   // The spool label has no direction or arrangement to pick (#346): the picker hides and nothing is sent.
-  const swatch = contentType === "spool_swatch";
+  const swatch = isSpoolLabel(contentType);
   const layoutOptions = swatch ? undefined : layout.options;
   const preview = usePreviewImage(item, contentType, tapeMm, !printers.isPending && !pagePrinter && !(selected && status.isPending), layoutOptions);
 
@@ -200,12 +205,13 @@ function ItemDetail({ item }: { item: LookupResult }) {
           <label className="flex flex-col gap-1.5">
             <span className="font-bold">{t`Layout`}</span>
             <select className={FIELD} value={contentType} onChange={(e) => setContentType(e.target.value as ContentType)}>
-              {contentTypesFor(item.app).map((c) => (
+              {contentTypesFor(item.app, medium).map((c) => (
                 <option key={c} value={c}>
                   {contentLabel(c)}
                 </option>
               ))}
             </select>
+            {pickWasDropped && <span role="status" className="text-small text-ink-2">{t`This tape does not carry that layout; the label uses ${contentLabel(contentType)} instead.`}</span>}
           </label>
           {layout.active && !swatch && (
             <LayoutPicker

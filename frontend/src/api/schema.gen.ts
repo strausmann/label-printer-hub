@@ -3366,9 +3366,12 @@ export interface components {
         /**
          * ContentType
          * @description Tape-independent semantic content types for label rendering.
+         *
+         *     ``spool_swatch`` is deprecated: it is still accepted and means ``spool_classic``; new
+         *     clients send ``spool_classic`` or ``spool_tower`` (ADR 0051).
          * @enum {string}
          */
-        ContentType: "qr_only" | "qr_one_line" | "qr_two_lines" | "qr_three_lines" | "text_one_line" | "text_two_lines" | "qr_with_listing" | "spool_swatch";
+        ContentType: "qr_only" | "qr_one_line" | "qr_two_lines" | "qr_three_lines" | "text_one_line" | "text_two_lines" | "qr_with_listing" | "spool_swatch" | "spool_classic" | "spool_tower";
         /** DeleteUnusedRequest */
         DeleteUnusedRequest: {
             /** Keys */
@@ -6736,6 +6739,8 @@ export interface components {
             location?: string | null;
             /** Lot */
             lot?: string | null;
+            /** Material */
+            material?: string | null;
             /** Net Weight G */
             net_weight_g?: number | null;
             /** Nozzle C */

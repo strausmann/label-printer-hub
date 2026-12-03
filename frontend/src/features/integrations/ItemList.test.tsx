@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderApp, widenAppWaits } from "../../test-utils";
 import { CART_KEY, reloadCart } from "../lookup/cart";
 import { reloadRecent } from "../lookup/recent";
+import { statusKey } from "../printers/api";
 import { mockApi, pngResponse, PRINTER_A, PRINTER_B, respond, status } from "../test-api";
 import { byLabelOrder, swatchBackground } from "./listApi";
 import { focusManager } from "@tanstack/react-query";
@@ -120,8 +121,8 @@ describe("spool list", () => {
     await renderApp({ path: "/integrations/spoolman" });
     await list();
     const layout = screen.getByRole("combobox", { name: "Layout" });
-    expect(layout).toHaveValue("qr_two_lines");
-    expect(within(layout).getByRole("option", { name: "Spool label" })).toBeInTheDocument();
+    expect(layout).toHaveValue("qr_two_lines"); // no printer or tape yet: the default
+    expect(within(layout).getAllByRole("option", { name: /^Spool label/ })).toHaveLength(2);
     await userEvent.selectOptions(layout, "qr_only");
     const copies = screen.getByRole("spinbutton", { name: "Copies" });
     await userEvent.clear(copies);
@@ -277,9 +278,9 @@ describe("spool list preview", () => {
     await renderApp({ path: "/integrations/spoolman" });
     const preview = await screen.findByRole("complementary", { name: "Preview" });
     expect(await within(preview).findByRole("img", { name: "Label preview" })).toBeVisible();
-    expect(within(preview).getByText("QR code, code and title, for example ELEGOO PETG-CF Black.")).toBeVisible();
+    expect(within(preview).getByText("Spool label, QR code left, for example ELEGOO PETG-CF Black.")).toBeVisible();
     expect(within(preview).getByText("For Workshop PT-P750W, 12 mm tape.")).toBeVisible();
-    expect(previews(calls).at(-1)).toMatchObject({ content_type: "qr_two_lines", tape_mm: 12, item: { id: "13" } });
+    expect(previews(calls).at(-1)).toMatchObject({ content_type: "spool_classic", tape_mm: 12, item: { id: "13" } });
 
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Bambu Lab PLA Matte Charcoal (#11)" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Layout" }), "qr_only");
@@ -290,8 +291,32 @@ describe("spool list preview", () => {
   it("starts on the spool label for a QL with 62 mm tape, like the item view", async () => {
     mockApi(previewRoutes({ ...PRINTER_B, paused: false }, { tape_loaded: "62mm", tape_width_mm: 62 }));
     await renderApp({ path: "/integrations/spoolman" });
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_swatch"));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_classic"));
   });
+
+  it("falls back to the start layout when the tape no longer carries the chosen one (#493)", async () => {
+    let tape: Record<string, unknown> = { tape_loaded: "24mm", tape_width_mm: 24 };
+    mockApi({
+      ...previewRoutes(PRINTER_A),
+      [`GET /api/v1/printers/${PRINTER_A.id}/status`]: () => respond(200, status(PRINTER_A.id, tape)),
+    });
+    const { queryClient } = await renderApp({ path: "/integrations/spoolman" });
+    const layout = await screen.findByRole("combobox", { name: "Layout" });
+    await waitFor(() => expect(within(layout).getByRole("option", { name: /QR code on top/ })).toBeInTheDocument());
+    await userEvent.selectOptions(layout, "spool_tower");
+    expect(layout).toHaveValue("spool_tower");
+
+    tape = { tape_loaded: "12mm", tape_width_mm: 12 }; // the user changes the roll
+    await queryClient.invalidateQueries({ queryKey: statusKey(PRINTER_A.id) });
+    await waitFor(() => expect(within(layout).queryByRole("option", { name: /QR code on top/ })).toBeNull());
+    expect(layout).toHaveValue("spool_classic");
+    expect(await screen.findByText(/This tape does not carry that layout; the label uses Spool label, QR code left instead\./)).toBeVisible();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select ELEGOO PETG-CF Black (#13)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add 1 to the cart" }));
+    const stored = JSON.parse(localStorage.getItem(CART_KEY)!) as { id: string; content_type: string }[];
+    expect(stored.map((i) => [i.id, i.content_type])).toEqual([["13", "spool_classic"]]);
+  }, 30_000);
 
   it("says the width is assumed when the printer reports no tape", async () => {
     mockApi(previewRoutes(PRINTER_A, { tape_loaded: null, tape_width_mm: null }));

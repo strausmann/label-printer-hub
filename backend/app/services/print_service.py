@@ -40,7 +40,7 @@ from app.printer_backends.exceptions import (
     TapeMismatchError,
 )
 from app.printer_backends.snmp_helper import parse_media_kind
-from app.schemas.content_type import ContentType
+from app.schemas.content_type import ContentType, is_spool_label
 from app.schemas.label_data import LabelData
 from app.schemas.label_layout import LabelOrientation, LayoutDefault, QlLayoutPreset
 from app.schemas.print_request import PrintOptions, PrintRequest, RawLabelData
@@ -52,7 +52,11 @@ from app.services.print_error_codes import print_error_code
 from app.services.print_queue import DEFERRED_INTERRUPTED, MAX_LABELS_PER_TAPE_JOB
 from app.services.producers.print_queue_producer import publish_job_state_changed
 from app.services.ql_layout import resolve_layout
-from app.services.spool_swatch import SWATCH_TAPES, swatch_for_batch, swatch_orientation
+from app.services.spool_label.orientation import (
+    SPOOL_QL_DOTS,
+    spool_label_for_batch,
+    spool_label_orientation,
+)
 from app.services.test_label import TapeBand, TapeTestText, render_test_label
 
 _log = logging.getLogger(__name__)
@@ -160,11 +164,11 @@ class PrintService:
     def _resolve_layout_for(
         self, tape_mm: int, content_type: ContentType, options: PrintOptions
     ) -> tuple[LabelOrientation, QlLayoutPreset | None]:
-        """As ``_resolve_layout``; the swatch label takes its tape's own direction without a
-        preset (#346, ``SWATCH_TAPES``): an orientation it is asked for, sent or stored, is
-        ignored, never refused."""
-        if content_type is ContentType.SPOOL_SWATCH:
-            return swatch_orientation(tape_mm) or LabelOrientation.ACROSS, None
+        """As ``_resolve_layout``; a spool label takes its tape's own direction without a
+        preset (#346, #493, ``SPOOL_QL_DOTS``): an orientation it is asked for, sent or stored,
+        is ignored, never refused."""
+        if is_spool_label(content_type):
+            return spool_label_orientation(tape_mm) or LabelOrientation.ALONG, None
         return self._resolve_layout(tape_mm, options)
 
     async def submit_print_job(
@@ -719,21 +723,17 @@ class PrintService:
         # 1. Preflight (1x für alle): one fresh status read for the whole run (#389).
         tape_mm, roll = await self._read_roll()
         others = sorted(
-            {
-                str(r.content_type)
-                for r in requests
-                if r.content_type is not ContentType.SPOOL_SWATCH
-            }
+            {str(r.content_type) for r in requests if not is_spool_label(r.content_type)}
         )
-        if others and tape_mm in SWATCH_TAPES and tape_mm not in TAPE_GEOMETRY:
+        if others and tape_mm in SPOOL_QL_DOTS and tape_mm not in TAPE_GEOMETRY:
             # #346: refused before any lookup, naming the layouts that cannot print here.
             raise SpoolLabelOnlyTapeError(tape_mm=tape_mm, content_types=tuple(others))
         # #258: one orientation for the whole batch; the backend rotates every image on that
         # one flag. Items without an orientation follow the one an item names explicitly;
         # different explicit orientations are refused instead of silently overridden.
-        # #346: a swatch item takes no part in choosing the flag; an all-swatch batch takes the
-        # tape's spool label direction.
-        deciding = [r for r in requests if r.content_type is not ContentType.SPOOL_SWATCH]
+        # #346: a spool label takes no part in choosing the flag; an all-spool-label batch takes
+        # the tape's spool label direction (a P-touch batch is ``along``).
+        deciding = [r for r in requests if not is_spool_label(r.content_type)]
         explicit = sorted({str(r.options.orientation) for r in deciding if r.options.orientation})
         if len(explicit) > 1:
             raise ConflictingOrientationError(tuple(explicit))
@@ -743,7 +743,7 @@ class PrintService:
             )
             orientation, _ = self._resolve_layout(tape_mm, named)
         else:
-            orientation = swatch_orientation(tape_mm) or LabelOrientation.ACROSS
+            orientation = spool_label_orientation(tape_mm) or LabelOrientation.ALONG
         resolved_options = [
             req.options.model_copy(
                 update={
@@ -786,10 +786,10 @@ class PrintService:
                     preset=opts.layout_preset,
                 )
             )
-            if req.content_type is ContentType.SPOOL_SWATCH:
+            if is_spool_label(req.content_type):
                 # The backend turns every image of an along batch and none of an across one; the
-                # swatch is turned so it prints in its own direction either way (#346).
-                image = swatch_for_batch(image, tape_mm, opts.orientation)
+                # spool label is turned so it prints in its own direction either way (#346).
+                image = spool_label_for_batch(image, opts.orientation)
             return image, label_data.model_dump()
 
         prepared = await asyncio.gather(

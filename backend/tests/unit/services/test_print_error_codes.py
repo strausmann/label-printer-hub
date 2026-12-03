@@ -87,8 +87,24 @@ def test_spool_only_tape_keeps_its_content_types() -> None:
         SpoolLabelOnlyTapeError(tape_mm=29, content_types=("qr_one_line",))
     )
     assert (known.status, known.code) == (409, "unsupported_tape")
-    assert known.detail == {"tape_mm": 29, "content_types": ["qr_one_line"]}
+    assert known.detail == {
+        "tape_mm": 29,
+        "content_types": ["qr_one_line"],
+        "layout": "spool_classic",
+    }
     assert known.message.startswith("Only the spool label prints on 29 mm tape.")
+
+
+def test_spool_only_tape_error_carries_layout() -> None:
+    exc = SpoolLabelOnlyTapeError(tape_mm=38, content_types=("qr_one_line",))
+    assert exc.spool_layout == "spool_classic"
+    assert describe_print_error(exc).detail["layout"] == "spool_classic"  # type: ignore[index]
+
+
+def test_unsupported_tape_with_a_layout_names_it() -> None:
+    known = describe_print_error(UnsupportedTapeError(tape_mm=12, layout="spool_tower"))
+    assert (known.status, known.code) == (409, "unsupported_tape")
+    assert known.detail == {"tape_mm": 12, "layout": "spool_tower"}
 
 
 def test_unsupported_tape_names_the_width() -> None:

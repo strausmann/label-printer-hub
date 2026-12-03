@@ -21,7 +21,7 @@ from app.printer_backends.exceptions import (
     QrPayloadTooLongError,
     UnsupportedTapeError,
 )
-from app.schemas.content_type import ContentType
+from app.schemas.content_type import ContentType, is_spool_label
 from app.schemas.label_data import LabelData
 from app.schemas.render_check import (
     RenderCheckItem,
@@ -41,7 +41,7 @@ from app.services.layout_engine import LayoutEngine
 from app.services.lookup_gate import BatchDeadline, lookup_gate
 from app.services.lookup_service import LookupFailedError, UnknownAppError
 from app.services.ql_layout import resolve_layout
-from app.services.spool_swatch import SWATCH_TAPES
+from app.services.spool_label.orientation import SPOOL_QL_DOTS
 
 _log = logging.getLogger(__name__)
 
@@ -66,12 +66,12 @@ def distinct_lookup_count(request: RenderCheckRequest) -> int:
 def validate_layout(request: RenderCheckRequest) -> None:
     """Raise ``UnsupportedTapeError`` when the tape width or orientation is not available.
 
-    A cart with spool labels on one of their own DK widths (``SWATCH_TAPES``, #346) is checked
+    A cart with spool labels on one of their own DK widths (``SPOOL_QL_DOTS``, #346) is checked
     item by item instead: the spool labels pass, every other label gets an ``unsupported_tape``
     verdict that says only the spool label prints there.
     """
-    if request.tape_mm in SWATCH_TAPES and any(
-        item.content_type is ContentType.SPOOL_SWATCH for item in request.items
+    if request.tape_mm in SPOOL_QL_DOTS and any(
+        is_spool_label(item.content_type) for item in request.items
     ):
         return
     if request.tape_mm not in TAPE_GEOMETRY:
@@ -147,21 +147,20 @@ async def check_items(request: RenderCheckRequest, lookups: _Lookups) -> RenderC
                 {"length": exc.length, "max_bytes": exc.max_bytes},
             )
         except UnsupportedTapeError as exc:
-            only_swatch = exc.tape_mm in SWATCH_TAPES and exc.tape_mm not in TAPE_GEOMETRY
-            if content_type is not ContentType.SPOOL_SWATCH and only_swatch:
+            only_swatch = exc.tape_mm in SPOOL_QL_DOTS and exc.tape_mm not in TAPE_GEOMETRY
+            if not is_spool_label(content_type) and only_swatch:
                 # #346: a DK width only the spool label has (until #258).
                 return (
                     "unsupported_tape",
                     f"Only the spool label prints on {exc.tape_mm} mm tape; this layout needs "
                     "62 mm tape.",
-                    {"tape_mm": exc.tape_mm, "spool_label_only": True},
+                    {"tape_mm": exc.tape_mm, "spool_label_only": True, "layout": "spool_classic"},
                 )
             # #346: a layout of one tape width checked on another.
-            return (
-                "unsupported_tape",
-                "This layout is not available for this tape.",
-                {"tape_mm": exc.tape_mm},
-            )
+            detail: dict[str, object] = {"tape_mm": exc.tape_mm}
+            if exc.layout is not None:
+                detail["layout"] = exc.layout  # #493: the spool layout this tape does not carry
+            return ("unsupported_tape", "This layout is not available for this tape.", detail)
         return None
 
     async def _verdict(key: _Key) -> _Verdict:

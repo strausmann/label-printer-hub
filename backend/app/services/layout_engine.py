@@ -26,13 +26,13 @@ from app.printer_backends.exceptions import (
     ContentTypeDataMismatchError,
     UnsupportedTapeError,
 )
-from app.schemas.content_type import ContentType
+from app.schemas.content_type import ContentType, spool_kind
 from app.schemas.label_data import LabelData
 from app.schemas.label_layout import LabelOrientation, QlLayoutPreset
 from app.schemas.tape_geometry import TAPE_GEOMETRY, TapeGeometry
 from app.services.fonts import load_truetype
 from app.services.ql_layout import ALONG_TAPES_MM, render_across, render_along, resolve_layout
-from app.services.spool_swatch import SWATCH_TAPES, render_tape_swatch
+from app.services.spool_label.tape import render_tape_spool_label
 
 REQUIRED_FIELDS: Final[Mapping[ContentType, tuple[str, ...]]] = {
     ContentType.QR_ONLY: ("qr_payload",),
@@ -43,6 +43,8 @@ REQUIRED_FIELDS: Final[Mapping[ContentType, tuple[str, ...]]] = {
     ContentType.TEXT_TWO_LINES: ("primary_id", "title"),
     ContentType.QR_WITH_LISTING: ("qr_payload", "primary_id", "items"),
     ContentType.SPOOL_SWATCH: ("qr_payload", "swatch"),
+    ContentType.SPOOL_CLASSIC: ("qr_payload", "swatch"),
+    ContentType.SPOOL_TOWER: ("qr_payload", "swatch"),
 }
 """ContentType -> ordered tuple of LabelData field names that must be set.
 
@@ -76,23 +78,22 @@ class LayoutEngine:
 
         Raises:
             UnsupportedTapeError (409): tape_mm not in TAPE_GEOMETRY, or ``across`` on a
-                tape without an across-width layout, or ``spool_swatch`` on a tape without a
-                spool label (``SWATCH_TAPES``: 29, 38, 50, 54 and 62 mm).
+                tape without an across-width layout, or a spool label layout the tape does not
+                carry (``details.layout``, see ``spool_label.tape``).
             ContentTypeDataMismatchError (422): data missing required fields.
             QrPayloadTooLongError (422): the payload does not fit the fixed QR (62, 102 mm).
         """
-        if content_type is not ContentType.SPOOL_SWATCH:
-            # The spool label has its own DK widths (``SWATCH_TAPES``), checked below.
+        kind = spool_kind(content_type)
+        if kind is None:
+            # The spool labels have their own DK widths (``spool_label.tape``), checked below.
             self._lookup_geometry(tape_mm)
         self._validate_data(content_type, data)
-        if content_type is ContentType.SPOOL_SWATCH:
-            # #346: one fixed image per DK endless width in that width's own direction
-            # (``SWATCH_TAPES``), whatever orientation or preset say; dispatched before
+        if kind is not None:
+            # #346, #493: one image per tape in that tape's own direction, whatever orientation
+            # or preset say; ``spool_swatch`` is Classic (``spool_kind``). Dispatched before
             # ``resolve_layout``, so the QL layouts never see it.
-            if tape_mm not in SWATCH_TAPES:
-                raise UnsupportedTapeError(tape_mm=tape_mm)
             assert data.swatch is not None and data.qr_payload  # _validate_data checked both
-            return render_tape_swatch(data.swatch, data.qr_payload, tape_mm)
+            return render_tape_spool_label(data.swatch, data.qr_payload, tape_mm, kind)
         chosen, chosen_preset = resolve_layout(tape_mm, orientation, preset, None)
         if chosen is LabelOrientation.ACROSS:
             assert chosen_preset is not None  # resolve_layout always sets it for across
@@ -116,7 +117,7 @@ class LayoutEngine:
                 return self._render_text_two_lines(geometry, data)
             case ContentType.QR_WITH_LISTING:
                 return self._render_qr_with_listing(geometry, data)
-            case ContentType.SPOOL_SWATCH:
+            case ContentType.SPOOL_SWATCH | ContentType.SPOOL_CLASSIC | ContentType.SPOOL_TOWER:
                 raise UnsupportedTapeError(tape_mm=tape_mm)
 
     # ------------------------------------------------------------------

@@ -5,7 +5,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { components } from "../../api/schema.gen";
 import { AssetIcon, ClockIcon, InfoIcon, PencilIcon, ProductIcon, QrCodeIcon, QuestionIcon, SpoolIcon } from "../../shell/icons";
 import type { ContentType } from "../lookup/cart";
-import { isLookupApp } from "../lookup/apps";
+import { isLookupApp, isSpoolLabel } from "../lookup/apps";
 import type { CellContent } from "./SheetGrid";
 import { isCartLine, type PrintLine, type RawLabelData } from "./print/plan";
 
@@ -105,7 +105,7 @@ export function printLineOf(label: CellLabel, cell: number): PrintLine {
  * Whether a content type draws a QR code: every `qr_*` type and the spool label, the types whose required fields
  * include `qr_payload` in the server's `REQUIRED_FIELDS` (`services/layout_engine.py`).
  */
-export const drawsQr = (contentType: string): boolean => contentType.startsWith("qr_") || contentType === "spool_swatch";
+export const drawsQr = (contentType: string): boolean => contentType.startsWith("qr_") || isSpoolLabel(contentType);
 
 /**
  * A raw label whose code the hub withholds from this key (19a: for a key that is not an admin, a code naming an

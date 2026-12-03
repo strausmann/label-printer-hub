@@ -56,7 +56,7 @@ from app.repositories import print_batches as batches_repo
 from app.repositories import sheet_types as types_repo
 from app.repositories import sheets as repo
 from app.repositories.write_lock import write_transaction
-from app.schemas.content_type import ContentType, has_qr
+from app.schemas.content_type import ContentType, SpoolKind, has_qr, is_spool_label, spool_kind
 from app.schemas.label_data import LabelData
 from app.schemas.print_request import PrintLookupRequest
 from app.schemas.sheet_print import (
@@ -90,13 +90,8 @@ from app.services.lookup_gate import BatchDeadline
 from app.services.lookup_service import AppLookupService, LookupFailedError, UnknownAppError
 from app.services.page_jobs import PagePayload, snapshot_to_deviation
 from app.services.ql_layout import INK_THRESHOLD
-from app.services.spool_swatch import (
-    SHEET_METRICS,
-    SwatchTier,
-    swatch_layout,
-    swatch_tier,
-    to_px,
-)
+from app.services.spool_label.draw import symbol_fits, text_fits
+from app.services.spool_label.font import to_px
 from app.settings_store import SettingsStore
 from app.sheets import cell_label
 from app.sheets import sheet_service as ss
@@ -106,6 +101,7 @@ from app.sheets.cell_render import (
     CellImage,
     CellRenderer,
     box_fits_a_line,
+    box_px,
     build_qr_preview,
     check_required,
     content_box,
@@ -113,6 +109,7 @@ from app.sheets.cell_render import (
     map_content_type,
     qr_edge_px,
     qr_version,
+    sheet_min_module_px,
 )
 from app.sheets.errors import (
     CellsUnconfirmedError,
@@ -206,7 +203,7 @@ __all__ = [
     "LOOKUP_CONCURRENCY",
     "MAX_PREVIEW_PAGES",
     "NO_MARGIN_BAND_REASON",
-    "SWATCH_PREVIEW_CACHE",
+    "SPOOL_PREVIEW_CACHE",
     "MarginCheck",
     "RenderTimeoutApiError",
     "RenderUnavailableApiError",
@@ -230,7 +227,7 @@ __all__ = [
     "retry_sheet_page",
     "scan_payload_builder",
     "sheet_type_label",
-    "swatch_cell_key",
+    "spool_cell_key",
 ]
 
 logger = logging.getLogger(__name__)
@@ -744,8 +741,8 @@ def _render_cell(renderer: CellRenderer, box: BoxHmm, job: _CellJob, render_dpi:
     item is drawn normally, which refuses it as a content mismatch (spec 12.5).
     """
     w_mm, h_mm = box.w / 100, box.h / 100
-    if job.content_type is ContentType.SPOOL_SWATCH:
-        return _swatch_preview_cell(renderer, box, job, render_dpi)
+    if is_spool_label(job.content_type):
+        return _spool_preview_cell(renderer, box, job, render_dpi)
 
     def draw(data: LabelData) -> CellImage:
         return renderer.render(
@@ -781,8 +778,9 @@ def _render_cell(renderer: CellRenderer, box: BoxHmm, job: _CellJob, render_dpi:
     return cell
 
 
-SWATCH_LAYOUT_VERSION: Final = 1
-"""Part of every swatch preview cache key; raise it when the swatch drawing changes."""
+SPOOL_LABEL_LAYOUT_VERSION: Final = 2
+"""Part of every spool label preview cache key; raise it when the drawing changes (2: the
+Classic and Tower layouts of #493 replaced the swatch drawing)."""
 
 
 def downscale_to_preview(
@@ -798,18 +796,21 @@ def downscale_to_preview(
     return reduced.point(lambda v: 0 if v < INK_THRESHOLD else 255, "1")
 
 
-def swatch_cell_key(
-    swatch: SpoolSwatch, payload: str, tier: SwatchTier, box: BoxHmm, render_dpi: int
+def spool_cell_key(
+    swatch: SpoolSwatch, payload: str, kind: SpoolKind, box: BoxHmm, render_dpi: int
 ) -> str:
-    """SHA-256 over everything a swatch preview cell depends on (canonical JSON)."""
+    """SHA-256 over everything a spool label preview cell depends on (canonical JSON).
+
+    ``kind`` is the layout after ``canonical``: the old ``spool_swatch`` value and Classic draw the
+    same cell and share one entry."""
     canonical = json.dumps(
         {
             "swatch": swatch.model_dump(mode="json"),
             "payload": payload,
-            "tier": str(tier),
+            "kind": kind,
             "box": [box.w, box.h],
             "render_dpi": render_dpi,
-            "version": SWATCH_LAYOUT_VERSION,
+            "version": SPOOL_LABEL_LAYOUT_VERSION,
         },
         sort_keys=True,
         separators=(",", ":"),
@@ -818,7 +819,7 @@ def swatch_cell_key(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-class _SwatchPreviewCache:
+class _SpoolPreviewCache:
     """In-process LRU of downscaled swatch cells: ``key -> (image, truncated)``.
 
     Used from the render threads, so every access holds the lock. A cached cell keeps its
@@ -853,23 +854,25 @@ class _SwatchPreviewCache:
             return len(self._cells)
 
 
-SWATCH_PREVIEW_CACHE: Final = _SwatchPreviewCache()
+SPOOL_PREVIEW_CACHE: Final = _SpoolPreviewCache()
 
 
-def _swatch_preview_cell(
+def _spool_preview_cell(
     renderer: CellRenderer, box: BoxHmm, job: _CellJob, render_dpi: int
 ) -> CellImage:
-    """The swatch cell exactly as the job draws it (same call, same mask search), downscaled.
+    """The spool label cell as the job draws it (same call), downscaled to the preview.
 
     Cached by content hash, so a second copy of a spool or a re-opened preview is not drawn
-    again. Refusals (``label_size``, ``qr_payload``) come from the same renderer call.
+    again. The mask is the job's (the best of eight, no ``qr_mask``): the preview shows what the
+    job prints, never a layout of its own (R-346-11). Refusals (``label_size``, ``qr_payload``)
+    come from the same renderer call.
     """
     swatch = job.data.swatch
-    tier = None if swatch is None else swatch_tier(box.w, box.h, SHEET_METRICS)
+    kind = spool_kind(job.content_type)
     key = None
-    if swatch is not None and tier is not None:
-        key = swatch_cell_key(swatch, job.data.qr_payload or "", tier, box, render_dpi)
-        cached = SWATCH_PREVIEW_CACHE.get(key)
+    if swatch is not None and kind is not None:
+        key = spool_cell_key(swatch, job.data.qr_payload or "", kind, box, render_dpi)
+        cached = SPOOL_PREVIEW_CACHE.get(key)
         if cached is not None:
             return CellImage(cached[0].copy(), cached[1])
     cell = renderer.render(
@@ -881,7 +884,7 @@ def _swatch_preview_cell(
     )
     small = downscale_to_preview(cell.image, box)
     if key is not None:
-        SWATCH_PREVIEW_CACHE.put(key, (small.copy(), cell.truncated))
+        SPOOL_PREVIEW_CACHE.put(key, (small.copy(), cell.truncated))
     return CellImage(small, cell.truncated)
 
 
@@ -1409,15 +1412,20 @@ def check_item_fits(
     box = content_box(geometry, cell)
     if not box_fits_a_line(box):  # a label too small to hold a line (or a negative box)
         raise ItemContentMismatchError(index, ("label_size",))
-    if content_type is ContentType.SPOOL_SWATCH:
-        # #346: the tier from the hmm box, then the tier's QR box at the job's resolution.
-        tier = swatch_tier(box.w, box.h, SHEET_METRICS)
-        if tier is None:
-            raise ItemContentMismatchError(index, ("label_size",))
-        edge = swatch_layout(tier, box.w, box.h, SHEET_METRICS).qr_box[2]
+    kind = spool_kind(content_type)
+    if kind is not None:
+        # #493: the same functions as the drawing (``spool_label.geometry`` and ``draw``): the
+        # symbol's box at the job's resolution with modules of at least 0.25 mm.
         modules = _qr_modules(item.label.qr_payload or "")
-        if modules is None or to_px(edge, render_dpi) // (modules + 4) < 1:
+        w_px, h_px = box_px(box.w / 100, box.h / 100, render_dpi)
+        if kind == "tower":  # drawn upright in a box as tall as the cell is wide, then turned
+            w_px, h_px = h_px, w_px
+        if modules is None or not symbol_fits(
+            kind, modules, w_px, h_px, render_dpi, sheet_min_module_px(render_dpi)
+        ):
             raise ItemContentMismatchError(index, ("qr_payload",))
+        if not text_fits(kind, modules, w_px, h_px, render_dpi):
+            raise ItemContentMismatchError(index, ("label_size",))  # a QR without any text line
         return
     qr_does_not_fit = has_qr(content_type) and not _qr_fits_at(
         item.label.qr_payload or "", box.w / 100, box.h / 100, render_dpi

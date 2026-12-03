@@ -36,7 +36,7 @@ from app.printer_backends.exceptions import UnsupportedTapeError
 from app.printer_backends.ptouch_raw import _PTOUCH_TAPE_CLASSES, _ptouch_class
 from app.printer_models.ql import QL_DK_ENDLESS_TAPES
 from app.printer_models.registry import ModelNotFoundError, ModelRegistry
-from app.services.spool_swatch.font import Weight, draw_glyphs, text_mm
+from app.services.spool_label.font import Weight, draw_glyphs, text_mm
 
 RULER_MM: Final = 50
 """Length of the ruler; its first and last long tick are this far apart."""

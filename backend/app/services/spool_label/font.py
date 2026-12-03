@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Font, text extent and glyph-wise drawing of the swatch label (#346, R-346-7).
+"""Font, text extent and glyph-wise drawing of the spool labels (#346, R-346-7, #493).
 
 Every size comes from the font's design units, never from a rendered bounding box: the font
 size from the design cap height (``OS/2.sCapHeight`` 668 of 1000 units), the extent of a text
@@ -21,7 +21,7 @@ from typing import Final, Literal
 
 from PIL import ImageDraw, ImageFont
 
-from app.services.spool_swatch.text import drawable
+from app.services.spool_label.text import drawable
 
 _FONT_DIR: Final = Path(__file__).resolve().parents[2] / "page_render" / "fonts"
 SWATCH_FONT_PATH: Final = _FONT_DIR / "AtkinsonHyperlegibleNext-Variable.ttf"

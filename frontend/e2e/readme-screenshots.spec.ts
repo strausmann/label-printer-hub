@@ -412,7 +412,7 @@ const VIEWS: View[] = [
     },
   },
   {
-    // #346: the swatch-style spool label of a fictitious Spoolman spool, previewed for the QL with 62 mm tape.
+    // #346, #493: the Classic spool label of a fictitious Spoolman spool, previewed for the QL with 62 mm tape.
     name: "spool-label",
     phone: false,
     only: "desktop",
@@ -423,7 +423,7 @@ const VIEWS: View[] = [
       await page.evaluate((p) => localStorage.setItem("lph.printer", p), printer);
       await page.goto("/spool/12");
       const preview = page.getByRole("img", { name: text.preview });
-      await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(696);
+      await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1277);
     },
   },
   {

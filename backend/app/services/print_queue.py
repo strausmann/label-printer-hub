@@ -1224,7 +1224,7 @@ class PrintQueue:
             ValidationError: wenn ``label_data`` nicht in LabelData passt.
             ValueError: wenn ``content_type`` kein gültiger ContentType-Wert ist.
         """
-        from app.schemas.content_type import ContentType
+        from app.schemas.content_type import ContentType, is_spool_label
         from app.schemas.label_data import LabelData
         from app.schemas.label_layout import LabelOrientation, QlLayoutPreset
 
@@ -1255,13 +1255,14 @@ class PrintQueue:
             orientation=LabelOrientation(orientation) if orientation else None,
             preset=QlLayoutPreset(preset) if preset else None,
         )
-        if content_type is ContentType.SPOOL_SWATCH:
+        if is_spool_label(content_type):
             # #346: rendered in its tape's own direction; turned for the batch's direction
-            # exactly as the first try did (recovery, re-send and retry alike).
-            from app.services.spool_swatch import swatch_for_batch
+            # exactly as the first try did (recovery, re-send and retry alike). A stored
+            # ``spool_swatch`` job re-renders as Classic (#493, ADR 0051).
+            from app.services.spool_label.orientation import spool_label_for_batch
 
-            image = swatch_for_batch(
-                image, tape_mm, LabelOrientation(orientation) if orientation else None
+            image = spool_label_for_batch(
+                image, LabelOrientation(orientation) if orientation else None
             )
         return image
 

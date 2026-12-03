@@ -159,9 +159,17 @@ class UnsupportedTapeError(PrinterError):
     möglich.
     """
 
-    def __init__(self, *, tape_mm: int, orientation: str | None = None) -> None:
+    def __init__(
+        self, *, tape_mm: int, orientation: str | None = None, layout: str | None = None
+    ) -> None:
         self.tape_mm = tape_mm
         self.orientation = orientation
+        self.layout = layout
+        """The layout that is not offered on this tape (``spool_classic``, ``spool_tower``, #493);
+        ``None`` for a width the engine does not know at all."""
+        if layout is not None:
+            super().__init__(f"The {layout} layout is not available for {tape_mm}mm tape.")
+            return
         if orientation is not None:
             # #258, #259: the across-width layout exists for QL 62 mm and 102 mm only.
             super().__init__(
@@ -185,6 +193,8 @@ class SpoolLabelOnlyTapeError(UnsupportedTapeError):
     def __init__(self, *, tape_mm: int, content_types: tuple[str, ...]) -> None:
         super().__init__(tape_mm=tape_mm)
         self.content_types = content_types
+        self.spool_layout = "spool_classic"
+        """The spool label layout these widths carry (Classic only, #493)."""
         Exception.__init__(
             self,
             f"Only the spool label prints on {tape_mm}mm tape; the other labels "

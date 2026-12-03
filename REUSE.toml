@@ -102,6 +102,7 @@ path = [
   "docs/designs/1.8.0/wide-layout/built/*.png",
   "docs/superpowers/specs/assets/*.png",
   "docs/designs/433/*.png",
+  "docs/designs/1.8.0/spool-label-layouts/png/*.png",
   "website/src/assets/screens/*.webp",
   "website/src/assets/spoolman/*.png",
   "website/src/assets/printers/*.png",

@@ -5,11 +5,11 @@
 
 from __future__ import annotations
 
-from app.schemas.content_type import ContentType, has_qr
+from app.schemas.content_type import ContentType, canonical, has_qr, is_spool_label, spool_kind
 
 
 class TestContentType:
-    def test_all_eight_values_defined(self) -> None:
+    def test_all_values_defined(self) -> None:
         assert {c.value for c in ContentType} == {
             "qr_only",
             "qr_one_line",
@@ -19,6 +19,8 @@ class TestContentType:
             "text_two_lines",
             "qr_with_listing",
             "spool_swatch",
+            "spool_classic",
+            "spool_tower",
         }
 
     def test_string_value_round_trip(self) -> None:
@@ -34,4 +36,46 @@ class TestContentType:
             ContentType.QR_THREE_LINES,
             ContentType.QR_WITH_LISTING,
             ContentType.SPOOL_SWATCH,
+            ContentType.SPOOL_CLASSIC,
+            ContentType.SPOOL_TOWER,
         }
+
+    def test_canonical_maps_only_the_old_value(self) -> None:
+        for member in ContentType:
+            expected = ContentType.SPOOL_CLASSIC if member is ContentType.SPOOL_SWATCH else member
+            assert canonical(member) is expected
+
+    def test_is_spool_label_covers_the_three_values(self) -> None:
+        assert {c for c in ContentType if is_spool_label(c)} == {
+            ContentType.SPOOL_SWATCH,
+            ContentType.SPOOL_CLASSIC,
+            ContentType.SPOOL_TOWER,
+        }
+
+    def test_spool_kind_has_no_default(self) -> None:
+        # Every member answers; the old value means Classic (ADR 0051). The match in
+        # ``spool_kind`` has no wildcard branch, so a new member without a case fails mypy --strict.
+        kinds = {member: spool_kind(member) for member in ContentType}
+        assert kinds[ContentType.SPOOL_SWATCH] == "classic"
+        assert kinds[ContentType.SPOOL_CLASSIC] == "classic"
+        assert kinds[ContentType.SPOOL_TOWER] == "tower"
+        assert {m for m, k in kinds.items() if k is None} == {
+            m for m in ContentType if not is_spool_label(m)
+        }
+
+    def test_spool_kind_source_has_no_wildcard_branch(self) -> None:
+        import inspect
+        import re
+
+        source = inspect.getsource(spool_kind)
+        assert not re.search(r"case\s+_\s*:", source)
+
+    def test_content_type_description_mentions_deprecated_spool_swatch(self) -> None:
+        # The OpenAPI document, not the Python docstring, is what clients read.
+        from app.main import app
+
+        schema = app._app.openapi()
+        description = str(schema["components"]["schemas"]["ContentType"]["description"])
+        assert "spool_swatch" in description
+        assert "deprecated" in description.lower()
+        assert "spool_classic" in description

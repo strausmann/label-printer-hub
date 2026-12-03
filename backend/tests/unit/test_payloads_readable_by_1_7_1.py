@@ -595,3 +595,77 @@ async def test_non_probe_payloads_validate_with_the_1_7_1_models(
     # The probe page is the one kind 1.7.1 refuses; the P1 downgrade removes its jobs.
     with pytest.raises(ValueError):
         _read_by_1_7_1(runs.stamp(probe_payload, run, time_zone="UTC").model_dump(mode="json"))
+
+
+# ---------------------------------------------------------------- #493 spool label layouts
+async def _stored_tape_payloads(
+    content_type: ContentType, swatch: dict[str, Any]
+) -> list[dict[str, Any]]:
+    from app.schemas.spool_swatch import SpoolSwatch
+
+    store = MagicMock()
+    store.save_queued = AsyncMock()
+    queue = MagicMock()
+    queue.enqueue_batch = AsyncMock()
+    backend = AsyncMock()
+    backend.half_cut_supported = False
+    backend.preflight_check = AsyncMock(
+        return_value=PreflightStatus(hr_printer_status="idle", loaded_tape_mm=62, error_flags=[])
+    )
+    service = PrintService(
+        printer_id=uuid4(), backend=backend, queue=queue, store=store, engine=LayoutEngine()
+    )
+    request = PrintRequest(
+        content_type=content_type,
+        data=RawLabelData(
+            qr_payload="https://x.invalid/s/12", swatch=SpoolSwatch.model_validate(swatch)
+        ),
+    )
+    await service.submit_batch_job([request], half_cut=False)
+    return [call.args[0].payload for call in store.save_queued.await_args_list]
+
+
+_OLD_SWATCH: dict[str, Any] = {"spool_id": 12, "vendor": "Bambu Lab", "title": "PETG"}
+
+
+async def test_old_spool_swatch_job_payload_parses_with_1_7_1() -> None:
+    """A job of the old value without a material has no ``material`` key at all (the model drops
+    a ``None`` one), so 1.7.1's ``extra="forbid"`` swatch accepts it."""
+    (payload,) = await _stored_tape_payloads(ContentType.SPOOL_SWATCH, _OLD_SWATCH)
+    assert "material" not in payload["label_data"]["swatch"]
+    v171.TapeJobPayload.model_validate(payload)
+
+
+async def test_a_classic_job_without_a_material_has_no_material_key() -> None:
+    (payload,) = await _stored_tape_payloads(ContentType.SPOOL_CLASSIC, _OLD_SWATCH)
+    assert "material" not in payload["label_data"]["swatch"]
+    dumped = LabelData(source_app="manual", swatch=_OLD_SWATCH).model_dump(mode="json")  # type: ignore[arg-type]
+    assert "material" not in dumped["swatch"]
+
+
+async def test_new_spool_types_unreadable_before_the_downgrade() -> None:
+    from pydantic import ValidationError
+
+    (payload,) = await _stored_tape_payloads(
+        ContentType.SPOOL_TOWER, {**_OLD_SWATCH, "material": "PETG-CF"}
+    )
+    with pytest.raises(ValidationError):  # the content type and the material: both unknown there
+        v171.TapeJobPayload.model_validate(payload)
+
+
+async def test_new_spool_types_readable_after_the_downgrade() -> None:
+    import importlib.util
+    from pathlib import Path
+
+    (path,) = (Path(__file__).parents[2] / "alembic" / "versions").glob("*20261203s1*.py")
+    spec = importlib.util.spec_from_file_location("s1_migration", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    for content_type in (ContentType.SPOOL_CLASSIC, ContentType.SPOOL_TOWER):
+        (payload,) = await _stored_tape_payloads(
+            content_type, {**_OLD_SWATCH, "material": "PETG-CF"}
+        )
+        assert module.rewrite_for_1_7_1(payload) is True
+        v171.TapeJobPayload.model_validate(payload)
+        assert payload["content_type"] == "spool_swatch"

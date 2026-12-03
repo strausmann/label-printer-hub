@@ -65,9 +65,16 @@ describe("cart", () => {
     const { result } = renderHook(() => useCart(), { wrapper });
     act(() => result.current.add(asset));
     act(() => result.current.add(spool));
-    act(() => result.current.setContentType(spool, "spool_swatch"));
-    expect(result.current.items).toEqual([asset, { ...spool, content_type: "spool_swatch" }]);
-    expect((JSON.parse(localStorage.getItem(CART_KEY)!) as CartItem[])[1]!.content_type).toBe("spool_swatch");
+    act(() => result.current.setContentType(spool, "spool_tower"));
+    expect(result.current.items).toEqual([asset, { ...spool, content_type: "spool_tower" }]);
+    expect((JSON.parse(localStorage.getItem(CART_KEY)!) as CartItem[])[1]!.content_type).toBe("spool_tower");
+  });
+
+  it("maps a stored spool_swatch line to spool_classic", () => {
+    localStorage.setItem(CART_KEY, JSON.stringify([{ ...spool, content_type: "spool_swatch" }]));
+    act(() => reloadCart());
+    const { result } = renderHook(() => useCart(), { wrapper });
+    expect(result.current.items).toEqual([{ ...spool, content_type: "spool_classic" }]);
   });
 
   it("the same id in two apps is two items, and remove takes only the one asked for", () => {
