@@ -1,0 +1,238 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Labelyard Label Layouts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: Kopf mit Medium-Auswahl, darunter je Medium ein Raster aus Etiketten-Karten (Quer, dann Hochkant). */
+:root{
+  --bg:#eef0ee; --surface:#ffffff; --ink:#1c2420; --ink-2:#56605a; --line:#d3d8d4;
+  --accent:#2f6b4f; --accent-ink:#ffffff; --stage:#dfe3df; --tape:#ffffff;
+  --f-ui:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1d2420; --ink:#e6ebe7; --ink-2:#a2ada6; --line:#34403a;
+  --accent:#7cc7a1; --accent-ink:#0f1512; --stage:#252e29; --tape:#ffffff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1d2420; --ink:#e6ebe7; --ink-2:#a2ada6; --line:#34403a;
+  --accent:#7cc7a1; --accent-ink:#0f1512; --stage:#252e29; --tape:#ffffff; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.5}
+.wrap{max-width:1280px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:24px}
+h1{font-size:1.75rem;line-height:1.2;margin:0;text-wrap:balance;font-weight:600}
+h2{font-size:1.15rem;margin:0;font-weight:600}
+p{margin:0;max-width:68ch;color:var(--ink-2)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.controls .lbl{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin-right:4px}
+button.chip{font:inherit;font-size:.9rem;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer}
+button.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.medium{display:flex;flex-direction:column;gap:14px}
+.medium header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.medium header .dim{font-family:var(--f-mono);font-size:.8rem;color:var(--ink-2)}
+.sub{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-width:0}
+.stage{background:var(--stage);border-radius:10px 10px 0 0;padding:18px;display:flex;align-items:center;justify-content:center;min-height:170px}
+.stage svg{max-width:100%;height:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
+.meta{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}
+.meta .name{display:flex;gap:8px;align-items:baseline}
+.meta .code{font-family:var(--f-mono);font-size:.75rem;color:var(--accent)}
+.meta strong{font-weight:600}
+.meta .desc{font-size:.88rem;color:var(--ink-2)}
+.note{border-left:3px solid var(--accent);padding:4px 0 4px 12px;font-size:.88rem;color:var(--ink-2);max-width:80ch}
+@media (prefers-reduced-motion:no-preference){button.chip{transition:background .15s,color .15s}}
+</style>
+
+<div class="wrap">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <h1>Spool label layouts</h1>
+    <p>Mockups for #492: five landscape and three portrait layouts per medium, drawn to scale in millimetres, black on white as printed. QR codes are placeholders.</p>
+  </div>
+
+  <div class="controls" role="group" aria-label="Medium">
+    <span class="lbl">Medium</span>
+    <div id="media" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+  </div>
+  <div class="controls" role="group" aria-label="Sample data">
+    <span class="lbl">Sample</span>
+    <div id="samples" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+  </div>
+
+  <div id="out"></div>
+
+  <p class="note">Portrait on tape: a short cut label with the content across the tape; the side band turns the text along the tape. On a sheet the cell stays 63.5 × 38.1 mm and the content is turned 90°. Lines without room are left out from the bottom up.</p>
+</div>
+
+<script>
+const MEDIA=[
+ {id:"pt12",name:"P-touch 12 mm",dim:"TZe 12 mm, print height about 9 mm",h:12,land:52,port:[12,46]},
+ {id:"pt24",name:"P-touch 24 mm",dim:"TZe 24 mm, print height about 18 mm",h:24,land:72,port:[24,60]},
+ {id:"ql62",name:"QL 62 mm",dim:"DK-22205 continuous, 62 mm",h:62,land:100,port:[62,92]},
+ {id:"ql102",name:"QL 102 mm",dim:"DK-22243 continuous, 102 mm",h:102,land:150,port:[102,140]},
+ {id:"sheet",name:"Sheet",dim:"cell 63.5 × 38.1 mm (L7160)",h:38.1,land:63.5,port:[63.5,38.1],sheet:true},
+];
+const SAMPLES=[
+ {id:"a",vendor:"Bambu Lab",color:"Black",code:"",sid:"49",mat:"PETG-CF",et:"270",bt:"75",wt:"1 kg"},
+ {id:"b",vendor:"Bambu Lab",color:"Indigo Blue",code:"31600",sid:"47",mat:"PETG-CF",et:"270",bt:"75",wt:"1 kg"},
+ {id:"c",vendor:"Prusament",color:"Galaxy Black",code:"",sid:"112",mat:"PLA",et:"215",bt:"60",wt:""},
+];
+let medium="ql62", sample="b";
+try{medium=localStorage.getItem("ly-medium")||medium}catch(e){}
+
+const INK="#000", PAPER="#fff", F="'IBM Plex Sans Condensed','Arial Narrow',sans-serif";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const colorTxt=s=>s.code?`${s.color} (${s.code})`:s.color;
+
+function qr(x,y,size,seed){
+  const n=25,m=size/n;let r=seed*9301+49297,o="";
+  const rnd=()=>{r=(r*9301+49297)%233280;return r/233280};
+  const finder=(i,j)=>{const f=(a,b)=>a>=0&&b>=0&&a<7&&b<7&&(a==0||a==6||b==0||b==6||(a>=2&&a<=4&&b>=2&&b<=4));return f(i,j)||f(i-(n-7),j)||f(i,j-(n-7))};
+  const inF=(i,j)=>(i<8&&j<8)||(i>=n-8&&j<8)||(i<8&&j>=n-8);
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const on=inF(i,j)?finder(i,j):(i==6||j==6)?((i+j)%2==0):rnd()>.52;
+    if(on)o+=`M${(x+i*m).toFixed(3)} ${(y+j*m).toFixed(3)}h${m.toFixed(3)}v${m.toFixed(3)}h-${m.toFixed(3)}z`;
+  }
+  return `<path class="qr" data-box="${x},${y},${size},${size}" d="${o}" fill="${INK}"/>`;
+}
+/* Text helper: font size in mm; max width enforced after render via data-max. */
+function t(x,y,size,txt,{w=400,anchor="start",fill=INK,max=0}={}){
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" font-family="${F}" fill="${fill}" text-anchor="${anchor}" ${max?`data-max="${max}"`:""}>${esc(txt)}</text>`;
+}
+/* Fit n lines into height H: returns font size, dropping lines that would fall under minSize. */
+/* Line height counts each line's own scale k, so a larger first line never runs into the next one. */
+function fitLines(lines,H,maxSize,minSize){
+  let ls=lines.slice();
+  const units=a=>a.reduce((n,l)=>n+(l.k||1)*1.25,0);
+  while(ls.length){const s=Math.min(maxSize,H/units(ls));if(s>=minSize)return{ls,s};ls.pop()}
+  return{ls:[],s:minSize};
+}
+let GID=0;
+function lines(x,top,H,W,arr,maxSize,minSize,anchor="start"){
+  const {ls,s}=fitLines(arr,H,maxSize,minSize);let o="";const g=++GID;
+  const block=ls.reduce((n,l)=>n+(l.k||1)*s*1.25,0);let y=top+(H-block)/2;
+  ls.forEach(l=>{const fs=s*(l.k||1);y+=fs*1.25;o+=t(x,y-fs*.3,fs,l.txt,{w:l.b?700:400,anchor,max:W}).replace("<text ",`<text data-g="${g}" data-k="${l.k||1}" `)});
+  return o;
+}
+const L=(s)=>[
+  {txt:s.vendor,b:1},{txt:colorTxt(s),b:1},{txt:`#${s.sid} - ${s.mat}`,b:1},
+  {txt:`ET: ${s.et} °C`},{txt:`BT: ${s.bt} °C`}];
+
+/* ---- landscape layouts, w x h in mm ---- */
+const LAND=[
+ {code:"Q1",name:"Classic",desc:"Spoolman's own style: QR code on the left at full height, five lines on the right.",
+  draw(w,h,s){const p=Math.max(.8,h*.07),q=h-2*p,x=p+q+p*1.4;
+   return qr(p,p,q,+s.sid)+lines(x,p,h-2*p,w-x-p,L(s),h*.17,1.6)}},
+ {code:"Q2",name:"ID block",desc:"Large inverted spool ID on the left, to find the spool on a shelf at a glance. QR on the right.",
+  draw(w,h,s){const p=Math.max(.8,h*.07),bw=Math.min(h*.95,Math.max(9,w*.2)),q=Math.min(h-2*p,w*.3);
+   const idS=Math.min(h*.5,bw/(s.sid.length*.62+.4));
+   let o=`<rect x="0" y="0" width="${bw}" height="${h}" fill="${INK}"/>`+t(bw/2,h/2+idS*.36,idS,"#"+s.sid,{w:700,anchor:"middle",fill:PAPER,max:bw-2*p});
+   const x=bw+p*1.4, tw=w-x-q-2.4*p;
+   o+=lines(x,p,h-2*p,tw,[{txt:s.mat,b:1,k:1.25},{txt:`${s.vendor} · ${colorTxt(s)}`},{txt:`ET ${s.et} °C  ·  BT ${s.bt} °C`}],h*.2,1.6);
+   return o+qr(w-p-q,(h-q)/2,q,+s.sid)}},
+ {code:"Q3",name:"Large material",desc:"The material dominates, with manufacturer, colour and temperatures below.",
+  draw(w,h,s){const p=Math.max(.8,h*.07),q=h*.62,qx=w-p-q,tw=qx-2.4*p;
+   const ms=Math.min(h*.42,tw/(s.mat.length*.5));let o=t(p*1.4,p+ms*.86,ms,s.mat,{w:700,max:tw});
+   const rest=h-p-(p+ms*1.05);
+   o+=lines(p*1.4,p+ms*1.05,rest,tw,[{txt:`${s.vendor} · ${colorTxt(s)}`,b:1},{txt:`#${s.sid} · ET ${s.et} °C · BT ${s.bt} °C`}],h*.16,1.5);
+   return o+qr(qx,(h-q)/2,q,+s.sid)}},
+ {code:"Q4",name:"Data sheet",desc:"QR on the left, material as the heading, temperatures in boxes like a rating plate.",
+  draw(w,h,s){const p=Math.max(.8,h*.07),q=Math.min(h-2*p,w*.38),x=p+q+p*1.5,tw=w-x-p;
+   let o=qr(p,(h-q)/2,q,+s.sid);const hs=Math.min(h*.24,tw/(s.mat.length*.55+3));
+   o+=t(x,p+hs*.9,hs,s.mat,{w:700,max:tw*.72})+t(w-p,p+hs*.9,hs*.8,"#"+s.sid,{w:700,anchor:"end"});
+   const by=p+hs*1.35,bh=Math.min(h*.3,(h-by-p)*.62),bw=(tw-p)/2;
+   const boxes=bh>=5.5;
+   if(boxes){[["ET",s.et],["BT",s.bt]].forEach(([k,v],i)=>{const bx=x+i*(bw+p);
+     o+=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${bh*.12}" fill="none" stroke="${INK}" stroke-width="${Math.max(.25,h*.012)}"/>`;
+     o+=t(bx+bh*.14,by+bh*.32,bh*.22,k,{w:600})+t(bx+bw/2,by+bh*.84,bh*.42,v+" °C",{w:700,anchor:"middle",max:bw*.84})});}
+   const fy=by+(boxes?bh+p*.6:0), rows=boxes?[`${s.vendor} · ${colorTxt(s)}`]:[`ET ${s.et} °C · BT ${s.bt} °C`,`${s.vendor} · ${colorTxt(s)}`];
+   o+=lines(x,fy,h-fy-p*.5,tw,rows.map(txt=>({txt})),h*.13,1.5);
+   return o}},
+ {code:"Q5",name:"No QR",desc:"Text only, as large as possible, for places nobody scans: boxes, dry boxes, shelf edges.",
+  draw(w,h,s){const p=Math.max(.8,h*.07);const idS=Math.min(h*.62,w*.22);
+   let o=t(w-p,h/2+idS*.36,idS,"#"+s.sid,{w:700,anchor:"end"}).replace("<text ",`<text class="bigid" data-gap="${p*1.2}" `);
+   const tw=w-p*2.4-idS*(s.sid.length*.55+.5);
+   o+=lines(p*1.4,p,h-2*p,tw,[{txt:s.vendor.toUpperCase(),k:.8},{txt:`${s.mat} ${colorTxt(s)}`,b:1,k:1.15},{txt:`${s.et} / ${s.bt} °C`}],h*.2,1.6);
+   return o+`<rect class="obst idrule" x="0" y="${p}" width="${Math.max(.25,h*.012)}" height="${h-2*p}" fill="${INK}"/>`}},
+];
+/* ---- portrait layouts ---- */
+const PORT=[
+ {code:"H1",name:"Tower",desc:"QR at the top, centred text below. For the front of a box or a hang tag.",
+  draw(w,h,s){const p=Math.max(.8,w*.07),q=Math.min(w-2*p,h*.48);
+   return qr((w-q)/2,p,q,+s.sid)+lines(w/2,p*2+q,h-q-3*p,w-2*p,L(s),w*.11,1.5,"middle")}},
+ {code:"H2",name:"Side band",desc:"Text turned along the tape, QR at the end. For the spool flange and narrow edges.",
+  draw(w,h,s){const p=Math.max(.8,w*.07),q=Math.min(w-2*p,h*.36);
+   const inner=lines(p,p,w-2*p,h-q-3*p,[{txt:`#${s.sid} ${s.mat}`,b:1,k:1.15},{txt:`${s.vendor} · ${colorTxt(s)}`},{txt:`ET ${s.et} · BT ${s.bt} °C`}],w*.24,1.5);
+   return `<g transform="translate(0 ${h-q-2*p}) rotate(-90)"><g transform="translate(0 0)">${inner.replace(/x="([\d.]+)"/g,(m,v)=>`x="${(+v)}"`)}</g></g>`+qr((w-q)/2,h-p-q,q,+s.sid)}},
+ {code:"H3",name:"Header",desc:"Black header with ID and material, details below, QR at the bottom.",
+  draw(w,h,s){const p=Math.max(.8,w*.07),hh=Math.min(h*.22,w*.36),q=Math.min(w-2*p,h*.36);
+   let o=`<rect x="0" y="0" width="${w}" height="${hh}" fill="${INK}"/>`;
+   const hs=Math.min(hh*.5,(w-2*p)/((s.sid.length+s.mat.length+2)*.55));
+   o+=t(w/2,hh/2+hs*.36,hs,`#${s.sid}  ${s.mat}`,{w:700,anchor:"middle",fill:PAPER,max:w-2*p});
+   o+=lines(w/2,hh+p,h-hh-q-3*p,w-2*p,[{txt:s.vendor,b:1},{txt:colorTxt(s)},{txt:`ET ${s.et} °C`},{txt:`BT ${s.bt} °C`}],w*.1,1.5,"middle");
+   return o+qr((w-q)/2,h-p-q,q,+s.sid)}},
+];
+
+let SVGN=0;
+function labelSvg(w,h,body,{rotate=false,ow,oh}={}){
+  const W=ow||w,H=oh||h, px=Math.min(5.2, 300/Math.max(W,1), 230/Math.max(H,1));
+  const content=rotate?`<g transform="translate(0 ${H}) rotate(-90)">${body}</g>`:body;
+  return `<svg data-n="${++SVGN}" viewBox="0 0 ${W} ${H}" width="${(W*px).toFixed(0)}" height="${(H*px).toFixed(0)}" role="img"><rect width="${W}" height="${H}" rx="${Math.min(W,H)*.06}" fill="${PAPER}"/>${content}</svg>`;
+}
+function card(svg,l,size){return `<div class="card"><div class="stage">${svg}</div><div class="meta"><div class="name"><span class="code">${l.code}</span><strong>${l.name}</strong></div><div class="desc">${l.desc}</div><div class="desc" style="font-family:var(--f-mono);font-size:.75rem">${size}</div></div></div>`}
+
+function render(){
+  const m=MEDIA.find(x=>x.id===medium)||MEDIA[2], s=SAMPLES.find(x=>x.id===sample);
+  const f=n=>String(+n.toFixed(1));
+  let o=`<section class="medium"><header><h2>${m.name}</h2><span class="dim">${m.dim}</span></header><div class="sub">Landscape</div><div class="grid">`;
+  for(const l of LAND){const w=m.land,h=m.h;o+=card(labelSvg(w,h,l.draw(w,h,s)),l,`${f(w)} × ${f(h)} mm`)}
+  o+=`</div><div class="sub">Portrait</div><div class="grid">`;
+  for(const l of PORT){
+    if(m.sheet){const w=m.h,h=m.land;o+=card(labelSvg(w,h,l.draw(w,h,s),{rotate:true,ow:m.land,oh:m.h}),l,`cell ${f(m.land)} × ${f(m.h)} mm, content turned`)}
+    else{const [w,h]=m.port;o+=card(labelSvg(w,h,l.draw(w,h,s)),l,`${f(w)} × ${f(h)} mm`)}
+  }
+  o+=`</div></section>`;
+  document.getElementById("out").innerHTML=o;
+  document.querySelectorAll("text[data-max]").forEach(el=>{const max=+el.dataset.max;try{const len=el.getComputedTextLength();if(len>max&&len>0){el.setAttribute("font-size",(+el.getAttribute("font-size"))*max/len*.98)}}catch(e){}});
+  const groups={};document.querySelectorAll("#out text[data-g]").forEach(el=>{const svg=el.ownerSVGElement;const key=svg.dataset.n+"-"+el.dataset.g;(groups[key]=groups[key]||[]).push(el)});
+  Object.values(groups).forEach(els=>{const m=Math.min(...els.map(e=>+e.getAttribute("font-size")/+e.dataset.k));els.forEach(e=>e.setAttribute("font-size",m*+e.dataset.k))});
+  document.querySelectorAll("#out svg").forEach(svg=>{const id=svg.querySelector(".bigid"),r=svg.querySelector(".idrule");if(id&&r){const b=id.getBBox();r.setAttribute("x",b.x-+id.dataset.gap)}});
+  guard();
+  chips();
+}
+/* Safety net: every text must stay inside the label (minus 0.5 mm) and clear of the QR code and of the other
+   texts; otherwise its font shrinks step by step. Boxes are compared in the label's own millimetre space. */
+function guard(){
+  document.querySelectorAll("#out svg").forEach(svg=>{
+    const [,,W,H]=svg.getAttribute("viewBox").split(" ").map(Number), m=.5;
+    const toLabel=el=>{const b=el.getBBox(),M=el.getCTM(),S=svg.getCTM();if(!M||!S)return b;
+      const R=S.inverse().multiply(M),pts=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>{const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(R)});
+      const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);return{x:Math.min(...xs),y:Math.min(...ys),r:Math.max(...xs),b:Math.max(...ys)}};
+    const hit=(a,b)=>a.x<b.r-.05&&b.x<a.r-.05&&a.y<b.b-.05&&b.y<a.b-.05;
+    const qrs=[...svg.querySelectorAll(".qr,.obst")].map(toLabel);
+    const texts=[...svg.querySelectorAll("text")];
+    for(let pass=0;pass<14;pass++){
+      let moved=false;const boxes=texts.map(toLabel);
+      texts.forEach((el,i)=>{const b=boxes[i];
+        // descenders and the em box make getBBox taller than the ink: compare a slightly trimmed box
+        const fs=+el.getAttribute("font-size"),tb={x:b.x,r:b.r,y:b.y+fs*.12,b:b.b-fs*.12};
+        const out=tb.x<m-.01||tb.y<m*.6-.01||tb.r>W-m+.01||tb.b>H-m*.6+.01;
+        const clash=qrs.some(q=>hit(tb,q))||boxes.some((o,j)=>j!==i&&hit(tb,{x:o.x,r:o.r,y:o.y+fs*.12,b:o.b-fs*.12}));
+        if(out||clash){el.setAttribute("font-size",fs*.93);moved=true}});
+      if(!moved)break;
+    }
+  });
+}
+function chips(){
+  document.getElementById("media").innerHTML=MEDIA.map(m=>`<button class="chip" id="m-${m.id}" aria-pressed="${m.id===medium}" data-m="${m.id}">${m.name}</button>`).join("");
+  document.getElementById("samples").innerHTML=SAMPLES.map(x=>`<button class="chip" id="s-${x.id}" aria-pressed="${x.id===sample}" data-s="${x.id}">#${x.sid} ${x.mat} ${x.color}</button>`).join("");
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button.chip");if(!b)return;
+  if(b.dataset.m){medium=b.dataset.m;try{localStorage.setItem("ly-medium",medium)}catch(e){}}
+  if(b.dataset.s)sample=b.dataset.s;render()});
+(document.fonts?document.fonts.ready:Promise.resolve()).then(render);render();
+</script>
+
+</html>
