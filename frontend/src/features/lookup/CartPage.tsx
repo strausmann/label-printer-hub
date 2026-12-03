@@ -186,7 +186,7 @@ export function CartPage() {
                   <select
                     value={item.content_type}
                     aria-label={t`Layout of ${itemName}`}
-                    className={`${FIELD} min-w-0 flex-1 sm:min-w-56`}
+                    className={`${FIELD} min-w-0 flex-1 2xl:min-w-56`}
                     onChange={(e) => cart.setContentType(item, e.target.value as ContentType)}
                   >
                     {contentTypesFor(item.app).map((c) => (
