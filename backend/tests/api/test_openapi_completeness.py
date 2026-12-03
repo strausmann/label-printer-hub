@@ -317,3 +317,10 @@ def test_sheet_archive_endpoints_listed(openapi_schema: dict[str, Any]) -> None:
     for path, method, op in _iter_operations(openapi_schema):
         if (method, path) in SHEET_ARCHIVE_ENDPOINTS:
             assert op.get("summary") and op.get("tags"), (method, path)
+
+
+def test_content_type_enum_lists_old_and_new_values(openapi_schema: dict[str, Any]) -> None:
+    """#493: ``spool_swatch`` stays in the enum (ADR 0051); the two layouts are added after it."""
+    enum = openapi_schema["components"]["schemas"]["ContentType"]["enum"]
+    assert {"spool_swatch", "spool_classic", "spool_tower"} <= set(enum)
+    assert enum.index("spool_swatch") < enum.index("spool_classic") < enum.index("spool_tower")
