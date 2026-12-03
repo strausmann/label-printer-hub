@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0017 — Settings in the database; environment locks fields; secrets encrypted
 
-- **Status:** Accepted
+- **Status:** Superseded by 0049
 - **Date:** 2026-11-04
 - **Deciders:** maintainer
 - **Decision labels:** D4, D5, D6, D7, D25

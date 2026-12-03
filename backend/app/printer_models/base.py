@@ -26,7 +26,7 @@ from app.services.status_block import StatusBlock
 class PrinterModel(Protocol):
     """Per-model driver contract.
 
-    The class attributes are the model's metadata (#413, ADR 0004 amendment 2026-12-01): the
+    The class attributes are the model's metadata (#413, ADR 0038): the
     driver is the only place a model is described, the rest of the hub reads it from here through
     ``ModelRegistry``. P-touch drivers also carry ``ptouch_class``, the class of the ``ptouch``
     library the tape backend prints with.

@@ -59,7 +59,7 @@ _VALID_TRANSITIONS: dict[JobState, frozenset[JobState]] = {
     JobState.PAUSED: frozenset({JobState.QUEUED, JobState.CANCELLED}),
     # PRINTING -> CANCELLED exists for page jobs (IPP), after the printer confirmed a
     # Cancel-Job of a job that never started. Tape jobs never take it: the queue's cancel
-    # paths only cancel QUEUED/PAUSED tape jobs (ADR 0005).
+    # paths only cancel QUEUED/PAUSED tape jobs (ADR 0039).
     JobState.PRINTING: frozenset({JobState.COMPLETED, JobState.FAILED, JobState.CANCELLED}),
     JobState.COMPLETED: frozenset(),
     JobState.FAILED: frozenset(),

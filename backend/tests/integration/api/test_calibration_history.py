@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Calibration history, the server fit of a save and restore (#336, design 7.5, ADR 0029).
+"""Calibration history, the server fit of a save and restore (#336, design 7.5, ADR 0061).
 
 Every save, reset and restore of a tray's correction is a history entry written in the transaction
 that writes ``printer_calibrations``; with readings the stored values are the server's fit.

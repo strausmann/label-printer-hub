@@ -19,8 +19,8 @@ References:
     - Brother QL-800/810W/820NWB Raster Command Reference v1.01, section 4
 
 See also:
-    docs/decisions/0006-status-sources-by-phase.md — when this is consulted
-    docs/decisions/0004-plugin-architecture-for-printer-models.md — who uses it
+    docs/decisions/0040-status-sources.md — when this is consulted
+    docs/decisions/0038-printer-model-drivers.md — who uses it
 """
 
 from __future__ import annotations

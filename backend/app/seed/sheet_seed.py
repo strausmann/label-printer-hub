@@ -3,7 +3,7 @@
 
 """Seed the sheet type archive from the shipped file (spec 9.5, OC-14).
 
-Since 1.8.0 the hub does not run the seeder on start: sheet types ship as a catalog (ADR 0028,
+Since 1.8.0 the hub does not run the seeder on start: sheet types ship as a catalog (ADR 0060,
 ``app.catalog``). The catalog startup step (``app.catalog.upgrade``) runs only the pending
 ``adopt``/``corrections`` of this file (``apply_pending_fixes``) on an installation that has not
 applied them; the rest of this module describes the 1.7.x seeder, kept for that step and to
@@ -235,7 +235,7 @@ async def _load_known(session: AsyncSession) -> _Known:
 async def apply_pending_fixes(session: AsyncSession, report: SeedReport) -> None:
     """Run the ``adopt``/``corrections`` of the seed an installation has not applied yet.
 
-    The first half of the catalog startup step (ADR 0028, ``app.catalog.upgrade``): an
+    The first half of the catalog startup step (ADR 0060, ``app.catalog.upgrade``): an
     installation that never ran this seed revision gets the fixes the maintainer already decided
     on. Nothing is inserted and no other version is added. The caller holds the write lock and
     owns the transaction; an entry that fails raises, so the whole step is rolled back.
@@ -260,7 +260,7 @@ async def apply_pending_fixes(session: AsyncSession, report: SeedReport) -> None
 async def run_sheet_seed(session_factory: async_sessionmaker[AsyncSession]) -> SeedReport:
     """The 1.7.x seeder: inserts the shipped types, designs and links (not run since 1.8.0).
 
-    The hub no longer calls it on start (ADR 0028); the catalog startup step runs only its
+    The hub no longer calls it on start (ADR 0060); the catalog startup step runs only its
     pending fixes (``apply_pending_fixes``). It stays to build the database of a 1.7.x
     installation in tests and the demo hub.
     """

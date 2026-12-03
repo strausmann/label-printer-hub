@@ -330,11 +330,11 @@ The hub's catalog holds these sheet types; a fresh installation starts without a
 
 ## Tech Stack
 
-**One container:** a single backend process serves the REST API, the live event stream and the web UI ([ADR 0015](docs/decisions/0015-single-process-deployment.md)). Printers are added in the UI (Settings > Printers), not through environment variables.
+**One container:** a single backend process serves the REST API, the live event stream and the web UI ([ADR 0047](docs/decisions/0047-single-process-deployment.md)). Printers are added in the UI (Settings > Printers), not through environment variables.
 
 - **Backend** (`labelyard`, the only image): Python 3.12+, FastAPI, SQLModel (SQLite), asyncio
-- **Printer protocols**: `nbuchwitz/ptouch` (PT-Series), `LunarEclipse363/brother_ql_next` (QL-Series, the maintained fork of `pklaus/brother_ql`), `pysnmp` for status polling; an own IPP client over `httpx` for page printers ([ADR 0020](docs/decisions/0020-backend-kinds-ipp-page-printers.md)), with `reportlab` drawing the PDF pages
-- **Web UI** (built into the backend image from `frontend/`): React + TypeScript, Vite, PWA (manifest + service worker + camera scanning) — [ADR 0016](docs/decisions/0016-react-typescript-web-ui.md)
+- **Printer protocols**: `nbuchwitz/ptouch` (PT-Series), `LunarEclipse363/brother_ql_next` (QL-Series, the maintained fork of `pklaus/brother_ql`), `pysnmp` for status polling; an own IPP client over `httpx` for page printers ([ADR 0050](docs/decisions/0050-ipp-page-printers-backend-kind.md)), with `reportlab` drawing the PDF pages
+- **Web UI** (built into the backend image from `frontend/`): React + TypeScript, Vite, PWA (manifest + service worker + camera scanning) — [ADR 0048](docs/decisions/0048-react-typescript-web-ui.md)
 - **Container**: Docker (multi-stage, one image), GHCR + Docker Hub publishing, multi-arch (amd64 + arm64)
 - **CI/CD**: GitHub Actions, semantic-release, Dependabot
 
@@ -460,7 +460,7 @@ Two variables are required: `LABELYARD_SECRET_KEY` (master key for the secrets s
 - [Grocy integration](https://github.com/strausmann/labelyard/wiki/Grocy-Integration)
 - [Spoolman integration](https://github.com/strausmann/labelyard/wiki/Spoolman-Integration)
 
-**Live API reference** (when running): `/openapi.json` and `/docs` (interactive reference, Scalar, served by the hub itself) — see [ADR 0011](docs/decisions/0011-openapi-as-api-contract.md).
+**Live API reference** (when running): `/openapi.json` and `/docs` (interactive reference, Scalar, served by the hub itself) — see [ADR 0045](docs/decisions/0045-openapi-contract-scalar-docs-generated-ui-types.md).
 
 ## Contributing
 

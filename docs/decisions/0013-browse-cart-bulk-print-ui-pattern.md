@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0013 — Browse + cart + bulk-print UI pattern
 
-- **Status:** Accepted (amended 2026-11-10, see "Amendment" at the end)
+- **Status:** Superseded by 0046
 - **Amended:** 2026-11-09 (#226) — every API route now lives under `/api/v1/`; the paths quoted below are the original ones, the decision is unchanged
 - **Date:** 2026-05-10
 - **Deciders:** maintainer

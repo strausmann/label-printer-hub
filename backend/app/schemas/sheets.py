@@ -373,7 +373,7 @@ class CatalogWriteRead(SheetTypeRead):
 
 
 class CatalogEntryRead(BaseModel):
-    """One entry of the catalog that ships in the image (ADR 0028, spec 6.1.2)."""
+    """One entry of the catalog that ships in the image (ADR 0060, spec 6.1.2)."""
 
     key: str
     vendor: str | None

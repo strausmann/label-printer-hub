@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0004 — Plugin architecture for printer models
 
-- **Status:** Accepted
+- **Status:** Superseded by 0038
 - **Amended by:** [0020](0020-backend-kinds-ipp-page-printers.md) — page printers are a separate backend kind (`ipp`), not a model plugin; this ADR still governs the Brother raster families
 - **Amended:** 2026-11-21 (#413) — plugins are discovered through entry points as the hub uses them today; the rule that model code lives only in the plugins stays, see "Amendment — 2026-11-21" at the end
 - **Amended:** 2026-12-01 (#413) — the drivers declare their model metadata and are the only model list; see "Amendment — 2026-12-01"

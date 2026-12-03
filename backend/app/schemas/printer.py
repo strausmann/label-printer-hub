@@ -97,7 +97,7 @@ PRINT_CONFIRMATION_DOC = (
 
 
 WiringState = Literal["wired", "not_wired", "disabled"]
-# Why a stored printer could not be wired (#401, ADR 0024). Fixed codes: never exception text.
+# Why a stored printer could not be wired (#401, ADR 0056). Fixed codes: never exception text.
 WiringReason = Literal[
     "model_unknown", "discovery_failed", "invalid_config", "secret_undecryptable", "unexpected"
 ]

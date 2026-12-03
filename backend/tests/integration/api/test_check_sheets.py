@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Check sheets over HTTP (#240, design 7.2, ADR 0029): one sheet of labels, up to three passes.
+"""Check sheets over HTTP (#240, design 7.2, ADR 0061): one sheet of labels, up to three passes.
 
 The queue and the fake IPP printer come from ``test_calibration_runs_api`` (``env``): a check page
 really goes out, and the run, the pass and its payload are read back.

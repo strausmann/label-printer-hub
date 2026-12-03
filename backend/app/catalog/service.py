@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""List, install and update catalog entries (ADR 0028, spec 6.1.2, 6.1.3, S12).
+"""List, install and update catalog entries (ADR 0060, spec 6.1.2, 6.1.3, S12).
 
 Installing is importing a catalog document, with two differences to an upload: the document
 comes from the image, so its ``verified`` is kept (an upload drops it, D19); and under its own

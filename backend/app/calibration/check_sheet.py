@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Check sheets: one sheet of labels printed in up to three passes (#240, design 7.2, ADR 0029).
+"""Check sheets: one sheet of labels printed in up to three passes (#240, design 7.2, ADR 0061).
 
 ``check_passes`` decides which crossings each pass prints. Passes are disjoint and never touch:
 no crossing of one pass is next to a crossing of another, diagonals included, so the crosses of

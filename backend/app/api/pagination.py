@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The ``Link`` header of a bounded list (ADR 0021, amendment 2026-11-22; RFC 8288).
+"""The ``Link`` header of a bounded list (ADR 0051; RFC 8288).
 
 A bounded list keeps its body a plain JSON array; the next page is named in a
 ``Link: <…>; rel="next"`` header. The target is a relative reference (path and query), so it

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The sheet-type catalog API: list, detail, install and update (ADR 0028, spec 6.1.2, S12)."""
+"""The sheet-type catalog API: list, detail, install and update (ADR 0060, spec 6.1.2, S12)."""
 
 from __future__ import annotations
 

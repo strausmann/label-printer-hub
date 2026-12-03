@@ -5,7 +5,7 @@ import { Trans } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
 
 /**
- * A fresh installation has no sheet types (#335, ADR 0028): they come from the catalog in the sheet archive. Shown
+ * A fresh installation has no sheet types (#335, ADR 0060): they come from the catalog in the sheet archive. Shown
  * where a page needs a type and none is installed, with the way to add one.
  */
 export function NoTypesInstalled() {

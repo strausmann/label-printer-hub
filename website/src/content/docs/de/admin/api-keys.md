@@ -39,7 +39,7 @@ Anfragen, die sich mit einem Schlüssel im Header anmelden, laufen nicht durch d
 
 ## Schlüssel in einer Adresse
 
-Eine Route nimmt einen Schlüssel in der Adresse statt im Header an: Grocys Etikettendrucker-Webhook, `POST /api/v1/webhook/grocy/label?token=<schlüssel>`, weil Grocy keine Header schicken kann ([ADR 0027](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0027-url-token-for-the-grocy-label-webhook.md)). Alle anderen Routen ignorieren einen Parameter `token`.
+Eine Route nimmt einen Schlüssel in der Adresse statt im Header an: Grocys Etikettendrucker-Webhook, `POST /api/v1/webhook/grocy/label?token=<schlüssel>`, weil Grocy keine Header schicken kann ([ADR 0059](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0059-url-token-for-the-grocy-label-webhook.md)). Alle anderen Routen ignorieren einen Parameter `token`.
 
 Einen Schlüssel in einer Adresse sieht mehr als nur der Hub. Grocy schreibt die Adresse in sein eigenes Protokoll. Außerdem zeigt Grocy sie dem Grocy-Nutzer, wenn der Hub ein Etikett ablehnt oder nicht innerhalb von 2 Sekunden antwortet. Auch Proxys protokollieren sie oft. Der Hub verbirgt den Wert in seinen eigenen Protokollen. Deshalb:
 

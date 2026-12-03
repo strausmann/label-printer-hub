@@ -308,7 +308,7 @@ SHEET_ARCHIVE_ENDPOINTS: frozenset[tuple[str, str]] = frozenset(
 
 
 def test_sheet_archive_endpoints_listed(openapi_schema: dict[str, Any]) -> None:
-    """Each endpoint of spec 15 is in the OpenAPI document, with a summary and a tag (ADR 0011)."""
+    """Each endpoint of spec 15 is in the OpenAPI document, with a summary and a tag (ADR 0045)."""
     listed = {(method, path) for path, method, _ in _iter_operations(openapi_schema)}
     missing = sorted(SHEET_ARCHIVE_ENDPOINTS - listed)
     assert not missing, (

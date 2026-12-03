@@ -6,7 +6,7 @@
 Phase 1i Sub-Task G: QL-Series endless (continuous-length) DK tapes added. #259: QL tapes are
 looked up per model, from the driver's ``supported_tapes``.
 Die-cut labels will be added once their byte-sequence reproducible fixtures
-are in place — see docs/decisions/0004-plugin-architecture-for-printer-models.md.
+are in place — see docs/decisions/0038-printer-model-drivers.md.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ class TapeRegistry:
     def lookup_ql(model_id: str, width_mm: int, media_type: MediaType) -> TapeSpec:
         """Return the tape spec of a QL model for the given width + media type (#259).
 
-        The widths are the model's own (``supported_tapes`` of its driver, ADR 0004), not one
+        The widths are the model's own (``supported_tapes`` of its driver, ADR 0038), not one
         table for the series: the QL-820NWB's 62 mm head cannot print a 102 mm roll. Only
         CONTINUOUS_LENGTH_TAPE (endless DK) is registered; die-cut follows later (#155). A model
         without a driver has no tapes.

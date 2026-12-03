@@ -2329,7 +2329,7 @@ class PrintQueue:
         if job.kind is not None and job.state == JobState.PRINTING:
             # A page job at the printer: send Cancel-Job; the tracking decides the outcome
             # (cancelled, or failed/interrupted when the page had started). The job stays
-            # PRINTING until then. A tape job on the wire is never cancelled (ADR 0005).
+            # PRINTING until then. A tape job on the wire is never cancelled (ADR 0039).
             if UUID(job_id) in self._resuming:
                 # Recovered, tracking not resumed yet: the runner sends Cancel-Job when it
                 # picks the job up (``_resume_page_jobs``).

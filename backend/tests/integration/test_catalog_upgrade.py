@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The upgrade of an existing installation to the catalog (A3, ADR 0028, spec 6.1.4, #335).
+"""The upgrade of an existing installation to the catalog (A3, ADR 0060, spec 6.1.4, #335).
 
 Each test builds the database of a 1.7.1 installation (``tests/helpers/db_1_7_1.py``), migrates it
 to the 1.8.0 schema with Alembic and runs the startup step ``run_catalog_migration`` on it, the

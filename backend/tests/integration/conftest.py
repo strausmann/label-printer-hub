@@ -94,7 +94,7 @@ async def _temp_db_engine(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:  #
 def _as_an_upgraded_installation(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Start every integration test as an upgraded 1.7.x installation (#335, ADR 0028).
+    """Start every integration test as an upgraded 1.7.x installation (#335, ADR 0060).
 
     1.8.0 inserts no sheet types on start; the tests here were written against the 39 seeded
     types. The startup step therefore runs the 1.7.x seeder first, so the lifespan sees what an

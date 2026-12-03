@@ -15,8 +15,8 @@ Routers live under :mod:`app.api` and are mounted here. Keeping the app
 instance in one place makes it trivial for tests to import.
 
 See:
-    docs/decisions/0002-python-fastapi-backend.md — choice of FastAPI
-    docs/decisions/0011-openapi-as-api-contract.md — /openapi.json contract
+    docs/decisions/0037-python-fastapi-backend.md — choice of FastAPI
+    docs/decisions/0045-openapi-contract-scalar-docs-generated-ui-types.md — /openapi.json contract
 """
 
 from __future__ import annotations
@@ -189,7 +189,7 @@ from app.web.no_store import add_no_store
 from app.web.spa import add_security_headers, mount_spa
 from app.web.version_header import add_version_header
 
-# Per ADR 0011 we pin the OpenAPI version explicitly rather than relying on
+# Per ADR 0045 we pin the OpenAPI version explicitly rather than relying on
 # FastAPI's default, so a FastAPI upgrade can't drift the API contract version.
 OPENAPI_VERSION = "3.1.0"
 
@@ -231,7 +231,7 @@ class Healthz(BaseModel):
 def _pinned_openapi_schema(app: FastAPI) -> Any:
     """Build the OpenAPI schema with an explicitly pinned version.
 
-    Per ADR 0011 we lock the OpenAPI document version to a known value so a
+    Per ADR 0045 we lock the OpenAPI document version to a known value so a
     future FastAPI upgrade can't silently change it. We do this by overriding
     ``app.openapi`` with a function that calls FastAPI's own ``get_openapi``
     with our chosen ``openapi_version`` — that is the framework-supported
@@ -320,7 +320,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await run_migrations()
     await verify_alembic_at_head(settings)
 
-    # Sheet types ship as a catalog (ADR 0028): nothing is inserted on start. The one-time
+    # Sheet types ship as a catalog (ADR 0060): nothing is inserted on start. The one-time
     # catalog step gives an upgraded installation's seeded types their provenance; it records
     # its own failure as a notice and runs again on the next start. Never blocks startup.
     try:
@@ -441,7 +441,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     register_outcome_handler("sheet_page", sheet_outcome)
     sheet_recovery = sheet_outcome.may_recover  # one bound method: unregister compares by identity
     register_recovery_check("sheet_page", sheet_recovery)
-    # #336: the tray a calibration page was really printed from goes to its run (ADR 0029).
+    # #336: the tray a calibration page was really printed from goes to its run (ADR 0061).
     run_media_source = RunMediaSource(async_session)
     for _run_kind in RUN_PAGE_KINDS:  # calibration and check pages, probe pages (#241)
         register_media_source_listener(_run_kind, run_media_source)
@@ -701,7 +701,7 @@ def create_app() -> _LifespanManager:
         redoc_url=None,
         license_info={"name": PROJECT_LICENSE, "identifier": PROJECT_LICENSE},
     )
-    # Pin the OpenAPI document version per ADR 0011 via the supported
+    # Pin the OpenAPI document version per ADR 0045 via the supported
     # extension point: replace `app.openapi` with our wrapped builder.
     app.openapi = lambda: _pinned_openapi_schema(app)  # type: ignore[method-assign]
 

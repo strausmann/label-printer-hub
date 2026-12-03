@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Calibration runs, their counters, the calibration history and check sheets (#336, ADR 0029).
+"""Calibration runs, their counters, the calibration history and check sheets (#336, ADR 0061).
 
 A run is one calibration, check or probe page the hub sent; ``run_no`` counts per printer and tray
 from a counter row (``calibration_run_counters``), never from ``MAX(run_no)``, so a number is not

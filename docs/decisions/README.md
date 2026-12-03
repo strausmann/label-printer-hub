@@ -13,7 +13,7 @@ So that anyone (including future-us) can answer **"why did we do it this way?"**
 
 ## How to read
 
-Start with [`0015-single-process-deployment.md`](0015-single-process-deployment.md), which is the highest-level decision (it supersedes 0001). The others slot into it.
+Start with [`0047-single-process-deployment.md`](0047-single-process-deployment.md), which is the highest-level decision (it replaces 0015, which replaced 0001). The others slot into it.
 
 Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions): Context → Decision → Consequences.
 
@@ -22,41 +22,67 @@ Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/docum
 | # | Title | Status |
 |---|---|---|
 | [0001](0001-two-container-architecture.md) | Two-container architecture (separate backend and frontend) | Superseded by 0015 |
-| [0002](0002-python-fastapi-backend.md) | Python + FastAPI for the backend | Accepted |
+| [0002](0002-python-fastapi-backend.md) | Python + FastAPI for the backend | Superseded by 0037 |
 | [0003](0003-go-tailwind-htmx-pwa-frontend.md) | Go + Tailwind + HTMX + PWA for the frontend | Superseded by 0016 |
-| [0004](0004-plugin-architecture-for-printer-models.md) | Plugin architecture for printer models | Accepted |
-| [0005](0005-print-queue-is-mandatory.md) | Print queue is mandatory (printer has none) | Accepted |
-| [0006](0006-status-sources-by-phase.md) | Status sources by phase (ESC i S / passive / SNMP) | Accepted |
-| [0007](0007-docker-image-tag-scheme.md) | Docker image tag scheme | Accepted |
-| [0008](0008-conventional-commits-and-semantic-release.md) | Conventional Commits + semantic-release | Accepted |
-| [0009](0009-server-sent-events-over-websockets.md) | Server-Sent Events instead of WebSockets | Accepted |
-| [0010](0010-pwa-progressive-enhancement.md) | PWA with progressive enhancement | Accepted |
-| [0011](0011-openapi-as-api-contract.md) | OpenAPI as the canonical API contract (generated client types + interactive docs) | Accepted |
+| [0004](0004-plugin-architecture-for-printer-models.md) | Plugin architecture for printer models | Superseded by 0038 |
+| [0005](0005-print-queue-is-mandatory.md) | Print queue is mandatory (printer has none) | Superseded by 0039 |
+| [0006](0006-status-sources-by-phase.md) | Status sources by phase (ESC i S / passive / SNMP) | Superseded by 0040 |
+| [0007](0007-docker-image-tag-scheme.md) | Docker image tag scheme | Superseded by 0041 |
+| [0008](0008-conventional-commits-and-semantic-release.md) | Conventional Commits + semantic-release | Superseded by 0042 |
+| [0009](0009-server-sent-events-over-websockets.md) | Server-Sent Events instead of WebSockets | Superseded by 0043 |
+| [0010](0010-pwa-progressive-enhancement.md) | PWA with progressive enhancement | Superseded by 0044 |
+| [0011](0011-openapi-as-api-contract.md) | OpenAPI as the canonical API contract (generated client types + interactive docs) | Superseded by 0045 |
 | [0012](0012-label-layout-management.md) | Label layouts are first-class, integration-scoped, multi-instance | Superseded by 0032 |
-| [0013](0013-browse-cart-bulk-print-ui-pattern.md) | Browse + cart + bulk-print UI pattern | Accepted |
+| [0013](0013-browse-cart-bulk-print-ui-pattern.md) | Browse + cart + bulk-print UI pattern | Superseded by 0046 |
 | [0014](0014-pangolin-sso-and-bypass-trusted-for-all-scopes.md) | Pangolin-SSO and Bypass are trusted for all scopes | Superseded by 0019 |
-| [0015](0015-single-process-deployment.md) | Single-process deployment: the backend serves the UI | Accepted |
-| [0016](0016-react-typescript-web-ui.md) | React + TypeScript web UI | Accepted |
-| [0017](0017-settings-in-database-env-locks-encrypted-secrets.md) | Settings in the database; environment locks fields; secrets encrypted | Accepted |
+| [0015](0015-single-process-deployment.md) | Single-process deployment: the backend serves the UI | Superseded by 0047 |
+| [0016](0016-react-typescript-web-ui.md) | React + TypeScript web UI | Superseded by 0048 |
+| [0017](0017-settings-in-database-env-locks-encrypted-secrets.md) | Settings in the database; environment locks fields; secrets encrypted | Superseded by 0049 |
 | [0018](0018-decision-register.md) | Public decision register with D/V/L labels | Accepted |
 | [0019](0019-proxy-headers-need-trust-token.md) | Proxy identity headers are trusted only with the trust token | Accepted |
-| [0020](0020-backend-kinds-ipp-page-printers.md) | Page printers are a backend kind (IPP) with the hub's own client | Accepted |
-| [0021](0021-api-versioning.md) | Every API route lives under `/api/v1` | Accepted |
-| [0022](0022-design-system-and-app-layout.md) | Design system and app layout | Accepted |
-| [0023](0023-sheet-archive.md) | Sheet archive, physical sheets and calibration (D13–D19) | Accepted |
-| [0024](0024-runtime-printer-wiring-and-hardware-identity.md) | Printers are wired at runtime through one code path and identified by hardware | Accepted |
-| [0025](0025-milestone-branches-for-minor-and-major-releases.md) | Minor and major releases come from milestone branches | Accepted |
-| [0026](0026-rename-to-labelyard.md) | The project is called Labelyard | Accepted |
-| [0027](0027-url-token-for-the-grocy-label-webhook.md) | A print-scope key in the URL authenticates the Grocy label webhook | Accepted |
-| [0028](0028-sheet-type-catalog.md) | Sheet types ship as a catalog in the image instead of being seeded | Proposed |
-| [0029](0029-calibration-runs-and-history.md) | Every calibration print is a numbered run; a saved correction is history | Proposed |
-| [0030](0030-confirmed-tape-prints.md) | A tape print counts only when the printer confirms it | Accepted |
+| [0020](0020-backend-kinds-ipp-page-printers.md) | Page printers are a backend kind (IPP) with the hub's own client | Superseded by 0050 |
+| [0021](0021-api-versioning.md) | Every API route lives under `/api/v1` | Superseded by 0051 |
+| [0022](0022-design-system-and-app-layout.md) | Design system and app layout | Superseded by 0052 |
+| [0023](0023-sheet-archive.md) | Sheet archive, physical sheets and calibration (D13–D19) | Superseded by 0053, 0054, 0055 |
+| [0024](0024-runtime-printer-wiring-and-hardware-identity.md) | Printers are wired at runtime through one code path and identified by hardware | Superseded by 0056 |
+| [0025](0025-milestone-branches-for-minor-and-major-releases.md) | Minor and major releases come from milestone branches | Superseded by 0057 |
+| [0026](0026-rename-to-labelyard.md) | The project is called Labelyard | Superseded by 0058 |
+| [0027](0027-url-token-for-the-grocy-label-webhook.md) | A print-scope key in the URL authenticates the Grocy label webhook | Superseded by 0059 |
+| [0028](0028-sheet-type-catalog.md) | Sheet types ship as a catalog in the image instead of being seeded | Superseded by 0060 |
+| [0029](0029-calibration-runs-and-history.md) | Every calibration print is a numbered run; a saved correction is history | Superseded by 0061 |
+| [0030](0030-confirmed-tape-prints.md) | A tape print counts only when the printer confirms it | Superseded by 0062 |
 | [0031](0031-licence-and-supply-chain.md) | The hub is AGPL-3.0-or-later and every image says what it contains and who built it | Accepted |
 | [0032](0032-integration-plugins-and-layout-engine.md) | Integrations are entry-point plugins; a label is a content type drawn by the layout engine | Accepted |
-| [0033](0033-server-computed-qr-payloads-and-internal-addresses.md) | Printed QR payloads are computed by the server; internal addresses stay with admins | Proposed |
-| [0034](0034-database-migrations-and-the-way-back.md) | Database migrations and the way back | Proposed |
+| [0033](0033-server-computed-qr-payloads-and-internal-addresses.md) | Printed QR payloads are computed by the server; internal addresses stay with admins | Accepted |
+| [0034](0034-database-migrations-and-the-way-back.md) | Database migrations and the way back | Accepted |
 | [0035](0035-cut-between-labels.md) | The cut between labels follows the printer's setting | Accepted |
 | [0036](0036-usb-bridge-network-exposure.md) | The USB bridge is an unauthenticated service; the operator isolates it | Accepted |
+| [0037](0037-python-fastapi-backend.md) | The backend is Python with FastAPI and drives printers through existing libraries | Accepted |
+| [0038](0038-printer-model-drivers.md) | Every tape-printer model is one driver, and the driver is the only place the model is described | Accepted |
+| [0039](0039-print-queue.md) | Every print goes through a persistent per-printer queue, and a tape job is done only when the printer confirms it | Accepted |
+| [0040](0040-status-sources.md) | The hub learns a tape printer's status from SNMP, never from commands on the print connection | Accepted |
+| [0041](0041-docker-image-tag-scheme.md) | One multi-architecture image `labelyard`, tagged by release stage | Accepted |
+| [0042](0042-conventional-commits-and-semantic-release.md) | Conventional Commits decide the version; semantic-release publishes it on a schedule from `main` | Accepted |
+| [0043](0043-server-sent-events.md) | Live updates reach the browser as one Server-Sent Events stream of JSON frames | Accepted |
+| [0044](0044-pwa-progressive-enhancement.md) | The web app is an installable PWA that works without any PWA feature and never caches the API | Accepted |
+| [0045](0045-openapi-contract-scalar-docs-generated-ui-types.md) | The OpenAPI document is the API contract; `/docs` is Scalar; the UI types are generated | Accepted |
+| [0046](0046-find-items-cart-and-one-batch-print.md) | Items are found by list, search, scan or ID, collected in a cart and printed as one batch | Accepted |
+| [0047](0047-single-process-deployment.md) | One process, one image: the backend serves the UI and the API | Accepted |
+| [0048](0048-react-typescript-web-ui.md) | The web UI is a React + TypeScript single-page app that works without PWA features | Accepted |
+| [0049](0049-settings-in-database-env-locks-sealed-secrets.md) | Settings live in the database; the environment locks fields; secrets are sealed and write-only | Accepted |
+| [0050](0050-ipp-page-printers-backend-kind.md) | Page printers are a backend kind (IPP) driven by the hub's own client | Accepted |
+| [0051](0051-api-versioning.md) | Every API route lives under `/api/v1`, and `/api/v1` only grows | Accepted |
+| [0052](0052-design-system-and-app-layout.md) | One design system and one app layout: tokens, shell, wide-screen width, mobile rules | Accepted |
+| [0053](0053-sheet-archive-model.md) | The hub owns the sheet archive: sheet types with versioned geometry, physical sheets, exchange and bounds | Accepted |
+| [0054](0054-sheet-cell-lifecycle.md) | Sheet cells are reserved at job creation, used on completion, unconfirmed when the outcome is unknown | Accepted |
+| [0055](0055-sheet-code-and-feed-mark-placement.md) | The sheet code goes where the sheet type says, clear of preprinted areas, and before the feed mark | Accepted |
+| [0056](0056-runtime-printer-wiring-and-hardware-identity.md) | Printers are wired at runtime through one code path, identified by hardware, and say why they are not wired | Accepted |
+| [0057](0057-milestone-branches-for-minor-and-major-releases.md) | Minor and major releases come from milestone branches, with maintainer-written highlights | Accepted |
+| [0058](0058-rename-to-labelyard.md) | The project is called Labelyard; names that users' data or clients depend on stay | Accepted |
+| [0059](0059-url-token-for-the-grocy-label-webhook.md) | A print-scope key in the URL authenticates the Grocy label webhook, and the hub's logs never show it | Accepted |
+| [0060](0060-sheet-type-catalog.md) | Sheet types ship as a catalog in the image; an admin installs and updates them | Accepted |
+| [0061](0061-calibration-runs-and-history.md) | Calibration stores the printer's deviation; every calibration print is a numbered run; a saved correction is history | Accepted |
+| [0062](0062-confirmed-tape-prints.md) | A tape print counts only when the printer confirms it | Accepted |
 The [decision register](register.md) lists the short `D<n>` labels cited in code.
 
 ## How we record decisions
@@ -99,7 +125,7 @@ An ADR that is **new in a pull request that is still open** may be edited freely
 
 **Relations between ADRs are only `Supersedes` / `Superseded by` (complete replacement) and `Related` (a pointer).** There is no `Amends` / `Amended by`: a change that touches only part of an older decision is a new ADR that supersedes the old one completely, restating what stays.
 
-`backend/tests/unit/test_adr_index.py` checks that a supersede link is written on both ADRs. `backend/tests/unit/test_decision_register.py` rejects an "Amendment" heading and `Amended`, `Amends` and `Amended by` header lines in any ADR that is not on its fixed list of legacy files (those are replaced by superseding ADRs and leave the list then).
+`backend/tests/unit/test_adr_index.py` checks that a supersede link is written on both ADRs. `backend/tests/unit/test_decision_register.py` rejects an "Amendment" heading and `Amended`, `Amends` and `Amended by` header lines in every ADR that is not superseded, and checks that every such ADR follows the template (its header fields and its sections). A superseded ADR is exempt: its text stays as history.
 
 ### Statuses
 

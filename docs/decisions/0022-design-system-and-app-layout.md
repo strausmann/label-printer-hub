@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0022 — Design system and app layout
 
-- **Status:** Accepted
+- **Status:** Superseded by 0052
 - **Date:** 2026-11-10
 - **Deciders:** maintainer
 - **Decision label:** D3 (and D12 for the `ink-500` value)

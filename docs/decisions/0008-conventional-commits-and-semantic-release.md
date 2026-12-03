@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0008 — Conventional Commits + semantic-release for automated releases
 
-- **Status:** Accepted
+- **Status:** Superseded by 0042
 - **Amended by:** [0025](0025-milestone-branches-for-minor-and-major-releases.md) — minor and major releases come from milestone branches merged with a merge commit; a release guard runs before anything is published; since 2026-12-01 a minor or major also needs a maintainer-written `release-notes/<version>.md`, which a local notes plugin prints under the version heading (D38)
 - **Amended:** 2026-11-21 — scopes, release tooling and the single image as built, see "Amendment — 2026-11-21" at the end
 - **Date:** 2026-05-10

@@ -75,7 +75,7 @@ class TestAppMetadata:
         response = client.get("/openapi.json")
         assert response.status_code == 200
         data = response.json()
-        # Per ADR 0011 we pin OpenAPI 3.1.0 explicitly; any drift is a regression.
+        # Per ADR 0045 we pin OpenAPI 3.1.0 explicitly; any drift is a regression.
         assert data["openapi"] == "3.1.0"
 
     def test_openapi_title(self, client: TestClient) -> None:

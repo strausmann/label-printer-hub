@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Calibration runs: one number for every calibration, check and probe page (#336, ADR 0029).
+"""Calibration runs: one number for every calibration, check and probe page (#336, ADR 0061).
 
 ``allocate_run`` takes the tray's counter row under the sheet write lock and inserts the run in the
 same transaction, so concurrent submits get distinct numbers and a number is never handed out

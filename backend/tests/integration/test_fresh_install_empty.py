@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""A fresh installation starts with no sheet types (ADR 0028, spec 6.1.4, #335).
+"""A fresh installation starts with no sheet types (ADR 0060, spec 6.1.4, #335).
 
 Since 1.8.0 the hub inserts nothing on start: types come from the catalog. The other
 integration tests run as an upgraded installation (``conftest.py`` seeds the 1.7.x types before

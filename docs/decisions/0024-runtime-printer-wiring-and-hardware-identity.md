@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0024 — Printers are wired at runtime through one code path and identified by hardware
 
-- **Status:** Accepted
+- **Status:** Superseded by 0056
 - **Date:** 2026-11-11
 - **Deciders:** maintainer
 - **Decision labels:** D29

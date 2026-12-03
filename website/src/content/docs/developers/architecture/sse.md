@@ -5,7 +5,7 @@ sidebar:
   label: Event stream
 ---
 
-The `/api/v1/events` endpoint streams `text/event-stream` responses. The backend serves it directly to the browser (one process, ADR 0015), so these settings apply to the reverse proxy in front of the hub. All modern
+The `/api/v1/events` endpoint streams `text/event-stream` responses. The backend serves it directly to the browser (one process, ADR 0047), so these settings apply to the reverse proxy in front of the hub. All modern
 reverse proxies buffer responses by default — this breaks SSE because the
 client receives nothing until the buffer flushes or the connection closes.
 

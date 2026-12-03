@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0005 — Print queue is mandatory (printers have none)
 
-- **Status:** Accepted
+- **Status:** Superseded by 0039
 - **Amended by:** [0020](0020-backend-kinds-ipp-page-printers.md) — for IPP page printers a job that is printing can be cancelled (Cancel-Job) and may end `cancelled`; the rule below stays for TCP/9100 streams
 - **Amended by:** [0030](0030-confirmed-tape-prints.md) — a tape job may be sent as an IPP Print-Job and counts as `done` only when the printer confirms it; an outcome the hub cannot learn pauses the printer, a single job included
 - **Amended:** 2026-11-21 — job states, retry link and job pause as built, see "Amendment — 2026-11-21" at the end; the decision is unchanged

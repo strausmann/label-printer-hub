@@ -217,7 +217,7 @@ _OPENAPI_EXTRA: dict[str, Any] = {
             "in": "query",
             "required": False,
             "description": (
-                "A Labelyard API key with the print scope (D24, ADR 0027). Read from a literal "
+                "A Labelyard API key with the print scope (D24, ADR 0059). Read from a literal "
                 "'token=' parameter only; the X-Label-Hub-Key header wins when both are sent. "
                 "The hub hides the value in its own logs"
             ),

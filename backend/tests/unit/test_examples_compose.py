@@ -205,7 +205,7 @@ def test_architecture_docs_describe_the_single_process() -> None:
         dev = REPO / "website" / "src" / "content" / "docs" / f"{lang}developers"
         arch = (dev / "architecture.md").read_text()
         assert "Go web server" not in arch and "oapi-codegen" not in arch
-        assert "ADR [0015]" in arch or "0015-single-process-deployment" in arch
+        assert "ADR [0047]" in arch or "0047-single-process-deployment" in arch
         sse = (dev / "architecture" / "sse.md").read_text()
         assert "/api/v1/events" in sse
         assert "backend:8090" not in sse and "HTMX" not in sse

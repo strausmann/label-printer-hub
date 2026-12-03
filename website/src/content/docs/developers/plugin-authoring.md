@@ -7,10 +7,10 @@ The hub has two plugin points. Both are discovered through Python entry points w
 
 | You want to add | Plugin point | Entry-point group |
 |---|---|---|
-| Support for another printer model | printer model plugin ([ADR 0004](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0004-plugin-architecture-for-printer-models.md)) | `label_hub.printer_models` |
+| Support for another printer model | printer model plugin ([ADR 0038](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0038-printer-model-drivers.md)) | `label_hub.printer_models` |
 | Label data from another app | lookup plugin | `label_hub.integrations` |
 
-Two things are not plugins. How bytes reach a printer is a *backend* (`backend/app/printer_backends/`, [ADR 0020](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0020-backend-kinds-ipp-page-printers.md)); IPP page printers are a backend kind of their own. And a new sheet of labels is data in the sheet archive, not code.
+Two things are not plugins. How bytes reach a printer is a *backend* (`backend/app/printer_backends/`, [ADR 0050](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0050-ipp-page-printers-backend-kind.md)); IPP page printers are a backend kind of their own. And a new sheet of labels is data in the sheet archive, not code.
 
 Set up the backend first: `cd backend && uv sync --all-extras`, then `uv run pytest <file>` runs one test file. [Contributing](/developers/contributing/) has the commit and pull-request rules.
 
@@ -109,7 +109,7 @@ A lookup plugin turns an identifier from another app into `LabelData`, the conte
 Steps:
 
 1. Create `backend/app/integrations/<name>/plugin.py` with a class derived from `StoreBoundPlugin`. The constructor takes no arguments, because discovery calls `plugin_cls()`; configuration arrives through `bind`.
-2. Declare the settings keys (URL, key, timeout) in `backend/app/settings_store/registry.py`. They are stored in the database and an environment variable locks the field ([ADR 0017](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0017-settings-in-database-env-locks-encrypted-secrets.md)).
+2. Declare the settings keys (URL, key, timeout) in `backend/app/settings_store/registry.py`. They are stored in the database and an environment variable locks the field ([ADR 0049](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0049-settings-in-database-env-locks-sealed-secrets.md)).
 3. Register the entry point:
 
    ```toml

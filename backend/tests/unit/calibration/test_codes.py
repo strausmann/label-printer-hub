@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The ``LYC1`` codes of a calibration page (#240, design 7.2, ADR 0029).
+"""The ``LYC1`` codes of a calibration page (#240, design 7.2, ADR 0061).
 
 The grammar is a durable printed format: these tests pin the field order, the alphanumeric set,
 the QR version and error correction floors, and that a payload is never truncated.

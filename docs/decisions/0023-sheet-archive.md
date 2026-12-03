@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0023 — Sheet archive, physical sheets and calibration
 
-- **Status:** Accepted
+- **Status:** Superseded by 0053, 0054, 0055
 - **Date:** 2026-11-10
 - **Deciders:** maintainer
 - **Decision labels:** D13, D14, D15, D16, D17, D19 (D18 is [0020](0020-backend-kinds-ipp-page-printers.md))

@@ -1482,7 +1482,7 @@ export interface paths {
         put?: never;
         /**
          * Install a catalog entry as a sheet type
-         * @description Under its own key the type is `seed` with catalog provenance; with `as_new_key` it is `imported` without provenance. Both keep the entry's `verified` (the catalog's own evidence, ADR 0028). `409 type_exists` when the key is taken; `409 prefix_taken` when the prefix is, with a free one in `error_detail.suggested_prefix`. When the local backing design of the entry's key differs from the entry's: other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`); a design no type links is brought to the entry's state while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`). The entry's preprint preset is created when its key is free and linked when the local one holds the entry's state, else `409 preprint_preset_differs` (`error_detail.preset`, `error_detail.types`); under `as_new_key` a local preset of that key is linked as stored.
+         * @description Under its own key the type is `seed` with catalog provenance; with `as_new_key` it is `imported` without provenance. Both keep the entry's `verified` (the catalog's own evidence, ADR 0060). `409 type_exists` when the key is taken; `409 prefix_taken` when the prefix is, with a free one in `error_detail.suggested_prefix`. When the local backing design of the entry's key differs from the entry's: other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`); a design no type links is brought to the entry's state while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`). The entry's preprint preset is created when its key is free and linked when the local one holds the entry's state, else `409 preprint_preset_differs` (`error_detail.preset`, `error_detail.types`); under `as_new_key` a local preset of that key is linked as stored.
          */
         post: operations["install_catalog_entry_api_v1_sheet_catalog__key__install_post"];
         delete?: never;
@@ -2888,7 +2888,7 @@ export interface components {
         };
         /**
          * CatalogEntryRead
-         * @description One entry of the catalog that ships in the image (ADR 0028, spec 6.1.2).
+         * @description One entry of the catalog that ships in the image (ADR 0060, spec 6.1.2).
          */
         CatalogEntryRead: {
             /**
@@ -4141,7 +4141,7 @@ export interface components {
         };
         /**
          * LookupPage
-         * @description One page of an integration's items, newest first (ADR 0013, #242, #383).
+         * @description One page of an integration's items, newest first (ADR 0046, #242, #383).
          */
         LookupPage: {
             /**
@@ -6437,7 +6437,7 @@ export interface components {
          *     Information only: it carries no secret and no write path. ``code`` is the type's product
          *     code without its pack-size suffix, as it stood when the notice was written.
          *
-         *     ``catalog_migration_failed`` (#335, ADR 0028): the one-time step that links the installed
+         *     ``catalog_migration_failed`` (#335, ADR 0060): the one-time step that links the installed
          *     sheet types to the catalog failed and runs again on the next start; ``key`` and ``code``
          *     are empty, the notice names no type.
          */
@@ -12873,7 +12873,7 @@ export interface operations {
     grocy_label_webhook_api_v1_webhook_grocy_label_post: {
         parameters: {
             query?: {
-                /** @description A Labelyard API key with the print scope (D24, ADR 0027). Read from a literal 'token=' parameter only; the X-Label-Hub-Key header wins when both are sent. The hub hides the value in its own logs */
+                /** @description A Labelyard API key with the print scope (D24, ADR 0059). Read from a literal 'token=' parameter only; the X-Label-Hub-Key header wins when both are sent. The hub hides the value in its own logs */
                 token?: string;
             };
             header?: {

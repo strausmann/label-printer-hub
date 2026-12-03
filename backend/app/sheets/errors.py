@@ -51,7 +51,7 @@ class SheetTypeNotFoundError(SheetApiError):
 
 
 class CatalogEntryNotFoundError(SheetApiError):
-    """No catalog entry (or preset) under this key ships in the image (ADR 0028)."""
+    """No catalog entry (or preset) under this key ships in the image (ADR 0060)."""
 
     status = 404
     error_code = "catalog_entry_not_found"
@@ -141,7 +141,7 @@ class BackingDesignDiffersError(SheetApiError):
 
     Only for a design no other type links and that the written type does not prove (an unedited
     catalog type linking a design proves its state); a design linked by a type that cannot follow
-    gives ``backing_design_shared`` (ADR 0028).
+    gives ``backing_design_shared`` (ADR 0060).
     """
 
     status = 409
@@ -156,7 +156,7 @@ class BackingDesignSharedError(SheetApiError):
     """Other types link the backing design the write would change, and they cannot follow.
 
     Each of them must be an unedited catalog type whose newest catalog entry carries the same
-    new design; ``types`` names the ones that are not (ADR 0028).
+    new design; ``types`` names the ones that are not (ADR 0060).
     """
 
     status = 409

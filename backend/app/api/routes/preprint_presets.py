@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Preprint preset API (#246, ADR 0023 D33): the vendor print on the front of a sheet.
+"""Preprint preset API (#246, ADR 0055 D33): the vendor print on the front of a sheet.
 
 The front-side twin of ``backing_designs``. Reads need ``read`` scope, writes ``admin``. A sheet
 type links a preset by its key (``PATCH /api/v1/sheet-types/{key}``, ``preprint_preset``); the

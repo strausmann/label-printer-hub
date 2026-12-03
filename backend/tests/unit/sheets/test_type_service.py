@@ -370,7 +370,7 @@ async def test_delete_rules(session: AsyncSession) -> None:
     assert exc.value.error_code == "type_in_use"
     assert exc.value.detail == {"reason": "has_sheets"}
 
-    for origin in ("seed", "imported"):  # ADR 0028: any origin without sheets is deleted
+    for origin in ("seed", "imported"):  # ADR 0060: any origin without sheets is deleted
         key = f"{origin}-type"
         await ts.create_type(
             session, fields(key, origin[:4].upper() + "1"), G_4X12, actor="t", origin=origin

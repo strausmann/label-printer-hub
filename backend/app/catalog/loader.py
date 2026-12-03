@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Read the sheet-type catalog that ships in the image (ADR 0028, spec 6.1).
+"""Read the sheet-type catalog that ships in the image (ADR 0060, spec 6.1).
 
 Every file here is read-only data of the image. A key comes from a request, so it is checked
 against the key pattern and the index before it becomes a file name: no path is ever built from a
@@ -89,7 +89,7 @@ def _canonical(data: Any) -> str:
 
 
 def fields_hash(type_doc: TypeDoc) -> str:
-    """SHA-256 of the canonical JSON of the type fields, defaults left out (ADR 0028)."""
+    """SHA-256 of the canonical JSON of the type fields, defaults left out (ADR 0060)."""
     data = type_doc.model_dump(mode="json", exclude_defaults=True, exclude={"key", "prefix"})
     return hashlib.sha256(_canonical(data).encode("utf-8")).hexdigest()
 

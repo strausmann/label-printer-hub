@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Migration C1 (20261121c1, #336, #240; ADR 0029): calibration runs, counters, history and check
+"""Migration C1 (20261121c1, #336, #240; ADR 0061): calibration runs, counters, history and check
 sheets.
 
 Tested on a populated database: a 1.7.1 installation migrated to the revision before C1, two

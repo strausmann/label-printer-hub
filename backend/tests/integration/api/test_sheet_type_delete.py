@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Deleting sheet types (ADR 0028, spec 6.1.5): any type without sheets, one or several at once.
+"""Deleting sheet types (ADR 0060, spec 6.1.5): any type without sheets, one or several at once.
 
 The prefix counter stays, so a re-added type never issues a sheet code twice; a Grocy label
 setting that names a type keeps it; page jobs of a deleted type stay readable.

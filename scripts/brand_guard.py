@@ -218,7 +218,7 @@ def _is_verify_group(path: str, line: str, m: re.Match[str]) -> bool:
     )
 
 
-# The Prometheus metric names of the SSE module keep their old prefix (ADR 0026): dashboards and
+# The Prometheus metric names of the SSE module keep their old prefix (ADR 0058): dashboards and
 # alerts of existing installs read them. They are named in the module that registers them and in
 # the ADR row; nowhere else. The rule matches the prefix with its trailing underscore only: a bare
 # `printer_hub` (a logger name, say) is out of its scope.
