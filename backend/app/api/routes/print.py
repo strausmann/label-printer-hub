@@ -18,11 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.print_errors import print_error_response, print_error_responses
 from app.api.routes.lookup import answered
+from app.api.tape_guard import require_tape_printer
 from app.auth.dependencies import AuthContext, charge_lookup_fan_out, check_printer_access
 from app.auth.scope_deps import require_print, require_read
 from app.db.session import get_session
 from app.integrations.links import preview_qr_for, qr_payload_for
 from app.repositories import printer_state as printer_state_repo
+from app.repositories import printers as printers_repo
 from app.schemas.content_type import ContentType
 from app.schemas.label_data import LabelData
 from app.schemas.label_layout import LabelOrientation, QlLayoutPreset
@@ -34,6 +36,7 @@ from app.services.lookup_service import AppLookupService
 from app.services.print_error_codes import KNOWN_PRINT_ERROR_TYPES
 from app.services.print_queue import PrinterAlreadyActiveError
 from app.services.render_check import check_items, distinct_lookup_count, validate_layout
+from app.sheets.errors import MediaKindMismatchError
 
 _log = logging.getLogger(__name__)
 
@@ -71,7 +74,10 @@ class _PrinterResumeResponse(BaseModel):
     tags=["print"],
     responses=print_error_responses(
         "envelope",
-        extra={503: "`no_tape_printer`: no tape printer is configured."},
+        extra={
+            409: "`media_kind_mismatch`: the default printer is a page printer (IPP).",
+            503: "`no_tape_printer`: no tape printer is configured.",
+        },
     ),
     summary="Submit a print job",
     description=(
@@ -84,9 +90,20 @@ class _PrinterResumeResponse(BaseModel):
 async def create_print_job(
     request: PrintRequest,
     http: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
     _auth: Annotated[AuthContext, Depends(require_print)],
 ) -> Any:
     _check_default_printer(http, _auth)
+    default_id = getattr(http.app.state, "printer_id", None)
+    default = (
+        None if default_id is None else await printers_repo.get(session, UUID(str(default_id)))
+    )
+    await session.commit()  # no read transaction stays open while the label is queued
+    if default is not None:
+        try:
+            require_tape_printer(default)  # a default that is a page printer prints no tape
+        except MediaKindMismatchError as exc:
+            return JSONResponse(status_code=exc.status, content=exc.to_http().detail)
     service = http.app.state.print_service
     if service is None:
         # No tape printer is wired (fresh install, or only IPP page printers): nothing can
