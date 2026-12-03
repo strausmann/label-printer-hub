@@ -160,14 +160,16 @@ const LAND=[
 /* ---- portrait layouts ---- */
 const PORT=[
  {code:"H1",name:"Tower",desc:"QR at the top, centred text below. For the front of a box or a hang tag.",
-  draw(w,h,s){const p=Math.max(.8,w*.07),q=Math.min(w-2*p,h*.48);
+  skip:["pt12"],len(w){const p=Math.max(.8,w*.07),q=Math.min(w-2*p,w*.7);return 3*p+q+5*w*.11*1.25},
+  draw(w,h,s){const p=Math.max(.8,w*.07),q=Math.min(w-2*p,w*.7);
    return qr((w-q)/2,p,q,+s.sid)+lines(w/2,p*2+q,h-q-3*p,w-2*p,L(s),w*.11,1.5,"middle")}},
  {code:"H2",name:"Side band",desc:"Text turned along the tape, QR at the end. For the spool flange and narrow edges.",
   draw(w,h,s){const p=Math.max(.8,w*.07),q=Math.min(w-2*p,h*.36);
    const inner=lines(p,p,w-2*p,h-q-3*p,[{txt:`#${s.sid} ${s.mat}`,b:1,k:1.15},{txt:`${s.vendor} · ${colorTxt(s)}`},{txt:`ET ${s.et} · BT ${s.bt} °C`}],w*.24,1.5);
    return `<g transform="translate(0 ${h-q-2*p}) rotate(-90)"><g transform="translate(0 0)">${inner.replace(/x="([\d.]+)"/g,(m,v)=>`x="${(+v)}"`)}</g></g>`+qr((w-q)/2,h-p-q,q,+s.sid)}},
  {code:"H3",name:"Header",desc:"Black header with ID and material, details below, QR at the bottom.",
-  draw(w,h,s){const p=Math.max(.8,w*.07),hh=Math.min(h*.22,w*.36),q=Math.min(w-2*p,h*.36);
+  skip:["pt12"],len(w){const p=Math.max(.8,w*.07),hh=Math.min(w*.3,14),q=Math.min(w-2*p,w*.55);return hh+3*p+4*w*.1*1.25+q},
+  draw(w,h,s){const p=Math.max(.8,w*.07),hh=Math.min(w*.3,14),q=Math.min(w-2*p,w*.55);
    let o=`<rect x="0" y="0" width="${w}" height="${hh}" fill="${INK}"/>`;
    const hs=Math.min(hh*.5,(w-2*p)/((s.sid.length+s.mat.length+2)*.55));
    o+=t(w/2,hh/2+hs*.36,hs,`#${s.sid}  ${s.mat}`,{w:700,anchor:"middle",fill:PAPER,max:w-2*p});
@@ -190,8 +192,9 @@ function render(){
   for(const l of LAND){const w=m.land,h=m.h;o+=card(labelSvg(w,h,l.draw(w,h,s)),l,`${f(w)} × ${f(h)} mm`)}
   o+=`</div><div class="sub">Portrait</div><div class="grid">`;
   for(const l of PORT){
+    if(l.skip&&l.skip.includes(m.id))continue;
     if(m.sheet){const w=m.h,h=m.land;o+=card(labelSvg(w,h,l.draw(w,h,s),{rotate:true,ow:m.land,oh:m.h}),l,`cell ${f(m.land)} × ${f(m.h)} mm, content turned`)}
-    else{const [w,h]=m.port;o+=card(labelSvg(w,h,l.draw(w,h,s)),l,`${f(w)} × ${f(h)} mm`)}
+    else{const w=m.port[0],h=l.len?Math.ceil(l.len(w)):m.port[1];o+=card(labelSvg(w,h,l.draw(w,h,s)),l,`${f(w)} × ${f(h)} mm`)}
   }
   o+=`</div></section>`;
   document.getElementById("out").innerHTML=o;

@@ -8,6 +8,10 @@ Mockups for #493 (1.8.0: Classic and Tower) and #492 (1.9.0: the full catalogue)
 three portrait layouts, drawn to scale in millimetres, black on white as printed. QR codes are placeholders; the
 sample spools are invented. Open [the page](./mockups.html) to switch medium and sample data.
 
+Classic and Tower replace the spool label layouts shipped so far (#493). Tower and Header are not offered on
+12 mm tape: there they would be little more than a QR code. On tape, Tower and Header take the length their content
+needs instead of a fixed length.
+
 Every label was measured in Chromium for all media and all three samples: no text outside the label, over the QR code
 or over another text, and no font below 1.5 mm.
 
