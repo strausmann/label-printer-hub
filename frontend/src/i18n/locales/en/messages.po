@@ -6771,6 +6771,14 @@ msgid "Spool label"
 msgstr "Spool label"
 
 #: src/features/lookup/apps.ts
+msgid "Spool label, QR code left"
+msgstr "Spool label, QR code left"
+
+#: src/features/lookup/apps.ts
+msgid "Spool label, QR code on top"
+msgstr "Spool label, QR code on top"
+
+#: src/features/lookup/apps.ts
 msgid "Spoolman"
 msgstr "Spoolman"
 
@@ -8737,6 +8745,11 @@ msgstr "This sheet type leaves no room for the page codes on this printer; the m
 #: src/features/calibration/CheckPrintDialog.tsx
 msgid "This sheet type leaves room for {codes} of the 4 page codes on this printer."
 msgstr "This sheet type leaves room for {codes} of the 4 page codes on this printer."
+
+#. placeholder {0}: contentLabel(contentType)
+#: src/features/lookup/ItemView.tsx
+msgid "This tape does not carry that layout; the label uses {0} instead."
+msgstr "This tape does not carry that layout; the label uses {0} instead."
 
 #: src/features/printers/printErrorText.ts
 msgid "This tape width cannot print this label. Load another tape."

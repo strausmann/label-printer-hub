@@ -11,7 +11,7 @@ import { FIELD } from "../../shell/SignIn";
 import { tapeMmOfStatus, useDebounced, useLabelLayout } from "../layout/ql";
 import { usePrinters, usePrinterStatus, usePrinterStatuses } from "../printers/api";
 import { tapeWidthOf } from "../printers/model";
-import { contentTypesFor, defaultContentTypeFor, useContentTypeLabel } from "../lookup/apps";
+import { contentTypesFor, defaultContentTypeFor, isSpoolLabel, useContentTypeLabel } from "../lookup/apps";
 import { clampCopies, MAX_COPIES, useCart, type ContentType, type LookupApp } from "../lookup/cart";
 import { ItemPreview } from "../lookup/ItemPreview";
 import { usePrinterChoice } from "../lookup/PrinterPicker";
@@ -158,7 +158,7 @@ export function ItemList({ app }: { app: LookupApp }) {
         <label className="flex items-center gap-2 text-small">
           <span className="font-bold">{t`Layout`}</span>
           <select value={contentType} onChange={(event) => setContentType(event.target.value as ContentType)} className={`${FIELD} min-w-0 sm:min-w-56`}>
-            {contentTypesFor(app).map((c) => (
+            {contentTypesFor(app, { backend: printer?.backend, tapeMm }).map((c) => (
               <option key={c} value={c}>
                 {contentLabel(c)}
               </option>
@@ -214,7 +214,7 @@ export function ItemList({ app }: { app: LookupApp }) {
               <ItemPreview
                 item={{ app, id: sample.id, name: sample.name, content_type: contentType }}
                 tapeMm={tapeMm}
-                layout={contentType === "spool_swatch" ? undefined : layout.options}
+                layout={isSpoolLabel(contentType) ? undefined : layout.options}
               />
               <p className="text-small text-ink-2">
                 {printer

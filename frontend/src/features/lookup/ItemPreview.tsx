@@ -3,7 +3,7 @@
 
 import { useLingui } from "@lingui/react/macro";
 import type { LayoutOptions } from "../layout/ql";
-import { useContentTypeLabel } from "./apps";
+import { isSpoolLabel, useContentTypeLabel } from "./apps";
 import { useLookup, usePreviewImage, type LookupResult } from "./api";
 import type { CartItem, ContentType } from "./cart";
 import { LabelPreview } from "./LabelPreview";
@@ -25,7 +25,7 @@ export function ItemPreview({ item, tapeMm, layout }: { item: Pick<CartItem, "ap
           item={lookup.data}
           contentType={item.content_type}
           tapeMm={tapeMm}
-          layout={item.content_type === "spool_swatch" ? undefined : layout}
+          layout={isSpoolLabel(item.content_type) ? undefined : layout}
         />
       ) : (
         <p role={lookup.isError ? undefined : "status"} className="text-ink-2">

@@ -27,8 +27,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe("toBatchItem", () => {
   const line = (content_type: CartItem["content_type"]): CartItem => ({ app: "spoolman", id: "7", name: "Spool 7", content_type, copies: 3 });
 
-  it("sends a spool label with its copies only, whatever layout the cart chose", () => {
-    expect(toBatchItem(line("spool_swatch"), { orientation: "along", layout_preset: "compact" }).options).toEqual({ copies: 3 });
+  it.each(["spool_swatch", "spool_classic", "spool_tower"] as const)("sends %s with its copies only, whatever layout the cart chose", (type) => {
+    expect(toBatchItem(line(type), { orientation: "along", layout_preset: "compact" }).options).toEqual({ copies: 3 });
   });
 
   it("keeps the chosen layout on every other content type", () => {
@@ -40,9 +40,9 @@ describe("usePreviewImage", () => {
   const lastPreview = (calls: { path: string; body: string | undefined }[]) =>
     JSON.parse(calls.filter((c) => c.path === "/api/v1/render/preview").at(-1)!.body!);
 
-  it("asks for a spool label without orientation or preset, with the swatch data", async () => {
+  it.each(["spool_swatch", "spool_classic", "spool_tower"] as const)("asks for %s without orientation or preset, with the swatch data", async (type) => {
     const { calls } = mockApi({ "POST /api/v1/render/preview": () => pngResponse() });
-    renderHook(() => usePreviewImage(spoolItem, "spool_swatch", 62, true, { orientation: "along", layout_preset: "compact" }), { wrapper });
+    renderHook(() => usePreviewImage(spoolItem, type, 62, true, { orientation: "along", layout_preset: "compact" }), { wrapper });
     await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/render/preview")).toBe(true));
     const body = lastPreview(calls);
     expect(body).not.toHaveProperty("orientation");

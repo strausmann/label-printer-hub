@@ -122,8 +122,8 @@ describe("CartPage", () => {
     const spool = screen.getByRole("combobox", { name: "Layout of PLA red" });
     expect(spool).toHaveValue("qr_two_lines");
     // Only a Spoolman spool offers the spool label.
-    expect(within(spool).getByRole("option", { name: "Spool label" })).toBeInTheDocument();
-    expect(within(drill).queryByRole("option", { name: "Spool label" })).toBeNull();
+    expect(within(spool).getAllByRole("option", { name: /^Spool label/ })).toHaveLength(2); // Classic and Tower
+    expect(within(drill).queryByRole("option", { name: /^Spool label/ })).toBeNull();
     await userEvent.selectOptions(spool, "qr_only");
     const stored = JSON.parse(localStorage.getItem(CART_KEY)!) as { id: string; content_type: string }[];
     expect(stored.map((i) => [i.id, i.content_type])).toEqual([
@@ -295,7 +295,7 @@ describe("previews on a tape printer that reports no tape", () => {
 
 describe("spool labels in the cart (#346)", () => {
   const SWATCH = { spool_id: 7, language: "en", vendor: "TecBears", title: "PETG", color_name: "Orange", color_hexes: ["FF5F00"] };
-  const spoolLine = (id: string) => ({ app: "spoolman", id, name: `Spool ${id}`, content_type: "spool_swatch", copies: 1 });
+  const spoolLine = (id: string) => ({ app: "spoolman", id, name: `Spool ${id}`, content_type: "spool_classic", copies: 1 });
   const otherLine = { app: "snipeit", id: "1", name: "Item one", content_type: "qr_two_lines", copies: 1 };
   const cartRoutes = (cart: unknown[]) => {
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
@@ -319,7 +319,7 @@ describe("spool labels in the cart (#346)", () => {
     await screen.findByRole("img", { name: "Label preview" });
     expect(screen.queryByRole("radiogroup", { name: "Direction" })).toBeNull();
     const preview = JSON.parse(calls.filter((c) => c.path === "/api/v1/render/preview").at(-1)!.body!);
-    expect(preview).toMatchObject({ content_type: "spool_swatch", data: { swatch: SWATCH } });
+    expect(preview).toMatchObject({ content_type: "spool_classic", data: { swatch: SWATCH } });
     expect(preview).not.toHaveProperty("orientation");
   });
 
@@ -329,7 +329,7 @@ describe("spool labels in the cart (#346)", () => {
     expect(await screen.findByRole("radiogroup", { name: "Direction" })).toBeVisible();
     await waitFor(() => expect(calls.filter((c) => c.path === "/api/v1/render/preview").length).toBeGreaterThanOrEqual(2));
     const previews = calls.filter((c) => c.path === "/api/v1/render/preview").map((c) => JSON.parse(c.body!));
-    const swatchPreview = previews.find((p) => p.content_type === "spool_swatch");
+    const swatchPreview = previews.find((p) => p.content_type === "spool_classic");
     expect(swatchPreview).toBeDefined();
     expect(swatchPreview).not.toHaveProperty("orientation");
     await userEvent.click(screen.getByRole("radio", { name: "Along" }));
@@ -339,7 +339,7 @@ describe("spool labels in the cart (#346)", () => {
     const sent = JSON.parse(post.body!).items as { content_type: string; options: Record<string, unknown> }[];
     expect(sent).toEqual([
       { content_type: "qr_two_lines", options: { copies: 1, orientation: "along" }, lookup: { app: "snipeit", identifier: "1" } },
-      { content_type: "spool_swatch", options: { copies: 1 }, lookup: { app: "spoolman", identifier: "7" } },
+      { content_type: "spool_classic", options: { copies: 1 }, lookup: { app: "spoolman", identifier: "7" } },
     ]);
   });
 

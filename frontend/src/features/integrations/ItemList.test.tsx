@@ -120,8 +120,8 @@ describe("spool list", () => {
     await renderApp({ path: "/integrations/spoolman" });
     await list();
     const layout = screen.getByRole("combobox", { name: "Layout" });
-    expect(layout).toHaveValue("qr_two_lines");
-    expect(within(layout).getByRole("option", { name: "Spool label" })).toBeInTheDocument();
+    expect(layout).toHaveValue("qr_two_lines"); // no printer or tape yet: the default
+    expect(within(layout).getAllByRole("option", { name: /^Spool label/ })).toHaveLength(2);
     await userEvent.selectOptions(layout, "qr_only");
     const copies = screen.getByRole("spinbutton", { name: "Copies" });
     await userEvent.clear(copies);
@@ -277,9 +277,9 @@ describe("spool list preview", () => {
     await renderApp({ path: "/integrations/spoolman" });
     const preview = await screen.findByRole("complementary", { name: "Preview" });
     expect(await within(preview).findByRole("img", { name: "Label preview" })).toBeVisible();
-    expect(within(preview).getByText("QR code, code and title, for example ELEGOO PETG-CF Black.")).toBeVisible();
+    expect(within(preview).getByText("Spool label, QR code left, for example ELEGOO PETG-CF Black.")).toBeVisible();
     expect(within(preview).getByText("For Workshop PT-P750W, 12 mm tape.")).toBeVisible();
-    expect(previews(calls).at(-1)).toMatchObject({ content_type: "qr_two_lines", tape_mm: 12, item: { id: "13" } });
+    expect(previews(calls).at(-1)).toMatchObject({ content_type: "spool_classic", tape_mm: 12, item: { id: "13" } });
 
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Bambu Lab PLA Matte Charcoal (#11)" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Layout" }), "qr_only");
@@ -290,7 +290,7 @@ describe("spool list preview", () => {
   it("starts on the spool label for a QL with 62 mm tape, like the item view", async () => {
     mockApi(previewRoutes({ ...PRINTER_B, paused: false }, { tape_loaded: "62mm", tape_width_mm: 62 }));
     await renderApp({ path: "/integrations/spoolman" });
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_swatch"));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_classic"));
   });
 
   it("says the width is assumed when the printer reports no tape", async () => {

@@ -6771,6 +6771,14 @@ msgid "Spool label"
 msgstr "Spulenetikett"
 
 #: src/features/lookup/apps.ts
+msgid "Spool label, QR code left"
+msgstr "Spulenetikett, QR-Code links"
+
+#: src/features/lookup/apps.ts
+msgid "Spool label, QR code on top"
+msgstr "Spulenetikett, QR-Code oben"
+
+#: src/features/lookup/apps.ts
 msgid "Spoolman"
 msgstr "Spoolman"
 
@@ -8737,6 +8745,11 @@ msgstr "Dieser Bogentyp lässt auf diesem Drucker keinen Platz für Seitencodes;
 #: src/features/calibration/CheckPrintDialog.tsx
 msgid "This sheet type leaves room for {codes} of the 4 page codes on this printer."
 msgstr "Dieser Bogentyp lässt auf diesem Drucker Platz für {codes} der 4 Seitencodes."
+
+#. placeholder {0}: contentLabel(contentType)
+#: src/features/lookup/ItemView.tsx
+msgid "This tape does not carry that layout; the label uses {0} instead."
+msgstr "Dieses Band trägt das Layout nicht; das Etikett nutzt stattdessen {0}."
 
 #: src/features/printers/printErrorText.ts
 msgid "This tape width cannot print this label. Load another tape."

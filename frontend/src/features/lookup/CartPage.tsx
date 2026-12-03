@@ -15,7 +15,7 @@ import { usePrinters, usePrinterStatus, usePrinterStatuses } from "../printers/a
 import { notePrintError } from "../printers/coverRefusals";
 import { HINT } from "../settings/controls";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
-import { contentTypesFor, useAppName, useContentTypeLabel } from "./apps";
+import { contentTypesFor, isSpoolLabel, useAppName, useContentTypeLabel } from "./apps";
 import { BatchStatusError, MAX_COPIES, useCart, type BatchRead, type CartItem, type ContentType } from "./cart";
 import { distinctPreviews, itemKey } from "./cartPreviews";
 import { ItemPreview } from "./ItemPreview";
@@ -114,7 +114,7 @@ export function CartPage() {
   const flagText = useFlagText();
   const failing = cart.items.filter((i) => check.flags.get(itemKey(i))?.ok === false);
   const labels = cart.items.reduce((sum, i) => sum + i.copies, 0);
-  const allSwatch = cart.items.length > 0 && cart.items.every((i) => i.content_type === "spool_swatch");
+  const allSpoolLabels = cart.items.length > 0 && cart.items.every((i) => isSpoolLabel(i.content_type));
 
   const send = async () => {
     if (!selected) return;
@@ -221,7 +221,7 @@ export function CartPage() {
             <h2 id="cart-print-h" className="text-section font-bold">{t`Print`}</h2>
             <PrinterPicker printers={usable} value={selected?.id ?? null} onChange={choose} loading={printers.isPending} statuses={statuses} />
             {/* A cart of spool labels only has nothing to turn or arrange (#346). */}
-            {layout.active && !allSwatch && (
+            {layout.active && !allSpoolLabels && (
               <LayoutPicker
                 orientation={layout.choice.orientation}
                 preset={layout.choice.preset}

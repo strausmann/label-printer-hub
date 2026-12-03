@@ -11,7 +11,7 @@ import { useSession } from "../../app/session";
 import type { components } from "../../api/schema.gen";
 import { CloseIcon, ExternalIcon, PrintersIcon } from "../../shell/icons";
 import { Badge } from "../archive/fields";
-import { isLookupApp, safeHref, useAppName, useContentTypeLabel } from "../lookup/apps";
+import { isLookupApp, isSpoolLabel, safeHref, useAppName, useContentTypeLabel } from "../lookup/apps";
 import type { ContentType } from "../lookup/cart";
 import { PrinterPicker, usePrinterChoice } from "../lookup/PrinterPicker";
 import { usePrinters, usePrinterStatuses } from "../printers/api";
@@ -142,7 +142,7 @@ function useLabelParts(): (label: CellLabel) => string {
     const kind = label.content_type;
     const parts: string[] = [];
     const lines = kind.endsWith("_two_lines") || kind === "qr_three_lines";
-    if (kind === "spool_swatch") {
+    if (isSpoolLabel(kind)) {
       if (has("swatch")) parts.push(t`spool data`);
     } else {
       if (lines && has("title")) parts.push(t({ message: "Title", context: "label part" }));

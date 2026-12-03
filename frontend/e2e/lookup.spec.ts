@@ -48,7 +48,7 @@ test.describe("lookup", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/spool/7");
     await expect(page.getByRole("heading", { level: 1, name: "Spoolman item" })).toBeVisible();
-    // On the P-touch a Spoolman item starts on the default layout, not the spool label (#346).
+    // On the P-touch (12 mm tape) a Spoolman item starts on Classic (#493).
     await expect(page.getByRole("combobox", { name: "Layout" })).toHaveValue("qr_two_lines");
     await expect(page.getByRole("img", { name: "Label preview" })).toBeVisible();
     // Spoolman has no web address here, so there is no link to open.
@@ -191,7 +191,7 @@ test.describe("the Spoolman spool label", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/spool/12");
     await expect(page.getByRole("heading", { level: 1, name: "Spoolman item" })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_swatch");
+    await expect(page.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_classic");
     await expect(page.getByRole("combobox", { name: "Layout" }).locator("option:checked")).toHaveText("Spool label");
     await expect(page.getByRole("radiogroup", { name: "Direction" })).toHaveCount(0);
     const preview = page.getByRole("img", { name: "Label preview" });
@@ -203,7 +203,7 @@ test.describe("the Spoolman spool label", () => {
     const accepted = (await (await response).json()) as { job_ids: string[] };
     const job = (await (await page.request.get(`/api/v1/jobs/${accepted.job_ids[0]}`)).json()) as { payload?: Record<string, unknown>; content_type?: string; options?: Record<string, unknown> };
     const payload = (job.payload ?? job) as { content_type?: string; options?: { orientation?: string } };
-    expect(payload.content_type).toBe("spool_swatch");
+    expect(payload.content_type).toBe("spool_classic");
     expect(payload.options?.orientation).toBe("across");
 
     await page.setViewportSize({ width: 390, height: 844 });

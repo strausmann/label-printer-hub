@@ -7,6 +7,7 @@ import { apiFetch } from "../../api/client";
 import type { components } from "../../api/schema.gen";
 import { watchBatch } from "../jobs/printWatch";
 import type { LayoutOptions } from "../layout/ql";
+import { canonicalContentType, isSpoolLabel } from "./apps";
 
 export type BatchRead = components["schemas"]["BatchRead"];
 export type BatchResponse = components["schemas"]["BatchResponse"];
@@ -49,7 +50,7 @@ function isItem(value: unknown): value is CartItem {
 function readStored(): CartItem[] | null {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(CART_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter(isItem).map((i) => ({ ...i, copies: clampCopies(i.copies) })) : null;
+    return Array.isArray(parsed) ? parsed.filter(isItem).map((i) => ({ ...i, content_type: canonicalContentType(i.content_type), copies: clampCopies(i.copies) })) : null;
   } catch {
     return null;
   }
@@ -140,7 +141,7 @@ const setContentType = (key: CartKey, contentType: ContentType): void =>
 export const toBatchItem = (item: CartItem, layout?: LayoutOptions) => ({
   content_type: item.content_type,
   // The spool label ignores every direction; it is sent without one, so a mixed batch never conflicts (#346).
-  options: { copies: item.copies, ...(item.content_type === "spool_swatch" ? {} : layout) },
+  options: { copies: item.copies, ...(isSpoolLabel(item.content_type) ? {} : layout) },
   lookup: { app: item.app, identifier: item.id },
 });
 

@@ -6,6 +6,7 @@ import { apiFetch } from "../../api/client";
 import type { components } from "../../api/schema.gen";
 import { watchBatch } from "../jobs/printWatch";
 import { useDebounced, type LayoutOptions } from "../layout/ql";
+import { isSpoolLabel } from "./apps";
 import { submitBatch, type CartItem, type ContentType, type LookupApp } from "./cart";
 
 export type LookupResult = components["schemas"]["LookupResult"];
@@ -47,7 +48,7 @@ const secondaryOf = (item: LookupResult): string[] => {
 export function usePreviewImage(item: LookupResult, contentType: ContentType, tapeMm: number, enabled = true, layout?: LayoutOptions) {
   // A run of clicks on the layout choice asks for one preview, not one per click.
   // The spool label is one fixed across image: no orientation or preset ever travels with it (#346).
-  const wanted = JSON.stringify(contentType === "spool_swatch" ? null : (layout ?? null));
+  const wanted = JSON.stringify(isSpoolLabel(contentType) ? null : (layout ?? null));
   const settled = useDebounced(wanted, PREVIEW_DEBOUNCE_MS);
   const asked = JSON.parse(settled) as LayoutOptions | null;
   const swatch = swatchOf(item);
@@ -65,7 +66,7 @@ export function usePreviewImage(item: LookupResult, contentType: ContentType, ta
             title: item.name,
             primary_id: item.id,
             secondary: secondaryOf(item),
-            ...(contentType === "spool_swatch" && swatch !== undefined ? { swatch } : {}),
+            ...(isSpoolLabel(contentType) && swatch !== undefined ? { swatch } : {}),
           },
           // #247: the hub looks the item up and draws the code a print of it carries; `item.url`
           // is only the public link and is null without a web address.
