@@ -83,6 +83,7 @@ Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/docum
 | [0060](0060-sheet-type-catalog.md) | Sheet types ship as a catalog in the image; an admin installs and updates them | Accepted |
 | [0061](0061-calibration-runs-and-history.md) | Calibration stores the printer's deviation; every calibration print is a numbered run; a saved correction is history | Accepted |
 | [0062](0062-confirmed-tape-prints.md) | A tape print counts only when the printer confirms it | Accepted |
+| [0063](0063-spool-label-layouts.md) | Spool labels come from a catalogue of fixed layouts; Classic and Tower replace the swatch label | Accepted |
 The [decision register](register.md) lists the short `D<n>` labels cited in code.
 
 ## How we record decisions
