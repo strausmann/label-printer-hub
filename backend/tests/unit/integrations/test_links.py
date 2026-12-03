@@ -19,6 +19,7 @@ from app.integrations.links import (
     redact_for,
     redact_job_payload,
     web_link_for,
+    withholds_code,
 )
 from app.schemas.label_data import LabelData
 from app.settings_store import SETTINGS, InvalidSettingValueError
@@ -223,6 +224,32 @@ def test_redact_job_payload_tolerates_odd_shapes() -> None:
     }
     assert redact_job_payload(_auth("read"), odd, _settings()) == odd
     assert redact_job_payload(_auth("read"), {}, _settings()) == {}
+
+
+def test_withholds_code_is_true_for_a_code_a_non_admin_reads_as_null() -> None:
+    label = {"source_app": "snipeit", "qr_payload": f"{SNIPE}/hardware/1"}
+    assert withholds_code(_auth("print"), label, _settings()) is True  # no web address
+    assert withholds_code(_auth("print"), label, _settings(snipeit=SNIPE_WEB)) is False  # rebased
+    assert withholds_code(_auth("admin"), label, _settings()) is False  # an admin reads it as is
+
+
+def test_withholds_code_counts_item_codes_and_ignores_empty_ones() -> None:
+    items = {
+        "source_app": "snipeit",
+        "qr_payload": f"{SNIPE_WEB}/locations/3",
+        "items": [
+            {"qr_payload": f"{SNIPE_WEB}/hardware/1"},
+            {"qr_payload": "http://elsewhere.example.invalid/2"},
+        ],
+    }
+    assert withholds_code(_auth("print"), items, _settings(snipeit=SNIPE_WEB)) is True
+    assert withholds_code(_auth("print"), {"source_app": "snipeit"}, _settings()) is False
+    assert withholds_code(_auth("print"), {"source_app": "snipeit", "qr_payload": None}, None) is (
+        False
+    )  # nothing stored, nothing withheld
+    assert (
+        withholds_code(_auth("print"), {"source_app": "snipeit", "qr_payload": "x"}, None) is True
+    )
 
 
 def test_every_integration_name_is_safe_against_the_real_store() -> None:

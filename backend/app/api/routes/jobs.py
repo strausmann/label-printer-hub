@@ -55,12 +55,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.identity_hold import ensure_not_held
 from app.api.job_views import job_read
 from app.api.routes.sheet_common import actor
+from app.api.tape_guard import require_tape_printer_http
 from app.auth.dependencies import AuthContext
 from app.auth.ownership import may_see, owner_only
 from app.auth.scope_deps import require_admin, require_print, require_read
 from app.calibration import history
 from app.db import engine as db_engine
 from app.db.session import get_session
+from app.integrations.links import withholds_code
 from app.models.job import Job, JobState, is_page_payload
 from app.models.printer import is_page_printer
 from app.repositories import jobs as jobs_repo
@@ -79,6 +81,7 @@ from app.sheets.errors import (
     IdPlacementMismatchError,
     MediaKindMismatchError,
     PageJobNotRetryableError,
+    QrWithheldError,
     SheetApiError,
     SheetDiscardedError,
     SheetPrinterDisabledError,
@@ -552,8 +555,21 @@ async def resume_job(
         "back, else 409 ``sheet_discarded`` or ``id_placement_mismatch``; the job never marks "
         "the code as printed.  A tray loading test page is re-sent like a test page.  The new "
         "job's payload carries ``retry_of``, the id of the job it "
-        "repeats; that job may have been cleaned up since, so the id may no longer resolve."
+        "repeats; that job may have been cleaned up since, so the id may no longer resolve.  "
+        "A sheet page prints its stored cells as they are, so a key that is no admin gets 403 "
+        "``insufficient_scope`` (``error_detail.reason`` ``qr_withheld``) when a cell holds a code "
+        "the hub keeps from it (its cell read gives ``qr_payload: null``); an admin key prints it "
+        "again.  A tape job of a printer that is now a page printer answers 409 "
+        "``media_kind_mismatch``."
     ),
+    responses={
+        403: {
+            "description": (
+                "A sheet page holds a code the key may not read (`insufficient_scope`, "
+                "`error_detail.reason` `qr_withheld`): only an admin key prints it again."
+            )
+        }
+    },
 )
 async def retry_job(
     request: Request,
@@ -643,6 +659,9 @@ async def _retry_deferred_job(
     answers at once and completes in the background. A label that could not be built (a
     content error) has nothing to print and answers 422. No extra row is created on refusal.
     """
+    printer = await printers_repo.get(session, job.printer_id)
+    if printer is not None:
+        require_tape_printer_http(printer)  # re-wired to a page printer since
     payload = job.payload
     label_data = payload.get("label_data")
     raw: RawLabelData | None = None
@@ -809,11 +828,34 @@ async def _retry_page_job(
     return await _read_new_job(request, auth, session, new_id, job.printer_id)
 
 
+def _ensure_codes_readable(request: Request, job: Job, auth: AuthContext | None) -> None:
+    """403 when the retry would print a code the caller's key may not read (ADR 0033).
+
+    A retry prints the stored cells as they are. For a key that is no admin the job answer and the
+    cell read give a code that names an address the hub keeps as ``null``, and the cell panel
+    offers "Print again" to an admin key alone; this is the same rule on the server. Every stored
+    label counts: the cells and the sheet ID cell.
+    """
+    if auth is None or auth.scope == "admin":
+        return
+    detail = job.payload.get("detail")
+    if not isinstance(detail, dict):
+        return
+    labels = [c.get("label_data") for c in detail.get("cells") or [] if isinstance(c, dict)]
+    id_cell = detail.get("id_cell")
+    if isinstance(id_cell, dict):
+        labels.append(id_cell.get("label_data"))
+    settings = getattr(request.app.state, "settings_store", None)
+    if any(isinstance(d, dict) and withholds_code(auth, d, settings) for d in labels):
+        raise QrWithheldError().to_http()
+
+
 async def _retry_sheet_page(
     request: Request, session: AsyncSession, queue: Any, job: Job, auth: AuthContext | None
 ) -> JobRead:
     if queue is None:
         raise _printer_unavailable(job.printer_id)
+    _ensure_codes_readable(request, job, auth)
     # End this request's read transaction first: the service opens its own sessions (the
     # R10-1 class). The loaded job stays usable (expire_on_commit=False); the session starts
     # again when the new job is read.

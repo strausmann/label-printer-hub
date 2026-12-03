@@ -411,6 +411,20 @@ class MediaKindMismatchError(SheetApiError):
     message = "This printer does not print this kind of media."
 
 
+class QrWithheldError(SheetApiError):
+    """A stored label would print a code the caller's key may not read: only an admin key can."""
+
+    status = 403
+    error_code = "insufficient_scope"
+    message = (
+        "The code on this label names an address the hub keeps from your key, "
+        "so only an admin key can print it again."
+    )
+
+    def __init__(self) -> None:
+        super().__init__(detail={"reason": "qr_withheld"})
+
+
 class PageJobNotRetryableError(SheetApiError):
     """A page job that cannot be retried: a sheet page that is ``done`` (its labels came out)."""
 

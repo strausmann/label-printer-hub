@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.print_errors import print_error_http, print_error_responses
+from app.api.tape_guard import require_tape_printer_http
 from app.auth.dependencies import (
     AuthContext,
     charge_lookup_fan_out,
@@ -22,7 +23,6 @@ from app.auth.dependencies import (
 from app.auth.scope_deps import require_print
 from app.db.session import get_session
 from app.models.print_batch import PrintBatch
-from app.models.printer import is_page_printer
 from app.printer_backends.exceptions import (
     ConflictingOrientationError,
     NoTapeLoadedError,
@@ -42,7 +42,6 @@ from app.services.print_queue import (
     QUEUED_RUN_RETRY_AFTER_S,
     TooManyQueuedRunsError,
 )
-from app.sheets.errors import MediaKindMismatchError
 
 # SessionDep locally — Hub has no central app/api/deps.py module.
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -132,8 +131,7 @@ async def create_batch(
     check_printer_access(auth, printer.id)
 
     # 3b. Tape jobs only: a page printer (IPP) prints sheets, not tape labels.
-    if is_page_printer(printer):
-        raise MediaKindMismatchError().to_http()
+    require_tape_printer_http(printer)
 
     # 4. R3-Drift #10: backend_router direkt aus app.state — KEIN get_app_state.
     backend_router = getattr(http.app.state, "backend_router", None)

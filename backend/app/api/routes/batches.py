@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.job_views import job_read
+from app.api.tape_guard import require_tape_printer_http
 from app.auth.dependencies import AuthContext, check_printer_access
 from app.auth.ownership import may_see
 from app.auth.scope_deps import require_print, require_read
@@ -20,6 +21,7 @@ from app.models.job import JobState
 from app.models.print_batch import PrintBatch
 from app.repositories import jobs as jobs_repo
 from app.repositories import print_batches as batches_repo
+from app.repositories import printers as printers_repo
 from app.schemas.batch_read import (
     BatchRead,
     BatchSummary,
@@ -170,7 +172,9 @@ _RUN_ERRORS: dict[int | str, dict[str, Any]] = {
         "description": (
             "The run is in another state (`run_not_awaiting_confirmation`, `run_not_stopped`, "
             "`run_not_held`), or a run that waited 15 minutes and gave up its pictures cannot "
-            "draw them again from the stored labels (`run_pictures_lost`; discard it)."
+            "draw them again from the stored labels (`run_pictures_lost`; discard it). `continue` "
+            "and `reprint` also answer `media_kind_mismatch` when the batch's printer is a page "
+            "printer (IPP) by now."
         )
     },
 }
@@ -192,10 +196,17 @@ def _no_run() -> HTTPException:
 
 
 async def _run_batch(
-    session: SessionDep, batch_id: UUID, auth: AuthContext, http: Request
+    session: SessionDep, batch_id: UUID, auth: AuthContext, http: Request, *, prints: bool = False
 ) -> tuple[PrintQueue, PrintBatch]:
+    """The batch and the queue; ``prints`` for a route that sends labels again (continue,
+    reprint): its printer must print tape, 409 ``media_kind_mismatch`` if it was re-wired to a page
+    printer since the batch was made."""
     batch = await _visible_batch(session, batch_id, auth)
     check_printer_access(auth, batch.printer_id)
+    if prints:
+        printer = await printers_repo.get(session, batch.printer_id)
+        if printer is not None:
+            require_tape_printer_http(printer)
     queue = _queue(http)
     if queue is None:
         raise _no_run()
@@ -231,7 +242,7 @@ _HELD_NOTE = (
 async def continue_batch(
     batch_id: UUID, http: Request, session: SessionDep, auth: PrintAuthDep
 ) -> TapeRunRead:
-    queue, _batch = await _run_batch(session, batch_id, auth, http)
+    queue, _batch = await _run_batch(session, batch_id, auth, http, prints=True)
     try:
         info = await queue.confirm_run(batch_id)
     except KeyError:
@@ -268,7 +279,7 @@ async def reprint_batch(
     session: SessionDep,
     auth: PrintAuthDep,
 ) -> ReprintResponse:
-    queue, batch = await _run_batch(session, batch_id, auth, http)
+    queue, batch = await _run_batch(session, batch_id, auth, http, prints=True)
     await session.commit()  # no read transaction stays open while the job rows are written
     try:
         result = await queue.reprint_from(batch_id, body.from_label)

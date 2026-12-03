@@ -474,6 +474,35 @@ def redact_label_data(
     return out
 
 
+def withholds_code(
+    auth: AuthContext, label_data: dict[str, Any], settings: SettingsLike | None
+) -> bool:
+    """Whether ``auth`` reads a ``qr_payload`` of this stored ``label_data`` as ``null``.
+
+    The label's own code and every ``items[i]`` code count, a code that is stored empty does not.
+    That is the cell panel's "withheld" (``codeWithheld``): a key that is no admin gets
+    :func:`redact_label_data`, which answers ``None`` for a code that names an address the hub
+    keeps. A route that prints a stored label again asks this first, so the rule the panel shows
+    is enforced on the server too.
+    """
+    if auth.scope == "admin":
+        return False
+    shown = redact_label_data(auth, label_data, settings)
+    if isinstance(label_data.get("qr_payload"), str) and shown.get("qr_payload") is None:
+        return True
+    items, shown_items = label_data.get("items"), shown.get("items")
+    if isinstance(items, list) and isinstance(shown_items, list):
+        for row, seen in zip(items, shown_items, strict=False):
+            if (
+                isinstance(row, dict)
+                and isinstance(row.get("qr_payload"), str)
+                and isinstance(seen, dict)
+                and seen.get("qr_payload") is None
+            ):
+                return True
+    return False
+
+
 def redact_job_payload(
     auth: AuthContext, payload: dict[str, Any], settings: SettingsLike | None
 ) -> dict[str, Any]:

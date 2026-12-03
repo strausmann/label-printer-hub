@@ -65,6 +65,8 @@ Bögen sind gemeinsames, greifbares Material: Die Routen für Bögen sind nicht 
 
 Einen Bogen zu verwerfen braucht seit 1.5.x `admin`; vorher konnte das ein `print`-Schlüssel. Ein verworfener Bogen lässt sich nicht zurückholen, und sein Code wird nie wieder vergeben – ein Schlüssel, der nur Etiketten druckt, soll also keinen Bogen ausmustern. Ein `print`-Schlüssel bekommt `403` mit `insufficient_scope`. Zellen markieren und klären bleibt bei `print`, auch für Schlüssel, die auf einige Drucker beschränkt sind.
 
+Eine fehlgeschlagene Bogenseite noch einmal zu versuchen (`POST /api/v1/jobs/{id}/retry`) druckt die gespeicherten Zellen so, wie sie sind. Enthält eine Zelle einen Code, der eine Adresse nennt, die der Hub deinem Schlüssel nicht zeigt – derselbe Code, den dein Schlüssel auf der Zelle als `null` liest –, kann nur ein `admin`-Schlüssel ihn noch einmal drucken: Ein `print`-Schlüssel bekommt `403` mit `insufficient_scope` und `error_detail.reason` `qr_withheld`, und nichts wird eingereiht. Eine Seite ohne einen solchen Code kann jeder `print`-Schlüssel wiederholen. Jede Route, die ein Bandetikett druckt, antwortet mit `409` und `media_kind_mismatch`, wenn der Drucker ein Seitendrucker (IPP) ist; dazu gehören `POST /api/v1/print`, die Stapel-Routen und der Wiederholungsversuch eines Bandauftrags.
+
 ## Stapel, Vorschauen und Zeichnen
 
 Bandstapel (`POST /api/v1/print/{printer}/batch`) sind je Drucker und je Schlüssel begrenzt:
