@@ -100,7 +100,7 @@ Signatures (decisions, bodies are the implementer's):
 - Media:
   - **P-touch:** width = tape printable height as `w`, length = `tower_length_mm`; offered on 18 and 24 mm; **refused on 12 mm and narrower**, and on QL widths other than 62/102, with a new `UnsupportedLayoutForTapeError`-style 409 reusing the existing unsupported-tape error shape and code (`unsupported_tape`, details `{tape_mm, layout: "spool_tower"}`); `render_check` gives the per-item verdict, the cart shows it.
   - **QL DK 62/102:** printed across: image `printable_px` wide (the tape width is the label's height in the sense of the mockup, i.e. the tower is turned 90° so the QR is at the start of the feed direction); label **length** = `min(tower_length, tape width mm)`, ≈ 39 mm on 62 mm; text lines that do not fit that length drop from the bottom (the `ACROSS` rule of the mockup), never a longer label. Explicit decision: "never longer than the tape is wide" is a hard `min(...)`.
-  - **Sheet:** content drawn as Tower in a box of `(cell_h, cell_w)` and the image turned 90° into the cell (the mockup `sheet` entry `port:[63.5, 38.1]`; turn direction: counter-clockwise, text reads upward — open question 6).
+  - **Sheet:** content drawn as Tower in a box of `(cell_h, cell_w)` and the image turned 90° into the cell (the mockup `sheet` entry `port:[63.5, 38.1]`; turn direction as in `png/sheet-light.png`, binding per ruling 6).
 - Tests (`test_spool_label_tower.py`):
   - `test_tower_qr_top_centred_and_text_centred_below` → QR centre x == label centre x (±1 px); every text line's ink centre x == label centre ±1 px; QR bottom above first text ink.
   - `test_tower_p_touch_24mm_length_is_about_39mm_with_five_lines` → 39 mm ±1; fewer lines → shorter.
