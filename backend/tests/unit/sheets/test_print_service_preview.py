@@ -438,7 +438,7 @@ async def test_preview_draws_a_placeholder_for_a_qr_too_fine_for_150_dpi(
     original = DEFAULT_CELL_RENDERER.render
 
     def spy(**kw: Any) -> Any:
-        dpis.append(args[5])  # render_spool_label(swatch, payload, kind, w, h, dpi, ...)
+        dpis.append(kw["dpi"])
         return original(**kw)
 
     monkeypatch.setattr(DEFAULT_CELL_RENDERER, "render", spy, raising=False)
