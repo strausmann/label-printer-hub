@@ -19,14 +19,9 @@ import math
 from collections.abc import Sequence
 from typing import Final, Literal, NamedTuple
 
+from app.services.spool_label.text import SOFT_HYPHEN, clean_text
 from app.services.spool_swatch.font import Weight, text_mm
-from app.services.spool_swatch.text import (
-    COLUMN_1_KEYS,
-    COLUMN_2_KEYS,
-    SOFT_HYPHEN,
-    SWATCH_REFERENCE_VALUES,
-    clean_text,
-)
+from app.services.spool_swatch.text import COLUMN_1_KEYS, COLUMN_2_KEYS, SWATCH_REFERENCE_VALUES
 
 ELLIPSIS: Final = "…"
 _JOIN: Final = " · "

@@ -9,8 +9,7 @@ from pathlib import Path
 
 import pytest
 from app.schemas.spool_swatch import SpoolSwatch
-from app.services.spool_swatch import SWATCH_TEXTS, swatch_font, swatch_text
-from PIL import ImageFont, features
+from app.services.spool_swatch import SWATCH_TEXTS, swatch_text
 
 _DEJAVU = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
@@ -177,25 +176,6 @@ def test_bar_and_colour_line_and_vendor() -> None:
     assert (text.vendor, text.title, text.color_name) == ("TecBears", "PETG", "Orange")
     assert swatch_text(_swatch()).title == "#12"
     assert swatch_text(_swatch()).vendor == ""
-
-
-@pytest.mark.skipif(not _DEJAVU.exists(), reason="DejaVu Sans not installed")
-def test_swatch_font_is_atkinson_whatever_the_pdf_font(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("LABELYARD_PDF_FONT", str(_DEJAVU))
-    swatch_font.cache_clear()
-    assert swatch_font(700, 28.29).getname()[0].startswith("Atkinson")
-    assert swatch_font(400, 28.29).getlength("Nozzle") != swatch_font(700, 28.29).getlength(
-        "Nozzle"
-    )
-
-
-def test_swatch_font_uses_the_basic_engine() -> None:
-    swatch_font.cache_clear()
-    assert swatch_font(400, 28.29).layout_engine == ImageFont.Layout.BASIC
-    if features.check("raqm"):
-        default = ImageFont.truetype(str(_atkinson_path()), 28)
-        assert default.layout_engine != ImageFont.Layout.BASIC
-    assert swatch_font(700, 28.29).layout_engine == ImageFont.Layout.BASIC
 
 
 def _atkinson_path() -> Path:

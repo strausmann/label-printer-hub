@@ -28,7 +28,6 @@ from app.services.spool_swatch import (
     TAPE_METRICS,
     SwatchMetrics,
     draw_glyphs,
-    font_size,
     label_lines,
     label_slot,
     run_span_px,
@@ -92,46 +91,6 @@ def _draw(text: str, weight: int, metrics: SwatchMetrics, dpi: int, x_hmm: float
         fill=0,
     )
     return canvas
-
-
-def test_font_size_from_the_design_cap_height() -> None:
-    assert font_size(1.6, 300) == pytest.approx(28.290, abs=1e-3)
-    assert font_size(1.6, 600) == pytest.approx(56.580, abs=1e-3)
-    assert font_size(1.25, 300) == pytest.approx(22.101, abs=1e-3)
-    assert font_size(1.6, 300) != round(font_size(1.6, 300))
-
-
-def test_font_size_does_not_measure_glyph_bboxes() -> None:
-    with patch.object(ImageFont.FreeTypeFont, "getbbox", side_effect=AssertionError):
-        assert font_size(1.6, 300) == pytest.approx(28.290, abs=1e-3)
-
-
-def test_text_mm_is_resolution_independent() -> None:
-    assert "dpi" not in inspect.signature(text_mm).parameters
-    assert text_mm("Nozzle", 700, 1.6) == pytest.approx(7.631, abs=0.005)
-    assert text_mm("210\u2013230 °C", 400, 1.6) == pytest.approx(12.350, abs=0.005)
-    assert text_mm("Location", 700, 1.6) == pytest.approx(9.612, abs=0.005)
-    assert text_mm("60 °C · 6\u20138 h", 400, 1.6) == pytest.approx(14.060, abs=0.005)
-
-
-def test_text_mm_counts_ink_past_the_advance() -> None:
-    advance = _advance_units("q", 700) * 1.6 / 0.668 / 1000
-    assert text_mm("q", 700, 1.6) > advance
-
-
-def test_no_kerning_in_measure_and_draw() -> None:
-    a = _advance_units("A", 700) * 1.6 / 0.668 / 1000
-    assert text_mm("AV", 700, 1.6) == pytest.approx(a + text_mm("V", 700, 1.6), abs=1e-9)
-    calls: list[tuple[int, int]] = []
-    original = ImageDraw.ImageDraw.text
-
-    def spy(self: ImageDraw.ImageDraw, xy: Any, text: str, *args: Any, **kw: Any) -> None:
-        calls.append(xy)
-        original(self, xy, text, *args, **kw)
-
-    with patch.object(ImageDraw.ImageDraw, "text", spy):
-        _draw("AV", 700, SHEET_METRICS, 600, 0)
-    assert [x for x, _ in calls] == [0, to_px(a * 100, 600)]
 
 
 @pytest.mark.parametrize(

@@ -15,6 +15,7 @@ One package, split by concern; this module re-exports the public names, so calle
 
 from __future__ import annotations
 
+from app.services.spool_label.text import clean_text
 from app.services.spool_swatch import font
 from app.services.spool_swatch.draw import (
     SWATCH_ALONG_MIN_MM,
@@ -70,7 +71,6 @@ from app.services.spool_swatch.text import (
     SWATCH_REFERENCE_VALUES,
     SWATCH_TEXTS,
     SwatchText,
-    clean_text,
     swatch_text,
 )
 
