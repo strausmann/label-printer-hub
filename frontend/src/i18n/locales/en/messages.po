@@ -118,6 +118,11 @@ msgstr "{0, plural, one {# sheet} other {# sheets}}"
 msgid "{0, plural, one {# unconfirmed cell} other {# unconfirmed cells}}"
 msgstr "{0, plural, one {# unconfirmed cell} other {# unconfirmed cells}}"
 
+#. placeholder {0}: added.already
+#: src/features/integrations/ItemList.tsx
+msgid "{0, plural, one {# was already in it.} other {# were already in it.}}"
+msgstr "{0, plural, one {# was already in it.} other {# were already in it.}}"
+
 #. placeholder {0}: type.sheets_total
 #: src/features/archive/TypeDetail.tsx
 msgid "{0, plural, one {Delete is only possible while no sheet uses the type. This type has # sheet: archive it instead, or discard and purge it first.} other {Delete is only possible while no sheet uses the type. This type has # sheets: archive it instead, or discard and purge them first.}}"
@@ -191,6 +196,11 @@ msgstr "{0, plural, one {Un-mark # cell} other {Un-mark # cells}}"
 msgid "{0} × {1} mm"
 msgstr "{0} × {1} mm"
 
+#. placeholder {0}: item.remaining_g
+#: src/features/integrations/ItemList.tsx
+msgid "{0} g left"
+msgstr "{0} g left"
+
 #. placeholder {0}: type.key
 #: src/features/archive/TypeDetail.tsx
 msgid "{0} has no sheets. Deleting it removes it and all its versions for good."
@@ -235,6 +245,11 @@ msgstr "{0} of {MAX_ZONES} areas"
 msgid "{0} of {total} entries"
 msgstr "{0} of {total} entries"
 
+#. placeholder {0}: printer.name
+#: src/features/integrations/ItemList.tsx
+msgid "{0} reports no tape: drawn for {tapeMm} mm tape."
+msgstr "{0} reports no tape: drawn for {tapeMm} mm tape."
+
 #: src/features/printers/PrinterDetail.tsx
 #: src/features/sheets/print/PrinterRow.tsx
 msgid "{ahead, plural, one {# job from another computer ahead} other {# jobs from other computers ahead}}"
@@ -247,6 +262,10 @@ msgstr "{appName} is not set up yet, so there is nothing to look up."
 #: src/features/archive/MarginPlacement.tsx
 msgid "{areas, plural, one {# area} other {# areas}}"
 msgstr "{areas, plural, one {# area} other {# areas}}"
+
+#: src/features/lookup/CartPage.tsx
+msgid "{assumedFor} reports no tape: previews are drawn for {tapeMm} mm tape."
+msgstr "{assumedFor} reports no tape: previews are drawn for {tapeMm} mm tape."
 
 #: src/features/archive/MarginPlacement.tsx
 msgid "{band}, {along} mm from the left"
@@ -331,6 +350,10 @@ msgstr "{count, plural, one {The job still says it is running and holds cell {li
 #: src/features/sheets/print/SheetSection.tsx
 msgid "{count} of {needed} cells chosen"
 msgstr "{count} of {needed} cells chosen"
+
+#: src/features/integrations/ItemList.tsx
+msgid "{count} selected"
+msgstr "{count} selected"
 
 #: src/features/settings/IppPrinterFields.tsx
 msgid "{dpi} dpi"
@@ -421,7 +444,7 @@ msgstr "{job} is waiting"
 msgid "{kind} (retry)"
 msgstr "{kind} (retry)"
 
-#: src/features/lookup/CartPage.tsx
+#: src/features/lookup/ItemPreview.tsx
 msgid "{kind}, for example {name}."
 msgstr "{kind}, for example {name}."
 
@@ -662,6 +685,14 @@ msgstr "{title} was cancelled"
 #: src/features/about/DependencyLicences.tsx
 msgid "{token}: licence text at SPDX"
 msgstr "{token}: licence text at SPDX"
+
+#: src/features/integrations/ItemList.tsx
+msgid "{total, plural, one {# match} other {# matches}}"
+msgstr "{total, plural, one {# match} other {# matches}}"
+
+#: src/features/integrations/ItemList.tsx
+msgid "{total} in all"
+msgstr "{total} in all"
 
 #: src/features/archive/TypeLogEntryDialog.tsx
 msgid "{typeName} · only the verdict and the note change."
@@ -1001,6 +1032,10 @@ msgstr "Activate new sheet"
 msgid "Add"
 msgstr "Add"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Add {count} to the cart"
+msgstr "Add {count} to the cart"
+
 #: src/features/archive/TypeLog.tsx
 #: src/features/archive/TypeLogEntryDialog.tsx
 msgid "Add a note"
@@ -1055,6 +1090,7 @@ msgstr "Add the host name after https://."
 msgid "Add these lines to Grocy's <0>data/config.php</0> and replace <1><print-key></1> with an API key of this hub."
 msgstr "Add these lines to Grocy's <0>data/config.php</0> and replace <1><print-key></1> with an API key of this hub."
 
+#: src/features/integrations/ItemList.tsx
 #: src/features/lookup/ItemView.tsx
 #: src/features/sheets/print/SheetSection.tsx
 msgid "Add to cart"
@@ -1075,6 +1111,11 @@ msgstr "Add verdict and note"
 #: src/features/archive/CatalogTab.tsx
 msgid "Add with this prefix"
 msgstr "Add with this prefix"
+
+#. placeholder {0}: added.added
+#: src/features/integrations/ItemList.tsx
+msgid "Added {0} to the cart."
+msgstr "Added {0} to the cart."
 
 #: src/features/archive/CatalogTab.tsx
 msgid "Added as {installedAs}."
@@ -1129,6 +1170,10 @@ msgstr "After the first step"
 msgid "All"
 msgstr "All"
 
+#: src/features/integrations/ItemList.tsx
+msgid "All items"
+msgstr "All items"
+
 #: src/features/archive/TypeLog.tsx
 #: src/features/settings/AccessKeys.tsx
 #: src/features/settings/KeyPrinterChoice.tsx
@@ -1138,6 +1183,10 @@ msgstr "All printers"
 #: src/features/calibration/errors.ts
 msgid "All readings lie on one line. Read crossings that are far apart, in both directions."
 msgstr "All readings lie on one line. Read crossings that are far apart, in both directions."
+
+#: src/features/integrations/ItemList.tsx
+msgid "All spools"
+msgstr "All spools"
 
 #. placeholder {0}: vendors.length
 #: src/features/archive/CatalogTab.tsx
@@ -1889,6 +1938,10 @@ msgstr "Clear marks"
 msgid "Clear queue"
 msgstr "Clear queue"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Clear selection"
+msgstr "Clear selection"
+
 #: src/features/sheets/SheetTypeCombobox.tsx
 msgid "Clear the search"
 msgstr "Clear the search"
@@ -2037,6 +2090,7 @@ msgstr "continuous"
 msgid "Copied"
 msgstr "Copied"
 
+#: src/features/integrations/ItemList.tsx
 #: src/features/jobs/JobDetail.tsx
 #: src/features/lookup/CartPage.tsx
 #: src/features/lookup/ItemView.tsx
@@ -2457,7 +2511,7 @@ msgstr "Draw it again"
 msgid "Drawing the label took too long."
 msgstr "Drawing the label took too long."
 
-#: src/features/lookup/CartPage.tsx
+#: src/features/lookup/ItemPreview.tsx
 #: src/features/lookup/LabelPreview.tsx
 #: src/features/sheets/CellPanel.tsx
 msgid "Drawing the label…"
@@ -2649,6 +2703,14 @@ msgstr "Every sheet is used up."
 msgid "Every tray needs a label."
 msgstr "Every tray needs a label."
 
+#: src/features/integrations/ItemList.tsx
+msgid "Every word must match: vendor, filament, material, location or lot. A number is a spool ID, 41-50 a range of IDs."
+msgstr "Every word must match: vendor, filament, material, location or lot. A number is a spool ID, 41-50 a range of IDs."
+
+#: src/features/integrations/ItemList.tsx
+msgid "Every word must match."
+msgstr "Every word must match."
+
 #: src/features/archive/CatalogTab.tsx
 msgid "Evidence"
 msgstr "Evidence"
@@ -2722,6 +2784,10 @@ msgctxt "field label"
 msgid "Filter packages"
 msgstr "Filter packages"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Filter the items"
+msgstr "Filter the items"
+
 #: src/features/archive/ArchivePage.tsx
 msgid "Filter the sheet types"
 msgstr "Filter the sheet types"
@@ -2729,6 +2795,10 @@ msgstr "Filter the sheet types"
 #: src/features/sheets/SheetsPage.tsx
 msgid "Filter the sheets"
 msgstr "Filter the sheets"
+
+#: src/features/integrations/ItemList.tsx
+msgid "Filter the spools"
+msgstr "Filter the spools"
 
 #: src/features/archive/ArchivePage.tsx
 #: src/features/sheets/SheetsPage.tsx
@@ -2805,6 +2875,11 @@ msgstr "fits {needed}"
 #: src/features/settings/SpoolmanLabelFields.tsx
 msgid "Flow ratio field"
 msgstr "Flow ratio field"
+
+#. placeholder {0}: printer.name
+#: src/features/integrations/ItemList.tsx
+msgid "For {0}, {tapeMm} mm tape."
+msgstr "For {0}, {tapeMm} mm tape."
 
 #: src/features/settings/IppPrinterFields.tsx
 msgid "For example ipp://printer.example.invalid:631/ipp/print"
@@ -3460,11 +3535,17 @@ msgstr "Later"
 msgid "Later check passes on this sheet will print without their run line."
 msgstr "Later check passes on this sheet will print without their run line."
 
+#: src/features/integrations/ItemList.tsx
 #: src/features/jobs/JobDetail.tsx
+#: src/features/lookup/CartPage.tsx
 #: src/features/lookup/ItemView.tsx
 #: src/features/settings/GrocyLabelSettings.tsx
 msgid "Layout"
 msgstr "Layout"
+
+#: src/features/lookup/CartPage.tsx
+msgid "Layout of {itemName}"
+msgstr "Layout of {itemName}"
 
 #: src/features/archive/TypeForm.tsx
 msgid "Leave empty if unknown."
@@ -3658,6 +3739,7 @@ msgstr "Loading vendors…"
 #: src/features/calibration/CheckPrintDialog.tsx
 #: src/features/calibration/HistoryPanel.tsx
 #: src/features/calibration/RunPicker.tsx
+#: src/features/integrations/ItemList.tsx
 #: src/features/jobs/JobDetail.tsx
 #: src/features/jobs/JobsPage.tsx
 #: src/features/lookup/ItemView.tsx
@@ -4157,7 +4239,7 @@ msgstr "no preset"
 msgid "No preset"
 msgstr "No preset"
 
-#: src/features/lookup/CartPage.tsx
+#: src/features/lookup/ItemPreview.tsx
 msgid "No preview available."
 msgstr "No preview available."
 
@@ -4173,6 +4255,10 @@ msgstr "No printer"
 #: src/features/lookup/PrinterPicker.tsx
 msgid "No printer available"
 msgstr "No printer available"
+
+#: src/features/integrations/ItemList.tsx
+msgid "No printer chosen yet: drawn for {tapeMm} mm tape."
+msgstr "No printer chosen yet: drawn for {tapeMm} mm tape."
 
 #: src/features/overview/OverviewPage.tsx
 #: src/features/printers/PrinterGrid.tsx
@@ -4473,6 +4559,10 @@ msgstr "Nothing chosen yet"
 msgid "Nothing from label {from} on was sent, so none of them printed. {reason}"
 msgstr "Nothing from label {from} on was sent, so none of them printed. {reason}"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Nothing here yet."
+msgstr "Nothing here yet."
+
 #: src/features/sheets/print/PrintResult.tsx
 msgid "Nothing is left to print."
 msgstr "Nothing is left to print."
@@ -4501,9 +4591,17 @@ msgstr "Nothing logged yet. Check prints, verdicts, new versions and catalog upd
 msgid "Nothing marked yet"
 msgstr "Nothing marked yet"
 
+#: src/features/integrations/ItemList.tsx
+msgid "Nothing matches."
+msgstr "Nothing matches."
+
 #: src/features/overview/OverviewPage.tsx
 msgid "Nothing needs attention."
 msgstr "Nothing needs attention."
+
+#: src/features/integrations/ItemList.tsx
+msgid "Nothing new for the cart."
+msgstr "Nothing new for the cart."
 
 #: src/features/notifications/NotificationCentre.tsx
 msgid "Nothing new."
@@ -4516,6 +4614,10 @@ msgstr "Nothing opened yet."
 #: src/features/calibration/HistoryPanel.tsx
 msgid "Nothing saved for this tray yet."
 msgstr "Nothing saved for this tray yet."
+
+#: src/features/integrations/ItemList.tsx
+msgid "Nothing to show yet."
+msgstr "Nothing to show yet."
 
 #: src/features/jobs/ReleaseCells.tsx
 msgid "Nothing was reserved any more."
@@ -4637,6 +4739,10 @@ msgstr "on {printerName}"
 msgid "On a calibration page the fit takes all three in. A pitch error only shows on a check print made with the correction of another sheet type; then the readings helper suggests the new pitch or margin."
 msgstr "On a calibration page the fit takes all three in. A pitch error only shows on a check print made with the correction of another sheet type; then the readings helper suggests the new pitch or margin."
 
+#: src/features/integrations/ItemList.tsx
+msgid "On a page printer the cart places these labels on a sheet and shows the cells there."
+msgstr "On a page printer the cart places these labels on a sheet and shows the cells there."
+
 #: src/features/archive/IdPlacementSection.tsx
 #: src/features/sheets/AddSheetDialog.tsx
 msgid "On the back of the liner"
@@ -4720,6 +4826,10 @@ msgstr "Only the first 500 sheets are listed here; the sheets list shows them al
 msgid "Only the jobs printed with one saved calibration."
 msgstr "Only the jobs printed with one saved calibration."
 
+#: src/features/integrations/ItemList.tsx
+msgid "Only the newest items were searched. To open an older one, enter its ID in the lookup field above."
+msgstr "Only the newest items were searched. To open an older one, enter its ID in the lookup field above."
+
 #: src/features/printers/printErrorText.ts
 msgid "Only the spool label prints on {tapeMm} mm tape. Remove the other labels from the cart or load 62 mm tape."
 msgstr "Only the spool label prints on {tapeMm} mm tape. Remove the other labels from the cart or load 62 mm tape."
@@ -4784,6 +4894,10 @@ msgstr "Open printer"
 #: src/features/scan/GrocycodePage.tsx
 msgid "Open Settings › Integrations"
 msgstr "Open Settings › Integrations"
+
+#: src/features/integrations/ItemList.tsx
+msgid "Open the cart"
+msgstr "Open the cart"
 
 #: src/features/archive/ArchivePage.tsx
 msgid "Open the catalog"
@@ -5042,13 +5156,14 @@ msgid "Pressure advance field"
 msgstr "Pressure advance field"
 
 #: src/features/archive/IdPlacementSection.tsx
+#: src/features/integrations/ItemList.tsx
 #: src/features/lookup/CartPage.tsx
 #: src/features/lookup/ItemView.tsx
 #: src/features/sheets/print/SheetSection.tsx
 msgid "Preview"
 msgstr "Preview"
 
-#: src/features/lookup/CartPage.tsx
+#: src/features/lookup/ItemPreview.tsx
 msgid "Preview of {name}"
 msgstr "Preview of {name}"
 
@@ -6167,6 +6282,17 @@ msgstr "See the jobs"
 msgid "seed"
 msgstr "seed"
 
+#. placeholder {0}: item.name
+#. placeholder {1}: item.id
+#: src/features/integrations/ItemList.tsx
+msgid "Select {0} (#{1})"
+msgstr "Select {0} (#{1})"
+
+#. placeholder {0}: items.length
+#: src/features/integrations/ItemList.tsx
+msgid "Select all shown ({0})"
+msgstr "Select all shown ({0})"
+
 #: src/features/sheets/SheetDetail.tsx
 msgid "Selected cell"
 msgstr "Selected cell"
@@ -6468,6 +6594,10 @@ msgstr "Show in the sheets list"
 msgctxt "action"
 msgid "Show licence text of {0}"
 msgstr "Show licence text of {0}"
+
+#: src/features/integrations/ItemList.tsx
+msgid "Show more"
+msgstr "Show more"
 
 #: src/features/archive/TypeLog.tsx
 #: src/features/calibration/HistoryPanel.tsx
@@ -7549,6 +7679,10 @@ msgstr "The link in the QR code is {length} bytes long, but this layout holds at
 #: src/features/printers/printErrorText.ts
 msgid "The link in the QR code is too long for this layout."
 msgstr "The link in the QR code is too long for this layout."
+
+#: src/features/integrations/ItemList.tsx
+msgid "The list could not be loaded."
+msgstr "The list could not be loaded."
 
 #: src/features/calibration/RunPicker.tsx
 msgid "The list of prints could not be refreshed; it shows the prints known so far."

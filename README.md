@@ -229,6 +229,15 @@ A Spoolman spool prints as a **Spool label**: vendor and colour codes, the mater
   </picture>
 </p>
 
+The Spoolman page lists every spool, newest first, and finds them by vendor, filament, material, location, lot or an ID range such as `41-50`. Tick several, pick the layout and the copies while the preview shows the label, and put them all into the cart in one go; each cart line keeps its own layout.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/spool-list-dark.png">
+    <img src="docs/screenshots/spool-list-light.png" alt="The Spoolman page: the spool list with two spools ticked, the layout and copies, and the label preview for the P-touch.">
+  </picture>
+</p>
+
 ### On a phone
 
 The same pages adapt to a phone held next to the printer. **Menu** at the top left opens every area, calibration, the settings and the integrations included. The magnifier at the top opens the search.

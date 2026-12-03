@@ -11,9 +11,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 const TEST_PATH = "POST /api/v1/settings/integrations/grocy/test";
 const CONFIGURED = [
-  { name: "snipeit" as const, configured: false },
-  { name: "grocy" as const, configured: true },
-  { name: "spoolman" as const, configured: false },
+  { name: "snipeit" as const, configured: false, searchable: false },
+  { name: "grocy" as const, configured: true, searchable: false },
+  { name: "spoolman" as const, configured: false, searchable: false },
 ];
 
 async function openGrocy(testResult: unknown, language: "en" | "de" = "en") {

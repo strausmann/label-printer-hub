@@ -91,6 +91,28 @@ test.describe("integrations", () => {
 });
 
 
+test.describe("Spoolman spool list (#383)", () => {
+  test("filters, ticks the spools shown and puts them into the cart with the chosen layout", async ({ signedInPage: page }) => {
+    await page.goto("/integrations/spoolman");
+    const list = page.getByRole("list", { name: "All spools" });
+    await expect(list.getByRole("listitem")).toHaveCount(7);
+    await page.getByRole("searchbox", { name: "Filter the spools" }).fill("tecbears");
+    await expect(list.getByRole("listitem")).toHaveCount(3);
+    await page.getByRole("checkbox", { name: "Select all shown (3)" }).check();
+    await page.getByRole("combobox", { name: "Layout", exact: true }).selectOption("qr_only");
+    const preview = page.getByRole("complementary", { name: "Preview" });
+    await expect(preview.getByText("QR code only, for example TecBears PETG Orange.")).toBeVisible();
+    await page.getByRole("button", { name: "Add 3 to the cart" }).click();
+    await page.getByRole("link", { name: "Open the cart" }).click();
+    const cart = page.getByRole("list", { name: "Cart" });
+    await expect(cart.getByRole("listitem")).toHaveCount(3);
+    // In ID order, each with the layout chosen in the list, and each still changeable.
+    await expect(cart.getByRole("link")).toHaveText(["TecBears PETG Orange", "TecBears PLA Matte Black", "TecBears PLA Dual Silk Red/Blue"]);
+    await expect(cart.getByRole("combobox", { name: "Layout of TecBears PETG Orange" })).toHaveValue("qr_only");
+    await page.getByRole("button", { name: "Empty the cart" }).click();
+  });
+});
+
 test.describe("Spoolman label fields", () => {
   test("the Spoolman label fields keep a changed key", async ({ signedInPage: page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });

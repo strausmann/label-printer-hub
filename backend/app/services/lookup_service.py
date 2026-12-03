@@ -28,6 +28,7 @@ from typing import Final
 # app.integrations yet. The discovery is idempotent (registry
 # rejects duplicates), so multiple imports are safe.
 import app.integrations  # noqa: F401
+from app.integrations.base import SearchablePlugin, SearchHits
 from app.integrations.grocy.plugin import GrocyObjectReader
 from app.integrations.registry import (
     IntegrationNotFoundError,
@@ -51,6 +52,7 @@ __all__ = [
     "LOOKUP_DEADLINE_S",
     "AppLookupService",
     "LookupFailedError",
+    "SearchUnsupportedError",
     "UnknownAppError",
     "cap_label_text",
     "refuse_oversized_qr",
@@ -113,6 +115,14 @@ class UnknownAppError(LookupFailedError):
     """Raised when `source_app` does not match any registered plugin."""
 
 
+class SearchUnsupportedError(Exception):
+    """The integration can look items up by id but cannot list or search them (HTTP 404)."""
+
+
+def _shortened_or_none(text: str | None) -> str | None:
+    return None if text is None else _shortened(text)
+
+
 class AppLookupService:
     """Route `lookup(source_app, id)` through IntegrationRegistry."""
 
@@ -133,6 +143,35 @@ class AppLookupService:
         label = await self._run(plugin.lookup(identifier), f"{source_app} lookup")
         refuse_oversized_qr(label)
         return cap_label_text(label)
+
+    async def search(self, source_app: str, query: str, *, offset: int, limit: int) -> SearchHits:
+        """List or search the items of ``source_app`` (#242, #383); errors map like :meth:`lookup`.
+
+        Raises:
+            UnknownAppError: no plugin is registered for ``source_app``.
+            SearchUnsupportedError: the plugin has no ``search``.
+        """
+        try:
+            plugin = IntegrationRegistry.get(source_app)
+        except IntegrationNotFoundError as e:
+            raise UnknownAppError(str(e)) from e
+        if not isinstance(plugin, SearchablePlugin):
+            raise SearchUnsupportedError(f"{source_app} cannot list its items")
+        found = await self._run(
+            plugin.search(query, offset=offset, limit=limit), f"{source_app} search"
+        )
+        # The texts come from the integration: held to the caps of a label's text.
+        hits = tuple(
+            hit.model_copy(
+                update={
+                    "name": _shortened(hit.name),
+                    "detail": _shortened_or_none(hit.detail),
+                    "location": _shortened_or_none(hit.location),
+                }
+            )
+            for hit in found.hits[:limit]
+        )
+        return SearchHits(hits=hits, total=found.total, truncated=found.truncated)
 
     async def grocy_battery(self, battery_id: str) -> GrocyBatteryResult:
         """Read-only details of one Grocy battery; errors map exactly like :meth:`lookup`."""

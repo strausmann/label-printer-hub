@@ -171,9 +171,10 @@ async def test_info_integrations_follow_is_configured(
     # Nothing is bound in this app (no lifespan), so every integration reads as not set up.
     body = (await api_client_with_seed.get("/api/v1/info")).json()
     assert body["integrations"] == [
-        {"name": "snipeit", "configured": False},
-        {"name": "grocy", "configured": False},
-        {"name": "spoolman", "configured": False},
+        {"name": "snipeit", "configured": False, "searchable": False},
+        {"name": "grocy", "configured": False, "searchable": False},
+        # #242/#383: Spoolman lists and searches its spools.
+        {"name": "spoolman", "configured": False, "searchable": True},
     ]
 
     monkeypatch.setattr(IntegrationRegistry.get("grocy"), "is_configured", lambda: True)
@@ -198,7 +199,7 @@ async def test_info_integrations_leak_no_url_or_key(
     resp = await api_client_with_seed.get("/api/v1/info")
     assert {i["name"]: i["configured"] for i in resp.json()["integrations"]}["snipeit"] is True
     assert url not in resp.text and "snipe-it.example" not in resp.text and key not in resp.text
-    assert all(set(i) == {"name", "configured"} for i in resp.json()["integrations"])
+    assert all(set(i) == {"name", "configured", "searchable"} for i in resp.json()["integrations"])
 
 
 async def test_info_license_and_source(

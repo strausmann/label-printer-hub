@@ -21,9 +21,9 @@ const READ = { ...SIGNED_IN, scope: "read" as const };
 /** The page itself: the sidebar and top bar carry their own "Scan" and "Not set up". */
 const page = () => within(screen.getByRole("main"));
 const NOT_SET_UP = [
-  { name: "snipeit" as const, configured: false },
-  { name: "grocy" as const, configured: true },
-  { name: "spoolman" as const, configured: true },
+  { name: "snipeit" as const, configured: false, searchable: false },
+  { name: "grocy" as const, configured: true, searchable: false },
+  { name: "spoolman" as const, configured: true, searchable: false },
 ];
 
 describe("integration start page", () => {

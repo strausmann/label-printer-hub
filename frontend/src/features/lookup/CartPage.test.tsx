@@ -115,6 +115,23 @@ describe("CartPage", () => {
     expect(screen.getByRole("button", { name: "Print 2 labels" })).toBeVisible();
   });
 
+  it("changes the layout of one line, with the layouts its app offers (#383)", async () => {
+    mockApi(routes());
+    await renderApp({ path: "/cart" });
+    const drill = await screen.findByRole("combobox", { name: "Layout of Cordless drill" });
+    const spool = screen.getByRole("combobox", { name: "Layout of PLA red" });
+    expect(spool).toHaveValue("qr_two_lines");
+    // Only a Spoolman spool offers the spool label.
+    expect(within(spool).getByRole("option", { name: "Spool label" })).toBeInTheDocument();
+    expect(within(drill).queryByRole("option", { name: "Spool label" })).toBeNull();
+    await userEvent.selectOptions(spool, "qr_only");
+    const stored = JSON.parse(localStorage.getItem(CART_KEY)!) as { id: string; content_type: string }[];
+    expect(stored.map((i) => [i.id, i.content_type])).toEqual([
+      ["42", "qr_two_lines"],
+      ["7", "qr_only"],
+    ]);
+  });
+
   it("an empty cart says so and offers no print button", async () => {
     localStorage.setItem(CART_KEY, "[]");
     reloadCart();
@@ -154,6 +171,25 @@ describe("CartPage checks and previews", () => {
     expect(screen.getByRole("region", { name: "Preview of Item one" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Preview of Item three" })).toBeVisible();
     expect(screen.queryByRole("region", { name: "Preview of Item two" })).toBeNull();
+  });
+
+  it("a P-touch shows the previews too, without the QL direction choice (#383)", async () => {
+    localStorage.setItem(CART_KEY, JSON.stringify([line("1", "qr_two_lines"), line("3", "qr_only")]));
+    localStorage.setItem("lph.printer", PRINTER_A.id);
+    reloadCart();
+    const { calls } = mockApi({
+      "GET /api/v1/printers": [PRINTER_A],
+      [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id),
+      "GET /api/v1/lookup/snipeit/1": lookup("snipeit", "1", "Item one"),
+      "GET /api/v1/lookup/snipeit/3": lookup("snipeit", "3", "Item three"),
+      "POST /api/v1/render/preview": () => pngResponse(),
+      "POST /api/v1/render/check": pass(2),
+    });
+    await renderApp({ path: "/cart" });
+    await vi.waitFor(() => expect(screen.getAllByRole("img", { name: "Label preview" })).toHaveLength(2), APP_WAIT);
+    expect(screen.queryByRole("radiogroup", { name: "Direction" })).toBeNull();
+    const asked = calls.filter((c) => c.path === "/api/v1/render/preview").map((c) => JSON.parse(c.body!) as Record<string, unknown>);
+    expect(asked.every((b) => b.tape_mm === 12 && !("orientation" in b))).toBe(true);
   });
 
   it("says how many layouts are not shown", async () => {
@@ -230,6 +266,30 @@ describe("CartPage checks and previews", () => {
     await screen.findByRole("list", { name: "Cart" });
     await vi.waitFor(() => expect(calls.some((c) => c.path === `/api/v1/printers/${PRINTER_B.id}/status`)).toBe(true));
     expect(calls.filter((c) => c.path === "/api/v1/render/check")).toEqual([]);
+  });
+});
+
+describe("previews on a tape printer that reports no tape", () => {
+  const cartRoutes = (tape: Record<string, unknown>) => ({
+    "GET /api/v1/printers": [PRINTER_A],
+    [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id, tape),
+    "GET /api/v1/lookup/snipeit/42": { app: "snipeit", id: "42", name: "Cordless drill", url: null, extra: {} },
+    "GET /api/v1/lookup/spoolman/7": { app: "spoolman", id: "7", name: "PLA red", url: null, extra: {} },
+    "POST /api/v1/render/preview": () => pngResponse(),
+    "POST /api/v1/render/check": { results: [] },
+  });
+
+  it("says the width of the preview is assumed", async () => {
+    mockApi(cartRoutes({ tape_loaded: null, tape_width_mm: null }));
+    await renderApp({ path: "/cart" });
+    expect(await screen.findByText("Workshop PT-P750W reports no tape: previews are drawn for 12 mm tape.")).toBeVisible();
+  });
+
+  it("says nothing of the kind when the tape is known", async () => {
+    mockApi(cartRoutes({ tape_loaded: "12mm", tape_width_mm: 12 }));
+    await renderApp({ path: "/cart" });
+    await screen.findByRole("img", { name: "Label preview" });
+    expect(screen.queryByText(/reports no tape/)).toBeNull();
   });
 });
 

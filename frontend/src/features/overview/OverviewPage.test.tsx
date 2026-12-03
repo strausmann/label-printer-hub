@@ -241,9 +241,9 @@ describe("Overview", () => {
 
   describe("integration tiles (phone)", () => {
     const set = (snipeit: boolean, grocy: boolean, spoolman: boolean) => [
-      { name: "snipeit" as const, configured: snipeit },
-      { name: "grocy" as const, configured: grocy },
-      { name: "spoolman" as const, configured: spoolman },
+      { name: "snipeit" as const, configured: snipeit, searchable: false },
+      { name: "grocy" as const, configured: grocy, searchable: false },
+      { name: "spoolman" as const, configured: spoolman, searchable: false },
     ];
 
     it("shows a tile with the status for each configured integration, directly after Needs attention and before Material", async () => {
