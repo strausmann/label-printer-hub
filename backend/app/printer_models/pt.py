@@ -174,6 +174,9 @@ class _PTouchDriver:
     # the device's range; a model whose ptouch class has no heat-shrink tubes narrows it.
     supported_tapes: ClassVar[tuple[TapeSpec, ...]] = PT_TZE_TAPES + PT_HS_2_1_TAPES
     has_cutter: ClassVar[bool] = True
+    # False: a full cutter only. A half cut sent to such a model switches the auto cut off, so the
+    # tape backend cuts fully instead (``PTouchBackend.half_cut_supported``).
+    half_cut_supported: ClassVar[bool] = True
     two_color: ClassVar[bool] = False
     untested: ClassVar[bool] = True
     ptouch_class: ClassVar[type]
@@ -326,6 +329,25 @@ class PTP950NWDriver(_PTouchDriver):
     ptouch_class: ClassVar[type] = ptouch.PTP950NW
 
 
+class PTD600Driver(PTP750WDriver):
+    """Driver for the Brother PT-D600: the PT-P750W driver under its own model id.
+
+    The PT-D600 has the same print head (128 pins, 180 dpi), raster commands and TZe tapes as
+    the PT-P750W, but a full cutter only and no network: it reaches the hub through a USB
+    network bridge (``examples/usb-bridge/``), which reports it as ``MDL:PT-D600``. The backend
+    prints it with the PT-P750W's ``ptouch`` class and never sends it a half cut.
+    """
+
+    model_id = "PT-D600"
+    # Set on purpose, not inherited: the hub has printed on a real PT-D600 (a contributor's test,
+    # the printer then set up as PT-P750W, which sends the same bytes). What no hardware has run
+    # yet is this driver itself (model id, PJL recognition, the full cut): covered by tests only.
+    untested: ClassVar[bool] = False
+    half_cut_supported: ClassVar[bool] = False
+    pjl_signatures: ClassVar[list[str]] = ["PT-D600"]
+    snmp_model_oid_value_substr = "PT-D600"
+
+
 class _PTPQueuePrinter:
     """Private _PrinterLike adapter — produced by a P-touch driver's make_queue_printer."""
 
@@ -446,6 +468,7 @@ class _PTPQueuePrinter:
 # mypy cannot verify Protocol conformance for class-level attributes.
 for _driver in (
     PTP750WDriver,
+    PTD600Driver,
     PTE550WDriver,
     PTP900Driver,
     PTP900WDriver,

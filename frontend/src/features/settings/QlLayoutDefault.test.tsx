@@ -64,13 +64,15 @@ describe("QL printer form", () => {
     await enter("Name", "Office QL-820NWB");
     await enter("Slug", "office-ql");
     await enter("Host", "192.0.2.11");
+    await userEvent.click(screen.getByRole("button", { name: /Model/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /QL-820NWB/ }));
     await userEvent.click(screen.getByRole("button", { name: "Create printer" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const sent = calls.filter((c) => c.method === "POST").at(-1)!.body!;
     expect(JSON.parse(sent)).toMatchObject({ backend: "brother_ql", slug: "office-ql" });
     expect(sent).not.toContain("half_cut");
     expect(sent).not.toContain("cut_defaults");
-  });
+  }, 30_000); // picks the driver and the model, then saves: slow on a loaded machine
 
   it("a P-touch printer keeps the half-cut control", async () => {
     mockApi({ "GET /api/v1/admin/printers": [ADMIN_PRINTER] });

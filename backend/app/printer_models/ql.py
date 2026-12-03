@@ -147,6 +147,7 @@ class _QLDriverBase:
     family: ClassVar[Literal["pt", "ql"]] = "ql"
     supported_tapes: ClassVar[tuple[TapeSpec, ...]]
     has_cutter: ClassVar[bool] = True
+    half_cut_supported: ClassVar[bool] = False  # the half cut is a P-touch feature
     two_color: ClassVar[bool] = False
     untested: ClassVar[bool] = True
 

@@ -3,42 +3,51 @@ SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
-# NNNN — <short title in present tense>
+# NNNN — <the decision, short, in present tense>
 
-- **Status:** Proposed | Accepted | Deprecated | Superseded by ADR-MMMM
+<!-- One decision per ADR, one screen (about 60 lines). Only what is needed to evaluate and apply the decision. Derivations, measurements and discussion live in the issue or PR and are linked under References. Written by the project owner only. -->
+
+- **Status:** Proposed | Accepted | Deprecated | Superseded by NNNN
 - **Date:** YYYY-MM-DD
-- **Deciders:** <names or roles>
-
-## Context
-
-What's the problem? What forces are at play (technical, business, time-pressure, hardware constraints)? What were we trying to achieve when this came up?
-
-Be concrete. Reference specific issues, repos, prior art, hardware quirks. The reader of this document in 18 months has no chat history and no memory of the situation.
+- **Deciders:** <the owner>
+- **Decision labels:** <D<n>, … the register labels code cites>
+- **Applies to:** <modules, paths, API areas, so a reader (or an AI) can tell when this ADR is relevant>
+- **Supersedes:** <NNNN — omit the line if none>
+- **Superseded by:** <NNNN — set later, on the old ADR only; omit while current>
+- **Related:** <NNNN, … — omit if none>
 
 ## Decision
 
-The decision in a single declarative sentence at the top, then 2-4 paragraphs of substance. State it as a positive: "We do X" not "We decided not to do Y."
+<!-- Numbered, testable rules: each one can be checked against code or behaviour. State them as positives ("We do X"). -->
 
-## Options considered
+1.
 
-### Option A — what we picked
-- Pros: …
-- Cons: …
+## Context
 
-### Option B
-- Pros: …
-- Cons: why we didn't pick it
+<!-- 2-4 sentences: the problem and the forces that made a choice necessary. No history, no derivation. -->
 
-### Option C
-- Pros: …
-- Cons: why we didn't pick it
+## Rejected alternatives
+
+<!-- One line each: the option and why it lost. -->
+
+-
 
 ## Consequences
 
-What changes because of this decision? List positive, negative, and neutral consequences. Be specific about which other parts of the system are affected. If there are follow-up actions (issues, ADRs, refactors), name them.
+<!-- What changes because of this: positive, negative, neutral, and the parts of the system it touches. -->
+
+-
+
+## Enforced by
+
+<!-- The test or guard that fails when the rules are broken (path::name), or "not enforced". -->
+
+## Revisit when
+
+<!-- The condition that would reopen the decision (a measurable trigger, not "someday"). -->
 
 ## References
 
-- Issue: #N
-- Spec/research links
-- Related ADRs (depends on / supersedes / superseded by)
+<!-- Issues and PRs: the details, the discussion and the code live there. Full links. A merged ADR is never amended: a changed decision is a new ADR that supersedes this one (README.md). -->
+
+-

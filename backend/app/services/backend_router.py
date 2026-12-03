@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.printer_backends.base import PrinterBackend
 from app.printer_backends.brother_ql_backend import BrotherQLBackend
 from app.printer_backends.ptouch_backend import PTouchBackend
+from app.printer_models.registry import ModelRegistry
 
 if TYPE_CHECKING:
     from app.services.print_service import PrintService
@@ -71,11 +72,13 @@ class PrinterYAMLConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_cut_defaults_vs_backend(self) -> PrinterYAMLConfig:
-        if self.cut_defaults.half_cut and self.backend == "brother_ql":
+        if self.cut_defaults.half_cut and (
+            self.backend == "brother_ql" or not ModelRegistry.half_cut_supported(self.model)
+        ):
             raise PrinterConfigValidationError(
                 f"PrinterYAMLConfig '{self.slug}': cut_defaults.half_cut=True erfordert "
-                f"half_cut_supported=True (nur PT-Series). Setze cut_defaults.half_cut=false "
-                f"für QL-Drucker."
+                f"half_cut_supported=True (nur Modelle mit Halbschnitt, nicht {self.model}). "
+                f"Setze cut_defaults.half_cut=false."
             )
         return self
 

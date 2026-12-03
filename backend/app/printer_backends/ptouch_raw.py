@@ -54,6 +54,13 @@ def _ptouch_class(model_id: str) -> type:
     return printer_cls
 
 
+def _ptouch_half_cut_supported(model_id: str) -> bool:
+    """Whether the driver of *model_id* has a half cutter (``half_cut_supported``, default yes)."""
+    ModelRegistry.ensure_discovered()
+    driver = ModelRegistry.find_by_model_id(model_id)
+    return bool(getattr(driver, "half_cut_supported", True))
+
+
 def _printer_class(model_id: str) -> type:
     try:
         return _ptouch_class(model_id)

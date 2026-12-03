@@ -4934,6 +4934,11 @@ export interface components {
              * @enum {string}
              */
             family: "pt" | "ql";
+            /**
+             * Half Cut Supported
+             * @description The model has a half cutter; without one the hub always cuts fully.
+             */
+            half_cut_supported: boolean;
             /** Has Cutter */
             has_cutter: boolean;
             /**

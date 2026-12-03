@@ -9,7 +9,7 @@ import { LayoutPicker } from "../layout/LayoutPicker";
 import { layoutDefaultFor, layoutWidthOf, type LayoutChoice } from "../layout/ql";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
 import { usePrinterAdmin, usePrinterModels, type AdminPrinter, type PrinterCreate } from "./api";
-import { defaultModel, modelLabel } from "./modelLabel";
+import { modelLabel } from "./modelLabel";
 import { SelectField, SwitchField, TextInput } from "./controls";
 import { ApiError } from "../../api/client";
 import { SaveFeedback, useErrorText } from "./feedback";
@@ -46,9 +46,10 @@ export function PrinterForm({
   const admin = usePrinterAdmin();
   // The model choice comes from the drivers the hub has (#413); the form keeps no list of its own.
   const editing = printer !== null;
-  // Only a new printer chooses its model; editing shows the stored one. A QL printer also needs its model's rolls:
-  // the stored layout default is for the model's own roll (#259: 62 or 102 mm).
-  const modelsQuery = usePrinterModels(!editing || printer?.backend === "brother_ql");
+  // Only a new printer chooses its model; editing shows the stored one. An existing tape printer needs its model's facts:
+  // the rolls of a QL printer (the stored layout default is for the model's own roll, #259: 62 or 102 mm) and whether the
+  // model has a half cutter (some P-touch models have not).
+  const modelsQuery = usePrinterModels(!editing || printer?.backend !== "ipp");
   const models = modelsQuery.data ?? [];
   // A failed list is the reason no model can be chosen: the field says so, and as an invalid field it keeps the form
   // from being sent, so "choose a model" never appears for it.
@@ -58,15 +59,21 @@ export function PrinterForm({
   const [name, setName] = useState(printer?.name ?? "");
   const [slug, setSlug] = useState("");
   const [backend, setBackend] = useState(printer?.backend ?? "ptouch");
-  // "" until the person picks one: then the first tested model of the driver is shown and sent.
-  const [modelPick, setModel] = useState(printer?.model ?? "");
-  const model = modelPick || defaultModel(models, backend);
-  const modelOptions = models.filter((m) => m.backend === backend).map((m) => ({ id: m.model_id, label: modelLabel(m, i18n) }));
+  // "" until the person picks one: the hub has no default model, a tape printer is saved with the one chosen.
+  const [model, setModel] = useState(printer?.model ?? "");
+  // Alphabetical by model name, numbers by value, so a model is quickly found. Not grouped.
+  const byName = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
+  const modelOptions = models
+    .filter((m) => m.backend === backend)
+    .sort((a, b) => byName(a.model_id, b.model_id))
+    .map((m) => ({ id: m.model_id, label: modelLabel(m, i18n) }));
   const [host, setHost] = useState(conn.host ?? "");
   const [port, setPort] = useState(String(conn.port ?? 9100));
   const [timeout, setTimeoutValue] = useState(String(numberIn(printer?.queue, "timeout_s", 30)));
   const [halfCut, setHalfCut] = useState(Boolean(printer?.cut_defaults?.half_cut));
   // The roll the layout default is for; unknown (no control shown) until the model's rolls are loaded.
+  // Unknown (models not loaded yet) counts as supported: the switch is hidden only for a model that says it has none.
+  const halfCutSupported = models.find((m) => m.model_id === model)?.half_cut_supported !== false;
   const layoutWidth = layoutWidthOf(models.find((m) => m.model_id === model)?.tape_widths_mm);
   const storedLayout = layoutDefaultFor(printer?.layout_defaults, layoutWidth ?? 0);
   // The default is only sent when it was touched: saving the form must not pin the tape default.
@@ -138,8 +145,9 @@ export function PrinterForm({
     // Rebuilt, not spread from the stored connection: the stored `snmp` carries `community_set`, never the community.
     const connection = { host: host.trim(), port: portNumber, ...(snmp ? snmp : {}) } as PrinterCreate["connection"];
     const queue = { timeout_s: timeoutNumber };
-    // A QL printer always cuts fully: it has no half cut to default, so the form sends none (263-63).
-    const cut_defaults = isQl ? undefined : { half_cut: halfCut };
+    // A printer without a half cutter (every QL, some P-touch models) always cuts fully: it has no half cut to default, so the
+    // form sends none (263-63).
+    const cut_defaults = isQl || !halfCutSupported ? undefined : { half_cut: halfCut };
     // PUT replaces the whole map: the other widths stay as they are stored.
     const layout_defaults =
       isQl && layoutDraft && layoutWidth !== null
@@ -265,8 +273,8 @@ export function PrinterForm({
       ) : null}
       <div className="grid items-start gap-5 sm:grid-cols-2">
       <TextInput label={t`Queue timeout (seconds)`} value={timeout} onChange={setTimeoutValue} inputMode="numeric" />
-      {/* A QL printer always cuts fully; the half cut is a P-touch feature. */}
-      {isIpp || isQl ? null : (
+      {/* A QL printer always cuts fully; the half cut is a P-touch feature, and not every P-touch has the half cutter. */}
+      {isIpp || isQl || !halfCutSupported ? null : (
         <SwitchField
           label={t`Half cut by default`}
           isSelected={halfCut}

@@ -145,7 +145,8 @@ def test_unknown_ptouch_model_refused_with_the_registry_list() -> None:
     with pytest.raises(ValueError) as exc:
         PTouchBackend(host="192.0.2.1", model_id="Imaginary-9000")
     known = sorted(d.model_id for d in _drivers() if d.backend == "ptouch")
-    assert known == sorted(FORMER_MAP)
+    # the six former models plus the PT-D600 (USB bridge, its driver subclasses the PT-P750W's)
+    assert known == sorted([*FORMER_MAP, "PT-D600"])
     assert str(exc.value) == f"Unknown printer_model 'Imaginary-9000'; known: {known}"
 
 
