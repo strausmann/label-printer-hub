@@ -24,12 +24,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 - `QL tape across/along` machinery for other types: `services/ql_layout.py` (`ACROSS_TAPES_MM` = 62, 102; `ALONG_TAPES_MM`; `ACROSS_MAX_LENGTH_PX` = 50 mm). Tape length limit check: `TapeLabelTooLongError` / `check_label_lengths` on the backends.
 - Docs: `website/src/content/docs/integrations/spoolman.mdx` ("Spool label" section, DK table, sample image `website/src/assets/spoolman/spoolman-swatch-samples.png`) and `…/de/integrations/spoolman.mdx`; `docs/designs/1.8.0/spool-label-layouts/` (mockups, stays). Upgrade notes: `website/src/content/docs/admin/upgrades/` (en + de).
 
-## Decisions of this plan (to confirm, see open questions)
+## Decisions of this plan (maintainer rulings of 2026-12-03 applied, see the end)
 
 1. New enum members `spool_classic` and `spool_tower`. `spool_swatch` **stays an enum member** (the OpenAPI document allowed it, ADR 0051 item 8), marked deprecated in its description, and means Classic. One function `canonical(content_type)` in `schemas/content_type.py` maps it; every consumer calls it at its entry (engine, sheet renderer, `check_required`, preview, `summary_of`, queue re-render). Stored jobs keep their value; no migration.
-2. Data model: `SpoolSwatch` only **grows** (additive, defaults): `material: str | None` and `color_code: str | None`. The renderer ignores every other field (vendor, drying, footer … stay in the payload for old clients and stored jobs, are simply not drawn). The old renderer package is removed except `font.py` (moved with its tests).
+2. Data model: `SpoolSwatch` only **grows** (additive, defaults): `material: str | None` only (no colour-code field, ruling 2). The renderer ignores every other field (vendor, drying, footer … stay in the payload for old clients and stored jobs, are simply not drawn). The old renderer package is removed except `font.py` (moved with its tests).
 3. Block lines, in this order, each missing value drops its line (and the line's slot):
-   `vendor` (bold) · `color_name` plus ` (code)` when `color_code` (bold) · `#<spool_id> - <material>` (bold, material omitted with its ` - ` when absent) · `ET: <t> °C` · `BT: <t> °C`.
+   `vendor` (bold) · `color_name` printed as is (bold; a bracket such as `Indigo Blue (31600)` is printed when the filament name already contains it, none is added otherwise) · `#<spool_id> - <material>` (bold, material omitted with its ` - ` when absent) · `ET: <t> °C` · `BT: <t> °C`; when Spoolman has a range it is printed as a range (`ET: 260–280 °C`, en dash), the single value otherwise.
 4. New package `backend/app/services/spool_label/` with the pure geometry (mm) shared by all media, and thin per-medium drawing.
 
 ## Task 0: Preparation
@@ -37,16 +37,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 - [ ] `git pull`; `cd backend && uv sync` (or the repo's usual install); `npm install --no-save` in the repo root (commitlint hook).
 - [ ] Baseline: `cd backend && pytest tests/unit/services tests/unit/sheets -q -k "swatch or spool"` and note the count **with the commit SHA**.
 
-## Task 1: Data — `material` and `color_code` (additive)
+## Task 1: Data — `material` (additive)
 
 **Files:** `app/schemas/spool_swatch.py`, `app/integrations/spoolman/swatch.py`, `app/integrations/spoolman/plugin.py`, settings registry for one new key, `tests/unit/schemas/test_spool_swatch.py`, `tests/unit/integrations/test_spoolman_swatch.py`.
 
-- `SpoolSwatch.material: _Text | None = None`, `SpoolSwatch.color_code: _Text | None = None` (same bounds as `vendor`).
-- `build_swatch(...)`: `material` always from `filament.material` regardless of `title_source`; `color_code` read from the Spoolman extra field named by a new setting `integrations.spoolman.label.color_code_key` (default empty = no code; open question 2). Failure semantics as every other field: a bad field drops only its row, never raises.
+- `SpoolSwatch.material: _Text | None = None` (same bounds as `vendor`). No `color_code` field and no new setting.
+- `build_swatch(...)`: `material` always from `filament.material` regardless of `title_source`. `color_name` is left untouched. Failure semantics as every other field: a bad field drops only its row, never raises.
 - Tests (names → assertion):
-  - `test_swatch_accepts_material_and_color_code_and_defaults_none` → both fields round-trip, old payload without them validates.
+  - `test_swatch_accepts_material_and_defaults_none` → the field round-trips, an old payload without it validates.
   - `test_build_swatch_material_ignores_title_source` → `title_source="name"` still yields `material == "PETG-CF"`.
-  - `test_build_swatch_color_code_from_configured_extra_key` / `_missing_key_gives_none` / `_garbage_value_drops_only_the_code`.
+  - `test_color_name_with_bracket_is_kept_verbatim` / `test_color_name_without_bracket_gets_none` (in `test_spool_lines`, Task 3).
 - Counter-test: make `material` follow `title_source`, `…ignores_title_source` must go red.
 - Verify: `pytest tests/unit/schemas/test_spool_swatch.py tests/unit/integrations/test_spoolman_swatch.py -q`.
 
@@ -68,16 +68,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 ## Task 3: Classic renderer (all media)
 
-**Files (new):** `app/services/spool_label/{__init__,lines,classic,draw}.py`; `font.py` moved from `spool_swatch/` (keep Atkinson Hyperlegible Next — open question 5, mockup uses IBM Plex Sans Condensed); changed: `layout_engine.py`, `sheets/cell_render.py`.
+**Files (new):** `app/services/spool_label/{__init__,lines,classic,draw}.py`; `font.py` moved from `spool_swatch/` (keep Atkinson Hyperlegible Next, ruling 5; the mockup font was a placeholder); changed: `layout_engine.py`, `sheets/cell_render.py`.
 
 Signatures (decisions, bodies are the implementer's):
 
-- `lines.py`: `SpoolLine(text: str, bold: bool)`; `spool_lines(swatch: SpoolSwatch) -> tuple[SpoolLine, ...]` (decision 3 above; ET formatting open question 3); `fit_block(lines, height_mm, max_size_mm, min_size_mm) -> tuple[tuple[SpoolLine, ...], float]` — a port of `fitLines`: line height 1.25 × size, drop lines from the **bottom** until `size >= min_size`, return the kept lines and **one** size.
+- `lines.py`: `SpoolLine(text: str, bold: bool)`; `spool_lines(swatch: SpoolSwatch) -> tuple[SpoolLine, ...]` (decision 3 above; ranges per ruling 3); `fit_block(lines, height_mm, max_size_mm, min_size_mm) -> tuple[tuple[SpoolLine, ...], float]` — a port of `fitLines`: line height 1.25 × size, drop lines from the **bottom** until `size >= min_size`, return the kept lines and **one** size.
 - `classic.py`: `classic_geometry(box_w_mm, box_h_mm) -> ClassicGeometry(qr_box, text_box)` with `p = max(0.8, 0.07 * h)`, QR edge `q = h - 2p` at `(p, p)`, text left `x = p + q + 1.4p`, text width `w - x - p`, max font size `0.17 * h`, minimum font size **1.6 mm** (mockup values; the README states "no font below 1.5 mm" for the measured set, so 1.5 for Tower).
 - `draw.py`: `render_spool_label(swatch, qr_payload, kind, box_w_px, box_h_px, dpi) -> tuple[Image.Image, bool]` (bool: truncated); QR via the existing `build_box_qr`/`swatch_symbol` approach with whole-pixel modules and quiet zone inside the QR box; text via `font.draw_glyphs`/`text_mm`; a line wider than the text width is cut with an ellipsis **after** the block size was chosen (never shrinks one line alone: one size for the block).
 - Media wiring:
-  - **QL DK:** `LayoutEngine.render` dispatches `is_spool_label` before `resolve_layout`. 62 and 102 mm: Classic printed across (image `printable_px` wide, length = Classic height). Other `SWATCH_TAPES` widths: see open question 1; until answered keep their current direction table and draw Classic in it.
-  - **P-touch:** Classic landscape on 18 and 24 mm and also on 12 mm and below if it passes the min-font rule (open question 4); length = what the content needs, never above the tape length limit (`TapeLabelTooLongError` path unchanged); drawn at 180 dpi via `TAPE_GEOMETRY.printable_px`.
+  - **QL DK:** `LayoutEngine.render` dispatches `is_spool_label` before `resolve_layout`. 62 and 102 mm: Classic printed across (image `printable_px` wide, length = Classic height). 29, 38, 50, 54 mm (ruling 1): Classic yes, in the direction the old table gave each width (29 and 54 across, 38 and 50 along), as long as the content needs, never shorter than 30 mm; this table stays, now as the Classic table. Tower is refused there (409 `unsupported_tape`, details `{tape_mm, layout: "spool_tower"}`).
+  - **P-touch:** Classic landscape offered from 12 mm (ruling 4): lines that do not fit at the 1.6 mm minimum drop from the bottom; below 12 mm (4, 6, 9) Classic is not offered (409 `unsupported_tape`); length = what the content needs, never above the tape length limit (`TapeLabelTooLongError` path unchanged); drawn at 180 dpi via `TAPE_GEOMETRY.printable_px`.
   - **Sheet:** `_swatch_cell` becomes `_spool_cell`: box in mm → `render_spool_label` at the job's dpi; the preview and the "does the QR fit" check in `sheets/print_service.py` call the same geometry function (`classic_geometry` / `tower_geometry`) instead of the old tiers, so check and drawing cannot disagree.
 - Tests (`tests/unit/services/test_spool_label_classic.py`, `tests/unit/sheets/test_cell_render_spool_label.py`):
   - `test_classic_block_has_one_font_size_and_bold_first_three_lines` → measured glyph heights of lines 1–5 equal except bold weight; lines 1–3 are bold.
@@ -91,14 +91,14 @@ Signatures (decisions, bodies are the implementer's):
 - Counter-tests (each run once against the unfixed state, result reported): (a) shift text x into the QR box → `…clear_of_qr` red; (b) set the QR quiet zone to 0 → the decode test red on at least one medium (if it stays green the decode test proves nothing: report it); (c) draw line 5 outside the block → "one font size" red.
 - Verify: `pytest tests/unit/services/test_spool_label_classic.py tests/unit/sheets/test_cell_render_spool_label.py -q`.
 
-## Task 4: Tower renderer (all media except 12 mm and narrower)
+## Task 4: Tower renderer (QL 62/102, P-touch from 18 mm, sheet)
 
 **Files:** `app/services/spool_label/tower.py` (+ `draw.py` reuse), `layout_engine.py`, `sheets/cell_render.py`, `services/print_service.py`, `services/render_check.py`.
 
 - `tower_geometry(box_w_mm, box_h_mm) -> TowerGeometry(qr_box, text_box)`: `p = max(0.8, 0.07 * w)`, `q = min(w - 2p, 0.7 * w)`, QR centred at `(w - q)/2, p`; text centred in the box below (`y = 2p + q`, height `h - q - 3p`), width `w - 2p`, max size `0.11 * w`, min **1.5 mm**, anchor middle.
 - `tower_length_mm(width_mm, lines) -> float` (P-touch): `3p + q + n_lines * 0.11 * w * 1.25` (mockup `len(w)`); 24 mm tape → about 39 mm total with the 18 mm print height as `w` — assert the number in a test; if the mockup formula gives another number than 39 mm for the printable width, the test pins the issue's 39 mm and the formula is corrected, not the test.
 - Media:
-  - **P-touch:** width = tape printable height as `w`, length = `tower_length_mm`; offered on 18 and 24 mm; **refused on 12 mm and narrower** with a new `UnsupportedLayoutForTapeError`-style 409 reusing the existing unsupported-tape error shape and code (`unsupported_tape`, details `{tape_mm, layout: "spool_tower"}`); `render_check` gives the per-item verdict, the cart shows it.
+  - **P-touch:** width = tape printable height as `w`, length = `tower_length_mm`; offered on 18 and 24 mm; **refused on 12 mm and narrower**, and on QL widths other than 62/102, with a new `UnsupportedLayoutForTapeError`-style 409 reusing the existing unsupported-tape error shape and code (`unsupported_tape`, details `{tape_mm, layout: "spool_tower"}`); `render_check` gives the per-item verdict, the cart shows it.
   - **QL DK 62/102:** printed across: image `printable_px` wide (the tape width is the label's height in the sense of the mockup, i.e. the tower is turned 90° so the QR is at the start of the feed direction); label **length** = `min(tower_length, tape width mm)`, ≈ 39 mm on 62 mm; text lines that do not fit that length drop from the bottom (the `ACROSS` rule of the mockup), never a longer label. Explicit decision: "never longer than the tape is wide" is a hard `min(...)`.
   - **Sheet:** content drawn as Tower in a box of `(cell_h, cell_w)` and the image turned 90° into the cell (the mockup `sheet` entry `port:[63.5, 38.1]`; turn direction: counter-clockwise, text reads upward — open question 6).
 - Tests (`test_spool_label_tower.py`):
@@ -109,7 +109,7 @@ Signatures (decisions, bodies are the implementer's):
   - `test_tower_sheet_cell_is_turned_90_degrees` → render the unturned Tower and compare with the cell image rotated back: equal.
   - `test_tower_qr_decodes_on_every_medium` (pt18, pt24, ql62, ql102, sheet) → `decode_qr == [payload]`; for QL across and the sheet the QR is decoded in the **printed** orientation (rotated back where the backend turns it).
   - `test_tower_no_ink_outside_label_and_no_text_over_qr` (as Classic).
-  - `test_render_check_flags_tower_on_12mm_per_item` and `test_cart_with_tower_and_other_labels_on_ql62_prints_each_in_its_own_direction` (the old `spool_label_only` verdict logic is replaced: with Classic/Tower on 62/102 every other label type still prints there, no "only the spool label" text for those widths).
+  - `test_render_check_flags_tower_on_12mm_and_ql_29_38_50_54_per_item` and `test_classic_not_offered_below_12mm_on_ptouch` and `test_cart_with_tower_and_other_labels_on_ql62_prints_each_in_its_own_direction` (the old `spool_label_only` verdict logic is replaced: with Classic/Tower on 62/102 every other label type still prints there, no "only the spool label" text for those widths).
 - Counter-tests: remove `min(…, tape width)` → the length test red; centre the text on the label instead of the text box → the centring test red (report if not).
 - Verify: `pytest tests/unit/services/test_spool_label_tower.py tests/unit/services/test_render_check.py -q`.
 
@@ -118,14 +118,14 @@ Signatures (decisions, bodies are the implementer's):
 **Files:** delete `app/services/spool_swatch/{text,metrics,layout,draw}.py` and their tests; keep `schemas/spool_swatch.py` and `integrations/spoolman/swatch.py`; remove `SWATCH_TAPES` users (`SpoolLabelOnlyTapeError` and its preflight, `render_check` spool-only text, `print_service` swatch branches) or re-point them to the new tables; update `tests/helpers/spool_swatch.py`, `tests/fixtures/spool_swatch/drawn_widths.json` (regenerate or delete with a reason).
 
 - Acceptance: `grep -rn "spool_swatch\.\(layout\|metrics\|draw\|text\)\|SWATCH_TAPES\|swatch_tier\|SHEET_METRICS" backend/app` empty; the only remaining `SPOOL_SWATCH` uses are the enum member, `canonical()` and tests of the alias.
-- Settings keys that only fed removed rows (drying, pressure advance, flow ratio, footer) stay registered (they fill `SpoolSwatch` for old clients) but the settings page text is corrected (Task 8). Do not delete settings in this issue.
+- Settings keys that only fed removed rows (drying, pressure advance, flow ratio, footer) stay registered (ruling 8; they fill `SpoolSwatch` for old clients); only their help text is corrected (Task 8). Do not delete settings in this issue.
 - Verify: `pytest backend/tests -q -x` (full suite, after merge of all tasks; first suspect cross-file state if a foreign test fails, see `test-coverage-pflicht`), `ruff check`, `mypy`.
 
 ## Task 6: OpenAPI and generated types
 
 - [ ] Regenerate with the repo generator: `cd frontend && npm run gen:api` (runs `backend/scripts/export_openapi.py`), commit `frontend/src/api/schema.gen.ts` (+ `openapi.json` if tracked).
 - Test: `tests/api/test_openapi_completeness.py` must pass; add `test_content_type_enum_lists_old_and_new_values` → the `ContentType` schema enum contains `spool_swatch`, `spool_classic`, `spool_tower`; `test_spool_swatch_description_says_deprecated`.
-- Contract guard: `tests/fixtures/models_1_7_1.py` untouched; `test_payloads_readable_by_1_7_1` (find the exact module name: it is the test using that fixture) stays green. **Downgrade note:** a stored job with `spool_classic` or `spool_tower` is not readable by 1.7.1 (its `ContentType` literal has no such member). Decide in the upgrade note (open question 7): either new jobs are stored under the old value when the label is Classic, or the way back (ADR 0034) lists them. Plan recommends the second plus a test of what the way back does with them.
+- Contract guard: `tests/fixtures/models_1_7_1.py` untouched; `test_payloads_readable_by_1_7_1` (find the exact module name: it is the test using that fixture) stays green. **Downgrade note:** a stored job with `spool_classic` or `spool_tower` is not readable by 1.7.1 (its `ContentType` literal has no such member). Ruling 7: accepted and documented — the upgrade note and the way back (ADR 0034) say that jobs with the new types are unreadable on 1.7.1. Add a test of what the way back does with such jobs.
 
 ## Task 7: Frontend offers only the new types
 
@@ -134,15 +134,15 @@ Signatures (decisions, bodies are the implementer's):
 - `contentTypesFor("spoolman")` = `["spool_classic", "spool_tower", ...LOOKUP_CONTENT_TYPES]` (old value never listed). `useContentTypeLabel`: `spool_classic` → "Spool label, QR code left" / `spool_tower` → "Spool label, QR code on top" (de: "Spulenetikett, QR-Code links" / "…oben"); `spool_swatch` keeps a label for old carts/jobs ("Spool label").
 - A stored cart line or job with `spool_swatch` is shown and sent as `spool_classic` (map once in `cart.ts` load).
 - `defaultContentTypeFor`: Spoolman with swatch data starts on `spool_classic` on **every** printer (P-touch included now); remove `SWATCH_TAPE_MM` and the "P-touch never carries the spool label" text.
-- Tower hidden (not listed as disabled) when the chosen printer's loaded tape is P-touch ≤ 12 mm; if already chosen and the tape changes, the choice falls back to Classic with a visible note.
+- Tower hidden (not listed as disabled) when the chosen printer's loaded tape is P-touch ≤ 12 mm or a QL width other than 62/102 mm; Classic is hidden on P-touch below 12 mm; if already chosen and the tape changes, the choice falls back to Classic with a visible note.
 - The layout/orientation controls: hidden for spool labels as today (they have their own direction) — `isSpoolLabel(contentType)` helper replaces the `=== "spool_swatch"` checks (7 places).
-- Tests: `apps.test.ts` (`offers classic and tower first for spoolman only`, `never offers spool_swatch`, `default is classic on ptouch, ql and sheet`, `tower not offered on 12 mm`), `cart.test.tsx` (`maps a stored spool_swatch line to spool_classic`), `ItemView.test.tsx`, `CartPage.test.tsx` (`allSwatch` → `allSpoolLabels`), `swatchRequest.test.tsx` (request carries `swatch` for both new types), `CellPanel.test.tsx`.
+- Tests: `apps.test.ts` (`offers classic and tower first for spoolman only`, `never offers spool_swatch`, `default is classic on ptouch, ql and sheet`, `tower not offered on 12 mm or ql 29-54`, `classic not offered below 12 mm on ptouch`), `cart.test.tsx` (`maps a stored spool_swatch line to spool_classic`), `ItemView.test.tsx`, `CartPage.test.tsx` (`allSwatch` → `allSpoolLabels`), `swatchRequest.test.tsx` (request carries `swatch` for both new types), `CellPanel.test.tsx`.
 - Counter-test: re-add `spool_swatch` to the list → `never offers spool_swatch` red.
 - Verify: `cd frontend && npm run typecheck && npx vitest run && npm run i18n:compile`.
 
 ## Task 8: Documentation (en + de), screenshots, upgrade note
 
-**Files:** `website/src/content/docs/integrations/spoolman.mdx` and `de/integrations/spoolman.mdx` (rewrite "Spool label": the two layouts, the five lines, the media table incl. P-touch widths, 62/102 mm across, sheet turned, "not on 12 mm tape", old API value = Classic; remove footer/column/tier text and the 29–54 mm table if open question 1 says so), settings text for the label-field keys, `website/src/assets/spoolman/spoolman-swatch-samples.png` replaced by new sample pictures (generated from the real renderer with fictitious spools, not from mockups), `frontend/e2e/readme-screenshots.spec.ts` (`spool-label`), README screenshot if it shows the old label, `website/src/content/docs/admin/upgrades/to-1-8-0.md` + de (what changed, old value = Classic, way back).
+**Files:** `website/src/content/docs/integrations/spoolman.mdx` and `de/integrations/spoolman.mdx` (rewrite "Spool label": the two layouts, the five lines, the media table incl. P-touch widths, 62/102 mm across, sheet turned, "not on 12 mm tape", old API value = Classic; remove footer/column/tier text; the 29–54 mm table stays for Classic), settings text for the label-field keys, `website/src/assets/spoolman/spoolman-swatch-samples.png` replaced by new sample pictures (generated from the real renderer with fictitious spools, not from mockups), `frontend/e2e/readme-screenshots.spec.ts` (`spool-label`), README screenshot if it shows the old label, `website/src/content/docs/admin/upgrades/to-1-8-0.md` + de (what changed, old value = Classic, way back).
 - Docs must show **both** layouts (acceptance of #493). Fictitious data only; no real instance names.
 - Verify: `cd website && npm run build`, the repo's docs link check, `pytest backend/tests/test_docs_paths.py backend/tests/test_documented_image_version.py -q`; Playwright screenshot run per the header of `readme-screenshots.spec.ts`.
 
@@ -152,13 +152,13 @@ Signatures (decisions, bodies are the implementer's):
 - [ ] Security audit at the ship gate (`security-audit-vor-auslieferung`): new input surface is the two optional `SpoolSwatch` text fields (already `sanitise_text`-bounded) and the content-type values; one run on the changed surface, HIGH/CRITICAL block.
 - [ ] External bots (Codex review, nachprüfung after each fix), then milestone ADR comparison is the owner's (no ADR written by this branch; the "Classic replaces swatch, alias, `canonical()`" decision is for the owner to record).
 
-## Open questions (need the maintainer)
+## Maintainer rulings (2026-12-03, replace the former open questions)
 
-1. **Other QL DK widths 29, 38, 50, 54 mm:** the old spool label printed there (own direction table, `SWATCH_TAPES`). The issue names 62/102. Keep Classic on those four (drawn in the old directions), or drop them (then 1.8.0 removes a working medium and the "Only the spool label prints" cart logic disappears)? Plan assumes: keep Classic there, Tower only on 62/102.
-2. **Colour code source:** Spoolman has no standard field. Plan adds the setting `integrations.spoolman.label.color_code_key` (extra field). Alternative: parse `(31600)` from the filament name, or use `external_id`. Which?
-3. **ET when the extra field is a range** (`nozzle_c` is a pair, e.g. 250–270): print `ET: 250-270 °C`, the upper value, or the middle? The mockup shows one number (270).
-4. **Classic on P-touch 12 mm and narrower:** allowed if the minimum font fits (plan assumption), or only 18/24 mm? On 9 mm and below almost nothing fits.
-5. **Font:** the mockup is drawn in IBM Plex Sans Condensed, the code base uses Atkinson Hyperlegible Next for the old label and IBM Plex Mono Bold for tape labels. Plan keeps Atkinson (already bundled and measured); a condensed face would fit more text per line.
-6. **Sheet turn direction** (90° clockwise or counter-clockwise) and **QL across direction** (QR first or last in feed direction): mockup `sheet-light.png` / `ql62-light.png` show the intended reading direction; confirm they are binding.
-7. **Way back (1.7.1):** jobs stored with `spool_classic`/`spool_tower` are unreadable by 1.7.1. Accept and document, or store Classic under `spool_swatch` for 1.8.x? Plan recommends accept + document (ADR 0034).
-8. **Settings page:** keep the now unused label-field settings (drying, pressure advance, flow, footer) visible, or hide them? Plan keeps the keys (they feed API data) and only corrects the text.
+1. QL 29/38/50/54 mm: Classic yes, Tower no. Tower on QL only 62/102 mm; on P-touch from 18 mm, not 12 mm.
+2. Colour code: no new setting, no extra field, no `color_code` field. A bracket already in the filament name is printed as is, otherwise none.
+3. ET/BT: a range is printed as a range (`ET: 260–280 °C`), the single value otherwise.
+4. Classic on P-touch: offered from 12 mm; lines that do not fit at minimum 1.6 mm drop from the bottom; below 12 mm not offered.
+5. Font: keep the existing label font (Atkinson Hyperlegible Next); the mockup font was a placeholder.
+6. The mockup PNGs (`docs/designs/1.8.0/spool-label-layouts/png/`) are binding for arrangement and rotation direction (sheet turn, QL across).
+7. Rollback to 1.7.1: accepted and documented (ADR 0034) that jobs with the new types are unreadable there.
+8. Unused label settings: keep the keys, only fix their help text.
