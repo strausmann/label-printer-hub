@@ -2692,7 +2692,7 @@
         "type": "object"
       },
       "ContentType": {
-        "description": "Tape-independent semantic content types for label rendering.",
+        "description": "Tape-independent semantic content types for label rendering.\n\n``spool_swatch`` is deprecated: it is still accepted and means ``spool_classic``; new\nclients send ``spool_classic`` or ``spool_tower`` (ADR 0051).",
         "enum": [
           "qr_only",
           "qr_one_line",
@@ -2701,7 +2701,9 @@
           "text_one_line",
           "text_two_lines",
           "qr_with_listing",
-          "spool_swatch"
+          "spool_swatch",
+          "spool_classic",
+          "spool_tower"
         ],
         "title": "ContentType",
         "type": "string"
