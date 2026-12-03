@@ -6,7 +6,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
-import { PANEL, SECONDARY_BUTTON } from "../ui";
+import { PANEL, SECONDARY_BUTTON, SECTION_WIDTH } from "../ui";
 import { SelectField, SwitchField, TextInput } from "../settings/controls";
 import { SaveFeedback } from "../settings/feedback";
 import { invalidGeometry } from "../../api/errorDetail";
@@ -292,7 +292,7 @@ export function TypeForm({ mode, onDone }: { mode: FormMode; onDone: (createdKey
     <form
       aria-label={heading}
       noValidate
-      className={`${PANEL} flex max-w-2xl min-w-0 flex-col gap-6`}
+      className={`${PANEL} flex min-w-0 flex-col gap-6 ${SECTION_WIDTH}`}
       onSubmit={(event) => {
         event.preventDefault();
         submit();

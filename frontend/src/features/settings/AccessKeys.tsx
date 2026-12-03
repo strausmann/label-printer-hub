@@ -71,7 +71,7 @@ function CreateKey({ onCreated }: { onCreated: (plaintext: string) => void }) {
   return (
     <form
       aria-label={t`Create an API key`}
-      className={`${PANEL} flex max-w-xl flex-col gap-5`}
+      className={`${PANEL} flex flex-col gap-5`}
       onSubmit={(event) => {
         event.preventDefault();
         admin.create.mutate(
@@ -87,8 +87,10 @@ function CreateKey({ onCreated }: { onCreated: (plaintext: string) => void }) {
         );
       }}
     >
-      <TextInput label={t`Key name`} value={name} onChange={setName} description={t`A name that tells you who uses it, for example “Kept”.`} />
-      <CheckboxChoices label={t`Scopes`} value={scopes} options={scopeOptions} onChange={setScopes} />
+      <div className="grid items-start gap-5 md:grid-cols-2">
+        <TextInput label={t`Key name`} value={name} onChange={setName} description={t`A name that tells you who uses it, for example “Kept”.`} />
+        <CheckboxChoices label={t`Scopes`} value={scopes} options={scopeOptions} onChange={setScopes} />
+      </div>
       <KeyPrinterChoice value={printers} onChange={setPrinters} admin={isAdmin} />
       <div>
         <Button type="submit" isDisabled={name.trim() === "" || scopes.length === 0 || noPrinter || admin.create.isPending} className={PRIMARY_BUTTON}>
@@ -227,7 +229,7 @@ function WebhookForm({ views }: { views: SettingView[] }) {
 
   return (
     <form
-      className="flex max-w-xl flex-col gap-4"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         setSaved(false);

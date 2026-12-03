@@ -15,7 +15,7 @@ import { defaultContentTypeFor, isLookupApp, useAppName } from "../lookup/apps";
 import { useCart, type LookupApp } from "../lookup/cart";
 import { resolveInput } from "../lookup/labelUrl";
 import { useRecent, type RecentItem, type RecentKind } from "../lookup/recent";
-import { PANEL, SECONDARY_BUTTON, SECTION_HEADING } from "../ui";
+import { PANEL, SECONDARY_BUTTON, SECTION_HEADING, SECTION_WIDTH } from "../ui";
 import { useIntegrationStates, useIsAdmin } from "./api";
 import { ItemList } from "./ItemList";
 import { useKnownBase } from "./useKnownBase";
@@ -96,7 +96,7 @@ function Start({ app }: { app: LookupApp }) {
           {state?.searchable ? <ItemList key={app} app={app} /> : null}
         </>
       ) : (
-        <section className={`${PANEL} flex max-w-xl flex-col items-start gap-3`}>
+        <section className={`${PANEL} flex flex-col items-start gap-3 ${SECTION_WIDTH}`}>
           <p>{t`${appName} is not set up yet, so there is nothing to look up.`}</p>
           {admin ? (
             <Link to="/settings/integrations" className="text-link underline underline-offset-2">

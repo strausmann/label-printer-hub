@@ -29,7 +29,7 @@ export function AboutPage() {
         title={t({ message: "Licence", context: "heading" })}
         intro={t`This hub is free software under the GNU Affero General Public License, version 3 or later. You can get the source of exactly this version at any time.`}
       >
-        <dl className={`${PANEL} max-w-xl`}>
+        <dl className={`${PANEL}`}>
           <Row label={t({ message: "Licence", context: "field label" })}>
             <span className="font-mono">{info?.license ?? "…"}</span>
           </Row>

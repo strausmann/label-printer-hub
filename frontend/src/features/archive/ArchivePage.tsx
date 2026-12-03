@@ -11,7 +11,7 @@ import { formatMm } from "../sheets/cellState";
 import { typeTitle } from "../sheets/typeLabel";
 import { FIELD, PRIMARY_BUTTON } from "../../shell/SignIn";
 import { LABEL, SelectField, SwitchField, TextInput } from "../settings/controls";
-import { PANEL, SECONDARY_BUTTON } from "../ui";
+import { PANEL, SECONDARY_BUTTON, SECTION_WIDTH } from "../ui";
 import { useCatalog, useSheetTypeFacets, useSheetTypes, type SheetTypeRead } from "./api";
 import { CatalogTab, MiniGrid } from "./CatalogTab";
 import { ImportDialog } from "./ImportDialog";
@@ -105,7 +105,7 @@ function UsageLines({ type }: { type: SheetTypeRead }) {
 function NoTypesYet({ admin, onCatalog, onImport }: { admin: boolean; onCatalog: () => void; onImport: () => void }) {
   const { t } = useLingui();
   return (
-    <section aria-labelledby="no-types-heading" className={`${PANEL} flex max-w-2xl flex-col gap-4`}>
+    <section aria-labelledby="no-types-heading" className={`${PANEL} flex flex-col gap-4 ${SECTION_WIDTH}`}>
       <h2 id="no-types-heading" className="text-section font-bold">{t`No sheet types yet`}</h2>
       <p className="m-0">{t`A new hub starts with no sheet types. Add the ones you use from the catalog; each takes one click. You can also import a type from a file.`}</p>
       <div className="flex flex-wrap gap-3">
@@ -260,7 +260,7 @@ export function SheetArchivePage() {
         {freshHub && !open ? (
           <NoTypesYet admin={admin} onCatalog={() => showTab("catalog")} onImport={() => setImporting(true)} />
         ) : (
-        <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
+        <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,clamp(22rem,24vw,30rem))_minmax(0,1fr)] lg:items-start">
           <div className={`flex min-w-0 flex-col gap-4 ${open ? "hidden lg:flex" : ""}`}>
             <Button
               aria-expanded={filtersOpen}
@@ -281,7 +281,7 @@ export function SheetArchivePage() {
               className={`${PANEL} ${filtersOpen ? "flex" : "hidden"} flex-col gap-4 lg:flex`}
             >
               <TextInput label={t`Search`} value={typed.q} onChange={typed.setQ} maxLength={MAX_QUERY} description={t`Vendor, key, description or product code`} />
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
                 <SelectField
                   label={t`Page size`}
                   value={search.page ?? ANY}
@@ -306,7 +306,7 @@ export function SheetArchivePage() {
                 <TextInput label={t`Label width (mm)`} value={typed.w} onChange={typed.setW} inputMode="decimal" />
                 <TextInput label={t`Label height (mm)`} value={typed.h} onChange={typed.setH} inputMode="decimal" />
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
                 <SelectField
                   label={t`State`}
                   value={search.state ?? ANY}
@@ -359,7 +359,7 @@ export function SheetArchivePage() {
               list.data.length === 0 ? (
                 <p className="text-ink-2">{t`No sheet type matches.`}</p>
               ) : (
-                <ul aria-label={t`Sheet types`} className="flex flex-col gap-2 lg:max-h-[65dvh] lg:overflow-y-auto lg:p-1">
+                <ul aria-label={t`Sheet types`} className="flex flex-col gap-2 lg:max-h-[65dvh] lg:-mx-1 lg:overflow-y-auto lg:p-1">
                   {list.data.map((type) => (
                     <TypeRow key={type.key} type={type} selected={type.key === open} />
                   ))}
@@ -377,7 +377,7 @@ export function SheetArchivePage() {
                 onLeave={() => void navigate({ to: "/sheets/archive", search: (prev) => ({ ...prev, type: undefined }) })}
               />
             ) : (
-              <p className="hidden text-ink-2 lg:block">{t`Choose a sheet type to see its measurements and versions.`}</p>
+              <p className="hidden rounded-r3 bg-sunken p-6 text-ink-2 lg:block">{t`Choose a sheet type to see its measurements and versions.`}</p>
             )}
           </div>
         </div>

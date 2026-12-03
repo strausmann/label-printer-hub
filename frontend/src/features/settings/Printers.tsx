@@ -39,7 +39,7 @@ export function Printers() {
       ) : printers.data.length === 0 ? (
         <p className="text-ink-2">{t`No printers yet.`}</p>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="grid gap-3">
           {printers.data.map((printer) => {
             const address =
               printer.backend === "ipp"

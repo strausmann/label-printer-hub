@@ -158,7 +158,8 @@ export function CartPage() {
       )}
 
       {(cart.items.length > 0 || sheetPrinted) && (
-        <>
+        <div className="flex flex-col gap-6">
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_28rem] xl:items-start">
           {cart.items.length > 0 && <ul aria-label={t`Cart`} className="flex flex-col gap-2">
             {cart.items.map((item) => {
               const itemName = item.name;
@@ -166,8 +167,8 @@ export function CartPage() {
               const flagged = flag && !flag.ok ? flag : null;
               const flagId = `cart-flag-${item.app}-${item.id}`;
               return (
-              <li key={`${item.app}:${item.id}`} aria-describedby={flagged ? flagId : undefined} className="grid gap-3 rounded-r3 border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
-                <span className="flex min-w-0 flex-col">
+              <li key={`${item.app}:${item.id}`} aria-describedby={flagged ? flagId : undefined} className="grid gap-3 rounded-r3 border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+                <span className="flex min-w-0 flex-col xl:col-span-3 2xl:col-span-1">
                   <Link
                     to="/lookup/$app/$id"
                     params={{ app: item.app, id: item.id }}
@@ -185,7 +186,7 @@ export function CartPage() {
                   <select
                     value={item.content_type}
                     aria-label={t`Layout of ${itemName}`}
-                    className={`${FIELD} min-w-0 sm:max-w-56`}
+                    className={`${FIELD} min-w-0 flex-1 2xl:min-w-56`}
                     onChange={(e) => cart.setContentType(item, e.target.value as ContentType)}
                   >
                     {contentTypesFor(item.app).map((c) => (
@@ -216,7 +217,7 @@ export function CartPage() {
             })}
           </ul>}
 
-          <section aria-labelledby="cart-print-h" className={`${PANEL} flex max-w-md flex-col gap-4`}>
+          <section aria-labelledby="cart-print-h" className={`${PANEL} flex flex-col gap-4 xl:order-2`}>
             <h2 id="cart-print-h" className="text-section font-bold">{t`Print`}</h2>
             <PrinterPicker printers={usable} value={selected?.id ?? null} onChange={choose} loading={printers.isPending} statuses={statuses} />
             {/* A cart of spool labels only has nothing to turn or arrange (#346). */}
@@ -256,7 +257,9 @@ export function CartPage() {
             {readOnly && !pagePrinter && cart.items.length > 0 && <p className={`${HINT} m-0`}>{t`Printing needs a print or admin key.`}</p>}
             {outcome?.kind === "failed" && <p role="alert" className="text-bad">{errorText(outcome.error)}</p>}
           </section>
+        </div>
 
+          {/* Full width below the cart and the Print panel: the printer picker always comes first. */}
           {pagePrinter && selected && (
             <SheetSection
               items={cart.items}
@@ -273,7 +276,7 @@ export function CartPage() {
               }}
             />
           )}
-        </>
+        </div>
       )}
     </div>
   );
