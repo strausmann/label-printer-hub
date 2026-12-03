@@ -35,7 +35,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 ## Context
 
-The project grew from a hub for two Brother printers into a tool for printers, sheet types, archives and integrations. "Label Printer Hub" describes a part of that, is long, and its abbreviations drifted apart across code, image, command line and documentation. Some old names live outside our control (compose files, environment files, exported files, API clients, registry pulls); a rename that breaks them turns a branding decision into an outage.
+The project grew from a hub for two Brother printers into a tool for printers, sheet types, archives and integrations. "Label Printer Hub" (now the subtitle of Labelyard) describes a part of that, is long, and its abbreviations drifted apart across code, image, command line and documentation. Some old names live outside our control (compose files, environment files, exported files, API clients, registry pulls); a rename that breaks them turns a branding decision into an outage.
 
 ## Rejected alternatives
 
