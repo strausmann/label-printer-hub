@@ -193,6 +193,8 @@ class SpoolLabelOnlyTapeError(UnsupportedTapeError):
     def __init__(self, *, tape_mm: int, content_types: tuple[str, ...]) -> None:
         super().__init__(tape_mm=tape_mm)
         self.content_types = content_types
+        self.spool_layout = "spool_classic"
+        """The spool label layout these widths carry (Classic only, #493)."""
         Exception.__init__(
             self,
             f"Only the spool label prints on {tape_mm}mm tape; the other labels "

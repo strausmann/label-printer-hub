@@ -112,7 +112,11 @@ def describe_print_error(exc: Exception) -> KnownPrintError:
             f"Only the spool label prints on {exc.tape_mm} mm tape. Remove the other labels "
             "from the cart or load 62 mm tape."
         )
-        detail = {"tape_mm": exc.tape_mm, "content_types": list(exc.content_types)}
+        detail = {
+            "tape_mm": exc.tape_mm,
+            "content_types": list(exc.content_types),
+            "layout": exc.spool_layout,
+        }
     elif isinstance(exc, UnsupportedTapeError):
         message = _UNSUPPORTED_WIDTH if exc.orientation is None else _UNSUPPORTED_ORIENTATION
         detail = {"tape_mm": exc.tape_mm}

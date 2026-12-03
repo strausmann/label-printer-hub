@@ -29,21 +29,25 @@ from app.config import get_settings
 from app.models.job import Job as DbJob
 from app.models.printer import Printer
 from app.printer_backends.mock_backend import MockPrinterBackend
+from app.schemas.content_type import ContentType
 from app.schemas.label_data import LabelData
 from app.schemas.spool_swatch import SpoolSwatch
 from app.services.backend_router import BackendRouter
+from app.services.layout_engine import LayoutEngine
 from app.services.rate_limiter import _rate_limiter
-from app.services.spool_swatch import (
-    SHEET_METRICS,
-    SWATCH_TAPES,
-    layout_for_box,
-    place_swatch,
-    render_tape_swatch,
-)
+from app.services.spool_label.orientation import SPOOL_QL_DOTS
+from app.sheets.cell_render import DEFAULT_CELL_RENDERER
 from httpx import ASGITransport, AsyncClient
 from PIL import Image
 
 from tests.helpers.spool_swatch import L4737REV, seed_box
+
+
+def _expected(swatch: SpoolSwatch, tape_mm: int = 62) -> Image.Image:
+    """The spool label as the engine draws it: what a job prints and a preview shows."""
+    data = LabelData(source_app="spoolman", qr_payload=URL, swatch=swatch)
+    return LayoutEngine().render(tape_mm, ContentType.SPOOL_SWATCH, data)
+
 
 pytestmark = pytest.mark.asyncio
 
@@ -189,21 +193,19 @@ async def test_preview_with_raw_swatch_renders_png(hub: Hub) -> None:
     async with hub.running() as (client, _):
         body = await _lookup(client)
         image = await _preview_png(client, body["extra"]["swatch"], URL)
-    assert image.size == (696, 425)
+    assert image.height == SPOOL_QL_DOTS[62]  # an upright image of the printable height
 
 
 async def test_preview_on_the_other_dk_widths(hub: Hub) -> None:
-    """29/54 mm across (the tape's dots wide), 38/50 mm along (an upright band the tape's dots
-    high), each exactly the image the job prints (#346)."""
+    """Every QL width an upright image of the tape's dots high, each exactly the image the job
+    prints (#346, #493)."""
     async with hub.running() as (client, _):
         body = await _lookup(client)
-        for tape_mm, side in ((29, "w"), (38, "h"), (50, "h"), (54, "w")):
+        for tape_mm in (29, 38, 50, 54, 62):
             image = await _preview_png(client, body["extra"]["swatch"], URL, tape_mm)
-            dots = SWATCH_TAPES[tape_mm].dots
-            assert (image.width if side == "w" else image.height) == dots, tape_mm
+            assert image.height == SPOOL_QL_DOTS[tape_mm], tape_mm
             swatch = SpoolSwatch.model_validate(body["extra"]["swatch"])
-            expected = render_tape_swatch(swatch, URL, tape_mm)
-            assert image.convert("1").tobytes() == expected.tobytes(), tape_mm
+            assert image.convert("1").tobytes() == _expected(swatch, tape_mm).tobytes(), tape_mm
 
 
 async def test_preview_refuses_an_unbounded_swatch(hub: Hub) -> None:
@@ -233,8 +235,7 @@ async def test_raw_print_with_swatch_renders(hub: Hub) -> None:
         await _done(r.json()["job_id"])
     label = LabelData(source_app="manual", qr_payload=URL, swatch=body["extra"]["swatch"])
     assert label.swatch is not None
-    expected = render_tape_swatch(label.swatch, URL)
-    assert hub.backend.printed_images[-1].tobytes() == expected.tobytes()
+    assert hub.backend.printed_images[-1].tobytes() == _expected(label.swatch).tobytes()
 
 
 async def test_raw_print_with_unbounded_swatch_is_422(hub: Hub) -> None:
@@ -263,9 +264,9 @@ async def test_preview_equals_the_print_job_image(hub: Hub) -> None:
         body = await _lookup(client)
         preview = await _preview_png(client, body["extra"]["swatch"], URL)
         row = await _lookup_job(client)
-    assert row.payload["options"]["orientation"] == "across"
+    assert row.payload["options"]["orientation"] == "along"
     printed = hub.backend.printed_images[-1]
-    assert printed.size == preview.size == (696, 425)
+    assert printed.size == preview.size
     assert printed.convert("L").tobytes() == preview.convert("L").tobytes()
 
 
@@ -276,19 +277,23 @@ async def test_stored_job_rerenders_identically(hub: Hub) -> None:
     assert again.tobytes() == hub.backend.printed_images[-1].tobytes()
 
 
-async def test_sheet_preview_and_job_cell_draw_the_same_swatch(hub: Hub) -> None:
+async def test_sheet_preview_and_job_cell_draw_the_same_spool_label(hub: Hub) -> None:
     async with hub.running() as (client, _):
         body = await _lookup(client)
     preview_label = LabelData(source_app="spoolman", qr_payload=URL, swatch=body["extra"]["swatch"])
     stored = LabelData(**preview_label.model_dump(mode="json"))  # what a sheet job keeps
-    layout = layout_for_box(*seed_box(L4737REV), SHEET_METRICS)
-    assert preview_label.swatch is not None and stored.swatch is not None
-    a = place_swatch(preview_label.swatch, layout, SHEET_METRICS)
-    b = place_swatch(stored.swatch, layout, SHEET_METRICS)
-    assert a.layout.tier is b.layout.tier
-    assert a.layout.qr_box == b.layout.qr_box
-    assert [c.tab for c in a.columns] == [c.tab for c in b.columns]
-    assert a.runs == b.runs
+    w, h = seed_box(L4737REV)
+
+    def cell(label: LabelData) -> bytes:
+        return DEFAULT_CELL_RENDERER.render(
+            box_w_mm=w / 100,
+            box_h_mm=h / 100,
+            dpi=300,
+            content_type=ContentType.SPOOL_CLASSIC,
+            data=label,
+        ).image.tobytes()
+
+    assert cell(preview_label) == cell(stored)
 
 
 async def test_webhook_spoolman_label_is_unchanged(hub: Hub) -> None:
@@ -321,7 +326,11 @@ async def test_mixed_batch_on_38mm_names_the_layouts_that_cannot_print(hub: Hub)
         "Only the spool label prints on 38 mm tape. Remove the other labels from the cart or "
         "load 62 mm tape."
     )
-    assert detail["error_detail"] == {"tape_mm": 38, "content_types": ["qr_two_lines"]}
+    assert detail["error_detail"] == {
+        "tape_mm": 38,
+        "content_types": ["qr_two_lines"],
+        "layout": "spool_classic",
+    }
     assert hub.backend.printed_images == []
 
 
@@ -339,4 +348,8 @@ async def test_render_check_on_38mm_flags_only_the_other_labels(hub: Hub) -> Non
     assert second["error_message"] == (
         "Only the spool label prints on 38 mm tape; this layout needs 62 mm tape."
     )
-    assert second["error_detail"] == {"tape_mm": 38, "spool_label_only": True}
+    assert second["error_detail"] == {
+        "tape_mm": 38,
+        "spool_label_only": True,
+        "layout": "spool_classic",
+    }
