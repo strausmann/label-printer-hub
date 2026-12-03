@@ -419,6 +419,8 @@ class PrinterRuntime:
                 # #258: the layout defaults are read per job, so an edit needs no re-wire.
                 if wiring.service is not None:
                     wiring.service.set_layout_defaults(parse_layout_defaults(row.layout_defaults))
+                    # D39: the cut default is not in the key either; the next job reads it.
+                    wiring.service.set_half_cut_default(bool(row.cut_defaults_half_cut))
                 return
         await self._detach_locked(printer_id)
         if row is not None and row.enabled:
@@ -662,6 +664,7 @@ class PrinterRuntime:
                 layout_defaults=parse_layout_defaults(printer.layout_defaults),
                 event_bus=getattr(self._app.state, "event_bus", None),
                 roll_colour=self.roll_tracker.colour_of,
+                half_cut_default=bool(printer.cut_defaults_half_cut),
             )
             self._router.register_service(cfg.slug, service)
             if self._started:

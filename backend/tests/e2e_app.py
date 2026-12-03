@@ -172,12 +172,44 @@ class _FakeGrocy(_FakeIntegration):
         )
 
 
+#: The fictitious spools the fake Spoolman lists (#242, #383): id, name, material, grams left,
+#: colours, location. Their ids are apart from the ones other specs look up, which keep the
+#: generic "Spoolman item".
+_SPOOLS: tuple[tuple[str, str, str, int, tuple[str, ...], str | None], ...] = (
+    ("37", "TecBears PLA Dual Silk Red/Blue", "PLA", 740, ("C62828", "1E4FD8"), "Shelf A"),
+    ("36", "Northern Spool TPU 95A Red", "TPU", 120, ("C62828",), None),
+    ("35", "Northern Spool ABS White", "ABS", 955, ("F5F5F5",), "Dry box"),
+    ("34", "Polar Filament PETG Transparent Blue", "PETG", 312, ("3A7BD5",), None),
+    ("33", "Polar Filament PLA Silk Gold", "PLA", 870, ("C9A227",), "Shelf B"),
+    ("32", "TecBears PLA Matte Black", "PLA", 1000, ("1A1A1A",), "AMS 1 · slot 1"),
+    ("31", "TecBears PETG Orange", "PETG", 640, ("FF5F00",), "AMS 1 · slot 2"),
+)
+
+
 class _FakeSpoolman(_FakeIntegration):
-    """Spoolman with one fictitious spool per id, carrying the swatch label's data (#346)."""
+    """Spoolman with one fictitious spool per id, carrying the swatch label's data (#346).
+
+    It also lists and searches the spools of :data:`_SPOOLS`, newest first: every word must be
+    part of the name, material or location (the plugin's own matching has its unit tests).
+    """
+
+    async def search(self, query: str, *, offset: int, limit: int) -> Any:
+        from app.integrations.base import SearchHits
+        from app.schemas.lookup import LookupHit
+
+        words = query.casefold().split()
+        hits = tuple(
+            LookupHit(id=i, name=n, detail=m, remaining_g=g, colors=list(c), location=loc)
+            for i, n, m, g, c, loc in _SPOOLS
+            if all(w == i or w in f"{n} {m} {loc or ''}".casefold() for w in words)
+        )
+        return SearchHits(hits=hits[offset : offset + limit], total=len(hits))
 
     async def lookup(self, identifier: str) -> Any:
         from app.schemas.label_data import LabelData
         from app.schemas.spool_swatch import SpoolSwatch
+
+        listed = {spool[0]: spool for spool in _SPOOLS}.get(identifier)
 
         url = f"https://spoolman.example.invalid/spool/show/{identifier}"
         swatch = SpoolSwatch(
@@ -198,10 +230,10 @@ class _FakeSpoolman(_FakeIntegration):
         )
         return LabelData(
             source_app=self.name,
-            title=f"{self.display_name} item",
+            title=listed[1] if listed else f"{self.display_name} item",
             primary_id=f"#{identifier}",
             qr_payload=url,
-            secondary=("640g remaining",),
+            secondary=(f"{listed[3]}g remaining",) if listed else ("640g remaining",),
             swatch=swatch,
         )
 

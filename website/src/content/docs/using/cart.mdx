@@ -13,13 +13,19 @@ Look up or scan an item and choose **Add to cart** instead of printing it right 
 
 In an item's **Print onto a sheet**, **Add to cart** collects the item for one sheet run; **Open cart** keeps the sheet and tray you chose.
 
+To collect many Spoolman spools at once, tick them in the spool list of the Spoolman page (see [Spoolman](/integrations/spoolman/#many-spools-at-once)).
+
+## What each label shows
+
+Every line of the cart has its own **Layout**, the same choice as in the item view: QR code, code and title, QR code only, code only, the spool label for Spoolman spools, and so on. Change it there to make one label different from the others; the preview follows.
+
 ## The cart icon
 
 The cart icon sits in the top bar on every page, on a computer and on a phone, next to the notification bell. A badge shows how many **items** the cart holds, the rows of the cart page, not the number of copies: two items with three and four copies each count as 2. Above 99 the badge reads **99+**. An empty cart shows no badge, and the icon still opens the cart. Screen readers hear "Cart, 2 items" or "Cart, empty". The count follows the cart live, also when you change it in another tab of the same browser.
 
 ## Previews and warnings
 
-On a Brother QL with 62 mm or 102 mm tape the cart shows a preview for each layout in it, not only for the first item. Labels with the same layout look alike, so the cart draws the first item of each one, in the order of the cart. It shows at most four previews and says how many more layouts it leaves out.
+With a tape printer chosen, a Brother QL or a P-touch, the cart shows a preview for each layout in it, not only for the first item. Labels with the same layout look alike, so the cart draws the first item of each one, in the order of the cart. It shows at most four previews and says how many more layouts it leaves out.
 
 <Screenshot shot="cart-check" lang="en" alt="The cart with previews of two layouts and a warning on an item whose QR code does not fit the tape." />
 
@@ -31,7 +37,7 @@ The warning does not stop you: the print button stays on. Remove the item, pick 
 
 Open the cart and print everything in it:
 
-- **On a tape printer** the labels go into the printer's queue together, as one batch (see [print queue](/using/queue/)).
+- **On a tape printer** the labels go into the printer's queue together, as one batch (see [print queue](/using/queue/)). Between the labels the printer cuts as **Half cut by default** in the printer's settings says: with it on, a half cut keeps the labels on one strip; with it off, each label is cut off. A printer without a half cutter always cuts fully. The same setting is the default of every print with several labels on that printer. The API can override it per print; the web interface cannot yet.
 - **Onto a sheet** the preview places the labels on the free cells. What does not fit stays in the cart for the next sheet (see [sheets](/using/sheets/)).
 
 If an item was deleted in its app since you added it, the hub cannot print it and tells you. Remove it from the cart and print again.

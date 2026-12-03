@@ -571,6 +571,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lookup/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List or search an integration's items
+         * @description One page of the integration's items, newest first, for picking several to print (#242, #383).  A blank ``q`` lists them all.  Spoolman matches every word of ``q`` against the spool id (a number, ``#12`` for the id only, ``41-50`` for a range) and against vendor, filament name, material, location and lot number.  An integration that cannot list its items answers 404 ``integration_search_unsupported``; errors otherwise map like the item lookup.  The hits carry no links: ``GET /api/v1/lookup/{app}/{id}`` has them.
+         */
+        get: operations["search_api_v1_lookup__app__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lookup/{app}/{entity_id}": {
         parameters: {
             query?: never;
@@ -2395,7 +2415,7 @@ export interface components {
         BatchRequest: {
             /**
              * Half Cut Override
-             * @description Override half_cut for all items in this batch. If the printer backend does not support half_cut (e.g. QL-Series), the value is forced to False and a warning is logged.
+             * @description Override half_cut for all items in this batch. Omitted: the printer's 'Half cut by default' setting (cut_defaults.half_cut) decides. If the printer backend does not support half_cut (e.g. QL-Series), the value is forced to False and a warning is logged.
              */
             half_cut_override?: boolean | null;
             /** Items */
@@ -3842,6 +3862,11 @@ export interface components {
              * @enum {string}
              */
             name: "snipeit" | "grocy" | "spoolman";
+            /**
+             * Searchable
+             * @default false
+             */
+            searchable: boolean;
         };
         /** InstallRequest */
         InstallRequest: {
@@ -4073,6 +4098,77 @@ export interface components {
             pass_no: number | null;
             /** Run No */
             run_no: number;
+        };
+        /**
+         * LookupHit
+         * @description One item of a listing or search (#242, #383): enough to recognise and pick it.
+         *
+         *     ``id`` is ready for ``GET /api/v1/lookup/{app}/{id}`` and for the batch print. The texts
+         *     come from the integration and are cut like a label's text; there is no link to the
+         *     integration here, the item view has it.
+         */
+        LookupHit: {
+            /**
+             * Colors
+             * @description Spools only: the filament colours as RRGGBB codes (several: multi-colour)
+             */
+            colors?: string[];
+            /**
+             * Detail
+             * @description One line of context from the integration (for a spool: its material)
+             */
+            detail?: string | null;
+            /**
+             * Id
+             * @description The identifier the item lookup and the batch print take
+             */
+            id: string;
+            /**
+             * Location
+             * @description Where the item is, if the app knows
+             */
+            location?: string | null;
+            /**
+             * Name
+             * @description The item's name, the same title its label carries
+             */
+            name: string;
+            /**
+             * Remaining G
+             * @description Spools only: the filament left on the spool, in grams
+             */
+            remaining_g?: number | null;
+        };
+        /**
+         * LookupPage
+         * @description One page of an integration's items, newest first (ADR 0013, #242, #383).
+         */
+        LookupPage: {
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "snipeit" | "grocy" | "spoolman";
+            /** Items */
+            items: components["schemas"]["LookupHit"][];
+            /**
+             * Page
+             * @description The page asked for, from 1
+             */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /**
+             * Total
+             * @description How many items match, over all pages
+             */
+            total: number;
+            /**
+             * Truncated
+             * @description The search read only the newest items of a very large collection: older ones can match without being counted
+             * @default false
+             */
+            truncated: boolean;
         };
         /**
          * LookupResult
@@ -4746,9 +4842,9 @@ export interface components {
             copies: number;
             /**
              * Half Cut
-             * @default false
+             * @description Half cut between the labels of this print. Omitted: the printer's 'Half cut by default' setting (cut_defaults.half_cut) decides, and a single label is cut fully. true or false is taken as asked. Never a half cut on a printer without a half cutter (QL printers, a PT model with a full cutter only): the value is ignored there.
              */
-            half_cut: boolean;
+            half_cut?: boolean | null;
             /**
              * High Resolution
              * @default false
@@ -4777,7 +4873,6 @@ export interface components {
              * @default {
              *       "auto_cut": true,
              *       "copies": 1,
-             *       "half_cut": false,
              *       "high_resolution": false,
              *       "last_page": true
              *     }
@@ -8594,6 +8689,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GrocyChoreResult"];
                 };
+            };
+            /** @description The request names an integration this hub does not have. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The integration failed or its upstream could not be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    search_api_v1_lookup__app__get: {
+        parameters: {
+            query?: {
+                /** @description Words to match */
+                q?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                app: "snipeit" | "grocy" | "spoolman";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupPage"];
+                };
+            };
+            /** @description The integration cannot list or search its items. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request names an integration this hub does not have. */
             422: {

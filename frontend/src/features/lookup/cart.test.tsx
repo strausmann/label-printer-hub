@@ -61,6 +61,15 @@ describe("cart", () => {
     expect(result.current.items).toEqual([{ ...asset, copies: 2 }]);
   });
 
+  it("setContentType changes what one line prints and leaves the others", () => {
+    const { result } = renderHook(() => useCart(), { wrapper });
+    act(() => result.current.add(asset));
+    act(() => result.current.add(spool));
+    act(() => result.current.setContentType(spool, "spool_swatch"));
+    expect(result.current.items).toEqual([asset, { ...spool, content_type: "spool_swatch" }]);
+    expect((JSON.parse(localStorage.getItem(CART_KEY)!) as CartItem[])[1]!.content_type).toBe("spool_swatch");
+  });
+
   it("the same id in two apps is two items, and remove takes only the one asked for", () => {
     const { result } = renderHook(() => useCart(), { wrapper });
     act(() => result.current.add({ ...asset, id: "7" }));

@@ -32,7 +32,7 @@ describe("navigation entries", () => {
   });
 
   it("navGroups keeps the integrations group when only integrations are configured", () => {
-    const integrations: IntegrationState[] = [{ app: "grocy", configured: true }];
+    const integrations: IntegrationState[] = [{ app: "grocy", configured: true, searchable: false }];
     const ids = navGroups({ isOn: () => false, admin: true, integrations }).map((g) => g.id);
     expect(ids).toContain("integrations");
     const none = navGroups({ isOn: () => false, admin: true, integrations: [] }).map((g) => g.id);

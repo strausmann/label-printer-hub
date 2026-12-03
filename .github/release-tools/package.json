@@ -9,5 +9,9 @@
     "@semantic-release/release-notes-generator": "14.1.1",
     "conventional-changelog-conventionalcommits": "9.3.1",
     "semantic-release": "25.0.9"
+  },
+  "//overrides": "@semantic-release/npm is semantic-release default-plugin set only; .releaserc.json lists its plugins explicitly, so it is never loaded. It pulls in npm, which bundles tar, glob and minimatch versions with open advisories that no npm release has fixed yet. Aliased to a tiny package so the bundle drops out of the tree. Drop when an npm release bundles tar >= 8.0.2, or when .releaserc.json starts using @semantic-release/npm.",
+  "overrides": {
+    "@semantic-release/npm": "npm:@semantic-release/error@4.0.0"
   }
 }

@@ -133,6 +133,8 @@ const removeItems = (list: readonly SubmittedLine[]): void =>
 const clear = (): void => commit([]);
 const setCopies = (key: CartKey, copies: number): void =>
   mutate((stored) => stored.map((i) => (sameItem(i, key) ? { ...i, copies: clampCopies(copies) } : i)));
+const setContentType = (key: CartKey, contentType: ContentType): void =>
+  mutate((stored) => stored.map((i) => (sameItem(i, key) ? { ...i, content_type: contentType } : i)));
 
 /** The body item the batch endpoint takes: the server looks the item up again when it prints. */
 export const toBatchItem = (item: CartItem, layout?: LayoutOptions) => ({
@@ -167,6 +169,8 @@ export interface Cart {
   /** Takes out the copies a print took; copies or lines added meanwhile stay. */
   removeItems(list: readonly SubmittedLine[]): void;
   setCopies(key: CartKey, copies: number): void;
+  /** What one line prints (#383): its layout, as the item view picks it. */
+  setContentType(key: CartKey, contentType: ContentType): void;
   clear(): void;
   /** Sends every item as ONE batch to the printer. The cart empties only once the server accepted it. */
   print(printerKey: string, layout?: LayoutOptions): Promise<BatchRead>;
@@ -192,5 +196,5 @@ export function useCart(): Cart {
     },
     [client],
   );
-  return { items: shown, add, remove, removeItems, setCopies, clear, print };
+  return { items: shown, add, remove, removeItems, setCopies, setContentType, clear, print };
 }

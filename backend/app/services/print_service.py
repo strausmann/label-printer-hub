@@ -45,6 +45,7 @@ from app.schemas.label_data import LabelData
 from app.schemas.label_layout import LabelOrientation, LayoutDefault, QlLayoutPreset
 from app.schemas.print_request import PrintOptions, PrintRequest, RawLabelData
 from app.schemas.tape_geometry import TAPE_GEOMETRY
+from app.services.cut_resolution import backend_half_cut_supported, resolve_half_cut
 from app.services.layout_engine import LayoutEngine
 from app.services.lookup_gate import BatchDeadline, lookup_gate
 from app.services.print_error_codes import print_error_code
@@ -100,6 +101,7 @@ class PrintService:
         layout_defaults: Mapping[int, LayoutDefault] | None = None,
         event_bus: Any = None,  # optional EventBus: failed deferred jobs are announced on it
         roll_colour: RollColour | None = None,
+        half_cut_default: bool = False,
     ) -> None:
         self._printer_id = printer_id
         self._printer_slug = printer_slug
@@ -112,6 +114,7 @@ class PrintService:
         self._layout_defaults: dict[int, LayoutDefault] = dict(layout_defaults or {})
         self._event_bus = event_bus
         self._roll_colour = roll_colour
+        self._half_cut_default = half_cut_default
         # #281: the completions of deferred jobs that still run (cancelled on a stop/re-wire).
         # Task -> its job id; a job id leaves ``_unhanded`` once its payload is complete.
         self._deferred: dict[asyncio.Task[None], UUID] = {}
@@ -121,6 +124,19 @@ class PrintService:
     def layout_defaults(self) -> dict[int, LayoutDefault]:
         """The stored layout default per tape width (a copy)."""
         return dict(self._layout_defaults)
+
+    def set_half_cut_default(self, value: bool) -> None:
+        """Take over the printer's "Half cut by default" (no re-wire; the next job uses it)."""
+        self._half_cut_default = bool(value)
+
+    def _resolve_half_cut(self, requested: bool | None, *, labels: int = 1) -> bool:
+        """The cut of a print on this printer: the one resolver, with this printer's facts."""
+        return resolve_half_cut(
+            requested,
+            printer_default=self._half_cut_default,
+            backend_supports=backend_half_cut_supported(self._backend),
+            labels=labels,
+        )
 
     def set_layout_defaults(self, defaults: Mapping[int, LayoutDefault]) -> None:
         """Replace the printer's stored layout defaults per tape width (#258).
@@ -210,7 +226,7 @@ class PrintService:
         tape_band = band(tape_mm)
         label_text = text(tape_mm)
         image = await asyncio.to_thread(render_test_label, tape_mm, label_text, tape_band)
-        options = PrintOptions(orientation=LabelOrientation.ALONG)
+        options = PrintOptions(orientation=LabelOrientation.ALONG, half_cut=False)
         label_data = LabelData(
             source_app="manual",
             primary_id=label_text.printer,
@@ -324,7 +340,7 @@ class PrintService:
             tape_mm=tape_mm,
             auto_cut=options.auto_cut,
             high_resolution=options.high_resolution,
-            half_cut=options.half_cut,
+            half_cut=bool(options.half_cut),
             last_page=options.last_page,
             # The QL backend rotates on this flag only (#258); PT adapters ignore it.
             orientation=str(orientation),
@@ -354,7 +370,14 @@ class PrintService:
         tape_mm, roll = await self._loaded_tape_mm()
         orientation, preset = self._resolve_layout_for(tape_mm, content_type, options)
         # The job stores what was actually rendered, so a restart re-renders the same label.
-        options = options.model_copy(update={"orientation": orientation, "layout_preset": preset})
+        # The job stores the cut that was resolved now: a retry or a recovery never decides again.
+        options = options.model_copy(
+            update={
+                "orientation": orientation,
+                "layout_preset": preset,
+                "half_cut": self._resolve_half_cut(options.half_cut),
+            }
+        )
 
         label_data = await resolve(tape_mm)
         # asyncio.to_thread: render() is CPU-bound (QR generation + font rendering).
@@ -546,7 +569,11 @@ class PrintService:
             options = PrintOptions()
             orientation, preset = self._resolve_layout(tape_mm, options)
             options = options.model_copy(
-                update={"orientation": orientation, "layout_preset": preset}
+                update={
+                    "orientation": orientation,
+                    "layout_preset": preset,
+                    "half_cut": self._resolve_half_cut(options.half_cut),
+                }
             )
             content_type = requested
             if content_type is ContentType.QR_THREE_LINES and not label.secondary:
@@ -594,7 +621,7 @@ class PrintService:
                 tape_mm=tape_mm,
                 auto_cut=options.auto_cut,
                 high_resolution=options.high_resolution,
-                half_cut=options.half_cut,
+                half_cut=bool(options.half_cut),
                 last_page=options.last_page,
                 orientation=str(orientation),
             )

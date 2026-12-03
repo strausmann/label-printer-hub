@@ -875,7 +875,7 @@ describe("fix round 1", () => {
     mockApi({ "GET /api/v1/settings": settingsList(), "GET /api/v1/admin/api-keys": [] });
     await renderApp({
       path: "/settings/integrations",
-      info: { integrations: [{ name: "snipeit", configured: false }, { name: "grocy", configured: true }, { name: "spoolman", configured: true }] },
+      info: { integrations: [{ name: "snipeit", configured: false, searchable: false }, { name: "grocy", configured: true, searchable: false }, { name: "spoolman", configured: true, searchable: false }] },
     });
     const snipe = await screen.findByRole("group", { name: "Snipe-IT" });
     // Settings say url + key are saved, but the plugin does not accept them.
@@ -892,7 +892,7 @@ describe("fix round 1", () => {
       "GET /api/v1/settings": settingsList({ "integrations.snipeit.api_key": { is_set: true, state: "undecryptable" } }),
       "GET /api/v1/admin/api-keys": [],
     });
-    await renderApp({ path: "/settings/integrations", info: { integrations: [{ name: "snipeit", configured: false }] } });
+    await renderApp({ path: "/settings/integrations", info: { integrations: [{ name: "snipeit", configured: false, searchable: false }] } });
     const snipe = await screen.findByRole("group", { name: "Snipe-IT" });
     expect(within(snipe).getByText("Not set up")).toBeVisible();
     expect(within(snipe).getByText(/cannot be used/i)).toBeVisible();
