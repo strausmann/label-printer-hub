@@ -177,13 +177,13 @@ def test_empty_material_leaves_material_none() -> None:
 
 
 def test_empty_bar_source_prints_the_id() -> None:
-    from app.services.spool_swatch import swatch_text
+    from app.services.spool_label.lines import spool_lines
 
     payload = _full()
     payload["filament"]["material"] = ""
     swatch = _build(payload)
     assert swatch.title is None
-    assert swatch_text(swatch).title == "#12"
+    assert [ln.text for ln in spool_lines(swatch)][2] == "#12"
     assert swatch.color_name == "Orange"
 
 

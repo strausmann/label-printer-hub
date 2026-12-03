@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Shared fixtures of the swatch label tests (#346): media boxes and fictitious spools."""
+"""Shared fixtures of the spool label tests (#346): seeded sheet boxes and a rich spool."""
 
 from __future__ import annotations
 
@@ -13,14 +13,10 @@ from app.seed.sheet_seed import load_seed
 from app.sheets.cell_render import content_box
 from app.sheets.exchange import geometry_from_doc
 from app.sheets.geometry import Geometry
-from PIL import Image
 
 SAMPLE_URL = "https://labels.example.org/spool/show/12"
-QL_BOX = (5690, 3395)
-"""Content box of the 62 x 36 mm QL tape: 672 x 401 px at 300 dpi, in hmm."""
 
 L4737REV = "avery-zweckform-l4737rev"
-L4736REV = "avery-zweckform-l4736rev"
 Z6121 = "avery-zweckform-6121"
 
 
@@ -35,27 +31,6 @@ def seed_geometry(key: str) -> Geometry:
 def seed_box(key: str) -> tuple[int, int]:
     """Content box (w, h) in hmm of the first cell of a seeded sheet type."""
     box = content_box(seed_geometry(key), 1)
-    return box.w, box.h
-
-
-def label_box(label_w: int, label_h: int) -> tuple[int, int]:
-    """Content box of a label without a seed entry (rectangle, unknown corner radius)."""
-    g = Geometry(
-        page_size="A4",
-        page_w=21000,
-        page_h=29700,
-        label_w=label_w,
-        label_h=label_h,
-        cols=1,
-        rows=1,
-        pitch_x=label_w,
-        pitch_y=label_h,
-        margin_top=0,
-        margin_left=0,
-        corner_radius=None,
-        shape="rectangle",
-    )
-    box = content_box(g, 1)
     return box.w, box.h
 
 
@@ -91,9 +66,3 @@ def every_row(language: str = "en", **kw: Any) -> SpoolSwatch:
     }
     base.update(kw)
     return swatch(language, **base)
-
-
-def ink_bbox(image: Image.Image) -> tuple[int, int, int, int] | None:
-    """Bounding box of the black pixels of a ``1`` or ``L`` image (x1/y1 exclusive)."""
-    gray = image.convert("L")
-    return gray.point(lambda v: 255 if v < 128 else 0).getbbox()

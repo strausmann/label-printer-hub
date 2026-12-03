@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The helpers that replace swatch_orientation and swatch_for_batch (#493, decision 6)."""
+"""The QL batch helpers of the spool labels (#493, decision 6)."""
 
 from __future__ import annotations
 
