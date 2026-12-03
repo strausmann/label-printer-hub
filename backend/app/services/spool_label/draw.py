@@ -162,6 +162,23 @@ def symbol_fits(
     return module >= max(1, min_module_px)
 
 
+def text_fits(kind: SpoolKind, modules: int, box_w_px: int, box_h_px: int, dpi: int) -> bool:
+    """Whether at least the first text line keeps the minimum size next to the symbol: the
+    geometry of ``symbol_fits`` (margin enlarged for the quiet ring) and the rule of ``fit_block``.
+    The sheet planner asks this too, so a cell never prints a QR code without any text (#494)."""
+    k = 25.4 / dpi
+    geo_fn = _geometry_fn(kind)
+    geo = geo_fn(box_w_px * k, box_h_px * k)
+    module = round(geo.qr_box.edge / k) // modules if modules else 0
+    need = QUIET_RING_MODULES * module * k
+    if need > geo.margin + 1e-9:
+        geo = geo_fn(box_w_px * k, box_h_px * k, need)
+    if geo.text_box.w <= 0:
+        return False
+    kept, _ = fit_block((SpoolLine("#0", True),), geo.text_box.h, geo.max_size, geo.min_size)
+    return bool(kept)
+
+
 def _refusal(
     payload: str, edge_px: int, min_module_px: int, *, kind: SpoolKind, sheet: bool, ecc: Ecc
 ) -> Exception:

@@ -90,7 +90,7 @@ from app.services.lookup_gate import BatchDeadline
 from app.services.lookup_service import AppLookupService, LookupFailedError, UnknownAppError
 from app.services.page_jobs import PagePayload, snapshot_to_deviation
 from app.services.ql_layout import INK_THRESHOLD
-from app.services.spool_label.draw import symbol_fits
+from app.services.spool_label.draw import symbol_fits, text_fits
 from app.services.spool_label.font import to_px
 from app.settings_store import SettingsStore
 from app.sheets import cell_label
@@ -1424,6 +1424,8 @@ def check_item_fits(
             kind, modules, w_px, h_px, render_dpi, sheet_min_module_px(render_dpi)
         ):
             raise ItemContentMismatchError(index, ("qr_payload",))
+        if not text_fits(kind, modules, w_px, h_px, render_dpi):
+            raise ItemContentMismatchError(index, ("label_size",))  # a QR without any text line
         return
     qr_does_not_fit = has_qr(content_type) and not _qr_fits_at(
         item.label.qr_payload or "", box.w / 100, box.h / 100, render_dpi

@@ -10,7 +10,7 @@ Without the bound the box was sized from the cell height only, so on a cell tall
 from __future__ import annotations
 
 import pytest
-from app.services.spool_label.draw import render_spool_label, symbol_fits
+from app.services.spool_label.draw import render_spool_label, symbol_fits, text_fits
 from app.services.spool_label.geometry import (
     CLASSIC_MIN_TEXT_MM,
     TOWER_MIN_SIZE_MM,
@@ -126,3 +126,18 @@ def test_a_tower_cell_too_short_for_a_symbol_and_a_line_is_refused() -> None:
         render_spool_label(
             spool(), SAMPLE_URL, "tower", box_w, box_h, DPI, min_module_px=minimum, sheet=True
         )
+
+
+def test_a_tower_cell_whose_text_would_fall_under_the_minimum_is_refused() -> None:
+    """40 x 12 mm turned upright: the symbol fits, but the largest line size (11 % of the 12 mm
+    width) is under the 1.5 mm minimum, so no line would be drawn (#494 review)."""
+    w_px, h_px = _tower_upright(40.0, 12.0)
+    minimum = sheet_min_module_px(DPI)
+    assert symbol_fits("tower", 29, w_px, h_px, DPI, minimum)
+    assert not text_fits("tower", 29, w_px, h_px, DPI)
+
+
+@pytest.mark.parametrize(("w_mm", "h_mm"), TOWER_CELLS)
+def test_tower_cells_that_print_keep_a_text_line(w_mm: float, h_mm: float) -> None:
+    w_px, h_px = _tower_upright(w_mm, h_mm)
+    assert text_fits("tower", 29, w_px, h_px, DPI)
