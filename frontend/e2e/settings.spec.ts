@@ -214,6 +214,11 @@ test.describe.serial("settings", () => {
     await page.getByRole("textbox", { name: "Name" }).fill("Shelf QL");
     await page.getByRole("textbox", { name: "Slug" }).fill("shelf-ql");
     await page.getByRole("textbox", { name: "Host" }).fill("192.0.2.30");
+    // The form starts without a model and is not sent without one: a QL printer, so the QL driver and its model.
+    await page.getByRole("button", { name: /Driver/ }).click();
+    await page.getByRole("option", { name: "Brother QL" }).click();
+    await page.getByRole("button", { name: /Model/ }).click();
+    await page.getByRole("option", { name: /QL-820NWB/ }).click();
     await shot(page, "task-13-printers-form-desktop.png", true);
     await page.getByRole("button", { name: "Create printer" }).click();
     const row = page.getByRole("listitem").filter({ hasText: "Shelf QL" });
@@ -320,6 +325,8 @@ test.describe.serial("settings", () => {
       await form.getByRole("textbox", { name: "Name" }).fill(name);
       await form.getByRole("textbox", { name: "Slug" }).fill(slug);
       await form.getByRole("textbox", { name: "Host" }).fill("192.0.2.31");
+      await form.getByRole("button", { name: /Model/ }).click();
+      await page.getByRole("option", { name: /PT-P750W/ }).click();
       const community = form.getByLabel("SNMP community");
       await expect(community).toHaveAttribute("type", "password");
       // The switch input is visually hidden: a person clicks its label.

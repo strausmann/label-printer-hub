@@ -54,6 +54,7 @@ def _expected() -> list[dict[str, Any]]:
                 "tape_widths_mm": widths,
                 "max_tape_mm": max(widths),
                 "has_cutter": d.has_cutter,
+                "half_cut_supported": d.half_cut_supported,
                 "two_color": d.two_color,
                 "untested": d.untested,
                 "dpi": {"x": d.dpi[0], "y": d.dpi[1]},

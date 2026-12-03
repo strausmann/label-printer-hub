@@ -987,3 +987,33 @@ async def test_probe_log_line_cannot_be_forged_through_the_name(
     message = record.getMessage()
     assert "\n" not in message and "\r" not in message and "\x1b" not in message
     assert "evil2026-01-01 ERROR forged entry[2K" in message
+
+
+@pytest.mark.asyncio
+async def test_half_cut_is_refused_for_a_model_without_a_half_cutter(hub: Hub) -> None:
+    headers = await _created(hub)
+    refused = await hub.client.post(
+        ADMIN,
+        json=_tape_payload(model="PT-D600", cut_defaults={"half_cut": True}),
+        headers=headers,
+    )
+    assert refused.status_code == 422, refused.text
+    ok = await hub.client.post(
+        ADMIN, json=_tape_payload(model="PT-D600", slug="d600"), headers=headers
+    )
+    assert ok.status_code == 201, ok.text
+    patched = await hub.client.put(
+        f"{ADMIN}/d600", json={"cut_defaults": {"half_cut": True}}, headers=headers
+    )
+    assert patched.status_code == 422, patched.text
+    assert _error(patched)["error_code"] == "half_cut_not_supported"
+    unchanged = await _db_printer("d600")
+    assert unchanged is not None
+    assert unchanged.cut_defaults_half_cut is False
+    # A model with a half cutter still takes it.
+    p750 = await hub.client.post(
+        ADMIN,
+        json=_tape_payload(slug="p750", name="P750", cut_defaults={"half_cut": True}),
+        headers=headers,
+    )
+    assert p750.status_code == 201, p750.text

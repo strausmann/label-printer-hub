@@ -6231,6 +6231,11 @@
             "title": "Family",
             "type": "string"
           },
+          "half_cut_supported": {
+            "description": "The model has a half cutter; without one the hub always cuts fully.",
+            "title": "Half Cut Supported",
+            "type": "boolean"
+          },
           "has_cutter": {
             "title": "Has Cutter",
             "type": "boolean"
@@ -6271,6 +6276,7 @@
           "tape_widths_mm",
           "max_tape_mm",
           "has_cutter",
+          "half_cut_supported",
           "two_color",
           "untested",
           "dpi"

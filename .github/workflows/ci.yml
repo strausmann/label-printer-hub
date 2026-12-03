@@ -236,6 +236,31 @@ jobs:
       - name: Check the sheet-type catalog index
         run: python3 scripts/catalog_index.py --check
 
+  usb-bridge:
+    name: USB bridge — tests and lint
+    # examples/usb-bridge/ is a network service that runs on a user's computer (ADR 0036): its
+    # tests and its lint run on every push and pull request, like the code in backend/ and scripts/.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Same ruff version and rules as the backend job (backend/pyproject.toml).
+      - name: Install ruff
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ruff"
+          "$RUNNER_TEMP/ruff/bin/pip" install --quiet "ruff==0.17.6"
+          echo "$RUNNER_TEMP/ruff/bin" >> "$GITHUB_PATH"
+
+      - name: Lint the bridge
+        run: ruff check --config backend/pyproject.toml examples/usb-bridge
+
+      - name: Check the bridge formatting
+        run: ruff format --check --config backend/pyproject.toml examples/usb-bridge
+
+      - name: Run the bridge tests
+        run: python3 -m unittest discover -s examples/usb-bridge -v
+
   brand-guard:
     name: Brand guard — old product name
     # Fails on any leftover of the old product name outside the documented

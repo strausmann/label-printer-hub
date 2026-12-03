@@ -33,6 +33,9 @@ class PrinterModelRead(BaseModel):
     tape_widths_mm: list[int] = Field(description="Widths of the tapes or rolls it takes, sorted.")
     max_tape_mm: int = Field(description="The widest tape or roll it takes.")
     has_cutter: bool
+    half_cut_supported: bool = Field(
+        description="The model has a half cutter; without one the hub always cuts fully."
+    )
     two_color: bool = Field(description="The model can print two colours (the hub prints one).")
     untested: bool = Field(
         description="Driven like a tested model, but nobody has printed on one with the hub yet."
@@ -49,6 +52,7 @@ def _read(driver: Any) -> PrinterModelRead:
         tape_widths_mm=widths,
         max_tape_mm=max(widths),
         has_cutter=driver.has_cutter,
+        half_cut_supported=driver.half_cut_supported,
         two_color=driver.two_color,
         untested=driver.untested,
         dpi=TapeResolution(x=driver.dpi[0], y=driver.dpi[1]),

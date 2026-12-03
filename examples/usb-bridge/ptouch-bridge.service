@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# systemd unit of the USB network bridge (examples/usb-bridge/ptouch_bridge.py).
+# Install: /usr/local/bin/ptouch-bridge (the script) and /etc/systemd/system/ptouch-bridge.service,
+# then: sudo systemctl daemon-reload && sudo systemctl enable --now ptouch-bridge
+
+[Unit]
+Description=USB network bridge for a Brother P-touch (TCP 9100 + SNMP) for Labelyard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /usr/local/bin/ptouch-bridge
+Environment=PTB_DEVICE=/dev/usb/lp0
+Environment=PTB_NET_IF=wlan0
+Environment=PTB_COMMUNITY=public
+Environment=PTB_LABEL_COUNTER=auto
+Restart=always
+RestartSec=2
+
+# No root: the printer device belongs to the group lp, and port 161 needs one capability.
+DynamicUser=yes
+SupplementaryGroups=lp
+StateDirectory=ptouch-bridge
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+# The service needs a USB printer device, IPv4 sockets and nothing else. char-usblp covers
+# /dev/usb/lp0, lp1 ... (the number changes when the printer is plugged into another port), so
+# PTB_DEVICE needs no change here. The bridge binds IPv4 only (AF_INET); a dual-stack change
+# would need AF_INET6 below.
+DevicePolicy=closed
+DeviceAllow=char-usb rw
+RestrictAddressFamilies=AF_INET AF_UNIX
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
