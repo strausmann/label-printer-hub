@@ -106,6 +106,16 @@ class ModelRegistry:
         return best
 
     @classmethod
+    def half_cut_supported(cls, model_id: str) -> bool:
+        """Whether the driver of *model_id* has a half cutter; ``True`` for an unknown model
+        (the unknown model is refused where it is stored, not here)."""
+        cls.ensure_discovered()
+        try:
+            return bool(cls.find_by_model_id(model_id).half_cut_supported)
+        except ModelNotFoundError:
+            return True
+
+    @classmethod
     def find_by_model_id(cls, model_id: str) -> type[PrinterModel]:
         """Return the driver *class* whose ``model_id`` equals *model_id*.
 

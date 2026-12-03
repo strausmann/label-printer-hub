@@ -25,6 +25,7 @@ from app.auth.scope_deps import require_print
 from app.db.session import get_session
 from app.models.printer import Printer
 from app.printer_backends.brother_ql_backend import BrotherQLBackend
+from app.printer_backends.ptouch_backend import PTouchBackend
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
@@ -39,7 +40,9 @@ async def make_client(db_session, monkeypatch):  # type: ignore[no-untyped-def]
     monkeypatch.setattr(batch_route, "dispatch_batch", dispatch)
     clients: list[AsyncClient] = []
 
-    async def _make(*, default_half_cut: bool, supported: bool) -> tuple[AsyncClient, AsyncMock]:
+    async def _make(
+        *, default_half_cut: bool, supported: bool = True, backend: Any = None
+    ) -> tuple[AsyncClient, AsyncMock]:
         printer = Printer(
             name=f"P {len(clients)}",
             slug=f"p{len(clients)}",
@@ -51,8 +54,9 @@ async def make_client(db_session, monkeypatch):  # type: ignore[no-untyped-def]
         db_session.add(printer)
         await db_session.commit()
 
-        backend = MagicMock()
-        backend.half_cut_supported = supported
+        if backend is None:
+            backend = MagicMock()
+            backend.half_cut_supported = supported
         router_stub = MagicMock()
         router_stub.get = lambda _slug: backend
         router_stub.service_for = lambda _slug: MagicMock()
@@ -164,5 +168,28 @@ async def test_batch_default_half_cut_needs_a_neighbour(
         ]
     }
     response = await client.post(f"/api/v1/print/{client.slug}/batch", json=body)
+    assert response.status_code == 202, response.text
+    assert dispatch.await_args.kwargs["half_cut"] is expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("model_id", "override", "expected"),
+    [
+        # A printer wired with the PT-D600 driver (a full cutter only): never a half cut.
+        ("PT-D600", None, False),
+        ("PT-D600", True, False),
+        # The control: a PT-P750W has the half cutter, so the same requests half-cut.
+        ("PT-P750W", None, True),
+        ("PT-P750W", True, True),
+    ],
+)
+async def test_batch_follows_the_driver_half_cutter(
+    make_client: Any, model_id: str, override: bool | None, expected: bool
+) -> None:
+    """The capability comes from the real PT backend of the model's driver (#457), setting ON."""
+    backend = PTouchBackend(host="192.0.2.10", model_id=model_id)
+    client, dispatch = await make_client(default_half_cut=True, backend=backend)
+    response = await client.post(f"/api/v1/print/{client.slug}/batch", json=_body(override))
     assert response.status_code == 202, response.text
     assert dispatch.await_args.kwargs["half_cut"] is expected

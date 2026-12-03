@@ -138,3 +138,31 @@ async def test_preflight_of_a_stored_empty_community_asks_with_public(
     assert printer_backend is not None
     await printer_backend.preflight_check()
     assert seen == [("192.0.2.10", "public")]
+
+
+@pytest.mark.parametrize(
+    ("backend", "model", "accepted"),
+    [
+        ("ptouch", "PT-P750W", True),
+        ("ptouch", "PT-D600", False),  # a full cutter only
+        ("brother_ql", "QL-820NWB", False),
+    ],
+)
+def test_half_cut_default_needs_a_half_cutter(backend: str, model: str, accepted: bool) -> None:
+    from pydantic import ValidationError
+
+    def build() -> PrinterYAMLConfig:
+        return PrinterYAMLConfig(
+            slug="workshop",
+            name="workshop",
+            backend=backend,  # type: ignore[arg-type]
+            model=model,
+            host="192.0.2.10",
+            cut_defaults={"half_cut": True},  # type: ignore[arg-type]
+        )
+
+    if accepted:
+        assert build().cut_defaults.half_cut is True
+    else:
+        with pytest.raises(ValidationError, match="half_cut"):
+            build()

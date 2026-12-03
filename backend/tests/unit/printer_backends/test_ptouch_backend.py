@@ -67,8 +67,16 @@ def test_constructor_rejects_unknown_model() -> None:
         for d in (e if isinstance(e, type) else type(e) for e in ModelRegistry.all())
         if d.backend == "ptouch"
     )
-    # The registry's six P-touch drivers (#413), not a map of the backend.
-    assert known == ["PT-E550W", "PT-P750W", "PT-P900", "PT-P900W", "PT-P910BT", "PT-P950NW"]
+    # The registry's seven P-touch drivers (#413, PT-D600), not a map of the backend.
+    assert known == [
+        "PT-D600",
+        "PT-E550W",
+        "PT-P750W",
+        "PT-P900",
+        "PT-P900W",
+        "PT-P910BT",
+        "PT-P950NW",
+    ]
     with pytest.raises(ValueError) as exc:
         PTouchBackend(host="x", model_id="Imaginary-9000")
     assert str(exc.value) == f"Unknown printer_model 'Imaginary-9000'; known: {known}"
@@ -773,7 +781,7 @@ async def test_print_images_raises_tape_mismatch_at_batch_start(monkeypatch):
 
 
 def test_ptouch_print_multi_passes_labels_array(monkeypatch):
-    """_ptouch_print_multi constructs Labels[] and calls LabelPrinter.print_multi."""
+    """_ptouch_print_multi constructs Labels[] and calls LabelPrinter.print_multi (no half cut)."""
     from app.printer_backends.ptouch_backend import _ptouch_print_multi
 
     captured: dict[str, object] = {}
@@ -805,11 +813,11 @@ def test_ptouch_print_multi_passes_labels_array(monkeypatch):
         model_id="PT-FAKE01",
         auto_cut=True,
         high_resolution=False,
-        half_cut=True,
+        half_cut=False,
     )
 
     assert captured["num_labels"] == 4
-    assert captured["half_cut"] is True
+    assert captured["half_cut"] is False
     assert captured["high_resolution"] is False
 
 

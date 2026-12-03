@@ -141,6 +141,10 @@ class ConnectionKindMismatchError(Exception):
     """An update's ``connection`` does not fit the stored printer's backend."""
 
 
+class HalfCutNotSupportedError(Exception):
+    """``cut_defaults.half_cut`` was set on a printer whose model has no half cutter."""
+
+
 class TraysNotAllowedError(Exception):
     """``trays`` were sent for a tape printer."""
 
@@ -719,6 +723,13 @@ class PrinterAdminService:
             raise ConnectionKindMismatchError()
         if patch.trays is not None and not is_ipp:
             raise TraysNotAllowedError()
+        if (
+            patch.cut_defaults is not None
+            and patch.cut_defaults.half_cut
+            and not is_ipp
+            and not ModelRegistry.half_cut_supported(str(printer.model))
+        ):
+            raise HalfCutNotSupportedError()
 
         stored_trays = await self.list_trays(printer.id) if is_ipp else []
         before_view = _row_to_audit_view(

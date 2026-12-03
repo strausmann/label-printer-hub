@@ -70,9 +70,24 @@ Closes #
 - [ ] Documentation updated (if behaviour, API, or config changed)
 - [ ] Website pages changed in English and German (if any page under `website/src/content/docs/` changed)
 - [ ] UI change visible in a README screenshot → ran `pnpm screenshots` and committed the changed PNGs
-- [ ] Changes a recorded decision → ADR added/amended and register updated (`docs/decisions/`)
 - [ ] No private IPs, hostnames, domains, real tokens, or PII in commits
 - [ ] CI is green (will be checked again after CI runs)
+
+## Decision
+
+<!-- Tick exactly one. See CONTRIBUTING.md, "Decisions and ADRs". Do not add or edit files under docs/decisions/. -->
+
+- [ ] No decision needed (the change follows existing decisions)
+- [ ] This PR needs a decision
+
+If it needs one, fill in:
+
+- **The decision, in one sentence:**
+- **Alternatives considered** (one line each):
+- **What it affects** (modules, paths, API):
+- **Replaces an earlier decision?** (name the ADR if you know it, otherwise "no"):
+
+The maintainer records the decision as an ADR (and register row) when accepting this PR, before it is merged — contributors do not write ADRs.
 
 ## Migration / breaking change notes
 

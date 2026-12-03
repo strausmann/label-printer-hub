@@ -21,9 +21,3 @@ export function modelLabel(facts: ModelFacts, i18n: I18n): string {
     facts.family === "ql" ? i18n._(msg`Brother ${model} (the hub prints rolls up to ${width} mm)`) : i18n._(msg`Brother ${model} (the hub prints tape up to ${width} mm)`);
   return facts.untested ? i18n._(msg`${name} — not tested`) : name;
 }
-
-/** The model a new printer of `backend` starts with: the first tested one, else the first one. */
-export function defaultModel(models: readonly PrinterModel[], backend: string): string {
-  const own = models.filter((m) => m.backend === backend);
-  return (own.find((m) => !m.untested) ?? own[0])?.model_id ?? "";
-}

@@ -54,6 +54,13 @@ def _ptouch_class(model_id: str) -> type:
     return printer_cls
 
 
+def _ptouch_half_cut_supported(model_id: str) -> bool:
+    """Whether the driver of *model_id* has a half cutter (``half_cut_supported``, default yes)."""
+    ModelRegistry.ensure_discovered()
+    driver = ModelRegistry.find_by_model_id(model_id)
+    return bool(getattr(driver, "half_cut_supported", True))
+
+
 def _printer_class(model_id: str) -> type:
     try:
         return _ptouch_class(model_id)
@@ -119,6 +126,29 @@ def _ptouch_print(  # pragma: no cover - real-hardware-only, tests monkeypatch t
         printer.print(label, auto_cut=auto_cut, high_resolution=high_resolution)
 
 
+def _print_half_cut_batch(
+    printer: Any, labels: list[Any], *, auto_cut: bool, high_resolution: bool
+) -> None:
+    """Half cut between the labels, a full cut after the last one.
+
+    The same single job as ``print_multi`` (one connection, one initialisation, no feed between
+    labels, so the 5 mm half cut instead of the 22.5 mm pre-roll stays), with one difference: the
+    last page is sent with the auto-cut bit on and the half-cut bit off, and ends with
+    print-and-feed. A batch of one label gets that full cut too. With *auto_cut* off the last
+    label stays uncut, as the caller asked.
+    """
+    last = len(labels) - 1
+    for i, label in enumerate(labels):
+        is_last = i == last
+        printer.print(
+            label,
+            high_resolution=high_resolution,
+            feed=is_last,
+            auto_cut=is_last and auto_cut,
+            half_cut=not is_last,
+        )
+
+
 def _ptouch_print_multi(  # pragma: no cover - real-hardware-only, tests monkeypatch this
     host: str,
     port: int,
@@ -137,7 +167,11 @@ def _ptouch_print_multi(  # pragma: no cover - real-hardware-only, tests monkeyp
 
     ptouch-py 1.1.0: LabelPrinter.print_multi(labels, margin_mm=None,
     high_resolution=None, half_cut=True) — 1 Connection, 1 Init (=1 Pre-Roll),
-    5mm Half-Cut zwischen Labels, voller Cut am Ende.
+    5mm Half-Cut zwischen Labels. Its docstring promises a full cut at the end, but it
+    sends the last label with the half-cut bit on and auto-cut off too, so it carries no
+    full-cut command. With half_cut the batch therefore goes through
+    ``_print_half_cut_batch``, which gives the last label the full cut; without half_cut
+    ``print_multi`` is used as before (every label is cut).
 
     Excluded from coverage: real-hardware-only. Tests monkeypatch this module-level
     function. Hardware verification per scripts/smoke_first_print_batch.py (Task 11).
@@ -153,11 +187,16 @@ def _ptouch_print_multi(  # pragma: no cover - real-hardware-only, tests monkeyp
     printer = printer_cls(connection=connection, high_resolution=high_resolution)
     labels = [ptouch.Label(image=img, tape=tape_cls) for img in images]
     try:
-        printer.print_multi(
-            labels,
-            high_resolution=high_resolution,
-            half_cut=half_cut,
-        )
+        if half_cut and labels:
+            _print_half_cut_batch(
+                printer, labels, auto_cut=auto_cut, high_resolution=high_resolution
+            )
+        else:
+            printer.print_multi(
+                labels,
+                high_resolution=high_resolution,
+                half_cut=half_cut,
+            )
     except TypeError:
         # Älterer ptouch-Lib (<1.1) hat kein print_multi — Fallback: per-Item-Loop
         # mit print(). Degraded zu Phase-1i-Verhalten (22.5mm Pre-Roll pro Item).

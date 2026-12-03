@@ -63,7 +63,7 @@ class PrinterBackend(Protocol):
         """Batch-print N images — atomic-or-best-effort je nach Backend-Impl.
 
         Semantik haengt vom konkreten Backend ab:
-        - PTouchBackend via ptouch.print_multi: ATOMIC — auf Hardware-Ebene ein
+        - PTouchBackend (ptouch raster stream, one job): ATOMIC — auf Hardware-Ebene ein
           einziger Print-Call. Bei Exception sind ggf. 0 oder ALLE Labels gedruckt,
           niemals partial.
         - Default-Loop (BrotherQLBackend, MockBackend) via
@@ -75,8 +75,9 @@ class PrinterBackend(Protocol):
 
         Phase 1k.2: Default-Loop ueber print_image() lebt in
         ``app.printer_backends.batch_helper.default_print_images_loop``.
-        PTouchBackend ueberschreibt fuer ptouch.print_multi() (echtes
-        batch-fertig mit 5mm Half-Cut zwischen Labels statt 22.5mm Pre-Roll).
+        PTouchBackend ueberschreibt mit einem echten Batch-Job (5mm Half-Cut zwischen
+        Labels statt 22.5mm Pre-Roll). ptouch.print_multi() selbst schneidet das letzte
+        Label bei half_cut=True nicht voll; ``_ptouch_print_multi`` setzt das selbst.
         BrotherQLBackend und MockBackend delegieren explizit an den
         default_print_images_loop helper.
 
