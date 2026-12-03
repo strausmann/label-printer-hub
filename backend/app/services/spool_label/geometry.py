@@ -93,11 +93,20 @@ def classic_geometry(
 
 
 def tower_geometry(
-    box_w_mm: float, box_h_mm: float, margin_mm: float | None = None
+    box_w_mm: float,
+    box_h_mm: float,
+    margin_mm: float | None = None,
 ) -> TowerGeometry:
-    """Tower: the QR code on top, centred, the text block centred below it."""
+    """Tower: the QR code on top, centred, the text block centred below it.
+
+    The QR box is also bounded by the height, so that room for the first line at the smallest
+    size remains: a sheet cell turned upright can be wide and short, and the symbol would otherwise
+    be clipped. The tape Tower is as long as its lines need, so the bound never binds there.
+    """
     p = margin_mm if margin_mm is not None else max(MIN_MARGIN_MM, MARGIN_FACTOR * box_w_mm)
     q = min(box_w_mm - 2 * p, TOWER_QR_SHARE * box_w_mm)
+    q = min(q, box_h_mm - 3 * p - TOWER_MIN_SIZE_MM * LINE_HEIGHT)
+    q = max(0.0, q)
     return TowerGeometry(
         margin=p,
         qr_box=QrBox((box_w_mm - q) / 2, p, q),
