@@ -157,7 +157,7 @@ export function ItemList({ app }: { app: LookupApp }) {
         <span className="flex-1" />
         <label className="flex items-center gap-2 text-small">
           <span className="font-bold">{t`Layout`}</span>
-          <select value={contentType} onChange={(event) => setContentType(event.target.value as ContentType)} className={`${FIELD} min-w-0 max-w-64`}>
+          <select value={contentType} onChange={(event) => setContentType(event.target.value as ContentType)} className={`${FIELD} min-w-0 sm:min-w-56`}>
             {contentTypesFor(app).map((c) => (
               <option key={c} value={c}>
                 {contentLabel(c)}

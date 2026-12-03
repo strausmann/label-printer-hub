@@ -167,8 +167,8 @@ export function CartPage() {
               const flagged = flag && !flag.ok ? flag : null;
               const flagId = `cart-flag-${item.app}-${item.id}`;
               return (
-              <li key={`${item.app}:${item.id}`} aria-describedby={flagged ? flagId : undefined} className="grid gap-3 rounded-r3 border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
-                <span className="flex min-w-0 flex-col">
+              <li key={`${item.app}:${item.id}`} aria-describedby={flagged ? flagId : undefined} className="grid gap-3 rounded-r3 border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+                <span className="flex min-w-0 flex-col xl:col-span-3 2xl:col-span-1">
                   <Link
                     to="/lookup/$app/$id"
                     params={{ app: item.app, id: item.id }}
@@ -186,7 +186,7 @@ export function CartPage() {
                   <select
                     value={item.content_type}
                     aria-label={t`Layout of ${itemName}`}
-                    className={`${FIELD} min-w-0 sm:max-w-56`}
+                    className={`${FIELD} min-w-0 flex-1 sm:min-w-56`}
                     onChange={(e) => cart.setContentType(item, e.target.value as ContentType)}
                   >
                     {contentTypesFor(item.app).map((c) => (
