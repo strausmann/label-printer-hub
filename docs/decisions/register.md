@@ -57,6 +57,7 @@ A guard test (`backend/tests/unit/test_decision_register.py`) fails if a `D<n>` 
 | D42 | The release tools map `@semantic-release/npm` to `@semantic-release/error` (the plugin is unused and the npm it bundles carried a vulnerable `tar`); remove the mapping with semantic-release 26 on Node 26 (#487) | 2026-12-03 | Accepted | [0031](0031-licence-and-supply-chain.md) |
 | D43 | The add-printer form has no default model (the field starts empty and must be chosen; a page printer's is filled from the probe) and the model list is sorted alphabetically in natural order (#457) | 2026-12-03 | Accepted | [0038](0038-printer-model-drivers.md) |
 | D44 | The wide-screen width rule: the shell centres content at 1792 px, a settings section sets its width once (`SECTION_WIDTH`) and every block inside shares its left and right edge (#486) | 2026-12-03 | Accepted | [0052](0052-design-system-and-app-layout.md) |
+| D45 | A saved calibration correction is a history entry: every save, revert, reset and import is numbered per printer and tray, a save never overwrites one, and a revert writes a new entry. Supersedes the overwrite part of D17 (#336) | 2026-12-03 | Accepted | [0061](0061-calibration-runs-and-history.md) |
 | V1 | Media type `labels` is settable on the test printer via `media-col` | 2026-11-06 | To verify | — |
 | V2 | L4731REV has no vertical gap (pitch 10 mm) | 2026-11-05 | To verify | — |
 | V3 | A QR does not scan reliably on 25.4 × 10 mm cells | 2026-11-05 | To verify | — |

@@ -429,7 +429,7 @@ The Markdown form also applies to HTML.
 
 ## Milestones, branches and releases
 
-Patch releases come from `main`. Minor and major releases come from a **milestone**: an integration branch `milestone/x.y.0` that collects the features of version `x.y.0` and is merged into `main` as one pull request. Releases are still made from `main` only — a milestone ships by merging `milestone/x.y.0` into `main`, never from the milestone branch itself. The decision and its reasons are in [ADR 0025](docs/decisions/0025-milestone-branches-for-minor-and-major-releases.md).
+Patch releases come from `main`. Minor and major releases come from a **milestone**: an integration branch `milestone/x.y.0` that collects the features of version `x.y.0` and is merged into `main` as one pull request. Releases are still made from `main` only — a milestone ships by merging `milestone/x.y.0` into `main`, never from the milestone branch itself. The decision and its reasons are in [ADR 0057](docs/decisions/0057-milestone-branches-for-minor-and-major-releases.md).
 
 | Change | Branch from | PR targets | Merge style | Released as |
 |---|---|---|---|---|

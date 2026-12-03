@@ -7,10 +7,10 @@ Der Hub hat zwei Stellen für Plugins. Beide findet er beim Start über Python-E
 
 | Du willst ergänzen | Andockstelle | Entry-Point-Gruppe |
 |---|---|---|
-| Unterstützung für ein weiteres Druckermodell | Druckermodell-Plugin ([ADR 0004](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0004-plugin-architecture-for-printer-models.md)) | `label_hub.printer_models` |
+| Unterstützung für ein weiteres Druckermodell | Druckermodell-Plugin ([ADR 0038](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0038-printer-model-drivers.md)) | `label_hub.printer_models` |
 | Etikettendaten aus einer anderen App | Nachschlage-Plugin | `label_hub.integrations` |
 
-Zwei Dinge sind keine Plugins. Wie die Bytes zum Drucker kommen, ist ein *Backend* (`backend/app/printer_backends/`, [ADR 0020](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0020-backend-kinds-ipp-page-printers.md)); IPP-Seitendrucker sind eine eigene Art von Backend. Und ein neuer Etikettenbogen ist ein Eintrag im Bogenarchiv, kein Code.
+Zwei Dinge sind keine Plugins. Wie die Bytes zum Drucker kommen, ist ein *Backend* (`backend/app/printer_backends/`, [ADR 0050](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0050-ipp-page-printers-backend-kind.md)); IPP-Seitendrucker sind eine eigene Art von Backend. Und ein neuer Etikettenbogen ist ein Eintrag im Bogenarchiv, kein Code.
 
 Richte zuerst das Backend ein: `cd backend && uv sync --all-extras`, danach führt `uv run pytest <datei>` eine einzelne Testdatei aus. Die Regeln für Commits und Pull Requests stehen unter [Mitmachen](/de/developers/contributing/).
 
@@ -109,7 +109,7 @@ Ein Nachschlage-Plugin macht aus einer Kennung einer anderen App `LabelData`, de
 Die Schritte:
 
 1. Leg `backend/app/integrations/<name>/plugin.py` mit einer Klasse an, die von `StoreBoundPlugin` erbt. Der Konstruktor nimmt keine Argumente, weil die Erkennung `plugin_cls()` aufruft; die Einstellungen kommen über `bind`.
-2. Deklarier die Einstellungsschlüssel (Adresse, Schlüssel, Zeitlimit) in `backend/app/settings_store/registry.py`. Sie liegen in der Datenbank, und eine Umgebungsvariable sperrt das Feld ([ADR 0017](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0017-settings-in-database-env-locks-encrypted-secrets.md)).
+2. Deklarier die Einstellungsschlüssel (Adresse, Schlüssel, Zeitlimit) in `backend/app/settings_store/registry.py`. Sie liegen in der Datenbank, und eine Umgebungsvariable sperrt das Feld ([ADR 0049](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0049-settings-in-database-env-locks-sealed-secrets.md)).
 3. Registrier den Entry Point:
 
    ```toml

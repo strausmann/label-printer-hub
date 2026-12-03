@@ -39,7 +39,7 @@ Requests authenticated by a key header are not subject to the CSRF check; that c
 
 ## Keys in a URL
 
-One route accepts a key in the address instead of the header: Grocy's label printer webhook, `POST /api/v1/webhook/grocy/label?token=<key>`, because Grocy cannot send headers ([ADR 0027](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0027-url-token-for-the-grocy-label-webhook.md)). Every other route ignores a `token` parameter.
+One route accepts a key in the address instead of the header: Grocy's label printer webhook, `POST /api/v1/webhook/grocy/label?token=<key>`, because Grocy cannot send headers ([ADR 0059](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0059-url-token-for-the-grocy-label-webhook.md)). Every other route ignores a `token` parameter.
 
 A key in an address is seen by more than the hub. Grocy writes the address to its own log. It also shows it to the Grocy user when the hub refuses a label or does not answer within 2 seconds, and proxies may log it too. The hub hides the value in its own logs. So:
 

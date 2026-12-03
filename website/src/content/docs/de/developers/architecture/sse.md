@@ -5,7 +5,7 @@ sidebar:
   label: Ereignisstrom
 ---
 
-Der Endpunkt `/api/v1/events` liefert Antworten als `text/event-stream`. Das Backend schickt ihn direkt an den Browser (ein Prozess, ADR 0015), also gelten diese Einstellungen für den Reverse Proxy vor dem Hub. Alle gängigen Reverse Proxys puffern Antworten von Haus aus – damit geht SSE kaputt, denn der Client bekommt nichts, bis der Puffer geleert oder die Verbindung geschlossen wird.
+Der Endpunkt `/api/v1/events` liefert Antworten als `text/event-stream`. Das Backend schickt ihn direkt an den Browser (ein Prozess, ADR 0047), also gelten diese Einstellungen für den Reverse Proxy vor dem Hub. Alle gängigen Reverse Proxys puffern Antworten von Haus aus – damit geht SSE kaputt, denn der Client bekommt nichts, bis der Puffer geleert oder die Verbindung geschlossen wird.
 
 Das Backend setzt bei jeder SSE-Antwort `X-Accel-Buffering: no`. Proxys, die diesen Header beachten (Traefik v3, Nginx mit dem Modul `ngx_http_proxy`), leiten sofort weiter, ohne dass du etwas einstellen musst. Für Proxys, die ihn nicht beachten, brauchst du die Einstellungen weiter unten.
 

@@ -20,14 +20,14 @@ Big-picture overview. For the **why** behind every decision, see the [decision r
                                      └──────────────────────────────┘
 ```
 
-One container (ADR [0015](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0015-single-process-deployment.md), which supersedes ADR [0001](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0001-two-container-architecture.md)):
+One container (ADR [0047](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0047-single-process-deployment.md), which replaces the two-container design of ADR [0001](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0001-two-container-architecture.md)):
 - `labelyard` — Python/FastAPI; talks to printers, owns the print queue, exposes the JSON API, the JSON event stream and the static web UI (with a fallback to `index.html` for client routes)
 
-The web UI is built from `frontend/` at image build time (multi-stage Dockerfile, build context = repository root) and copied into the image; there is no separate frontend process or image. The deployer's reverse proxy (Traefik / Pangolin / Caddy / standalone — see [reverse proxy](/install/reverse-proxy/) and [`examples/`](https://github.com/strausmann/labelyard/tree/main/examples)) points straight at the hub on port 8000. Printers, integrations and keys are managed in the UI and stored in the database (ADR [0017](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0017-settings-in-database-env-locks-encrypted-secrets.md)); secrets are encrypted with `LABELYARD_SECRET_KEY`.
+The web UI is built from `frontend/` at image build time (multi-stage Dockerfile, build context = repository root) and copied into the image; there is no separate frontend process or image. The deployer's reverse proxy (Traefik / Pangolin / Caddy / standalone — see [reverse proxy](/install/reverse-proxy/) and [`examples/`](https://github.com/strausmann/labelyard/tree/main/examples)) points straight at the hub on port 8000. Printers, integrations and keys are managed in the UI and stored in the database (ADR [0049](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0049-settings-in-database-env-locks-sealed-secrets.md)); secrets are encrypted with `LABELYARD_SECRET_KEY`.
 
 ## Component map
 
-### Backend ([ADR 0002](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0002-python-fastapi-backend.md))
+### Backend ([ADR 0037](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0037-python-fastapi-backend.md))
 
 ```
 backend/app/
@@ -38,12 +38,12 @@ backend/app/
 │   ├── routes/                   # one router per resource (print, jobs, printers, sheets, webhooks, events, ...)
 │   └── dependencies/             # auth, rate limits, webhook key
 ├── auth/                         # API keys, sessions, CSRF
-├── printer_models/               # Plugin per model family (ADR 0004)
+├── printer_models/               # Plugin per model family (ADR 0038)
 │   ├── base.py                   # PrinterModel Protocol
 │   ├── pt.py                     # Brother PT-Series driver
 │   ├── ql.py                     # Brother QL-Series driver
 │   └── registry.py               # ModelRegistry: entry points, lookup by PJL string / SNMP value
-├── printer_backends/             # How bytes reach a printer (ADR 0020)
+├── printer_backends/             # How bytes reach a printer (ADR 0050)
 │   ├── base.py                   # backend interface
 │   ├── ptouch_backend.py         # PT-Series over TCP/9100
 │   ├── ptouch_raw.py             # PT-Series raw send (print, IPP render)
@@ -54,15 +54,15 @@ backend/app/
 ├── services/
 │   ├── layout_engine.py          # draws a label from LabelData and a content type
 │   ├── print_service.py          # preflight, lookup, render, persist, queue
-│   ├── print_queue.py            # asyncio queue + worker per printer (ADR 0005)
+│   ├── print_queue.py            # asyncio queue + worker per printer (ADR 0039)
 │   ├── page_job_runner.py        # page jobs on IPP printers, settled from what the printer reports
-│   ├── printer_runtime.py        # the one code path that wires a printer into the running hub (ADR 0024)
-│   ├── hardware_identity.py      # printer identity from the hardware serial (ADR 0024)
+│   ├── printer_runtime.py        # the one code path that wires a printer into the running hub (ADR 0056)
+│   ├── hardware_identity.py      # printer identity from the hardware serial (ADR 0056)
 │   ├── status_block.py           # 32-byte Brother status block parser
 │   ├── status_freshness.py       # how old a cached status may be before it counts as unknown
 │   ├── roll_tracker.py           # roll (tape cassette) change detection
 │   ├── tape_registry.py          # Brother tape spec lookup table
-│   ├── event_bus.py              # in-memory pub/sub for SSE (ADR 0009)
+│   ├── event_bus.py              # in-memory pub/sub for SSE (ADR 0043)
 │   └── producers/                # feed the event bus (queue, status probe, tape change, IPP status)
 ├── integrations/
 │   ├── base.py                   # IntegrationPlugin Protocol
@@ -70,10 +70,10 @@ backend/app/
 │   ├── snipeit/plugin.py
 │   ├── spoolman/plugin.py
 │   └── grocy/plugin.py
-├── sheets/                       # label sheet types, planner, reservations (ADR 0023)
+├── sheets/                       # label sheet types, planner, reservations (ADR 0053)
 ├── calibration/                  # page printer calibration (fit, model, service)
 ├── page_render/                  # PDF pages for page printers
-├── settings_store/               # settings in the database; environment locks fields (ADR 0017)
+├── settings_store/               # settings in the database; environment locks fields (ADR 0049)
 ├── models/                       # SQLModel persistence (jobs, printers, rolls, sheets, ...)
 ├── repositories/                 # database access
 ├── schemas/                      # request and response models
@@ -81,13 +81,13 @@ backend/app/
 └── seed/                         # sheet types loaded at startup
 ```
 
-### Web UI ([ADR 0016](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0016-react-typescript-web-ui.md), supersedes [0003](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0003-go-tailwind-htmx-pwa-frontend.md))
+### Web UI ([ADR 0048](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0048-react-typescript-web-ui.md), replaces the Go frontend of [0003](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0003-go-tailwind-htmx-pwa-frontend.md))
 
 ```
 frontend/
 ├── src/
 │   ├── app/                 # router, session, query client, update prompt
-│   ├── api/                 # client, event stream, types generated from the OpenAPI contract (ADR 0011)
+│   ├── api/                 # client, event stream, types generated from the OpenAPI contract (ADR 0045)
 │   ├── features/            # overview, printers, jobs, integrations, lookup, scan, search, settings
 │   ├── shell/, pages/       # app shell (sidebar / tab bar) and page frames
 │   ├── design/              # design tokens (spec 5.2)
@@ -122,7 +122,7 @@ The hub takes webhooks for Spoolman spools (`POST /api/v1/webhook/spoolman`) and
 4. Returns `202` with job ID; webhook caller doesn't wait for print completion (webhook jobs have no owner, so only admin or SSO callers see them)
 5. Backend prints; any active SSE consumer sees the live state changes
 
-### Status by phase ([ADR 0006](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0006-status-sources-by-phase.md))
+### Status by phase ([ADR 0040](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0040-status-sources.md))
 
 | Question | Source |
 |---|---|
@@ -131,16 +131,16 @@ The hub takes webhooks for Spoolman spools (`POST /api/v1/webhook/spoolman`) and
 | Page printer (IPP): status and supplies | `IppStatusProducer`, polled with a failure backoff |
 | Is the cached status still good | `status_freshness`: older than 90 s or three probe intervals (whichever is longer) shows as unknown |
 
-## Print queue ([ADR 0005](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0005-print-queue-is-mandatory.md))
+## Print queue ([ADR 0039](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0039-print-queue.md))
 
 - One `asyncio.Queue` and one worker coroutine **per printer**
 - Persisted in SQLite (jobs survive hub restarts)
 - States: `queued | paused | printing | completed | failed | cancelled`
-- Mid-print cancel **not possible** for tape printers (Brother spec forbids commands during print). IPP page printers can cancel a printing job (`Cancel-Job`, [ADR 0020](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0020-backend-kinds-ipp-page-printers.md))
+- Mid-print cancel **not possible** for tape printers (Brother spec forbids commands during print). IPP page printers can cancel a printing job (`Cancel-Job`, [ADR 0050](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0050-ipp-page-printers-backend-kind.md))
 - Page jobs (IPP printers) are tracked at the printer until a final state and are settled after a restart from what the printer reports; tape jobs in `printing` become `failed_restart`
 - Operations: pause/resume/cancel/retry/priority on jobs; pause/resume/clear on the printer worker
 
-## API contract ([ADR 0011](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0011-openapi-as-api-contract.md))
+## API contract ([ADR 0045](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0045-openapi-contract-scalar-docs-generated-ui-types.md))
 
 The backend's OpenAPI 3.1 spec is canonical:
 
@@ -151,13 +151,13 @@ The backend's OpenAPI 3.1 spec is canonical:
 
 The web UI's API types are generated from the backend's OpenAPI document (`pnpm gen:api`), and CI fails when the generated client no longer matches the contract.
 
-## Releases ([ADR 0008](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0008-conventional-commits-and-semantic-release.md))
+## Releases ([ADR 0042](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0042-conventional-commits-and-semantic-release.md))
 
 - Conventional Commits drive version bumps via semantic-release
 - The release workflow runs nightly at 04:00 UTC or by manual dispatch on `main`, not on every push. It publishes only when there are releasable commits: tag and draft GitHub Release → Docker image on GHCR + Docker Hub → SBOM asset on the draft → the draft is published. Releases are immutable once published, so the release is published last
 - Registry logins in the image workflow retry up to four times; a persistent failure fails the run
 - If the image, SBOM or publish job fails, the release stays a draft and the run's step summary names the missing version and the run id. Rebuild with `gh run rerun <run-id> --failed`: it reruns the image jobs, the release SBOM and the publish job on `refs/heads/main`, so the images are signed, the SBOM is attached and the release is published. If the run can no longer be rerun, use `gh workflow run docker-publish.yml --ref main -f tag=<version>` (it builds the tag's commit), attach the SBOM to the draft by hand with `gh release upload`. Then publish it with `gh release edit v<version> --draft=false --latest`, or `--latest=false` if a higher version is already published. Caution: this dispatch moves `latest`, `X.Y` and `X` to that version, so use it only for the newest stable release. Do not dispatch on the tag ref: images built from a tag ref are not signed
-- Tag scheme ([ADR 0007](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0007-docker-image-tag-scheme.md)): every stable release publishes `1.0.0`, `1.0`, `1`, and `latest` — pre-releases get only the full version
+- Tag scheme ([ADR 0041](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0041-docker-image-tag-scheme.md)): every stable release publishes `1.0.0`, `1.0`, `1`, and `latest` — pre-releases get only the full version
 - Multi-arch: `linux/amd64` + `linux/arm64`
 
 ## SSE EventBus
