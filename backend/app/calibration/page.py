@@ -210,7 +210,9 @@ def payload_pass(payload: PagePayload) -> tuple[int, list[tuple[int, int]]] | No
     return pass_no, _crossing_list(crossings)
 
 
-def later_run_line_box(payload: PagePayload, first: PagePayload) -> dict[str, float] | None:
+def later_run_line_box(
+    payload: PagePayload, first: PagePayload, *, slots: Sequence[Box] | None = None
+) -> dict[str, float] | None:
     """Where the run line of pass 2 or 3 goes, in this pass's layout (hundredths of a mm).
 
     ``first`` is pass 1's stamped payload: its layout is the one on the paper, with pass 1's
@@ -220,11 +222,17 @@ def later_run_line_box(payload: PagePayload, first: PagePayload) -> dict[str, fl
     correction or the printer's reported margins changed since (review on #449). ``None`` when
     pass 1 left no slot for this pass or the moved slot leaves this pass's printable area: the
     pass prints its crosses only.
+
+    ``slots`` are pass 1's ``run_line_slots`` when the caller has laid ``first`` out already
+    (one layout serves every later pass, see :func:`later_passes_fit`); without them the layout
+    is made here. It measures every text of the page, so a route runs this function in a render
+    slot (``render_slots.render_bounded``), never on the event loop (audit 1.8.0 run 1, R1-1).
     """
     pass_no = payload.detail.get("pass_no")
     if not isinstance(pass_no, int) or pass_no < 2:
         return None
-    slots = payload_layout(first).run_line_slots
+    if slots is None:
+        slots = payload_layout(first).run_line_slots
     if len(slots) < pass_no - 1:
         return None
     x0, y0, x1, y1 = slots[pass_no - 2].rect_mm()
@@ -237,6 +245,34 @@ def later_run_line_box(payload: PagePayload, first: PagePayload) -> dict[str, fl
     if bx0 < a[0] or by0 < a[1] or bx1 > a[2] or by1 > a[3]:
         return None
     return {"x": bx0 * 100, "y": by0 * 100, "w": (bx1 - bx0) * 100, "h": (by1 - by0) * 100}
+
+
+def later_passes_fit(
+    payload: PagePayload, first: PagePayload, passes_total: int
+) -> dict[int, bool]:
+    """For each later pass (2 to ``passes_total``): whether its run line still has a slot.
+
+    ``payload`` is the page as it would print now (the tray's current correction), ``first`` pass
+    1's stamped payload. Pass 1 is laid out **once** for all passes (it was once per pass).
+    """
+    slots = payload_layout(first).run_line_slots
+    return {
+        pass_no: later_run_line_box(
+            payload.model_copy(
+                update={
+                    "detail": {
+                        **payload.detail,
+                        "passes_total": passes_total,
+                        "pass_no": pass_no,
+                    }
+                }
+            ),
+            first,
+            slots=slots,
+        )
+        is not None
+        for pass_no in range(2, passes_total + 1)
+    }
 
 
 def payload_layout(payload: PagePayload, *, passes: int | None = None) -> PageLayout:
