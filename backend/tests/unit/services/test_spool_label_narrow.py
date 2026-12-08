@@ -4,11 +4,10 @@
 """The narrow-tape spool labels ``spool_line`` and ``spool_two_lines`` and the fallback
 ``spool_basic`` (#503).
 
-The QR code is the one of the general ``qr_*`` layouts on the same tape (``TapeGeometry.qr_max_px``,
-its padding, error correction M, the payload as it is). What it decodes to depends on the tape: on
-9 mm every Spoolman link decodes, on 6 mm only a payload of QR version 1 (up to 14 bytes), on
-3.5 mm none, because the symbol has fewer pixels than modules there. The general layouts behave the
-same, so the narrow ones are not stricter.
+What the QR code holds depends on the tape: on 9 mm and wider the payload as it is (the Spoolman
+link, drawn like the general ``qr_*`` layouts draw it), on 6 mm Spoolman's short code
+``WEB+SPOOLMAN:S-<id>`` (capitals, QR version 1, so its 21 modules get 28 pixels), on 3.5 mm none:
+there the text starts at the front of the tape.
 """
 
 from __future__ import annotations
@@ -58,18 +57,25 @@ def test_the_label_has_the_printable_height_and_nothing_leaves_it(
     assert text is not None  # there is text, right of the QR code
 
 
-@pytest.mark.parametrize(("tape", "ct"), CASES)
-def test_the_qr_code_is_the_one_of_the_general_layouts(tape: int, ct: ContentType) -> None:
+def _qr_box(tape: int) -> tuple[int, int, int, int]:
+    g = TAPE_GEOMETRY[tape]
+    return (
+        g.qr_padding_px,
+        g.qr_padding_px,
+        g.qr_padding_px + g.qr_max_px,
+        g.qr_padding_px + g.qr_max_px,
+    )
+
+
+@pytest.mark.parametrize(("tape", "ct"), [(9, LINE), (9, TWO)])
+def test_on_9_mm_the_qr_code_is_the_one_of_the_general_layouts(tape: int, ct: ContentType) -> None:
     image = _render(tape, ct)
     general = LayoutEngine().render(
         tape,
         ContentType.QR_TWO_LINES,
         LabelData(source_app="x", qr_payload=SAMPLE_URL, primary_id="a", title="b"),
     )
-    edge = TAPE_GEOMETRY[tape].qr_max_px
-    pad = TAPE_GEOMETRY[tape].qr_padding_px
-    box = (pad, pad, pad + edge, pad + edge)
-    assert image.crop(box).tobytes() == general.crop(box).tobytes()
+    assert image.crop(_qr_box(tape)).tobytes() == general.crop(_qr_box(tape)).tobytes()
 
 
 def test_a_spoolman_link_decodes_on_9_mm() -> None:
@@ -77,13 +83,63 @@ def test_a_spoolman_link_decodes_on_9_mm() -> None:
         assert decode(_render(9, ct)) == [SAMPLE_URL]
 
 
-def test_only_a_version_1_payload_decodes_on_6_mm() -> None:
-    assert decode(_render(6, LINE, url=SHORT_URL)) == [SHORT_URL]
-    assert decode(_render(6, LINE)) == []  # as the general layouts: fewer pixels than modules
+def test_on_6_mm_the_qr_code_holds_the_short_code_and_decodes() -> None:
+    image = _render(6, LINE)  # spool 49
+    assert decode(image) == ["WEB+SPOOLMAN:S-49"]
+    for number in (1, 7, 49, 112, 99999):
+        assert decode(_render(6, LINE, swatch_kw={"spool_id": number})) == [
+            f"WEB+SPOOLMAN:S-{number}"
+        ]
 
 
-def test_the_3_5_mm_label_draws_the_symbol_of_the_general_layout() -> None:
-    assert decode(_render(4, LINE, url=SHORT_URL)) == []  # not decodable on 3.5 mm tape either
+def test_the_short_code_fits_qr_version_1() -> None:
+    import qrcode
+    from app.services.spool_label.narrow import spool_short_code
+
+    for number in (1, 49, 99999):
+        qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_M)
+        qr.add_data(spool_short_code(number))
+        qr.make(fit=True)
+        assert qr.version == 1  # alphanumeric mode, 21 modules
+
+
+def test_the_6_mm_symbol_is_the_one_of_the_general_layout_with_the_short_code() -> None:
+    general = LayoutEngine().render(
+        6,
+        ContentType.QR_TWO_LINES,
+        LabelData(source_app="x", qr_payload="WEB+SPOOLMAN:S-49", primary_id="a", title="b"),
+    )
+    assert _render(6, LINE).crop(_qr_box(6)).tobytes() == general.crop(_qr_box(6)).tobytes()
+
+
+def test_the_link_would_not_have_decoded_on_6_mm() -> None:
+    """The reason for the short code: the Spoolman link has 29 modules and 28 pixels."""
+    general = LayoutEngine().render(
+        6,
+        ContentType.QR_TWO_LINES,
+        LabelData(source_app="x", qr_payload=SAMPLE_URL, primary_id="a", title="b"),
+    )
+    assert decode(general) == []
+
+
+@pytest.mark.parametrize("ct", [LINE])
+def test_on_3_5_mm_there_is_no_qr_code_and_the_text_starts_at_the_front(ct: ContentType) -> None:
+    image = _render(4, ct)
+    assert decode(image) == []
+    left, top, _, bottom = ink_bbox(image)  # type: ignore[misc]
+    assert left <= TAPE_GEOMETRY[4].qr_padding_px + 1  # the text, not a QR area, comes first
+    assert top >= 1 and bottom <= image.height - 1
+    # no symbol: the label is the text and its two margins, the QR column is not reserved
+    from app.services.spool_label import narrow
+
+    swatch = _data().swatch
+    px = max(8, round(TAPE_GEOMETRY[4].printable_px * 0.42))
+    bold, normal = narrow._identity(swatch, " "), narrow._settings_one_line(swatch)  # type: ignore[arg-type]
+    gap = round(px * narrow._GAP_FACTOR)
+    margin = TAPE_GEOMETRY[4].qr_padding_px
+    text = narrow._width(bold, 700, px) + gap + narrow._width(normal, 400, px)
+    assert image.width == margin + text + margin + 2
+    assert image.width < TAPE_GEOMETRY[4].text_start_x + text
 
 
 @pytest.mark.parametrize(("tape", "ct"), CASES)
@@ -151,11 +207,30 @@ def _basic(primary: str = "#12", title: str = "PETG Orange") -> LabelData:
     return LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, primary_id=primary, title=title)
 
 
-@pytest.mark.parametrize("tape", [4, 6, 9, 12, 18, 24])
+@pytest.mark.parametrize("tape", [9, 12, 18, 24])
 def test_basic_on_ptouch_is_the_two_line_layout_of_the_general_labels(tape: int) -> None:
     image = LayoutEngine().render(tape, BASIC, _basic())
     expected = LayoutEngine().render(tape, ContentType.QR_TWO_LINES, _basic())
     assert image.tobytes() == expected.tobytes()
+
+
+def test_basic_on_6_mm_holds_the_short_code() -> None:
+    image = LayoutEngine().render(6, BASIC, _basic())
+    expected = LayoutEngine().render(
+        6,
+        ContentType.QR_TWO_LINES,
+        _basic().model_copy(update={"qr_payload": "WEB+SPOOLMAN:S-12"}),
+    )
+    assert image.tobytes() == expected.tobytes()
+    assert decode(image) == ["WEB+SPOOLMAN:S-12"]
+
+
+def test_basic_on_3_5_mm_has_no_qr_code_and_starts_with_text() -> None:
+    image = LayoutEngine().render(4, BASIC, _basic())
+    expected = LayoutEngine().render(4, ContentType.TEXT_TWO_LINES, _basic())
+    assert image.tobytes() == expected.tobytes()
+    assert decode(image) == []
+    assert ink_bbox(image)[0] <= TAPE_GEOMETRY[4].qr_padding_px + 1  # type: ignore[index]
 
 
 @pytest.mark.parametrize("tape", [12, 24, 9])

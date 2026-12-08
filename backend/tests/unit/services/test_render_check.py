@@ -231,6 +231,25 @@ def _swatch_lookups() -> _FakeLookups:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("tape_mm", [62, 24, 6])
+async def test_render_check_says_ok_for_a_spool_without_spool_data_as_the_print_draws_it(
+    tape_mm: int,
+):
+    """Classic for a spool whose lookup has no spool data is drawn as spool_basic (#503)."""
+    lookups = _FakeLookups(
+        data=LabelData(
+            source_app="spoolman",
+            qr_payload="https://s.example.org/1",
+            primary_id="#12",
+            title="PETG",
+        )
+    )
+    item = _item(content_type=ContentType.SPOOL_CLASSIC, app="spoolman")
+    out = await check_items(_req(item, tape_mm=tape_mm), lookups)
+    assert [(r.ok, r.error_code) for r in out.results] == [(True, None)]
+
+
+@pytest.mark.asyncio
 async def test_render_check_accepts_a_swatch_on_62mm():
     item = _item(content_type=ContentType.SPOOL_SWATCH, app="spoolman")
     out = await check_items(_req(item, tape_mm=62), _swatch_lookups())

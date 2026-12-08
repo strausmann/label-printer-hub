@@ -115,11 +115,21 @@ Classic braucht mehr Höhe, als ein Band mit 3,5, 6 oder 9 mm hat. Dort druckt e
 
 Auf diesen Bändern bietet eine Spule nur diese Layouts an und startet mit **einer Zeile**. Zwei Zeilen auf 6 mm oder eine Zeile ab 12 mm wird abgewiesen (409, `unsupported_tape`, im Detail `spool_two_lines` oder `spool_line`). Für Bogenzellen gibt es sie nicht.
 
-Der QR-Code ist der, den die allgemeinen QR-Layouts auf demselben Band zeichnen: gleiche Größe und gleicher Rand, Fehlerkorrektur M, der Link unverändert. Was ein Scanner daraus liest, hängt vom Band ab: auf 9 mm jeden Spoolman-Link, auf 6 mm nur einen Link bis 14 Bytes (QR-Version 1), auf 3,5 mm keinen, weil das Symbol dort weniger Pixel als Module hat. Die allgemeinen Layouts verhalten sich genauso.
+Was der QR-Code enthält, hängt vom Band ab. Das gilt für eine Zeile, zwei Zeilen und das Layout ohne Spulendaten:
+
+| Band | QR-Code |
+|---|---|
+| 9 mm und breiter | der Spoolman-Link, wie ihn die allgemeinen QR-Layouts zeichnen |
+| 6 mm | Spoolmans Kurzformat `WEB+SPOOLMAN:S-<ID>` in Großbuchstaben, das in den kleinsten QR-Code (Version 1) passt |
+| 3,5 mm | keiner: nur Text, vorne am Band beginnend |
+
+Den 6-mm-Code liest Spoolmans eigener Scanner und Mainsail, die nach diesem Format suchen. Er ist kein Link: Eine Handykamera zeigt nur den Text. Der Spoolman-Link hat 29 Module und passt nicht in die 28 Pixel, die ein 6-mm-Band hat. Die allgemeinen QR-Layouts anderer Apps bleiben unverändert.
 
 ### Eine Spule ohne Spulendaten
 
 Liefert Spoolman für ein Etikett keine Spulendaten, bietet die Spule auf jedem Medium ein Layout an, **Spulenetikett, ID und Name** (`spool_basic`): der QR-Code, `#<ID>` und der Name der Spule, so gezeichnet wie das allgemeine QR-Layout mit zwei Zeilen. Auf QL 29, 38, 50 und 54 mm, wo nur Spulenetiketten drucken, wird es wie Classic mit ID und Name als Zeilen gezeichnet. Ein allgemeines Layout wird für eine Spule nicht mehr angeboten.
+
+Der Hub zeichnet es auch, wenn du eine Spule in einem anderen Layout druckst und Spoolman für diese Spule keine Spulendaten liefert (etwa eine Spule ohne Filament): Das Etikett druckt in diesem Layout, und der Auftrag vermerkt es als `content_type_fallback` mit dem gewünschten Layout und dem Grund `no_spool_data`. Daten, die ein Client selbst sendet, ersetzt der Hub nie: Eine Anfrage für Classic ohne `swatch`-Daten wird mit `422` beantwortet.
 
 ### Material und Filamentname
 

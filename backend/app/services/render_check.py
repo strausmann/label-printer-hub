@@ -40,6 +40,7 @@ from app.services.errors import (
 from app.services.layout_engine import LayoutEngine
 from app.services.lookup_gate import BatchDeadline, lookup_gate
 from app.services.lookup_service import LookupFailedError, UnknownAppError
+from app.services.print_service import content_type_for_data
 from app.services.ql_layout import resolve_layout
 from app.services.spool_label.orientation import SPOOL_QL_DOTS
 
@@ -125,6 +126,8 @@ async def check_items(request: RenderCheckRequest, lookups: _Lookups) -> RenderC
                 "The requested integration is not configured.",
                 None,
             )
+        # The print draws a spool without spool data as spool_basic (#503): the check says the same.
+        content_type, _ = content_type_for_data(content_type, data, from_lookup=True)
         try:
             await asyncio.to_thread(
                 engine.render,

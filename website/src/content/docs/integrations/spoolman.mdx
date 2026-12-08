@@ -115,11 +115,21 @@ Classic needs more height than a 3.5, 6 or 9 mm tape has. There a spool prints o
 
 On these tapes a spool offers only these layouts, and starts on **one line**. Two lines on 6 mm, or one line on 12 mm and wider, is refused (409, `unsupported_tape`, with `spool_two_lines` or `spool_line` in the detail). They have no sheet cell.
 
-The QR code is the one the general QR layouts draw on the same tape: the same size and padding, error correction M, the link as it is. What a scanner reads from it depends on the tape: on 9 mm every Spoolman link, on 6 mm only a link of up to 14 bytes (QR version 1), on 3.5 mm none, because the symbol has fewer pixels than modules there. The general layouts behave the same.
+What the QR code holds depends on the tape. This applies to one line, two lines and the layout without spool data:
+
+| Tape | QR code |
+|---|---|
+| 9 mm and wider | the Spoolman link, as the general QR layouts draw it |
+| 6 mm | Spoolman's short code `WEB+SPOOLMAN:S-<ID>` in capitals, which fits the smallest QR code (version 1) |
+| 3.5 mm | none: only text, starting at the front of the tape |
+
+The 6 mm code is read by Spoolman's own scanner and by Mainsail, which look for that format. It is not a link: a phone camera shows only the text. The Spoolman link has 29 modules and does not fit the 28 pixels a 6 mm tape has. The general QR layouts of other apps are unchanged.
 
 ### A spool without spool data
 
 When Spoolman returns no spool data for a label, the spool offers one layout on every medium, **Spool label, ID and name** (`spool_basic`): the QR code, `#<ID>` and the spool's name, drawn as the general QR layout with two lines draws them. On QL 29, 38, 50 and 54 mm, where only spool labels print, it is drawn like Classic with the ID and the name as lines. No general layout is offered for a spool any more.
+
+The hub also draws it when you print a spool in another layout and Spoolman returns no spool data for that spool (for example a spool without a filament): the label prints as this layout, and the job records it as `content_type_fallback` with the requested layout and the reason `no_spool_data`. Data a client sends itself is never replaced: a request for Classic without `swatch` data is answered with `422`.
 
 ### Material and filament name
 

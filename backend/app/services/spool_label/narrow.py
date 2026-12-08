@@ -15,9 +15,11 @@ two layouts put the spool on one or two lines next to the QR code:
       [QR]  #12  PETG-CF Black                              (bold)
             Bambu Lab · Nozzle 270 °C · Bed 75 °C
 
-A part without a value drops out. The QR code is the one of the general ``qr_*`` layouts on the
-same tape: ``LayoutEngine._build_qr_image`` at ``TapeGeometry.qr_max_px`` with its padding, the
-payload as it is. The length follows the content.
+A part without a value drops out. The QR code is drawn as the general ``qr_*`` layouts draw it on
+the same tape (``LayoutEngine._build_qr_image`` at ``TapeGeometry.qr_max_px``, its padding, error
+correction M); what it holds follows the tape: the payload on 9 mm, Spoolman's short code
+``WEB+SPOOLMAN:S-<id>`` on 6 mm (version 1 in alphanumeric mode), none on 3.5 mm, where the text
+starts at the front. The length follows the content.
 """
 
 from __future__ import annotations
@@ -36,12 +38,40 @@ from app.services.spool_swatch.text import SWATCH_TEXTS
 
 NarrowKind = Literal["line", "two_lines"]
 
+NO_QR_TAPES_MM: Final = (4,)
+"""3.5 mm tape: no QR code, only text (#503): the symbol has fewer pixels than modules there."""
+SHORT_CODE_TAPES_MM: Final = (6,)
+"""6 mm tape: the QR code holds Spoolman's short code instead of the link (#503)."""
+
 NARROW_TAPES_MM: Final = {"line": (4, 6, 9), "two_lines": (9,)}
 """The P-touch widths that carry each narrow layout; 4 is the 3.5 mm tape."""
 
 INK_THRESHOLD: Final = 128
 _GAP_FACTOR: Final = 0.7
 """Space between two parts of a line: this many times the font size."""
+
+
+def spool_short_code(spool_id: int) -> str:
+    """Spoolman's short spool code ``WEB+SPOOLMAN:S-<id>`` (upstream ``spoolCode.ts``).
+
+    In capitals, so the QR encoder takes its alphanumeric mode and a code of up to five digits
+    fits version 1 (21 modules). Spoolman's own scanner and Mainsail read it; a phone camera
+    sees no link in it.
+    """
+    return f"WEB+SPOOLMAN:S-{spool_id}"
+
+
+def tape_qr_payload(payload: str, spool_id: int | None, tape_mm: int) -> str | None:
+    """What the QR code of a spool label on P-touch ``tape_mm`` holds; ``None``: no QR code.
+
+    3.5 mm tape has none, 6 mm tape the short code (when the spool number is known), every wider
+    tape the payload as it is.
+    """
+    if tape_mm in NO_QR_TAPES_MM:
+        return None
+    if tape_mm in SHORT_CODE_TAPES_MM and spool_id is not None:
+        return spool_short_code(spool_id)
+    return payload
 
 
 def _shows(text: str | None) -> str | None:
@@ -129,41 +159,38 @@ def render_narrow(
 
     geometry: TapeGeometry = TAPE_GEOMETRY[tape_mm]
     height = geometry.printable_px
-    qr = LayoutEngine._build_qr_image(qr_payload, geometry.qr_max_px)
     margin = geometry.qr_padding_px
+    shown = tape_qr_payload(qr_payload, swatch.spool_id, tape_mm)
+    qr = None if shown is None else LayoutEngine._build_qr_image(shown, geometry.qr_max_px)
+    text_x = margin if qr is None else geometry.text_start_x
 
     if kind == "line":
         px = max(8, round(height * 0.42))
         bold, normal = _identity(swatch, " "), _settings_one_line(swatch)
         gap = round(px * _GAP_FACTOR) if bold and normal else 0
-        width = (
-            geometry.text_start_x
-            + _width(bold, 700, px)
-            + gap
-            + _width(normal, 400, px)
-            + margin
-            + 2
-        )
+        width = text_x + _width(bold, 700, px) + gap + _width(normal, 400, px) + margin + 2
         canvas = Image.new("1", (width, height), 1)
-        canvas.paste(qr, (margin, margin))
+        if qr is not None:
+            canvas.paste(qr, (margin, margin))
         draw = ImageDraw.Draw(canvas)
         baseline = (height + _cap(px)) // 2
-        _draw(draw, geometry.text_start_x, baseline, bold, 700, px)
-        _draw(draw, geometry.text_start_x + _width(bold, 700, px) + gap, baseline, normal, 400, px)
+        _draw(draw, text_x, baseline, bold, 700, px)
+        _draw(draw, text_x + _width(bold, 700, px) + gap, baseline, normal, 400, px)
         return canvas
 
     top_px, low_px = max(8, round(height * 0.34)), max(8, round(height * 0.28))
     top, low = _identity(swatch, "  "), _settings_two_lines(swatch)
-    width = geometry.text_start_x + max(_width(top, 700, top_px), _width(low, 400, low_px)) + margin
+    width = text_x + max(_width(top, 700, top_px), _width(low, 400, low_px)) + margin
     canvas = Image.new("1", (width, height), 1)
-    canvas.paste(qr, (margin, margin))
+    if qr is not None:
+        canvas.paste(qr, (margin, margin))
     draw = ImageDraw.Draw(canvas)
     block = _cap(top_px) + _cap(low_px) + max(2, round(height * 0.1))
     first = (height - block) // 2 + _cap(top_px)
-    _draw(draw, geometry.text_start_x, first, top, 700, top_px)
+    _draw(draw, text_x, first, top, 700, top_px)
     _draw(
         draw,
-        geometry.text_start_x,
+        text_x,
         first + max(2, round(height * 0.1)) + _cap(low_px),
         low,
         400,

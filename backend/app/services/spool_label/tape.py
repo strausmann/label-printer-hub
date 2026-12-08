@@ -37,7 +37,7 @@ from app.services.spool_label.draw import (
 )
 from app.services.spool_label.geometry import tower_length_mm, tower_width_for_height_mm
 from app.services.spool_label.lines import spool_lines
-from app.services.spool_label.narrow import NARROW_TAPES_MM, render_narrow
+from app.services.spool_label.narrow import NARROW_TAPES_MM, render_narrow, tape_qr_payload
 from app.services.spool_label.orientation import SPOOL_QL_DOTS
 from app.services.spool_swatch import SWATCH_TAPES, render_tape_swatch
 
@@ -162,9 +162,15 @@ def render_tape_spool_basic(data: LabelData, tape_mm: int) -> Image.Image:
     mapped = data.model_copy(update={"primary_id": shown})
     if tape_mm in ALONG_TAPES_MM:
         return render_along(ContentType.QR_TWO_LINES, mapped, tape_mm)
-    if tape_mm in TAPE_GEOMETRY:
-        return LayoutEngine()._render_qr_two_lines(TAPE_GEOMETRY[tape_mm], mapped)
     digits = shown.lstrip("#")
+    if tape_mm in TAPE_GEOMETRY:
+        # P-touch: 3.5 mm without a QR code, 6 mm with Spoolman's short code (#503)
+        spool_id = int(digits) if digits.isdigit() and int(digits) >= 1 else None
+        wanted = tape_qr_payload(mapped.qr_payload or "", spool_id, tape_mm)
+        if wanted is None:
+            return LayoutEngine()._render_text_two_lines(TAPE_GEOMETRY[tape_mm], mapped)
+        mapped = mapped.model_copy(update={"qr_payload": wanted})
+        return LayoutEngine()._render_qr_two_lines(TAPE_GEOMETRY[tape_mm], mapped)
     if not digits.isdigit() or int(digits) < 1:
         raise ContentTypeDataMismatchError(
             content_type="spool_basic", missing_fields=("primary_id",)
