@@ -119,9 +119,18 @@ class StatusMappingTest(unittest.TestCase):
     def test_ready_printer_has_no_error_bits(self) -> None:
         self.assertEqual(ptb.error_bits(status_block()), b"\x00\x00")
 
-    def test_cover_open(self) -> None:
-        # With the cover open the printer reports no tape either.
-        self.assertEqual(ptb.error_bits(status_block(err2=0x10, width=0, media=0)), b"\x48\x00")
+    def test_cover_open_reports_only_the_cover(self) -> None:
+        # With the cover open the PT-D600 reports width 0 / media 0x00 as well (tester report,
+        # #495). That is no missing tape: only doorOpen, so the hub says "cover open".
+        self.assertEqual(ptb.error_bits(status_block(err2=0x10, width=0, media=0)), b"\x08\x00")
+
+    def test_no_cassette_with_the_cover_closed_is_no_paper(self) -> None:
+        # The D600 sets no error bit then, so the width / media reading is the only hint.
+        self.assertEqual(ptb.error_bits(status_block(width=0, media=0)), b"\x40\x00")
+
+    def test_end_of_tape_stays_no_paper_with_the_cover_open(self) -> None:
+        # An explicit end-of-media bit is a real report, not an inference from width / media.
+        self.assertEqual(ptb.error_bits(status_block(err1=0x02, err2=0x10)), b"\x48\x00")
 
     def test_end_of_tape_and_cutter_jam(self) -> None:
         self.assertEqual(ptb.error_bits(status_block(err1=0x02)), b"\x40\x00")
@@ -447,6 +456,49 @@ class SlowPeerTest(unittest.TestCase):
         client.settimeout(1)
         self.assertEqual(len(client.recv(64)), 32)
         self.assertIs(printer.sink, server)
+
+
+class SinkCloseLogTest(unittest.TestCase):
+    """A client that closes after the job is a normal close; a stalled one is a warning (#495)."""
+
+    def test_a_client_that_closed_after_the_job_is_logged_at_info(self) -> None:
+        printer = ptb.Printer()
+        server, client = connected_pair()
+        self.addCleanup(server.close)
+        printer.sink = server
+        client.close()  # the hub closes the connection once it has sent the job
+        with self.assertLogs("ptouch-bridge", level="DEBUG") as logs:
+            for _ in range(5):  # the first send after the peer's close may still succeed
+                printer.on_data(status_block())
+                if printer.sink is None:
+                    break
+        self.assertIsNone(printer.sink)
+        levels = {r.levelname for r in logs.records}
+        self.assertNotIn("WARNING", levels, [r.getMessage() for r in logs.records])
+        self.assertIn("INFO", levels)
+
+    def test_a_client_that_stops_reading_mid_job_is_still_a_warning(self) -> None:
+        saved = ptb.SINK_SEND_TIMEOUT_S
+        ptb.SINK_SEND_TIMEOUT_S = 0.2
+        self.addCleanup(setattr, ptb, "SINK_SEND_TIMEOUT_S", saved)
+        printer = ptb.Printer()
+        server, client = connected_pair()
+        self.addCleanup(client.close)
+        self.addCleanup(server.close)
+        client.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
+        server.setblocking(False)
+        for _ in range(8):
+            with contextlib.suppress(BlockingIOError):
+                while True:
+                    server.send(b"x")
+            time.sleep(0.1)
+        server.settimeout(30)
+        printer.sink = server
+        with self.assertLogs("ptouch-bridge", level="DEBUG") as logs:
+            printer.on_data(status_block(kind=0x06, phase=0x00))
+        self.assertIsNone(printer.sink)
+        self.assertIn("WARNING", {r.levelname for r in logs.records})
 
 
 class ServiceUnitTest(unittest.TestCase):

@@ -82,14 +82,15 @@ warnings and never refuse or fail a job."""
 def raise_for_error_flags(flags: Iterable[str]) -> None:
     """Raise for the first blocking bit in *flags*; warnings pass.
 
-    ``noPaper`` → ``TapeEmptyError``, ``doorOpen`` → ``PrinterCoverOpenError`` (their own #378
+    ``doorOpen`` → ``PrinterCoverOpenError``, ``noPaper`` → ``TapeEmptyError`` (their own #378
     codes), any other blocking bit → ``PrinterReportedError`` with all of them (``printer_error``).
+    The cover comes first: an open cover also makes a printer read "no tape" (#495).
     """
     blocking = [f for f in flags if f in HARD_ERROR_FLAGS]
-    if "noPaper" in blocking:
-        raise TapeEmptyError()
     if "doorOpen" in blocking:
         raise PrinterCoverOpenError()
+    if "noPaper" in blocking:
+        raise TapeEmptyError()
     if blocking:
         raise PrinterReportedError(blocking)
 
