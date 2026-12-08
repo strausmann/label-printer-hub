@@ -688,7 +688,11 @@ def error_bits(b: bytes) -> bytes:
     """The status block's error bytes as RFC 3805 ``hrPrinterDetectedErrorState`` (2 octets)."""
     err1, err2, width, media = b[8], b[9], b[10], b[11]
     o0 = o1 = 0
-    if err1 & 0x03 or width == 0 or media == 0x00:  # no media, end of media
+    # End of media is an explicit bit. No cassette (width 0 / media 0x00) is only an inference,
+    # and with the cover open the printer reads that way too: then the cover is the fault, so
+    # the hub says "cover open", not "tape empty" (#495).
+    cover_open = bool(err2 & 0x10)
+    if err1 & 0x03 or (not cover_open and (width == 0 or media == 0x00)):
         o0 |= 0x40  # noPaper
     if err2 & 0x10:  # cover open
         o0 |= 0x08  # doorOpen

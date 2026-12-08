@@ -70,3 +70,16 @@ def test_a_printer_without_an_error_has_no_bit() -> None:
 def test_weak_batteries_stay_a_warning() -> None:
     flags = decode_error_flags(bridge.error_bits(_status(PrinterError.WEAK_BATTERIES)))
     assert flags == ["lowPaper"]
+
+
+def test_an_open_cover_reaches_the_hub_as_the_cover_not_as_missing_tape() -> None:
+    """The PT-D600 reads width 0 / media 0x00 with the cover open too (#495)."""
+    from app.printer_backends.exceptions import PrinterCoverOpenError
+    from app.printer_backends.post_send import raise_for_error_flags
+
+    b = bytearray(_status(PrinterError.NONE))
+    b[9], b[10], b[11] = 0x10, 0, 0
+    flags = decode_error_flags(bridge.error_bits(bytes(b)))
+    assert flags == ["doorOpen"]
+    with pytest.raises(PrinterCoverOpenError):
+        raise_for_error_flags(flags)

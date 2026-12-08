@@ -119,9 +119,18 @@ class StatusMappingTest(unittest.TestCase):
     def test_ready_printer_has_no_error_bits(self) -> None:
         self.assertEqual(ptb.error_bits(status_block()), b"\x00\x00")
 
-    def test_cover_open(self) -> None:
-        # With the cover open the printer reports no tape either.
-        self.assertEqual(ptb.error_bits(status_block(err2=0x10, width=0, media=0)), b"\x48\x00")
+    def test_cover_open_reports_only_the_cover(self) -> None:
+        # With the cover open the PT-D600 reports width 0 / media 0x00 as well (tester report,
+        # #495). That is no missing tape: only doorOpen, so the hub says "cover open".
+        self.assertEqual(ptb.error_bits(status_block(err2=0x10, width=0, media=0)), b"\x08\x00")
+
+    def test_no_cassette_with_the_cover_closed_is_no_paper(self) -> None:
+        # The D600 sets no error bit then, so the width / media reading is the only hint.
+        self.assertEqual(ptb.error_bits(status_block(width=0, media=0)), b"\x40\x00")
+
+    def test_end_of_tape_stays_no_paper_with_the_cover_open(self) -> None:
+        # An explicit end-of-media bit is a real report, not an inference from width / media.
+        self.assertEqual(ptb.error_bits(status_block(err1=0x02, err2=0x10)), b"\x48\x00")
 
     def test_end_of_tape_and_cutter_jam(self) -> None:
         self.assertEqual(ptb.error_bits(status_block(err1=0x02)), b"\x40\x00")

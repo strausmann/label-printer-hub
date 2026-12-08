@@ -128,6 +128,9 @@ async def test_only_a_bit_new_after_sending_fails_the_job() -> None:
     [
         (["noPaper", "jammed"], TapeEmptyError),
         (["doorOpen", "jammed"], PrinterCoverOpenError),
+        # An open cover also explains a missing tape reading: the cover is named (#495).
+        (["noPaper", "doorOpen"], PrinterCoverOpenError),
+        (["doorOpen", "noPaper"], PrinterCoverOpenError),
         (["lowPaper", "serviceRequested"], PrinterReportedError),
     ],
 )
