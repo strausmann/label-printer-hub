@@ -46,7 +46,7 @@ from tests.helpers.spool_swatch import L4737REV, seed_box
 def _expected(swatch: SpoolSwatch, tape_mm: int = 62) -> Image.Image:
     """The spool label as the engine draws it: what a job prints and a preview shows."""
     data = LabelData(source_app="spoolman", qr_payload=URL, swatch=swatch)
-    return LayoutEngine().render(tape_mm, ContentType.SPOOL_SWATCH, data)
+    return LayoutEngine().render(tape_mm, ContentType.SPOOL_CLASSIC, data)
 
 
 pytestmark = pytest.mark.asyncio
@@ -165,7 +165,7 @@ async def _preview_png(
     r = await client.post(
         "/api/v1/render/preview",
         json={
-            "content_type": "spool_swatch",
+            "content_type": "spool_classic",
             "tape_mm": tape_mm,
             "data": {"qr_payload": url, "swatch": swatch},
         },
@@ -213,7 +213,7 @@ async def test_preview_refuses_an_unbounded_swatch(hub: Hub) -> None:
         r = await client.post(
             "/api/v1/render/preview",
             json={
-                "content_type": "spool_swatch",
+                "content_type": "spool_classic",
                 "tape_mm": 62,
                 "data": {"qr_payload": URL, "swatch": {"spool_id": 12, "location": "x" * 65}},
             },
@@ -227,7 +227,7 @@ async def test_raw_print_with_swatch_renders(hub: Hub) -> None:
         r = await client.post(
             "/api/v1/print",
             json={
-                "content_type": "spool_swatch",
+                "content_type": "spool_classic",
                 "data": {"qr_payload": URL, "swatch": body["extra"]["swatch"]},
             },
         )
@@ -243,7 +243,7 @@ async def test_raw_print_with_unbounded_swatch_is_422(hub: Hub) -> None:
         r = await client.post(
             "/api/v1/print",
             json={
-                "content_type": "spool_swatch",
+                "content_type": "spool_classic",
                 "data": {"qr_payload": URL, "swatch": {"spool_id": 12, "vendor": "v" * 65}},
             },
         )
@@ -253,7 +253,7 @@ async def test_raw_print_with_unbounded_swatch_is_422(hub: Hub) -> None:
 async def _lookup_job(client: AsyncClient) -> DbJob:
     r = await client.post(
         "/api/v1/print",
-        json={"content_type": "spool_swatch", "lookup": {"app": "spoolman", "identifier": "12"}},
+        json={"content_type": "spool_classic", "lookup": {"app": "spoolman", "identifier": "12"}},
     )
     assert r.status_code == 202, r.text
     return await _done(r.json()["job_id"])
@@ -314,7 +314,7 @@ async def test_mixed_batch_on_38mm_names_the_layouts_that_cannot_print(hub: Hub)
     message that says so, naming the other layouts; nothing is queued."""
     hub.backend._loaded_tape_mm = 38
     items = [
-        {"content_type": "spool_swatch", "lookup": {"app": "spoolman", "identifier": "12"}},
+        {"content_type": "spool_classic", "lookup": {"app": "spoolman", "identifier": "12"}},
         {"content_type": "qr_two_lines", "lookup": {"app": "spoolman", "identifier": "12"}},
     ]
     async with hub.running() as (client, _):
@@ -336,7 +336,7 @@ async def test_mixed_batch_on_38mm_names_the_layouts_that_cannot_print(hub: Hub)
 
 async def test_render_check_on_38mm_flags_only_the_other_labels(hub: Hub) -> None:
     items = [
-        {"content_type": "spool_swatch", "lookup": {"app": "spoolman", "identifier": "12"}},
+        {"content_type": "spool_classic", "lookup": {"app": "spoolman", "identifier": "12"}},
         {"content_type": "qr_two_lines", "lookup": {"app": "spoolman", "identifier": "12"}},
     ]
     async with hub.running() as (client, _):

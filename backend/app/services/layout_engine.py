@@ -32,7 +32,7 @@ from app.schemas.label_layout import LabelOrientation, QlLayoutPreset
 from app.schemas.tape_geometry import TAPE_GEOMETRY, TapeGeometry
 from app.services.fonts import load_truetype
 from app.services.ql_layout import ALONG_TAPES_MM, render_across, render_along, resolve_layout
-from app.services.spool_label.tape import render_tape_spool_label
+from app.services.spool_label.tape import render_tape_spool_basic, render_tape_spool_label
 
 REQUIRED_FIELDS: Final[Mapping[ContentType, tuple[str, ...]]] = {
     ContentType.QR_ONLY: ("qr_payload",),
@@ -45,6 +45,9 @@ REQUIRED_FIELDS: Final[Mapping[ContentType, tuple[str, ...]]] = {
     ContentType.SPOOL_SWATCH: ("qr_payload", "swatch"),
     ContentType.SPOOL_CLASSIC: ("qr_payload", "swatch"),
     ContentType.SPOOL_TOWER: ("qr_payload", "swatch"),
+    ContentType.SPOOL_LINE: ("qr_payload", "swatch"),
+    ContentType.SPOOL_TWO_LINES: ("qr_payload", "swatch"),
+    ContentType.SPOOL_BASIC: ("qr_payload", "primary_id", "title"),
 }
 """ContentType -> ordered tuple of LabelData field names that must be set.
 
@@ -90,8 +93,10 @@ class LayoutEngine:
         self._validate_data(content_type, data)
         if kind is not None:
             # #346, #493: one image per tape in that tape's own direction, whatever orientation
-            # or preset say; ``spool_swatch`` is Classic (``spool_kind``). Dispatched before
+            # or preset say. Dispatched before
             # ``resolve_layout``, so the QL layouts never see it.
+            if kind == "basic":
+                return render_tape_spool_basic(data, tape_mm)
             assert data.swatch is not None and data.qr_payload  # _validate_data checked both
             return render_tape_spool_label(data.swatch, data.qr_payload, tape_mm, kind)
         chosen, chosen_preset = resolve_layout(tape_mm, orientation, preset, None)
@@ -117,7 +122,14 @@ class LayoutEngine:
                 return self._render_text_two_lines(geometry, data)
             case ContentType.QR_WITH_LISTING:
                 return self._render_qr_with_listing(geometry, data)
-            case ContentType.SPOOL_SWATCH | ContentType.SPOOL_CLASSIC | ContentType.SPOOL_TOWER:
+            case (
+                ContentType.SPOOL_SWATCH
+                | ContentType.SPOOL_CLASSIC
+                | ContentType.SPOOL_TOWER
+                | ContentType.SPOOL_LINE
+                | ContentType.SPOOL_TWO_LINES
+                | ContentType.SPOOL_BASIC
+            ):
                 raise UnsupportedTapeError(tape_mm=tape_mm)
 
     # ------------------------------------------------------------------

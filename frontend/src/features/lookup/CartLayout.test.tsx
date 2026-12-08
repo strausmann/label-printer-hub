@@ -11,7 +11,7 @@ import { CART_KEY, reloadCart } from "./cart";
 const BATCH = "cccccccc-0000-4000-8000-000000000001";
 const items = [
   { app: "snipeit", id: "42", name: "Cordless drill", content_type: "qr_two_lines", copies: 1 },
-  { app: "spoolman", id: "7", name: "PLA red", content_type: "qr_two_lines", copies: 2 },
+  { app: "spoolman", id: "7", name: "PLA red", content_type: "spool_classic", copies: 2 },
 ];
 
 beforeEach(() => {
@@ -59,7 +59,7 @@ describe("the QL 62 mm layout choice in the cart", () => {
     const sent = JSON.parse(post.body!).items as { options: Record<string, unknown> }[];
     expect(sent.map((i) => i.options)).toEqual([
       { copies: 1, orientation: "across", layout_preset: "standard" },
-      { copies: 2, orientation: "across", layout_preset: "standard" },
+      { copies: 2 }, // a spool label has no direction or arrangement to send
     ]);
   });
 

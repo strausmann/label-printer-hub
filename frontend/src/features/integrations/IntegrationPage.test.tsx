@@ -172,13 +172,13 @@ describe("recently opened", () => {
   });
 
   // A recent entry carries no swatch data and the page has no printer: it starts on the default (#346).
-  it("adding a recent Spoolman item starts on the default layout", async () => {
+  it("adding a recent Spoolman item starts on Classic, never on a generic layout", async () => {
     recordRecent("spoolman", { id: "7", name: "TecBears Orange" });
     mockApi({});
     await renderApp({ path: "/integrations/spoolman" });
     await userEvent.click(screen.getByRole("button", { name: "Print TecBears Orange" }));
     expect(JSON.parse(localStorage.getItem(CART_KEY) ?? "[]")).toEqual([
-      { app: "spoolman", id: "7", name: "TecBears Orange", content_type: "qr_two_lines", copies: 1 },
+      { app: "spoolman", id: "7", name: "TecBears Orange", content_type: "spool_classic", copies: 1 },
     ]);
   });
 

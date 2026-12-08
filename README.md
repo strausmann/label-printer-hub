@@ -216,10 +216,14 @@ Snipe-IT, Grocy and Spoolman each have a **Public web address** under **Settings
 
 ### Spoolman spool labels
 
-A Spoolman spool prints as a **Spool label** in two layouts: **Classic** (QR code on the left, up to five lines of text: vendor, colour, spool ID with material, nozzle and bed temperature) and **Tower** (QR code on top, the lines centred below it). Classic is on every P-touch tape from 12 mm, every QL DK roll from 29 mm and on sheet cells; Tower is on P-touch tape from 18 mm, on 62 and 102 mm QL tape and on sheet cells ([details](https://labelyard.app/integrations/spoolman/)).
+A Spoolman spool prints as a **Spool label** in three layouts: **Classic** (QR code on the left, up to five lines of text: vendor, colour, spool ID with material, nozzle and bed temperature), **Tower** (QR code on top, the lines centred below it) and **Swatch** (the colour swatch label: vendor, material bar, colour, print settings, spool values and a QR code). Classic is on every P-touch tape from 12 mm, every QL DK roll from 29 mm and on sheet cells; Tower is on P-touch tape from 18 mm, on 62 and 102 mm QL tape and on sheet cells; Swatch is on QL DK rolls from 29 to 102 mm and on sheet cells ([details](https://labelyard.app/integrations/spoolman/)).
 
 <p>
   <img src="docs/screenshots/spoolman-swatch-samples.png" alt="Spoolman spool labels Classic and Tower for two sample spools on 62 mm QL tape and 24 mm P-touch tape">
+</p>
+
+<p>
+  <img src="docs/screenshots/spoolman-swatch-label-samples.png" alt="Spoolman swatch labels for two sample spools on four media: L4737REV sheet without footer, 62 mm QL tape with footer, and the short label on L4736REV and 6121">
 </p>
 
 <p>

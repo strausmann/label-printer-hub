@@ -202,15 +202,6 @@ def test_tower_ptouch_qr_at_the_start() -> None:
         assert text is not None and text[0] >= 2 * _module(image)
 
 
-@pytest.mark.parametrize("tape_mm", [18, 24, 62, 102])
-def test_old_swatch_value_never_renders_tower(tape_mm: int) -> None:
-    old = _render(tape_mm, ct=ContentType.SPOOL_SWATCH)
-    classic = _render(tape_mm, ct=ContentType.SPOOL_CLASSIC)
-    tower = _render(tape_mm, ct=ContentType.SPOOL_TOWER)
-    assert old.tobytes() == classic.tobytes()
-    assert old.tobytes() != tower.tobytes()
-
-
 def test_tower_text_never_shrinks_below_min_1_5mm_and_is_cut_instead() -> None:
     calls: list[tuple[str, float]] = []
     original = draw_module.font.draw_glyphs

@@ -39,11 +39,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 from app.page_render.pdf import resolve_font_path
 from app.printer_backends.exceptions import ContentTypeDataMismatchError
-from app.schemas.content_type import ContentType, SpoolKind, has_qr, spool_kind
+from app.schemas.content_type import ContentType, LineSpoolKind, has_qr, spool_kind
 from app.schemas.label_data import LabelData
 from app.services.fonts import load_truetype
 from app.services.layout_engine import REQUIRED_FIELDS
 from app.services.spool_label.draw import render_spool_label
+from app.services.spool_swatch import SHEET_METRICS, layout_for_box, render_swatch
 from app.sheets.geometry import Geometry, cell_origin, max_corner_radius
 from app.sheets.text import sanitise_text
 
@@ -91,6 +92,9 @@ _MAPPED_WITHOUT_QR: Final[dict[ContentType, ContentType]] = {
     ContentType.SPOOL_SWATCH: ContentType.TEXT_TWO_LINES,
     ContentType.SPOOL_CLASSIC: ContentType.TEXT_TWO_LINES,
     ContentType.SPOOL_TOWER: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_LINE: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_TWO_LINES: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_BASIC: ContentType.TEXT_TWO_LINES,
 }
 
 # Font sizes (em, in px) as fractions of the box height; the cap height is about 0.73 em.
@@ -425,8 +429,22 @@ class RasterCellRenderer:
             )
         width, height = box_px(box_w_mm, box_h_mm, dpi)
         kind = spool_kind(content_type)
-        if kind is not None:
+        if kind == "swatch":
+            return _swatch_cell(box_w_mm, box_h_mm, width, height, dpi, data, qr_mask)
+        if kind == "classic" or kind == "tower":
             return _spool_cell(kind, width, height, dpi, data, qr_mask)
+        if kind == "line" or kind == "two_lines":
+            # #503: the narrow tape layouts have no sheet cell
+            raise ContentTypeDataMismatchError(
+                content_type=str(content_type), missing_fields=("label_size",)
+            )
+        if kind == "basic":
+            # #503: the spool without spool data is the QR code with two lines, ``#<id>`` first
+            ident = (data.primary_id or "").strip()
+            data = data.model_copy(
+                update={"primary_id": ident if ident.startswith("#") else f"#{ident}"}
+            )
+            content_type = ContentType.QR_TWO_LINES
         canvas = Image.new("1", (width, height), 1)
         text_x = 0
         if has_qr(content_type):
@@ -540,8 +558,37 @@ def sheet_min_module_px(dpi: int) -> int:
     return max(1, math.ceil(MIN_QR_MODULE_HMM * dpi / 2540))
 
 
+def _swatch_cell(
+    box_w_mm: float,
+    box_h_mm: float,
+    width: int,
+    height: int,
+    dpi: int,
+    data: LabelData,
+    qr_mask: int | None,
+) -> CellImage:
+    """The Swatch label (#346, #503) with the sheet metrics; the tier comes from the box in hmm.
+
+    Raises ``ContentTypeDataMismatchError`` (``label_size``) below the ``core`` tier and
+    ``QrDoesNotFitError`` when no QR version fits the tier's QR box at ``dpi``.
+    """
+    assert data.swatch is not None  # check_required ran first
+    layout = layout_for_box(round(box_w_mm * 100), round(box_h_mm * 100), SHEET_METRICS)
+    image, truncated = render_swatch(
+        data.swatch,
+        data.qr_payload or "",
+        layout=layout,
+        width_px=width,
+        height_px=height,
+        dpi=dpi,
+        metrics=SHEET_METRICS,
+        qr_mask=qr_mask,
+    )
+    return CellImage(image, truncated)
+
+
 def _spool_cell(
-    kind: SpoolKind, width: int, height: int, dpi: int, data: LabelData, qr_mask: int | None
+    kind: LineSpoolKind, width: int, height: int, dpi: int, data: LabelData, qr_mask: int | None
 ) -> CellImage:
     """The Classic or Tower spool label (#493) filling the cell, drawn by ``spool_label.draw``.
 

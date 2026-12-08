@@ -56,6 +56,7 @@ def cell_label_record(
     label_data: dict[str, Any],
     allow_qr: bool,
     drawn: tuple[str, bool] | None = None,
+    fallback: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """The label stored on a cell for an item asking for ``content_type`` on a type with
     ``allow_qr``: the content type the cell draws, the label data as the job draws it, the
@@ -66,13 +67,16 @@ def cell_label_record(
         shown, mapped = map_content_type(requested, allow_qr)
     else:
         shown, mapped = ContentType(drawn[0]), drawn[1]
+    layout: dict[str, Any] = {"requested_content_type": requested.value, "mapped": mapped}
+    if fallback is not None:
+        layout["content_type_fallback"] = fallback  # #503: the spool layout asked for, and why
     return {
         "source": source,
         "ref": ref,
         "purpose": purpose,
         "content_type": shown.value,
         "label_data": label_data,
-        "layout": {"requested_content_type": requested.value, "mapped": mapped},
+        "layout": layout,
     }
 
 

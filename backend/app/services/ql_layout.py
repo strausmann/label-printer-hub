@@ -461,7 +461,14 @@ def _fields(
             shown = data.items[:max_rows]
             rows = [(it.item, _Role.DETAIL) for it in shown]
             return [(code, _Role.CODE), *rows], len(data.items) - len(shown)
-        case ContentType.SPOOL_SWATCH | ContentType.SPOOL_CLASSIC | ContentType.SPOOL_TOWER:
+        case (
+            ContentType.SPOOL_SWATCH
+            | ContentType.SPOOL_CLASSIC
+            | ContentType.SPOOL_TOWER
+            | ContentType.SPOOL_LINE
+            | ContentType.SPOOL_TWO_LINES
+            | ContentType.SPOOL_BASIC
+        ):
             # The engine draws the spool labels itself, before any QL layout is resolved.
             raise ValueError("the spool labels have no QL text layout")
 

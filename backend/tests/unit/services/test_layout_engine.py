@@ -148,9 +148,31 @@ def test_spool_label_on_ptouch_has_the_printable_height(tape_mm: int) -> None:
 @pytest.mark.parametrize("tape_mm", [4, 6, 9])
 def test_spool_label_on_a_narrow_ptouch_tape_is_unsupported(tape_mm: int) -> None:
     with pytest.raises(UnsupportedTapeError) as exc:
-        LayoutEngine().render(tape_mm, ContentType.SPOOL_SWATCH, _spool_data())
+        LayoutEngine().render(tape_mm, ContentType.SPOOL_CLASSIC, _spool_data())
     assert exc.value.tape_mm == tape_mm
     assert exc.value.layout == "spool_classic"
+
+
+@pytest.mark.parametrize("tape_mm", [4, 6, 9, 12, 18, 24])
+def test_the_swatch_label_is_not_offered_on_ptouch_tape(tape_mm: int) -> None:
+    """Swatch is a QL DK label (#503): refused on every P-touch width with its own layout name."""
+    with pytest.raises(UnsupportedTapeError) as exc:
+        LayoutEngine().render(tape_mm, ContentType.SPOOL_SWATCH, _spool_data())
+    assert exc.value.tape_mm == tape_mm
+    assert exc.value.layout == "spool_swatch"
+
+
+@pytest.mark.parametrize("tape_mm", [29, 38, 50, 54, 62, 102])
+def test_the_swatch_label_is_drawn_on_every_ql_dk_width(tape_mm: int) -> None:
+    from app.services.spool_swatch import render_tape_swatch
+
+    data = _spool_data()
+    assert data.swatch is not None and data.qr_payload
+    image = LayoutEngine().render(tape_mm, ContentType.SPOOL_SWATCH, data)
+    assert image.tobytes() == render_tape_swatch(data.swatch, data.qr_payload, tape_mm).tobytes()
+    assert (
+        image.tobytes() != LayoutEngine().render(tape_mm, ContentType.SPOOL_CLASSIC, data).tobytes()
+    )
 
 
 def test_spool_label_without_swatch_data_is_a_mismatch() -> None:

@@ -118,9 +118,10 @@ def test_map_content_type_spool_swatch_equals_classic() -> None:
     )
 
 
-def test_cell_render_spool_swatch_equals_classic() -> None:
-    old = _cell(L7160, ContentType.SPOOL_SWATCH)
-    assert old.tobytes() == _cell(L7160, ContentType.SPOOL_CLASSIC).tobytes()
+def test_cell_render_spool_swatch_is_not_classic() -> None:
+    swatch = _cell(L7160, ContentType.SPOOL_SWATCH)
+    assert swatch.tobytes() != _cell(L7160, ContentType.SPOOL_CLASSIC).tobytes()
+    assert swatch.tobytes() != _cell(L7160, ContentType.SPOOL_TOWER).tobytes()
 
 
 def test_summary_of_for_all_three_spool_values() -> None:
@@ -238,7 +239,7 @@ def test_preview_cache_misses_after_version_bump(monkeypatch: pytest.MonkeyPatch
     assert print_service.SPOOL_LABEL_LAYOUT_VERSION >= 2
 
 
-def test_old_swatch_value_and_classic_share_one_preview_entry() -> None:
+def test_swatch_and_classic_have_one_preview_entry_each() -> None:
     from app.sheets.cell_render import BoxHmm
 
     print_service.SPOOL_PREVIEW_CACHE.clear()
@@ -246,4 +247,4 @@ def test_old_swatch_value_and_classic_share_one_preview_entry() -> None:
     for ct in (ContentType.SPOOL_SWATCH, ContentType.SPOOL_CLASSIC):
         job = print_service._CellJob(1, ct, _label(), 0)
         print_service._render_cell(DEFAULT_CELL_RENDERER, box, job, 300)
-    assert len(print_service.SPOOL_PREVIEW_CACHE) == 1
+    assert len(print_service.SPOOL_PREVIEW_CACHE) == 2

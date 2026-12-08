@@ -11,7 +11,7 @@ import { FIELD } from "../../shell/SignIn";
 import { tapeMmOfStatus, useDebounced, useLabelLayout } from "../layout/ql";
 import { usePrinters, usePrinterStatus, usePrinterStatuses } from "../printers/api";
 import { tapeWidthOf } from "../printers/model";
-import { contentTypesFor, defaultContentTypeFor, isSpoolLabel, spoolLabelOffered, useContentTypeLabel } from "../lookup/apps";
+import { contentTypesFor, defaultContentTypeFor, isSpoolLabel, useContentTypeLabel } from "../lookup/apps";
 import { clampCopies, MAX_COPIES, useCart, type ContentType, type LookupApp } from "../lookup/cart";
 import { ItemPreview } from "../lookup/ItemPreview";
 import { PrinterPicker, usePrinterChoice } from "../lookup/PrinterPicker";
@@ -60,10 +60,10 @@ export function ItemList({ app }: { app: LookupApp }) {
   // the user picks one, it follows the printer and tape like the item view (the spool label on a QL with a DK width).
   const [chosen, setContentType] = useState<ContentType | null>(null);
   const medium = { backend: printer?.backend, tapeMm };
-  const startType = defaultContentTypeFor(app, { hasSwatch: app === "spoolman", ...medium });
+  const startType = defaultContentTypeFor(app, medium);
   // A pick the tape no longer carries (Tower after a change to 12 mm tape) falls back to the start layout, as in the item
   // view, so the field, the preview and the labels added to the cart agree (#493).
-  const pickWasDropped = chosen !== null && !spoolLabelOffered(chosen, medium);
+  const pickWasDropped = chosen !== null && !contentTypesFor(app, medium).includes(chosen);
   const contentType = chosen !== null && !pickWasDropped ? chosen : startType;
   // The field holds what is typed (it may be empty for a moment); the labels get the clamped number.
   const [copiesText, setCopiesText] = useState("1");

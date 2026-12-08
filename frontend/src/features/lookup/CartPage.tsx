@@ -15,7 +15,7 @@ import { usePrinters, usePrinterStatus, usePrinterStatuses } from "../printers/a
 import { notePrintError } from "../printers/coverRefusals";
 import { HINT } from "../settings/controls";
 import { PANEL, SECONDARY_BUTTON } from "../ui";
-import { contentTypesFor, isSpoolLabel, useAppName, useContentTypeLabel } from "./apps";
+import { cartContentTypesFor, isSpoolLabel, useAppName, useContentTypeLabel } from "./apps";
 import { BatchStatusError, MAX_COPIES, useCart, type BatchRead, type CartItem, type ContentType } from "./cart";
 import { distinctPreviews, itemKey } from "./cartPreviews";
 import { ItemPreview } from "./ItemPreview";
@@ -108,6 +108,8 @@ export function CartPage() {
   const tapeMm = tapeMmOfStatus(selected ? status.data : null);
   const rollBlocked = !pagePrinter && unsupportedRoll(selected ? status.data : undefined) !== null;
   const layout = useLabelLayout(selected, tapeMm);
+  // The layouts each line offers follow the chosen printer and its tape (#503); unknown while no tape is reported.
+  const medium = { backend: selected?.backend, tapeMm: selected && (pagePrinter || typeof status.data?.tape_width_mm === "number") ? tapeMm : undefined };
   // A check needs a tape the printer reported; the 12 mm fallback of `tapeMmOfStatus` would flag items against a guess.
   const tapeKnown = !!selected && !pagePrinter && (typeof status.data?.tape_width_mm === "number" || !!status.data?.tape_loaded);
   const check = useCartCheck(cart.items, tapeKnown ? tapeMm : null, layout.active ? layout.options : undefined);
@@ -189,7 +191,7 @@ export function CartPage() {
                     className={`${FIELD} min-w-0 flex-1 2xl:min-w-56`}
                     onChange={(e) => cart.setContentType(item, e.target.value as ContentType)}
                   >
-                    {contentTypesFor(item.app).map((c) => (
+                    {cartContentTypesFor(item.app, item.content_type, medium).map((c) => (
                       <option key={c} value={c}>
                         {contentLabel(c)}
                       </option>
