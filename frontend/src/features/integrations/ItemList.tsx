@@ -14,7 +14,7 @@ import { tapeWidthOf } from "../printers/model";
 import { contentTypesFor, defaultContentTypeFor, isSpoolLabel, spoolLabelOffered, useContentTypeLabel } from "../lookup/apps";
 import { clampCopies, MAX_COPIES, useCart, type ContentType, type LookupApp } from "../lookup/cart";
 import { ItemPreview } from "../lookup/ItemPreview";
-import { usePrinterChoice } from "../lookup/PrinterPicker";
+import { PrinterPicker, usePrinterChoice } from "../lookup/PrinterPicker";
 import { PANEL, PRIMARY_BUTTON, SECONDARY_BUTTON, SECTION_HEADING } from "../ui";
 import { byLabelOrder, distinctItems, swatchBackground, useItemList, type LookupHit } from "./listApi";
 
@@ -45,10 +45,11 @@ export function ItemList({ app }: { app: LookupApp }) {
   const list = useItemList(app, query);
   const [selected, setSelected] = useState<ReadonlyMap<string, string>>(new Map());
   const [added, setAdded] = useState<{ added: number; already: number } | null>(null);
-  // The printer the cart and the item view print on (the one chosen last): the preview is drawn for its tape.
+  // The printer picked here, remembered like in the cart and the item view (#491): the preview, the layouts and the
+  // labels added follow it, and the cart opens on the same one.
   const printers = usePrinters();
   const statuses = usePrinterStatuses((printers.data ?? []).filter((p) => p.enabled));
-  const { selected: printer } = usePrinterChoice(printers.data, statuses);
+  const { usable, selected: printer, choose } = usePrinterChoice(printers.data, statuses);
   const pagePrinter = printer?.backend === "ipp";
   const status = usePrinterStatus(printer?.id ?? "", !!printer && !pagePrinter);
   const tapeMm = tapeMmOfStatus(printer ? status.data : null);
@@ -146,6 +147,8 @@ export function ItemList({ app }: { app: LookupApp }) {
         />
         <p id={`${id}-hint`} className="text-small text-ink-2">{_(FILTER_HINT[app])}</p>
       </div>
+
+      <PrinterPicker printers={usable} value={printer?.id ?? null} onChange={choose} loading={printers.isPending} statuses={statuses} />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label className="flex min-h-11 items-center gap-3">

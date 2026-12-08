@@ -99,6 +99,10 @@ test.describe("Spoolman spool list (#383)", () => {
     await page.getByRole("searchbox", { name: "Filter the spools" }).fill("tecbears");
     await expect(list.getByRole("listitem")).toHaveCount(3);
     await page.getByRole("checkbox", { name: "Select all shown (3)" }).check();
+    // The list has its own printer picker, and what it picks is the printer the cart opens on (#491).
+    const printer = page.getByRole("combobox", { name: "Printer", exact: true });
+    await expect(printer).toBeVisible();
+    const picked = await printer.inputValue();
     await page.getByRole("combobox", { name: "Layout", exact: true }).selectOption("qr_only");
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.getByText("QR code only, for example TecBears PETG Orange.")).toBeVisible();
@@ -109,6 +113,7 @@ test.describe("Spoolman spool list (#383)", () => {
     // In ID order, each with the layout chosen in the list, and each still changeable.
     await expect(cart.getByRole("link")).toHaveText(["TecBears PETG Orange", "TecBears PLA Matte Black", "TecBears PLA Dual Silk Red/Blue"]);
     await expect(cart.getByRole("combobox", { name: "Layout of TecBears PETG Orange" })).toHaveValue("qr_only");
+    await expect(page.getByRole("combobox", { name: "Printer", exact: true })).toHaveValue(picked);
     await page.getByRole("button", { name: "Empty the cart" }).click();
   });
 });
