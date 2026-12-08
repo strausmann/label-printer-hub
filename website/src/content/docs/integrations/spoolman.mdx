@@ -5,6 +5,7 @@ description: Print spool labels for 3D printing filament from Spoolman.
 
 import { Image } from "astro:assets";
 import samples from "../../../assets/spoolman/spoolman-swatch-samples.png";
+import swatchSamples from "../../../assets/spoolman/spoolman-swatch-label-samples.png";
 
 The Spoolman plugin looks up spools in your Spoolman and prints their labels, with a QR code that leads back to the spool. Spoolman needs no API key.
 
@@ -23,7 +24,7 @@ Below the lookup field, **All spools** lists your spools, newest first, with col
 1. Type in the filter field to narrow the list. Every word must match: the vendor, the filament name, the material, the location or the lot. Case does not matter, so `bambu pla red` finds a red Bambu Lab PLA.
 2. A number matches the spool ID (and text that contains it), `#12` only the spool with ID 12, and `41-50` the spools with IDs 41 to 50: handy after adding ten new spools.
 3. Tick the spools you want, or **Select all shown**. The choice stays when you change the filter.
-4. Pick the **Printer**, the same picker the cart and the item view have. The **Preview**, the layouts on offer and the labels you add follow it, and the cart opens on the same printer. On a page printer the list shows no tape preview: the cart places the labels on a sheet. Then pick the **Layout** and the **Copies** for these labels, the same choice the item view of one spool offers. The preview draws the first ticked spool (or the first listed one) in that layout, for the tape of that printer. Until you pick a layout, it follows the printer like the item view: the spool label on a QL with a DK width it is drawn for, otherwise **QR code, code and title**. Then choose **Add N to the cart**. They go into the cart in ID order; spools already in the cart are not added twice.
+4. Pick the **Printer**, the same picker the cart and the item view have. The **Preview**, the layouts on offer and the labels you add follow it, and the cart opens on the same printer. On a page printer the list shows no tape preview: the cart places the labels on a sheet. Then pick the **Layout** and the **Copies** for these labels, the same choice the item view of one spool offers. The preview draws the first ticked spool (or the first listed one) in that layout, for the tape of that printer. Until you pick a layout, it follows the printer like the item view: **Spool label, QR code left** (Classic) wherever the tape carries it, otherwise **QR code, code and title**. Then choose **Add N to the cart**. They go into the cart in ID order; spools already in the cart are not added twice.
 5. Open the cart. Each line has its own **Layout** there, so you can still change single labels and check them in the preview. Print them as one batch.
 
 A search reads at most the 2 000 newest spools. With more spools than that, the list says **Only the newest items were searched.** A word or an ID range does not reach older spools, because the search reads the newest ones only. Open an older spool by typing its ID in **Find a spool** above the list. The hub keeps what it read for 30 seconds, so a spool you just added can take up to 30 seconds to show up in a search.
@@ -32,7 +33,11 @@ From a script, `GET /api/v1/lookup/spoolman?q=<words>&page=1&page_size=50` answe
 
 ## Spool label
 
-A Spoolman spool offers two spool labels, **Spool label, QR code left** (Classic) and **Spool label, QR code on top** (Tower). Both print the same five lines, read off the shelf; a line without a value is left out:
+A Spoolman spool offers exactly three spool labels: **Spool label, QR code left** (Classic), **Spool label, QR code on top** (Tower) and **Spool label, swatch** (Swatch). The generic layouts (QR code only, QR code with one to three lines, text only, QR code with a list) are not offered for a Spoolman spool; other apps keep them. Which of the three a medium carries is in the table [Where it fits](#where-it-fits).
+
+### Classic and Tower
+
+Both print the same five lines, read off the shelf; a line without a value is left out:
 
 1. the vendor;
 2. the filament name, as Spoolman has it (a bracket in the name, such as `Indigo Blue (31600)`, prints as it is);
@@ -49,15 +54,65 @@ The first three lines are bold. The block has one font size, at least 1.6 mm on 
 
 The label is set in Atkinson Hyperlegible Next; text in scripts the font does not cover (for example Cyrillic, Chinese or Arabic) prints as empty boxes. Text that is too wide for a sheet cell gets smaller, down to the minimum size, and is shortened with `…` only after that; the preview then marks the cell as shortened. The remaining weight and the price are left out on purpose: they change, and the QR code leads to the current values in Spoolman.
 
-The API value `spool_swatch` of the earlier label still works and prints Classic. Jobs stored with it print as Classic too.
+### Swatch
+
+The swatch label shows what you need at the printer, read off the shelf:
+
+- the vendor, and the colour codes of the filament on the right;
+- a black bar with the material, and the filament name under it;
+- the print settings: nozzle and bed temperature, pressure advance (`PA (K)`) and flow ratio;
+- the spool: drying, empty spool weight, net weight and location;
+- a footer with diameter, density, lot and the date the spool was opened;
+- the QR code with the spool ID under it.
+
+<figure>
+  <Image src={swatchSamples} alt="Spoolman swatch labels for two sample spools on four media: L4737REV sheet without footer, 62 mm QL tape with footer, and the short label on L4736REV and 6121" />
+  <figcaption>A sample with two fictitious spools. The printed label follows the same layout.</figcaption>
+</figure>
+
+Rows without a value are left out. The label drops parts as the space gets smaller, always in the same order, so every cell of a sheet prints the same way:
+
+| Version | Shows | Example |
+|---|---|---|
+| Full | everything | 62 mm tape, cut at 36 mm |
+| Without footer | no footer | L4737REV |
+| First column | no footer, no spool column | Avery Zweckform 4780 |
+| Short | vendor, bar, filament name, colour codes and the QR code | L4736REV, 6121 |
+
+A cell smaller than the short version is refused before any cell is reserved. Long field names wrap onto a second line; text that still does not fit gets smaller, and is shortened with `…` only as a last resort. The preview then marks the cell as shortened.
+
+The swatch label prints on QL DK endless tape of 29, 38, 50, 54, 62 and 102 mm, each in a fixed direction, and in sheet cells. It does not print on P-touch tape:
+
+| Tape | Direction | Shows | Label length |
+|---|---|---|---|
+| 102 mm | across | everything, the 62 mm label scaled up | 60 mm |
+| 62 mm | across | everything | 36 mm |
+| 54 mm | across | everything except the footer | 30 mm |
+| 50 mm | along | everything | 30 to 53 mm |
+| 38 mm | along | everything | 30 to 53 mm |
+| 29 mm | across | the short version: vendor, bar, filament name, colour codes and the QR code | 20 mm |
+
+On 102 mm tape the label has the proportions of the 62 mm label: the same layout and the same line breaks, every length larger by the ratio of the two widths, so the text is bigger, not more of it. Along the tape, the label is as long as its texts need, never shorter than 30 mm: a spool with every field filled takes about 53 mm, one with only vendor, material and colour 30 mm.
+
+The QR code of a swatch label keeps modules of at least 0.25 mm. A longer link than the tape holds is refused instead of being printed smaller:
+
+| Tape | Longest link in the QR code |
+|---|---|
+| 102 mm | 666 bytes |
+| 62 mm | 213 bytes |
+| 50 and 38 mm | 122 bytes |
+| 29 mm | 84 bytes |
+| 54 mm | 62 bytes |
+
+The API value `spool_swatch` is the swatch label: a job or a sheet cell stored with it prints the swatch label, as it did in 1.7.
 
 ### Material and filament name
 
-The Classic and Tower spool labels always print the filament name on line 2 and the material on line 3. The setting **Settings > Integrations > Spoolman > Label fields > Bar shows** (`LABELYARD_SPOOLMAN_LABEL_TITLE_SOURCE`) only selects which of the two goes into the legacy `title` field that old clients and stored jobs still read.
+By default the swatch label's bar shows the filament's material and the line under it the filament name. If your Spoolman keeps the product in the name, swap them: **Settings > Integrations > Spoolman > Label fields > Bar shows**, or set `LABELYARD_SPOOLMAN_LABEL_TITLE_SOURCE` to `name`. The Classic and Tower labels do not follow this setting: they always print the filament name on line 2 and the material on line 3.
 
 ### Extra fields
 
-The nozzle temperature (`ET`) comes from Spoolman's extra field, else from the filament's extruder temperature. The other keys below are read and stored with the label data, but the Classic and Tower labels do not print them. The hub reads these keys by default:
+The nozzle temperature (`ET`) comes from Spoolman's extra field, else from the filament's extruder temperature. Pressure advance, flow ratio and drying are read and stored with the label data; only the swatch label prints them. The hub reads these keys by default:
 
 | Value | Default key | Read from |
 |---|---|---|
@@ -71,21 +126,21 @@ If your Spoolman uses other keys, change them under **Settings > Integrations > 
 
 ### Where it fits
 
-| Medium | Classic | Tower |
-|---|---|---|
-| P-touch 4, 6 and 9 mm | no | no |
-| P-touch 12 mm | yes | no |
-| P-touch 18 and 24 mm | yes | yes, about 25 mm and 29 mm long |
-| QL 29, 38, 50 and 54 mm | yes | no |
-| QL 62 mm | yes | yes, about 37 mm long |
-| QL 102 mm | yes | yes, about 62 mm long |
-| Sheet cell | yes | yes, turned 90° so the QR code sits at the left edge |
+| Medium | Classic | Tower | Swatch |
+|---|---|---|---|
+| P-touch 4, 6 and 9 mm | no | no | no |
+| P-touch 12 mm | yes | no | no |
+| P-touch 18 and 24 mm | yes | yes, about 25 mm and 29 mm long | no |
+| QL 29, 38, 50 and 54 mm | yes | no | yes |
+| QL 62 mm | yes | yes, about 37 mm long | yes |
+| QL 102 mm | yes | yes, about 62 mm long | yes |
+| Sheet cell | yes | yes, turned 90° so the QR code sits at the left edge | yes |
 
-Classic is as long as its text needs; on QL tape never shorter than 30 mm. Every QL spool label is an upright image of the tape's printable height. On P-touch tape the QR code lies at the start of the tape, the end that leaves the printer first. A layout a tape does not carry is refused (409, `unsupported_tape`, with the layout in the detail); the item view only offers what the loaded tape carries. A spool opens on Classic wherever the tape carries it. On a P-touch below 12 mm, on other tape, or when Spoolman returned nothing for the label, it opens on **QR code, code and title**.
+Classic is as long as its text needs; on QL tape never shorter than 30 mm. Classic and Tower on QL tape are upright images of the tape's printable height. On P-touch tape the QR code lies at the start of the tape, the end that leaves the printer first. A layout a tape does not carry is refused (409, `unsupported_tape`, with the layout in the detail); the item view only offers what the loaded tape carries. On a tape that carries none of the three (a P-touch below 12 mm), the item view offers no spool layout. A spool opens on Classic wherever the tape carries it. On a P-touch below 12 mm, on other tape, or when Spoolman returned nothing for the label, it opens on **QR code, code and title**.
 
-On 29, 38, 50 and 54 mm tape only the spool label prints so far: the cart marks every other label with "Only the spool label prints on 38 mm tape", and printing a cart that still holds them is refused with that message, before anything is printed. Remove those labels or load 62 mm tape. On 62 and 102 mm tape a cart that also holds other labels prints each spool label in its own direction. The direction and arrangement settings do not apply to the spool labels, so the item view and the cart hide them.
+On 29, 38, 50 and 54 mm tape only the spool labels print so far: the cart marks every other label with "Only the spool label prints on 38 mm tape", and printing a cart that still holds them is refused with that message, before anything is printed. Remove those labels or load 62 mm tape. On 62 and 102 mm tape a cart that also holds other labels prints each spool label in its own direction. The direction and arrangement settings do not apply to the spool labels, so the item view and the cart hide them.
 
-The QR code keeps modules of whole pixels, at least 0.25 mm on a sheet, at least 2 pixels on P-touch tape and 4 pixels on QL tape, so it stays readable. A longer link than the medium holds is refused instead of being printed smaller; the cart says "The QR code does not fit this tape" with the number of bytes:
+The QR code of Classic and Tower keeps modules of whole pixels, at least 0.25 mm on a sheet, at least 2 pixels on P-touch tape and 4 pixels on QL tape, so it stays readable. A longer link than the medium holds is refused instead of being printed smaller; the cart says "The QR code does not fit this tape" with the number of bytes:
 
 | Tape | Longest link in the QR code |
 |---|---|
