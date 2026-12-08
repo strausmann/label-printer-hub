@@ -6767,9 +6767,6 @@ msgid "Spool ID."
 msgstr "Spulen-ID."
 
 #: src/features/lookup/apps.ts
-msgid "Spool label"
-msgstr "Spulenetikett"
-
 #: src/features/lookup/apps.ts
 msgid "Spool label, QR code left"
 msgstr "Spulenetikett, QR-Code links"
@@ -6777,6 +6774,10 @@ msgstr "Spulenetikett, QR-Code links"
 #: src/features/lookup/apps.ts
 msgid "Spool label, QR code on top"
 msgstr "Spulenetikett, QR-Code oben"
+
+#: src/features/lookup/apps.ts
+msgid "Spool label, swatch"
+msgstr "Spulenetikett, Farbmuster"
 
 #: src/features/lookup/apps.ts
 msgid "Spoolman"

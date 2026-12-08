@@ -70,11 +70,11 @@ describe("cart", () => {
     expect((JSON.parse(localStorage.getItem(CART_KEY)!) as CartItem[])[1]!.content_type).toBe("spool_tower");
   });
 
-  it("maps a stored spool_swatch line to spool_classic", () => {
+  it("keeps a stored spool_swatch line as the swatch label", () => {
     localStorage.setItem(CART_KEY, JSON.stringify([{ ...spool, content_type: "spool_swatch" }]));
     act(() => reloadCart());
     const { result } = renderHook(() => useCart(), { wrapper });
-    expect(result.current.items).toEqual([{ ...spool, content_type: "spool_classic" }]);
+    expect(result.current.items).toEqual([{ ...spool, content_type: "spool_swatch" }]);
   });
 
   it("the same id in two apps is two items, and remove takes only the one asked for", () => {

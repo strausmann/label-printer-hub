@@ -7,7 +7,7 @@ import { apiFetch } from "../../api/client";
 import type { components } from "../../api/schema.gen";
 import { watchBatch } from "../jobs/printWatch";
 import type { LayoutOptions } from "../layout/ql";
-import { canonicalContentType, isSpoolLabel } from "./apps";
+import { isSpoolLabel } from "./apps";
 
 export type BatchRead = components["schemas"]["BatchRead"];
 export type BatchResponse = components["schemas"]["BatchResponse"];
@@ -50,7 +50,7 @@ function isItem(value: unknown): value is CartItem {
 function readStored(): CartItem[] | null {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(CART_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter(isItem).map((i) => ({ ...i, content_type: canonicalContentType(i.content_type), copies: clampCopies(i.copies) })) : null;
+    return Array.isArray(parsed) ? parsed.filter(isItem).map((i) => ({ ...i, copies: clampCopies(i.copies) })) : null;
   } catch {
     return null;
   }
