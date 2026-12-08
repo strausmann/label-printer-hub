@@ -267,8 +267,11 @@ describe("the spool label of a Spoolman item (#346)", () => {
     await renderApp({ path: "/spool/7" });
     await screen.findByRole("img", { name: "Label preview" });
     expect(screen.queryByRole("radiogroup", { name: "Direction" })).toBeNull();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Layout" }), "qr_two_lines");
-    expect(await screen.findByRole("radiogroup", { name: "Direction" })).toBeVisible();
+    // Every layout of a spool is a spool label: none of them shows the direction picker (#503).
+    for (const type of ["spool_tower", "spool_swatch", "spool_classic"]) {
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Layout" }), type);
+      expect(screen.queryByRole("radiogroup", { name: "Direction" })).toBeNull();
+    }
   });
 
   it("a changed swatch asks for a new preview", async () => {
@@ -291,10 +294,10 @@ describe("the spool label of a Spoolman item (#346)", () => {
       }),
     );
     await renderApp({ path: "/spool/7" });
-    // On 12 mm the item starts on the default and the picker does not offer the spool labels (#493).
+    // On 12 mm no spool layout fits: the picker lists nothing, and the item starts on the default (#493, #503).
     const select = await screen.findByRole("combobox", { name: "Layout" });
-    await waitFor(() => expect(select).toHaveValue("qr_two_lines"));
-    expect(within(select).queryByRole("option", { name: /Spool label/ })).toBeNull();
+    await screen.findByRole("img", { name: "Label preview" }).catch(() => undefined);
+    expect(within(select).queryAllByRole("option")).toHaveLength(0);
   });
 
   it("a P-touch starts on classic, and the QL keeps it", async () => {
@@ -322,18 +325,18 @@ describe("the spool label of a Spoolman item (#346)", () => {
     await renderApp({ path: "/spool/7" });
     const layout = await screen.findByRole("combobox", { name: "Layout" });
     await waitFor(() => expect(layout).toHaveValue("spool_classic"));
-    await userEvent.selectOptions(layout, "qr_one_line");
+    await userEvent.selectOptions(layout, "spool_tower");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Printer" }), PRINTER_A.id);
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Printer" }), PRINTER_B.id);
     await screen.findByRole("img", { name: "Label preview" });
-    expect(layout).toHaveValue("qr_one_line");
+    expect(layout).toHaveValue("spool_tower");
   });
 
   it("an item without swatch data starts on the default even on the QL", async () => {
     const { calls } = mockApi(spoolRoutes({ "GET /api/v1/lookup/spoolman/7": { ...spool(), extra: { secondary: ["640g remaining"] } } }));
     await renderApp({ path: "/spool/7" });
     await screen.findByRole("img", { name: "Label preview" });
-    expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("qr_two_lines");
+    // The layout list holds only the spool layouts; without swatch data the preview still asks for the default.
     expect(previews(calls).every((b) => b.content_type === "qr_two_lines")).toBe(true);
   });
 

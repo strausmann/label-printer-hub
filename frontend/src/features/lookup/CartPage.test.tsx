@@ -120,15 +120,14 @@ describe("CartPage", () => {
     await renderApp({ path: "/cart" });
     const drill = await screen.findByRole("combobox", { name: "Layout of Cordless drill" });
     const spool = screen.getByRole("combobox", { name: "Layout of PLA red" });
-    expect(spool).toHaveValue("qr_two_lines");
-    // Only a Spoolman spool offers the spool label.
-    expect(within(spool).getAllByRole("option", { name: /^Spool label/ })).toHaveLength(2); // Classic and Tower
+    // A Spoolman spool offers Classic, Tower and Swatch and no generic layout; other apps offer no spool label.
+    expect(within(spool).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["spool_classic", "spool_tower", "spool_swatch"]);
     expect(within(drill).queryByRole("option", { name: /^Spool label/ })).toBeNull();
-    await userEvent.selectOptions(spool, "qr_only");
+    await userEvent.selectOptions(spool, "spool_swatch");
     const stored = JSON.parse(localStorage.getItem(CART_KEY)!) as { id: string; content_type: string }[];
     expect(stored.map((i) => [i.id, i.content_type])).toEqual([
       ["42", "qr_two_lines"],
-      ["7", "qr_only"],
+      ["7", "spool_swatch"],
     ]);
   });
 

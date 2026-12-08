@@ -60,8 +60,8 @@ describe("content types per app (#346, #493, #503)", () => {
     ["P-touch 12 mm", { hasSwatch: true, backend: "ptouch", tapeMm: 12 }, "spool_classic"],
     ["P-touch 9 mm (no spool label for that tape)", { hasSwatch: true, backend: "ptouch", tapeMm: 9 }, "qr_two_lines"],
     ["QL 12 mm (no spool label for that tape)", { hasSwatch: true, backend: "brother_ql", tapeMm: 12 }, "qr_two_lines"],
-    ["QL, tape not known yet", { hasSwatch: true, backend: "brother_ql" }, "qr_two_lines"],
-    ["no printer", { hasSwatch: true }, "qr_two_lines"],
+    ["QL, tape not known yet", { hasSwatch: true, backend: "brother_ql" }, "spool_classic"],
+    ["no printer", { hasSwatch: true }, "spool_classic"],
     ["no swatch data on a QL", { hasSwatch: false, backend: "brother_ql", tapeMm: 62 }, "qr_two_lines"],
     ["no swatch data on a sheet printer", { hasSwatch: false, backend: "ipp" }, "qr_two_lines"],
   ] as const)("default is classic: Spoolman default on %s", (_, ctx, want) => {

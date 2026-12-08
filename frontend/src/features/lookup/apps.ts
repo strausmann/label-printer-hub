@@ -71,14 +71,12 @@ export interface DefaultContext extends MediumContext {
 }
 
 /**
- * The layout an item starts with (#346, #493). A Spoolman item with swatch data starts on Classic on every
- * printer and tape that carries it; everything else (no printer yet, a tape without a spool label, no swatch
- * data, another app) starts on the default.
+ * The layout an item starts with (#346, #493, #503). A Spoolman item with swatch data starts on Classic wherever the
+ * choice offers it, which includes while no printer or tape is known yet; everything else (a tape without a spool
+ * label, no swatch data, another app) starts on the default.
  */
 export const defaultContentTypeFor = (app: LookupApp, ctx?: DefaultContext): ContentType => {
   if (app !== "spoolman" || !ctx?.hasSwatch) return DEFAULT_CONTENT_TYPE;
-  if (ctx.backend === undefined || ctx.backend === null) return DEFAULT_CONTENT_TYPE;
-  if (ctx.backend !== "ipp" && ctx.tapeMm === undefined) return DEFAULT_CONTENT_TYPE; // the tape is not known yet
   return spoolLabelOffered(SPOOL_CLASSIC, ctx) ? SPOOL_CLASSIC : DEFAULT_CONTENT_TYPE;
 };
 
