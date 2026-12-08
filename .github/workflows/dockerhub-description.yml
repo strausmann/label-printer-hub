@@ -5,7 +5,8 @@
 # repository docker.io/bstrausmann/labelyard.
 #
 # Runs when the README changes on main, or by hand. The action needs a personal
-# access token with Read, Write, Delete (DOCKERHUB_ADMIN_TOKEN); the push token
+# access token with Read, Write, Delete (DOCKERHUB_ADMIN_TOKEN) and the personal
+# username that owns it (DOCKERHUB_ADMIN_USERNAME); the organization push token
 # DOCKERHUB_TOKEN cannot edit repository metadata. Limits (from the action):
 # README 25,000 bytes, short description 100 bytes.
 
@@ -43,10 +44,41 @@ jobs:
           sparse-checkout: .github/dockerhub
           persist-credentials: false
 
+      # Checks each credential pair separately before the action runs, so a failure
+      # names its cause: 401 = username and token do not belong together, 403 on
+      # the edit = an organization access token (it cannot edit repository
+      # metadata, see peter-evans/dockerhub-description#294). Prints status codes
+      # only, never a token.
+      - name: Check the Docker Hub credentials
+        env:
+          PUSH_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          PUSH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          ADMIN_USERNAME: ${{ secrets.DOCKERHUB_ADMIN_USERNAME }}
+          ADMIN_TOKEN: ${{ secrets.DOCKERHUB_ADMIN_TOKEN }}
+        run: |
+          sign_in() {
+            # $1 = username, $2 = token; the body goes over stdin, not argv.
+            jq -n --arg u "$1" --arg p "$2" '{identifier: $u, secret: $p}' |
+              curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+                --data @- https://hub.docker.com/v2/auth/token
+          }
+          push=$(sign_in "$PUSH_USERNAME" "$PUSH_TOKEN")
+          admin=$(sign_in "$ADMIN_USERNAME" "$ADMIN_TOKEN")
+          {
+            echo "| Pair | Sign-in |"
+            echo "|---|---|"
+            echo "| DOCKERHUB_USERNAME + DOCKERHUB_TOKEN (push) | $push |"
+            echo "| DOCKERHUB_ADMIN_USERNAME + DOCKERHUB_ADMIN_TOKEN (description) | $admin |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$admin" != 200 ]; then
+            echo "::error::DOCKERHUB_ADMIN_USERNAME and DOCKERHUB_ADMIN_TOKEN do not sign in (HTTP $admin). The username must be the personal Docker Hub account that owns the personal access token (Read, Write, Delete); the account must be a member of the ${DOCKERHUB_NAMESPACE} organization."
+            exit 1
+          fi
+
       - name: Update the description
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          username: ${{ secrets.DOCKERHUB_ADMIN_USERNAME }}
           password: ${{ secrets.DOCKERHUB_ADMIN_TOKEN }}
           repository: ${{ env.DOCKERHUB_NAMESPACE }}/labelyard
           short-description: "Labelyard — the self-hosted Label Printer Hub for all your labels"
