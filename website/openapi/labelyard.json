@@ -2692,7 +2692,7 @@
         "type": "object"
       },
       "ContentType": {
-        "description": "Tape-independent semantic content types for label rendering.\n\n``spool_swatch`` is deprecated: it is still accepted and means ``spool_classic``; new\nclients send ``spool_classic`` or ``spool_tower`` (ADR 0051).",
+        "description": "Tape-independent semantic content types for label rendering.\n\nA Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``.",
         "enum": [
           "qr_only",
           "qr_one_line",

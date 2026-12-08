@@ -3367,8 +3367,7 @@ export interface components {
          * ContentType
          * @description Tape-independent semantic content types for label rendering.
          *
-         *     ``spool_swatch`` is deprecated: it is still accepted and means ``spool_classic``; new
-         *     clients send ``spool_classic`` or ``spool_tower`` (ADR 0051).
+         *     A Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``.
          * @enum {string}
          */
         ContentType: "qr_only" | "qr_one_line" | "qr_two_lines" | "qr_three_lines" | "text_one_line" | "text_two_lines" | "qr_with_listing" | "spool_swatch" | "spool_classic" | "spool_tower";

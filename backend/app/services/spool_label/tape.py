@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The spool labels Classic and Tower on tape (#493).
+"""The spool labels Classic, Tower and Swatch on tape (#493, #503).
 
 Which medium offers which layout:
 
-* QL DK endless 29, 38, 50, 54, 62, 102 mm: Classic. Tower on 62 and 102 mm only.
-* P-touch TZe 12, 18, 24 mm: Classic. Tower from 18 mm. Below 12 mm no spool label.
+* QL DK endless 29, 38, 50, 54, 62, 102 mm: Classic. Tower on 62 and 102 mm only. Swatch on
+  every one of them (``spool_swatch.SWATCH_TAPES``), in its own direction per width.
+* P-touch TZe 12, 18, 24 mm: Classic. Tower from 18 mm. Below 12 mm no spool label. No Swatch.
 
 Every QL image is upright, its height the printable dots (the backend's ``along`` image, which
 it turns). A P-touch Classic is drawn in the tape's direction with the QR code at the start of
@@ -33,6 +34,7 @@ from app.services.spool_label.draw import (
 from app.services.spool_label.geometry import tower_length_mm, tower_width_for_height_mm
 from app.services.spool_label.lines import spool_lines
 from app.services.spool_label.orientation import SPOOL_QL_DOTS
+from app.services.spool_swatch import SWATCH_TAPES, render_tape_swatch
 
 QL_DPI: Final = 300
 CLASSIC_QL_MIN_LENGTH_MM: Final = 30.0
@@ -51,6 +53,8 @@ def _not_offered(tape_mm: int, kind: SpoolKind) -> UnsupportedTapeError:
 
 def offers_spool_label(tape_mm: int, kind: SpoolKind) -> bool:
     """Whether ``tape_mm`` (QL DK width or P-touch TZe width) carries the ``kind`` layout."""
+    if kind == "swatch":
+        return tape_mm in SWATCH_TAPES
     if tape_mm in SPOOL_QL_DOTS:
         return kind == "classic" or tape_mm in QL_TOWER_TAPES_MM
     if tape_mm in TAPE_GEOMETRY:
@@ -70,6 +74,8 @@ def render_tape_spool_label(
     """
     if not offers_spool_label(tape_mm, kind):
         raise _not_offered(tape_mm, kind)
+    if kind == "swatch":
+        return render_tape_swatch(swatch, qr_payload, tape_mm)
     if tape_mm in SPOOL_QL_DOTS:
         dots = SPOOL_QL_DOTS[tape_mm]
         if kind == "classic":

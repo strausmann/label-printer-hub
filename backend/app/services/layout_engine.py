@@ -90,7 +90,7 @@ class LayoutEngine:
         self._validate_data(content_type, data)
         if kind is not None:
             # #346, #493: one image per tape in that tape's own direction, whatever orientation
-            # or preset say; ``spool_swatch`` is Classic (``spool_kind``). Dispatched before
+            # or preset say. Dispatched before
             # ``resolve_layout``, so the QL layouts never see it.
             assert data.swatch is not None and data.qr_payload  # _validate_data checked both
             return render_tape_spool_label(data.swatch, data.qr_payload, tape_mm, kind)

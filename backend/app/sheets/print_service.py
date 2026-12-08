@@ -92,6 +92,7 @@ from app.services.page_jobs import PagePayload, snapshot_to_deviation
 from app.services.ql_layout import INK_THRESHOLD
 from app.services.spool_label.draw import symbol_fits, text_fits
 from app.services.spool_label.font import to_px
+from app.services.spool_swatch import SHEET_METRICS, swatch_layout, swatch_tier
 from app.settings_store import SettingsStore
 from app.sheets import cell_label
 from app.sheets import sheet_service as ss
@@ -778,9 +779,9 @@ def _render_cell(renderer: CellRenderer, box: BoxHmm, job: _CellJob, render_dpi:
     return cell
 
 
-SPOOL_LABEL_LAYOUT_VERSION: Final = 2
+SPOOL_LABEL_LAYOUT_VERSION: Final = 3
 """Part of every spool label preview cache key; raise it when the drawing changes (2: the
-Classic and Tower layouts of #493 replaced the swatch drawing)."""
+Classic and Tower layouts of #493, 3: the Swatch layout is drawn again, #503)."""
 
 
 def downscale_to_preview(
@@ -801,8 +802,7 @@ def spool_cell_key(
 ) -> str:
     """SHA-256 over everything a spool label preview cell depends on (canonical JSON).
 
-    ``kind`` is the layout after ``canonical``: the old ``spool_swatch`` value and Classic draw the
-    same cell and share one entry."""
+    ``kind`` is part of the key: Classic, Tower and Swatch draw different cells."""
     canonical = json.dumps(
         {
             "swatch": swatch.model_dump(mode="json"),
@@ -1413,6 +1413,16 @@ def check_item_fits(
     if not box_fits_a_line(box):  # a label too small to hold a line (or a negative box)
         raise ItemContentMismatchError(index, ("label_size",))
     kind = spool_kind(content_type)
+    if kind == "swatch":
+        # #346: the tier from the hmm box, then the tier's QR box at the job's resolution.
+        tier = swatch_tier(box.w, box.h, SHEET_METRICS)
+        if tier is None:
+            raise ItemContentMismatchError(index, ("label_size",))
+        edge = swatch_layout(tier, box.w, box.h, SHEET_METRICS).qr_box[2]
+        modules = _qr_modules(item.label.qr_payload or "")
+        if modules is None or to_px(edge, render_dpi) // (modules + 4) < 1:
+            raise ItemContentMismatchError(index, ("qr_payload",))
+        return
     if kind is not None:
         # #493: the same functions as the drawing (``spool_label.geometry`` and ``draw``): the
         # symbol's box at the job's resolution with modules of at least 0.25 mm.

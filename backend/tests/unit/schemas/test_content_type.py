@@ -5,7 +5,8 @@
 
 from __future__ import annotations
 
-from app.schemas.content_type import ContentType, canonical, has_qr, is_spool_label, spool_kind
+from app.schemas import content_type as content_type_module
+from app.schemas.content_type import ContentType, has_qr, is_spool_label, spool_kind
 
 
 class TestContentType:
@@ -40,10 +41,9 @@ class TestContentType:
             ContentType.SPOOL_TOWER,
         }
 
-    def test_canonical_maps_only_the_old_value(self) -> None:
-        for member in ContentType:
-            expected = ContentType.SPOOL_CLASSIC if member is ContentType.SPOOL_SWATCH else member
-            assert canonical(member) is expected
+    def test_no_value_is_mapped_to_another(self) -> None:
+        # #503: ``spool_swatch`` was an alias of Classic in 1.8.0 (#493); it is its own layout.
+        assert not hasattr(content_type_module, "canonical")
 
     def test_is_spool_label_covers_the_three_values(self) -> None:
         assert {c for c in ContentType if is_spool_label(c)} == {
@@ -53,10 +53,10 @@ class TestContentType:
         }
 
     def test_spool_kind_has_no_default(self) -> None:
-        # Every member answers; the old value means Classic (ADR 0051). The match in
+        # Every member answers, each spool value with its own layout (#503). The match in
         # ``spool_kind`` has no wildcard branch, so a new member without a case fails mypy --strict.
         kinds = {member: spool_kind(member) for member in ContentType}
-        assert kinds[ContentType.SPOOL_SWATCH] == "classic"
+        assert kinds[ContentType.SPOOL_SWATCH] == "swatch"
         assert kinds[ContentType.SPOOL_CLASSIC] == "classic"
         assert kinds[ContentType.SPOOL_TOWER] == "tower"
         assert {m for m, k in kinds.items() if k is None} == {
@@ -70,12 +70,12 @@ class TestContentType:
         source = inspect.getsource(spool_kind)
         assert not re.search(r"case\s+_\s*:", source)
 
-    def test_content_type_description_mentions_deprecated_spool_swatch(self) -> None:
+    def test_content_type_description_names_the_three_spool_layouts(self) -> None:
         # The OpenAPI document, not the Python docstring, is what clients read.
         from app.main import app
 
         schema = app._app.openapi()
         description = str(schema["components"]["schemas"]["ContentType"]["description"])
-        assert "spool_swatch" in description
-        assert "deprecated" in description.lower()
-        assert "spool_classic" in description
+        for value in ("spool_classic", "spool_tower", "spool_swatch"):
+            assert value in description
+        assert "deprecated" not in description.lower()
