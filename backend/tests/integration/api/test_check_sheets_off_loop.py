@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from uuid import UUID
 
 import pytest
 from app.calibration import page as page_module
@@ -64,3 +65,23 @@ async def test_a_later_pass_print_lays_the_page_out_off_the_loop(
     await _printed(env, "next")
     assert seen, "the print never laid a page out"
     assert not any(seen), f"{seen.count(True)} of {len(seen)} layouts ran on the event loop"
+
+
+async def test_the_open_sheet_without_pass_1s_job_lays_nothing_out(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pass 1's job was cleaned up: there is no layout to read the slots from, so every later
+    pass prints its crosses only, and nothing is laid out for it."""
+    from app.models.job import Job
+    from sqlalchemy import delete
+
+    await _setup(env)
+    first = await _printed(env, "new")
+    async with env.factory() as s:
+        await s.execute(delete(Job).where(Job.id == UUID(first)))
+        await s.commit()
+    seen = _watch_layouts(monkeypatch)
+    opened = await _open(env)
+    assert opened["run_line_slots"] == 0
+    assert opened["passes_without_run_line"] == [2, 3]
+    assert seen == []

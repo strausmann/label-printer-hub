@@ -741,3 +741,34 @@ def test_a_retry_tolerates_odd_shapes() -> None:
     }
     assert rebased_job_payload(odd, _settings(snipeit=SNIPE_WEB)) == odd
     assert rebased_job_payload({}, _settings(snipeit=SNIPE_WEB)) == {}
+
+
+def test_a_retry_rebases_item_rows_of_a_label_without_its_own_code() -> None:
+    """A listing label may carry codes on its rows only; rows that are no dicts, rows without a
+    code and cells that are no dicts are skipped, the rest is rebased."""
+    payload: dict[str, Any] = {
+        "label_data": {
+            "source_app": "snipeit",
+            "items": [
+                {"item": "A", "qr_payload": f"{SNIPE}/hardware/1"},
+                {"item": "B"},
+                "not a row",
+            ],
+        },
+        "detail": {"cells": ["not a cell", {"cell": 1, "label_data": None}], "id_cell": None},
+    }
+    out = rebased_job_payload(payload, _settings(snipeit=SNIPE_WEB))
+    assert out["label_data"]["items"] == [
+        {"item": "A", "qr_payload": f"{SNIPE_WEB}/hardware/1"},
+        {"item": "B"},
+        "not a row",
+    ]
+    assert "qr_payload" not in out["label_data"]
+    assert out["detail"] == payload["detail"]
+
+
+def test_a_retry_keeps_a_code_that_is_no_string_and_a_label_with_odd_items() -> None:
+    payload: dict[str, Any] = {
+        "label_data": {"source_app": "snipeit", "qr_payload": None, "items": "nope"}
+    }
+    assert rebased_job_payload(payload, _settings(snipeit=SNIPE_WEB)) == payload

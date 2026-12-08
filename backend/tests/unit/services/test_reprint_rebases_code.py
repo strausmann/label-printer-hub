@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 from app.integrations import links
-from app.services.print_queue import PrintQueue
+from app.services.print_queue import PrintQueue, RunStateError
 from PIL import Image
 
 from tests.unit.services.test_print_queue_tape_runs import (
@@ -87,5 +87,65 @@ async def test_a_reprint_draws_the_web_address_set_after_the_run_was_queued(
         assert sizes.count(REDRAWN) == 1  # only that label got a new picture
         # The source row is history and keeps the code it was queued with.
         assert row.payload["label_data"]["qr_payload"] == f"{BASE}/hardware/14"
+    finally:
+        await queue.stop(timeout_s=2.0)
+
+
+async def test_a_label_that_cannot_be_drawn_again_stops_the_reprint_cleanly(
+    web_address: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The picture of a label whose code moved cannot be drawn: the reprint answers
+    ``run_pictures_lost``, the run stays stopped and no new job exists."""
+    printer = TapeRoll(15)
+    queue, run_id, ids, store = await _run(printer, 30)
+    try:
+        await _until(_stopped(queue, run_id))
+        printer.k = None
+
+        def broken(self: PrintQueue, payload: dict[str, Any]) -> Image.Image:
+            raise ValueError("cannot draw")
+
+        monkeypatch.setattr(PrintQueue, "_rerender_from_db_payload", broken)
+        row = await store.get(ids[13])
+        assert row is not None
+        row.payload["label_data"]["source_app"] = "snipeit"
+        row.payload["label_data"]["qr_payload"] = f"{BASE}/hardware/14"
+        before = len(queue.run_info(run_id).job_ids)  # type: ignore[union-attr]
+
+        with pytest.raises(RunStateError) as raised:
+            await queue.reprint_from(run_id, 14)
+
+        assert raised.value.code == "run_pictures_lost"
+        info = queue.run_info(run_id)
+        assert info is not None and info.state == "stopped"
+        assert len(info.job_ids) == before  # nothing was queued
+    finally:
+        await queue.stop(timeout_s=2.0)
+
+
+async def test_a_dropped_picture_is_drawn_again_from_the_stored_row(web_address: None) -> None:
+    """A label whose code did not move and whose picture the run dropped is drawn from its row
+    (the existing path); the reprint prints it with that new drawing, not an empty picture."""
+    printer = TapeRoll(15)
+    sizes: list[tuple[int, int]] = []
+    real_print = printer.print_images
+
+    async def watched(images: list[Image.Image], **kw: Any) -> None:
+        sizes.extend(i.size for i in images)
+        await real_print(images, **kw)
+
+    printer.print_images = watched  # type: ignore[method-assign]
+    queue, run_id, ids, _store = await _run(printer, 30)
+    try:
+        await _until(_stopped(queue, run_id))
+        printer.k = None
+        queue._live_run(run_id).payloads.pop(str(ids[13]))  # dropped while the run waited
+
+        result = await queue.reprint_from(run_id, 14)
+        await _until(lambda: queue.run_info(run_id) is None)
+
+        assert len(result.new_job_ids) == 17
+        # The run's blank pictures are 80 x 40; the one drawn from the row is a real label.
+        assert sum(1 for s in sizes[15:] if s != (80, 40)) == 1
     finally:
         await queue.stop(timeout_s=2.0)
