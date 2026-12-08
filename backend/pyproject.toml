@@ -163,6 +163,10 @@ markers = [
 [tool.coverage.run]
 source = ["app"]
 branch = true
+# SQLAlchemy's asyncio layer runs on greenlets. Without ``greenlet`` here coverage drops the lines
+# a coroutine runs after an awaited query (a whole route body after its first ``await``), and
+# the report counts them as missed although tests ran them (PR #506: codecov/patch).
+concurrency = ["thread", "greenlet"]
 # Package-metadata files only — `__init__.py` re-exports symbols and holds
 # no measurable logic. Everything else (including app/main.py's lifespan
 # wiring) stays in coverage and is exercised via integration tests.
