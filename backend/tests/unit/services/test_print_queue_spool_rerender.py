@@ -46,7 +46,7 @@ class _QueuePrinter:
 
 
 def _payload(
-    orientation: str, tape_mm: int = 62, content_type: str = "spool_swatch"
+    orientation: str, tape_mm: int = 62, content_type: str = "spool_classic"
 ) -> dict[str, Any]:
     label = LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=spool())
     return {
@@ -74,7 +74,7 @@ async def _printed(backend: MockPrinterBackend) -> None:
 
 
 async def _queue_with_row(
-    orientation: str, content_type: str = "spool_swatch", tape_mm: int = 62
+    orientation: str, content_type: str = "spool_classic", tape_mm: int = 62
 ) -> tuple[PrintQueue, MockPrinterBackend, DbJob]:
     backend = MockPrinterBackend(loaded_tape_mm=tape_mm)
     store = MemoryJobStore()
@@ -84,14 +84,6 @@ async def _queue_with_row(
     await store.save_queued(row)
     queue = PrintQueue([_QueuePrinter(backend)], store=store, engine=LayoutEngine())  # type: ignore[list-item]
     return queue, backend, row
-
-
-async def test_queue_rerender_of_spool_swatch_equals_classic() -> None:
-    """A stored ``spool_swatch`` job (along and across batch) re-renders byte-equal to Classic."""
-    for orientation in ("along", "across"):
-        classic = await _rerender(orientation, "spool_classic")
-        old = await _rerender(orientation, "spool_swatch")
-        assert old.tobytes() == classic.tobytes()
 
 
 async def _rerender(orientation: str, content_type: str) -> Image.Image:

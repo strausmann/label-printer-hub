@@ -247,7 +247,7 @@ async def test_render_check_names_unsupported_tape_for_a_swatch_on_9mm(caplog):
     r = out.results[0]
     assert (r.ok, r.error_code) == (False, "unsupported_tape")
     assert r.error_message == "This layout is not available for this tape."
-    assert r.error_detail == {"tape_mm": 9, "layout": "spool_classic"}
+    assert r.error_detail == {"tape_mm": 9, "layout": "spool_swatch"}
     assert not [rec for rec in caplog.records if rec.levelno >= logging.ERROR]
 
 
@@ -281,19 +281,17 @@ async def test_render_check_without_spool_labels_on_38mm_is_refused_as_before():
 
 
 @pytest.mark.asyncio
-async def test_render_check_spool_swatch_equals_classic():
-    for tape_mm in (9, 12, 38, 62):
-        verdicts = []
-        for content_type in (ContentType.SPOOL_SWATCH, ContentType.SPOOL_CLASSIC):
-            item = _item(content_type=content_type, app="spoolman")
-            try:
-                out = await check_items(_req(item, tape_mm=tape_mm), _swatch_lookups())
-            except UnsupportedTapeError as exc:
-                verdicts.append(("refused", exc.tape_mm))
-                continue
-            r = out.results[0]
-            verdicts.append((r.ok, r.error_code, r.error_detail))
-        assert verdicts[0] == verdicts[1], tape_mm
+@pytest.mark.parametrize("tape_mm", [12, 18, 24])
+async def test_render_check_refuses_a_swatch_on_ptouch_tape_that_carries_classic(tape_mm: int):
+    """Classic fits P-touch 12 mm and up, the swatch label does not print there (#503)."""
+    swatch = _item(content_type=ContentType.SPOOL_SWATCH, app="spoolman")
+    out = await check_items(_req(swatch, tape_mm=tape_mm), _swatch_lookups())
+    r = out.results[0]
+    assert (r.ok, r.error_code) == (False, "unsupported_tape")
+    assert r.error_detail == {"tape_mm": tape_mm, "layout": "spool_swatch"}
+    classic = _item(content_type=ContentType.SPOOL_CLASSIC, app="spoolman")
+    out = await check_items(_req(classic, tape_mm=tape_mm), _swatch_lookups())
+    assert [(r.ok, r.error_code) for r in out.results] == [(True, None)]
 
 
 @pytest.mark.asyncio

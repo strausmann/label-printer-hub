@@ -246,7 +246,7 @@ def _native(tape_mm: int, content_type: ContentType = ContentType.SPOOL_CLASSIC)
     )
 
 
-@pytest.mark.parametrize("content_type", [ContentType.SPOOL_CLASSIC, ContentType.SPOOL_SWATCH])
+@pytest.mark.parametrize("content_type", [ContentType.SPOOL_CLASSIC])
 async def test_single_spool_job_is_along(content_type: ContentType) -> None:
     """Every QL spool label is the backend's along image, whatever default or request says."""
     from PIL import Image
