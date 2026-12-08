@@ -474,6 +474,17 @@ A preview is not a release: it gets no Git tag, no GitHub Release, no changelog 
 
 For a patch milestone `x.y.x` use version `x.y.x`: the workflow builds `x.y.<next free patch>-rc.N`. A weekly **Registry cleanup** run prunes `labelyard` on both registries with one rule: it keeps the releases from 1.4.0, their floating tags, `dev` and open previews. On GHCR it also removes every other tag and untagged images, and never touches anything younger than a day; on Docker Hub it deletes closed previews and only lists tags the rule does not know (untagged images there age out by Docker Hub's own policy). It only deletes when the repository variable `GHCR_CLEANUP_ENABLED` is `true`; a manual run defaults to dry-run. Cleanup and preview runs share one concurrency group, so they never overlap, and a newer queued run replaces an older *pending* one: a skipped cleanup or preview run is expected, so re-dispatch it if needed. The rules live in `scripts/ghcr_rules.py` (tests: `scripts/test_ghcr_rules.py`).
 
+**Docker Hub secrets.** The workflows use four repository secrets for Docker Hub:
+
+| Secret | Holds | Used by |
+|---|---|---|
+| `DOCKERHUB_USERNAME` | The login of the organization access token | Image push (release, preview) |
+| `DOCKERHUB_TOKEN` | An organization access token with push rights on `bstrausmann/labelyard` | Image push (release, preview) |
+| `DOCKERHUB_ADMIN_USERNAME` | The **personal** username of a member of the `bstrausmann` organization | Docker Hub description, registry cleanup |
+| `DOCKERHUB_ADMIN_TOKEN` | A **personal** access token of that account, scope Read, Write, Delete | Docker Hub description, registry cleanup |
+
+An organization access token cannot edit repository metadata (the description answers 403), so the description and the cleanup use the personal pair. The two admin secrets belong together: a username that does not own the token answers 401 at sign-in. The description workflow checks both pairs first and names a failed sign-in in its summary.
+
 **Two guards keep the numbering honest.**
 
 1. The **`release-impact`** check runs on every pull request into `main`. It classifies the PR title (used by a squash merge) and every commit (kept by a merge commit) with the release rules of `.releaserc.json`. From any branch other than `milestone/*` only patch-level or non-releasing changes pass; a `feat`, `!` or `BREAKING CHANGE:` fails and names the milestone branch to target instead. From `milestone/x.y.z` the last release plus the highest impact must equal `x.y.z`, and the GitHub milestone `x.y.z` must be open; from `milestone/x.y.x` it must be a patch `x.y.Z` (a minor or major change fails) and the milestone `x.y.x` must be open. The job summary lists each commit with its impact.

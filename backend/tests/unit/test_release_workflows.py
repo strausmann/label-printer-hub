@@ -98,8 +98,8 @@ def test_docker_hub_namespace_is_written_out() -> None:
     cleanup = _load("registry-cleanup.yml")["jobs"]["dockerhub"]["steps"][-1]["env"]
     assert cleanup["HUB_NAMESPACE"] == "bstrausmann"
     assert cleanup["HUB_REPOSITORY"] == "labelyard"
-    # The login still comes from the secrets.
-    assert cleanup["DOCKERHUB_USERNAME"] == "${{ secrets.DOCKERHUB_USERNAME }}"
+    # The login comes from the personal secrets that own the admin token (#444).
+    assert cleanup["DOCKERHUB_USERNAME"] == "${{ secrets.DOCKERHUB_ADMIN_USERNAME }}"
     for name in ("docker-publish.yml",):
         text = _text(name)
         assert text.count("username: ") == 0
@@ -119,7 +119,7 @@ def test_docker_hub_namespace_is_written_out() -> None:
             assert not re.search(r"docker\.io/<?\$?\{?\{?\s*DOCKERHUB_USERNAME", line), where
             assert "DOCKERHUB_USERNAME }}/" not in line, where
     login = _load("dockerhub-description.yml")["jobs"]["description"]["steps"][-1]["with"]
-    assert login["username"] == "${{ secrets.DOCKERHUB_USERNAME }}"
+    assert login["username"] == "${{ secrets.DOCKERHUB_ADMIN_USERNAME }}"
 
 
 TAGLINE = "Labelyard — the self-hosted Label Printer Hub for all your labels"
@@ -244,10 +244,41 @@ def test_dockerhub_description_workflow() -> None:
     with_ = action[0]["with"]
     assert with_["password"] == "${{ secrets.DOCKERHUB_ADMIN_TOKEN }}"
     assert with_["repository"] == "${{ env.DOCKERHUB_NAMESPACE }}/labelyard"
-    assert with_["username"] == "${{ secrets.DOCKERHUB_USERNAME }}"
+    # The personal username that owns the admin token: an organization access
+    # token cannot edit repository metadata (#444).
+    assert with_["username"] == "${{ secrets.DOCKERHUB_ADMIN_USERNAME }}"
     assert with_["readme-filepath"] == ".github/dockerhub/README.md"
     assert with_["short-description"] == TAGLINE
     assert len(with_["short-description"].encode()) <= 100
+
+
+def test_dockerhub_description_checks_credentials_first() -> None:
+    """A check step before the action names a failed sign-in per pair (#444)."""
+    steps = _load("dockerhub-description.yml")["jobs"]["description"]["steps"]
+    names = [s.get("name") for s in steps]
+    check = names.index("Check the Docker Hub credentials")
+    assert check < names.index("Update the description")
+    step = steps[check]
+    assert step["env"] == {
+        "PUSH_USERNAME": "${{ secrets.DOCKERHUB_USERNAME }}",
+        "PUSH_TOKEN": "${{ secrets.DOCKERHUB_TOKEN }}",
+        "ADMIN_USERNAME": "${{ secrets.DOCKERHUB_ADMIN_USERNAME }}",
+        "ADMIN_TOKEN": "${{ secrets.DOCKERHUB_ADMIN_TOKEN }}",
+        "REPOSITORY": "${{ env.DOCKERHUB_NAMESPACE }}/labelyard",
+    }
+    run = step["run"]
+    # Tokens never reach argv: jq reads them from the environment, bodies go on
+    # stdin or from a file, the Authorization header through `curl -K -`.
+    assert "env.ADMIN_TOKEN" in run and "env.PUSH_TOKEN" in run
+    assert "$ADMIN_TOKEN" not in run.replace('[ -z "$ADMIN_TOKEN" ]', "")
+    assert "$PUSH_TOKEN" not in run
+    assert run.count("-K -") == 2
+    assert 'echo "::add-mask::$token"' in run
+    assert "unset token" in run
+    # Login, read and write are checked one by one, write with a no-op PATCH.
+    assert "/v2/auth/token" in run
+    assert "-X PATCH" in run
+    assert "{description: (.description" in run
     readme = REPO_ROOT / ".github" / "dockerhub" / "README.md"
     assert len(readme.read_bytes()) <= 25_000
     text = readme.read_text(encoding="utf-8")

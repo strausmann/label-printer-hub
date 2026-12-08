@@ -32,7 +32,8 @@
 # - The GHCR package grants this repository the Admin role ("Manage Actions
 #   access"), which GITHUB_TOKEN needs to delete versions.
 # - The Docker Hub job uses DOCKERHUB_ADMIN_TOKEN (a personal access token
-#   with Read, Write, Delete); no other job sees it.
+#   with Read, Write, Delete) with its owner's DOCKERHUB_ADMIN_USERNAME; no
+#   other job sees them.
 
 name: Registry cleanup
 
@@ -153,13 +154,14 @@ jobs:
           # The Docker Hub namespace is written out; the secret is only the login.
           HUB_NAMESPACE: bstrausmann
           HUB_REPOSITORY: labelyard
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          # The personal username that owns DOCKERHUB_ADMIN_TOKEN, not the organization (#444).
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_ADMIN_USERNAME }}
           DOCKERHUB_ADMIN_TOKEN: ${{ secrets.DOCKERHUB_ADMIN_TOKEN }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run || false }}
         run: |
           set -euo pipefail
           if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_ADMIN_TOKEN" ]; then
-            echo "Docker Hub is not configured (DOCKERHUB_USERNAME / DOCKERHUB_ADMIN_TOKEN); nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            echo "Docker Hub is not configured (DOCKERHUB_ADMIN_USERNAME / DOCKERHUB_ADMIN_TOKEN); nothing to do." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           python3 scripts/ghcr_rules.py fetch-tags > ghcr-tags.txt
