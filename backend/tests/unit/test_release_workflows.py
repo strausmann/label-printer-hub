@@ -264,18 +264,21 @@ def test_dockerhub_description_checks_credentials_first() -> None:
         "PUSH_TOKEN": "${{ secrets.DOCKERHUB_TOKEN }}",
         "ADMIN_USERNAME": "${{ secrets.DOCKERHUB_ADMIN_USERNAME }}",
         "ADMIN_TOKEN": "${{ secrets.DOCKERHUB_ADMIN_TOKEN }}",
+        "REPOSITORY": "${{ env.DOCKERHUB_NAMESPACE }}/labelyard",
     }
     run = step["run"]
-    # Tokens never reach argv or the log: the body is built by jq and sent on stdin.
-    assert "--data @-" in run
-    assert "-o /dev/null" in run
-    assert not re.search(r"echo[^\n]*\$(PUSH|ADMIN)_TOKEN", run)
-    assert 'if [ "$admin" != 200 ]' in run
-    # The repository rights are read with the token on stdin (curl -K -), and
-    # only the permissions object is printed.
-    assert "curl -sS -K -" in run
-    assert "jq -c '.permissions" in run
-    assert "unset jwt" in run
+    # Tokens never reach argv: jq reads them from the environment, bodies go on
+    # stdin or from a file, the Authorization header through `curl -K -`.
+    assert "env.ADMIN_TOKEN" in run and "env.PUSH_TOKEN" in run
+    assert "$ADMIN_TOKEN" not in run.replace('[ -z "$ADMIN_TOKEN" ]', "")
+    assert "$PUSH_TOKEN" not in run
+    assert run.count("-K -") == 2
+    assert 'echo "::add-mask::$token"' in run
+    assert "unset token" in run
+    # Login, read and write are checked one by one, write with a no-op PATCH.
+    assert "/v2/auth/token" in run
+    assert "-X PATCH" in run
+    assert "{description: (.description" in run
     readme = REPO_ROOT / ".github" / "dockerhub" / "README.md"
     assert len(readme.read_bytes()) <= 25_000
     text = readme.read_text(encoding="utf-8")
