@@ -8,7 +8,7 @@ import { renderApp, widenAppWaits } from "../../test-utils";
 import { CART_KEY, reloadCart } from "../lookup/cart";
 import { reloadRecent } from "../lookup/recent";
 import { statusKey } from "../printers/api";
-import { mockApi, pngResponse, PRINTER_A, PRINTER_B, respond, status } from "../test-api";
+import { mockApi, PAGE_PRINTER, pageStatus, pngResponse, PRINTER_A, PRINTER_B, respond, status } from "../test-api";
 import { byLabelOrder, swatchBackground } from "./listApi";
 import { focusManager } from "@tanstack/react-query";
 
@@ -331,6 +331,71 @@ describe("spool list preview", () => {
     await renderApp({ path: "/integrations/spoolman" });
     expect(await screen.findByText(/On a page printer the cart places these labels on a sheet/)).toBeVisible();
     expect(previews(calls)).toHaveLength(0);
+  });
+});
+
+describe("spool list printer (#491)", () => {
+  const lookup = (id: string, name: string) => ({ app: "spoolman", id, name, url: null, extra: { secondary: [] } });
+  // The P-touch holds 6 mm tape (no spool label fits), the QL a 62 mm roll: the two start on different layouts.
+  const routes = () => ({
+    "GET /api/v1/lookup/spoolman": listing(),
+    "GET /api/v1/printers": [PRINTER_A, { ...PRINTER_B, paused: false }, PAGE_PRINTER],
+    [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id, { tape_loaded: "6mm", tape_width_mm: 6 }),
+    [`GET /api/v1/printers/${PRINTER_B.id}/status`]: status(PRINTER_B.id, { tape_loaded: "62mm", tape_width_mm: 62 }),
+    [`GET /api/v1/printers/${PAGE_PRINTER.id}/status`]: pageStatus(PAGE_PRINTER.id),
+    "GET /api/v1/lookup/spoolman/13": lookup("13", "ELEGOO PETG-CF Black"),
+    "POST /api/v1/render/preview": () => pngResponse(),
+  });
+  const previews = (calls: { path: string; body: string | undefined }[]) =>
+    calls.filter((c) => c.path === "/api/v1/render/preview").map((c) => JSON.parse(c.body!) as { content_type: string; tape_mm: number });
+  const picker = () => screen.findByRole("combobox", { name: "Printer" });
+
+  it("shows the printer picker with the usable printers", async () => {
+    mockApi(routes());
+    await renderApp({ path: "/integrations/spoolman" });
+    const printer = await picker();
+    await waitFor(() => expect(within(printer).getAllByRole("option")).toHaveLength(3));
+    expect(printer).toHaveValue(PRINTER_A.id);
+  });
+
+  it("redraws the preview for a QL's tape and adds the spools with the QL default layout", async () => {
+    const { calls } = mockApi(routes());
+    await renderApp({ path: "/integrations/spoolman" });
+    const preview = await screen.findByRole("complementary", { name: "Preview" });
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("qr_two_lines"));
+    expect(await within(preview).findByText("For Workshop PT-P750W, 6 mm tape.")).toBeVisible();
+
+    await userEvent.selectOptions(await picker(), PRINTER_B.id);
+    expect(await within(preview).findByText("For Office QL-820NWB, 62 mm tape.")).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_classic"));
+    await waitFor(() => expect(previews(calls).at(-1)).toMatchObject({ content_type: "spool_classic", tape_mm: 62 }));
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select ELEGOO PETG-CF Black (#13)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add 1 to the cart" }));
+    const stored = JSON.parse(localStorage.getItem(CART_KEY)!) as { id: string; content_type: string }[];
+    expect(stored.map((i) => [i.id, i.content_type])).toEqual([["13", "spool_classic"]]);
+  });
+
+  it("shows the sheet note for a page printer and no tape preview", async () => {
+    mockApi(routes());
+    await renderApp({ path: "/integrations/spoolman" });
+    await userEvent.selectOptions(await picker(), PAGE_PRINTER.id);
+    expect(await screen.findByText(/On a page printer the cart places these labels on a sheet/)).toBeVisible();
+    expect(screen.queryByText(/mm tape\./)).toBeNull();
+  });
+
+  it("remembers the pick for the cart and the item view", async () => {
+    mockApi(routes());
+    await renderApp({ path: "/integrations/spoolman" });
+    await userEvent.selectOptions(await picker(), PRINTER_B.id);
+    expect(localStorage.getItem("lph.printer")).toBe(PRINTER_B.id);
+  });
+
+  it("opens on the printer chosen elsewhere", async () => {
+    localStorage.setItem("lph.printer", PRINTER_B.id);
+    mockApi(routes());
+    await renderApp({ path: "/integrations/spoolman" });
+    expect(await picker()).toHaveValue(PRINTER_B.id);
   });
 });
 

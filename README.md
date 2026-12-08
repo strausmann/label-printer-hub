@@ -229,7 +229,7 @@ A Spoolman spool prints as a **Spool label** in two layouts: **Classic** (QR cod
   </picture>
 </p>
 
-The Spoolman page lists every spool, newest first, and finds them by vendor, filament, material, location, lot or an ID range such as `41-50`. Tick several, pick the layout and the copies while the preview shows the label, and put them all into the cart in one go; each cart line keeps its own layout.
+The Spoolman page lists every spool, newest first, and finds them by vendor, filament, material, location, lot or an ID range such as `41-50`. Tick several, pick the printer, the layout and the copies while the preview shows the label, and put them all into the cart in one go; each cart line keeps its own layout.
 
 <p>
   <picture>

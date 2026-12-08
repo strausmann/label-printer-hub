@@ -8747,6 +8747,7 @@ msgid "This sheet type leaves room for {codes} of the 4 page codes on this print
 msgstr "This sheet type leaves room for {codes} of the 4 page codes on this printer."
 
 #. placeholder {0}: contentLabel(contentType)
+#: src/features/integrations/ItemList.tsx
 #: src/features/lookup/ItemView.tsx
 msgid "This tape does not carry that layout; the label uses {0} instead."
 msgstr "This tape does not carry that layout; the label uses {0} instead."
