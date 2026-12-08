@@ -69,7 +69,7 @@ jobs:
             echo "|---|---|"
             echo "| DOCKERHUB_USERNAME + DOCKERHUB_TOKEN (push) | $push |"
             echo "| DOCKERHUB_ADMIN_USERNAME + DOCKERHUB_ADMIN_TOKEN (description) | $admin |"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$admin" != 200 ]; then
             echo "::error::DOCKERHUB_ADMIN_USERNAME and DOCKERHUB_ADMIN_TOKEN do not sign in (HTTP $admin). The username must be the personal Docker Hub account that owns the personal access token (Read, Write, Delete); the account must be a member of the ${DOCKERHUB_NAMESPACE} organization."
             exit 1
