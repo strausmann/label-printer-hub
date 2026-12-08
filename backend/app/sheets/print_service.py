@@ -44,7 +44,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.auth.dependencies import AuthContext
 from app.calibration import service as calibration_service
 from app.config import get_settings
-from app.integrations.links import bound_settings, preview_qr_for, printed_label
+from app.integrations.links import (
+    bound_settings,
+    preview_qr_for,
+    printed_label,
+    rebased_job_payload,
+)
 from app.models.job import Job
 from app.models.print_batch import PrintBatch
 from app.models.printer import Printer, is_page_printer
@@ -2880,7 +2885,10 @@ async def retry_sheet_page(
     whether the margin ID and the feed mark are still due and where they go. The page is queued
     at once. A failure after the reservation frees it unless the job row exists.
     """
-    payload = PagePayload.model_validate(job.payload)  # ValueError: not a usable stored payload
+    # R1-3 (audit 1.8.0 run 1): a code stored before the integration's web address was set is
+    # printed on that address now, as a first print would (ADR 0033); the stored job is untouched.
+    # ValueError: not a usable stored payload
+    payload = PagePayload.model_validate(rebased_job_payload(job.payload, settings_store))
     detail = SheetPageDetail.model_validate(payload.detail)
     if detail.sheet_code is None:
         raise ValueError("the stored page names no sheet")

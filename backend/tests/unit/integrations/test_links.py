@@ -16,6 +16,7 @@ from app.auth.dependencies import AuthContext
 from app.integrations.links import (
     qr_payload_for,
     rebase,
+    rebased_job_payload,
     redact_for,
     redact_job_payload,
     web_link_for,
@@ -681,3 +682,62 @@ def test_an_internal_ip_address_after_any_non_host_character_is_found(tail: str)
     assert redact_for(_auth("read"), "grocy", f"{GROCY_WEB}/x{tail}", settings) is None
     longer = f"{GROCY_WEB}/x/go/1192.0.2.5/y"  # another address that ends with it
     assert redact_for(_auth("read"), "grocy", longer, settings) == longer
+
+
+# -- retry: a stored code follows a web address set later (audit 1.8.0 run 1, R1-3) -----
+
+
+def test_a_retry_rebases_the_stored_internal_codes_of_a_looked_up_item() -> None:
+    """A job stored before ``web_url`` was set holds the internal code; its retry prints the
+    code a first print would print now (ADR 0033). Every place a label sits is walked, like the
+    redaction does; labels that are no looked-up item (``manual``) and integrations without a
+    web address are left as they are."""
+    original = _job_payload()
+    original["label_data"]["source_app"] = "snipeit"
+    out = rebased_job_payload(original, _settings(snipeit=SNIPE_WEB))
+    assert out["label_data"]["qr_payload"] == f"{SNIPE_WEB}/locations/3"
+    assert out["label_data"]["items"][0]["qr_payload"] == f"{SNIPE_WEB}/hardware/1"
+    assert out["label_data"]["items"][1]["qr_payload"] is None
+    assert out["detail"]["id_cell"]["label_data"]["qr_payload"] == f"{SNIPE_WEB}/hardware/9"
+    # Grocy has no web address here: its code stays as stored (a retry never blanks a code).
+    assert out["detail"]["cells"][0]["label_data"]["qr_payload"] == f"{GROCY}/product/7"
+    assert original["detail"]["id_cell"]["label_data"]["qr_payload"] == f"{SNIPE}/hardware/9"
+
+
+def test_a_retry_leaves_other_labels_and_other_codes_alone() -> None:
+    payload = _job_payload()  # the tape label is ``manual``: its code is the client's own
+    assert (
+        rebased_job_payload(payload, _settings(snipeit=SNIPE_WEB))["label_data"]
+        == (payload["label_data"])
+    )
+    grocy = {"label_data": {"source_app": "grocy", "qr_payload": "grcy:p:7"}}
+    assert rebased_job_payload(grocy, _settings(grocy="https://pantry.example.invalid")) == grocy
+    assert rebased_job_payload(payload, None) == payload
+    assert rebased_job_payload(payload, _settings()) == payload  # no web address at all
+
+
+def test_a_retry_does_not_rebase_a_code_that_is_already_public() -> None:
+    """The web address lies under the internal base: a code printed in web form is public and
+    stays; one under the base only is rebased once."""
+    base = "https://example.invalid"
+    web = f"{base}/inventory"
+    settings = _Settings({"integrations.snipeit.url": base, "integrations.snipeit.web_url": web})
+
+    def stored(code: str) -> dict[str, Any]:
+        return {"label_data": {"source_app": "snipeit", "qr_payload": code}}
+
+    assert rebased_job_payload(stored(f"{web}/hardware/42"), settings) == stored(
+        f"{web}/hardware/42"
+    )
+    assert rebased_job_payload(stored(f"{base}/hardware/42"), settings) == stored(
+        f"{web}/hardware/42"
+    )
+
+
+def test_a_retry_tolerates_odd_shapes() -> None:
+    odd: dict[str, Any] = {
+        "label_data": "not a dict",
+        "detail": {"cells": "nope", "id_cell": None},
+    }
+    assert rebased_job_payload(odd, _settings(snipeit=SNIPE_WEB)) == odd
+    assert rebased_job_payload({}, _settings(snipeit=SNIPE_WEB)) == {}

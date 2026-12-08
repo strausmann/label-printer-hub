@@ -62,7 +62,7 @@ from app.auth.scope_deps import require_admin, require_print, require_read
 from app.calibration import history
 from app.db import engine as db_engine
 from app.db.session import get_session
-from app.integrations.links import withholds_code
+from app.integrations.links import rebased_job_payload, withholds_code
 from app.models.job import Job, JobState, is_page_payload
 from app.models.printer import is_page_printer
 from app.repositories import jobs as jobs_repo
@@ -559,7 +559,9 @@ async def resume_job(
         "A sheet page prints its stored cells as they are, so a key that is no admin gets 403 "
         "``insufficient_scope`` (``error_detail.reason`` ``qr_withheld``) when a cell holds a code "
         "the hub keeps from it (its cell read gives ``qr_payload: null``); an admin key prints it "
-        "again.  A tape job of a printer that is now a page printer answers 409 "
+        "again.  The code of a looked-up item follows the integration's web address as it is "
+        "now: a job stored before the address was set prints the web form on retry, like a new "
+        "print.  A tape job of a printer that is now a page printer answers 409 "
         "``media_kind_mismatch``."
     ),
     responses={
@@ -608,8 +610,12 @@ async def retry_job(
         printer_id=job.printer_id,
         template_key=job.template_key,
         # #389: the retry records the roll it is sent to, never the original's.
+        # R1-3 (audit 1.8.0 run 1): the code follows the web address set since (ADR 0033).
         payload={
-            **{k: v for k, v in job.payload.items() if k != "loaded_roll"},
+            **rebased_job_payload(
+                {k: v for k, v in job.payload.items() if k != "loaded_roll"},
+                getattr(request.app.state, "settings_store", None),
+            ),
             "retry_of": str(job.id),
         },
         # #294: the clone belongs to the caller that asked for it, like a page retry.
