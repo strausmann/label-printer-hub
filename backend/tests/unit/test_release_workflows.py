@@ -271,6 +271,11 @@ def test_dockerhub_description_checks_credentials_first() -> None:
     assert "-o /dev/null" in run
     assert not re.search(r"echo[^\n]*\$(PUSH|ADMIN)_TOKEN", run)
     assert 'if [ "$admin" != 200 ]' in run
+    # The repository rights are read with the token on stdin (curl -K -), and
+    # only the permissions object is printed.
+    assert "curl -sS -K -" in run
+    assert "jq -c '.permissions" in run
+    assert "unset jwt" in run
     readme = REPO_ROOT / ".github" / "dockerhub" / "README.md"
     assert len(readme.read_bytes()) <= 25_000
     text = readme.read_text(encoding="utf-8")

@@ -74,6 +74,20 @@ jobs:
             echo "::error::DOCKERHUB_ADMIN_USERNAME and DOCKERHUB_ADMIN_TOKEN do not sign in (HTTP $admin). The username must be the personal Docker Hub account that owns the personal access token (Read, Write, Delete); the account must be a member of the ${DOCKERHUB_NAMESPACE} organization."
             exit 1
           fi
+          # The rights of the admin pair on the repository: editing the description
+          # needs admin. Only the three booleans are printed.
+          jwt=$(jq -n --arg u "$ADMIN_USERNAME" --arg p "$ADMIN_TOKEN" '{identifier: $u, secret: $p}' |
+            curl -sS -H 'Content-Type: application/json' --data @- https://hub.docker.com/v2/auth/token |
+            jq -r '.access_token // empty')
+          rights=$(printf 'header = "Authorization: Bearer %s"\n' "$jwt" |
+            curl -sS -K - "https://hub.docker.com/v2/repositories/${DOCKERHUB_NAMESPACE}/labelyard/" |
+            jq -c '.permissions // "unknown"')
+          unset jwt
+          echo "| Admin pair rights on ${DOCKERHUB_NAMESPACE}/labelyard | $rights |" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$(printf '%s' "$rights" | jq -r '.admin? // false')" != true ]; then
+            echo "::error::The admin pair signs in but has no admin right on ${DOCKERHUB_NAMESPACE}/labelyard ($rights). Use a personal access token with Read, Write, Delete of an account that is an owner of the organization or has the Admin role on the repository; an organization access token cannot edit repository metadata."
+            exit 1
+          fi
 
       - name: Update the description
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
