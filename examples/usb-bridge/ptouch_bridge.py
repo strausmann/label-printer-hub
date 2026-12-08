@@ -65,6 +65,10 @@ STATUS_TIMEOUT_S = 1.5
 
 log = logging.getLogger("ptouch-bridge")
 
+SINK_OK = "ok"
+SINK_CLOSED = "closed"  # the client closed the connection: normal after a job
+SINK_STALLED = "stalled"  # the client stopped reading: a fault
+
 ESC_I_S = b"\x1biS"
 RESET = b"\x00" * 200 + b"\x1b@"
 STATUS_HEAD = b"\x80\x20\x42"
@@ -295,8 +299,10 @@ class Printer:
 
     def on_data(self, data: bytes) -> None:
         sink = self.sink
-        if sink is not None and not self._send_to_sink(sink, data):
-            self._drop_sink(sink)
+        if sink is not None:
+            outcome = self._send_to_sink(sink, data)
+            if outcome != SINK_OK:
+                self._drop_sink(sink, outcome)
         self._buf += data
         while True:
             i = self._buf.find(STATUS_HEAD)
@@ -309,10 +315,11 @@ class Printer:
             block, self._buf = self._buf[i : i + 32], self._buf[i + 32 :]
             self.on_status(block)
 
-    def _send_to_sink(self, sink: socket.socket, data: bytes) -> bool:
+    def _send_to_sink(self, sink: socket.socket, data: bytes) -> str:
         """Send *data* to the client without waiting for it longer than SINK_SEND_TIMEOUT_S in
         total. This runs on the thread that reads the printer, which must not stall behind a
-        client that does not read. ``False``: the client is gone or too slow."""
+        client that does not read. ``SINK_OK``; ``SINK_CLOSED``: the client has closed the
+        connection (normal after a job); ``SINK_STALLED``: it is too slow to take the answers."""
         deadline = time.monotonic() + SINK_SEND_TIMEOUT_S
         view = memoryview(data)
         while view:
@@ -320,22 +327,26 @@ class Printer:
             # timeout, and with a timeout send() polls for it even with MSG_DONTWAIT.
             left = deadline - time.monotonic()
             if left <= 0:
-                return False
+                return SINK_STALLED
             try:
                 _, writable, _ = select.select([], [sink], [], left)
                 if not writable:
-                    return False
+                    return SINK_STALLED
                 view = view[sink.send(view, socket.MSG_DONTWAIT) :]
             except (BlockingIOError, InterruptedError):
                 continue  # the room was taken again: wait again, within the deadline
             except (OSError, ValueError):
-                return False
-        return True
+                return SINK_CLOSED
+        return SINK_OK
 
-    def _drop_sink(self, sink: socket.socket) -> None:
+    def _drop_sink(self, sink: socket.socket, reason: str = SINK_STALLED) -> None:
         """End the session of a client that cannot take the printer's answers: its reader wakes
         up with an end of stream and releases the printer."""
-        log.warning("client does not read the printer's answers: connection dropped")
+        if reason == SINK_CLOSED:
+            # The hub closes the connection once it has sent the job: a normal end, no fault.
+            log.info("client closed the connection: no more answers to send")
+        else:
+            log.warning("client does not read the printer's answers: connection dropped")
         with self.cond:
             if self.sink is sink:
                 self.sink = None
