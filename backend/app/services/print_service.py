@@ -404,6 +404,7 @@ class PrintService:
     ) -> UUID:
         """enabled check → one preflight → label data → render → persist → queue."""
         tape_mm, roll = await self._loaded_tape_mm()
+        asked = options
         orientation, preset = self._resolve_layout_for(tape_mm, content_type, options)
         # The job stores what was actually rendered, so a restart re-renders the same label.
         # The job stores the cut that was resolved now: a retry or a recovery never decides again.
@@ -419,6 +420,13 @@ class PrintService:
         content_type, fallback = content_type_for_data(
             content_type, label_data, from_lookup=from_lookup
         )
+        if fallback is not None:
+            # #503: the direction follows the layout that is drawn (Swatch is across on 62 mm, the
+            # spool layout without spool data is along), and so do the options the job stores.
+            orientation, preset = self._resolve_layout_for(tape_mm, content_type, asked)
+            options = options.model_copy(
+                update={"orientation": orientation, "layout_preset": preset}
+            )
         # asyncio.to_thread: render() is CPU-bound (QR generation + font rendering).
         # Offloading keeps the event loop responsive for concurrent requests.
         # Matches the pattern already used in submit_batch_job._prepare_one.

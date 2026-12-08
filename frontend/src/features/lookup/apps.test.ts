@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import * as apps from "./apps";
-import { contentTypesFor, defaultContentTypeFor, isSpoolLabel, LOOKUP_CONTENT_TYPES, spoolLabelOffered } from "./apps";
+import { cartContentTypesFor, contentTypesFor, defaultContentTypeFor, isSpoolLabel, LOOKUP_CONTENT_TYPES, spoolLabelOffered } from "./apps";
 
 describe("content types per app (#346, #493, #503)", () => {
   it("offers exactly Classic, Tower and Swatch for spoolman, and no generic template", () => {
@@ -76,6 +76,13 @@ describe("content types per app (#346, #493, #503)", () => {
   it("while the tape is unknown every layout is offered", () => {
     expect(spoolLabelOffered("spool_swatch", { backend: "brother_ql" })).toBe(true);
     expect(spoolLabelOffered("spool_tower", { backend: "brother_ql" })).toBe(true);
+  });
+
+  it("a cart line offers its medium's layouts, the layout without spool data and always its own layout", () => {
+    expect(cartContentTypesFor("spoolman", "spool_line", { backend: "ptouch", tapeMm: 9 })).toEqual(["spool_line", "spool_two_lines", "spool_basic"]);
+    expect(cartContentTypesFor("spoolman", "spool_classic", { backend: "brother_ql", tapeMm: 62 })).toEqual(["spool_classic", "spool_tower", "spool_swatch", "spool_basic"]);
+    expect(cartContentTypesFor("spoolman", "spool_two_lines", undefined)).toEqual(["spool_two_lines", "spool_classic", "spool_tower", "spool_swatch", "spool_basic"]);
+    expect(cartContentTypesFor("snipeit", "qr_two_lines")).toEqual(LOOKUP_CONTENT_TYPES);
   });
 
   it("a Spoolman spool starts on classic without any context, as the quick add from the recent list asks", () => {

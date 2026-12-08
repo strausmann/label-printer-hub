@@ -156,3 +156,42 @@ async def test_data_the_client_sends_is_never_replaced() -> None:
             await svc.submit_batch_job([request], half_cut=False)
     finally:
         await queue.stop()
+
+
+@pytest.mark.parametrize("tape_mm", [29, 62, 102])
+async def test_a_single_swatch_print_without_spool_data_is_the_along_image_of_spool_basic(
+    tape_mm: int,
+) -> None:
+    """Swatch is ``across`` on 29, 54, 62 and 102 mm; spool_basic is ``along``. The job takes the
+    direction of what is drawn, so the backend turns the right image (#503)."""
+    from app.schemas.label_layout import LabelOrientation
+
+    svc, backend, store, queue = await _live(WITHOUT, tape_mm=tape_mm)
+    try:
+        job_id = await svc.submit_print_job(_request(ContentType.SPOOL_SWATCH))
+        await _printed(backend, 1)
+        row = await store.get(job_id)  # type: ignore[attr-defined]
+        expected = LayoutEngine().render(tape_mm, BASIC, WITHOUT)
+        assert backend.printed_orientations[-1] is LabelOrientation.ALONG  # type: ignore[attr-defined]
+        assert row.payload["options"]["orientation"] == "along"
+        assert row.payload["content_type"] == "spool_basic"
+        assert backend.printed_images[0].tobytes() == expected.tobytes()  # type: ignore[attr-defined]
+        # a retry or a restart draws the same image
+        assert queue._rerender_from_db_payload(row.payload).tobytes() == expected.tobytes()
+    finally:
+        await queue.stop()
+
+
+@pytest.mark.parametrize("tape_mm", [29, 62, 102])
+async def test_a_batch_swatch_line_without_spool_data_rerenders_as_it_printed(
+    tape_mm: int,
+) -> None:
+    svc, backend, store, queue = await _live(WITHOUT, tape_mm=tape_mm)
+    try:
+        ids = await svc.submit_batch_job([_request(ContentType.SPOOL_SWATCH)], half_cut=False)
+        await _printed(backend, 1)
+        row = await store.get(ids[0])  # type: ignore[attr-defined]
+        again = queue._rerender_from_db_payload(row.payload)
+        assert again.tobytes() == backend.printed_images[0].tobytes()  # type: ignore[attr-defined]
+    finally:
+        await queue.stop()

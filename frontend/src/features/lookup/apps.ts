@@ -90,6 +90,17 @@ export const contentTypesFor = (app: LookupApp, ctx?: MediumContext): readonly C
 };
 
 /**
+ * The layouts of one cart line (#503). The cart does not know whether Spoolman has spool data for the spool, so a spool
+ * can always switch to the layout without spool data; the medium of the chosen printer narrows the rest, and the line's
+ * own layout is always among them, so the choice shows what preview and print use.
+ */
+export const cartContentTypesFor = (app: LookupApp, current: ContentType, ctx?: MediumContext): readonly ContentType[] => {
+  const offered = contentTypesFor(app, ctx);
+  const withBasic = app === "spoolman" && !offered.includes(SPOOL_BASIC) ? [...offered, SPOOL_BASIC] : offered;
+  return withBasic.includes(current) ? withBasic : [current, ...withBasic];
+};
+
+/**
  * The layout an item starts with (#346, #493, #503): the first the choice offers. A Spoolman spool never starts on a
  * generic template: with nothing known (the quick add from the recent list) that is Classic, on a narrow P-touch tape
  * Line, without spool data Basic. Other apps start on the default.
