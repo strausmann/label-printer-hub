@@ -65,7 +65,7 @@ The computer needs Linux with Python 3.10 or later; Raspberry Pi OS has both, an
    ```
 
 3. Add the printer under **Settings > Printers** like a network printer: the computer's address as the host, port `9100`, model `PT-D600`, **Status discovery** on with the community `public`. The checks above work the same way; the SNMP answer names the model the bridge found on USB.
-4. Make a test print.
+4. Make a test print right after you install the bridge. With `PTB_LABEL_COUNTER=auto` (the default in the service file) the bridge offers the label counter only after the printer has reported its first label. A job before that makes the hub log that the printer refused the counter, and for the next hour jobs count as printed without confirmation.
 
 The bridge's settings are in the service file: `PTB_DEVICE` (the printer device), `PTB_BIND` (the address the bridge listens on, `0.0.0.0` by default: all interfaces), `PTB_COMMUNITY` (the SNMP community), `PTB_NET_IF` (the network interface whose address the bridge reports), `PTB_MAX_CONNECTIONS` (connections served at once, 4 by default), `PTB_JOB_DEADLINE_S` (the longest a print job may take, 120 seconds by default), `PTB_FIRST_BYTE_TIMEOUT_S` (how long a new connection may stay silent, 10 seconds by default) and `PTB_LABEL_COUNTER`. The label counter counts the labels the printer reports as printed. With `auto` the bridge offers it once the printer has reported its first label, so the test print counts as printed and every later job is confirmed by the counter; `on` offers it at once, `off` never. `journalctl -u ptouch-bridge -f` shows every job with its pages and what the printer reports.
 
