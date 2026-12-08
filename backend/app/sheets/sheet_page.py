@@ -120,6 +120,9 @@ class SheetCellPayload(BaseModel):
     # sheet type; a retry stores it with the cell's label. Absent in a payload stored before
     # 1.8.0 (the retry then takes ``content_type``); 1.7.x ignores it (ADR 0034).
     requested_content_type: ContentType | None = None
+    # #503: the spool layout asked for when it fell back to ``spool_basic`` (no spool data); a retry
+    # stores it with the cell's label again. 1.7.x ignores it.
+    content_type_fallback: dict[str, str] | None = None
 
 
 class MarginIdPayload(BaseModel):

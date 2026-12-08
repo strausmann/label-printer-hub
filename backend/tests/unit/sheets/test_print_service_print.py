@@ -1506,3 +1506,87 @@ async def test_raw_swatch_item_prints_into_a_sheet_cell(
     assert cell.label_data["swatch"] == swatch.model_dump(mode="json")
     (_, payload, _) = queue.submitted[0]
     assert render_sheet_page(payload, compress=False).startswith(b"%PDF")
+
+
+# ---------------------------------------------------------------------------- spool fallback (#503)
+
+
+class _NoSpoolData(FakeLookup):
+    """Spoolman answers a spool without spool data (a spool without filament)."""
+
+    async def lookup(self, source_app: str, identifier: str) -> LabelData:
+        return LabelData(
+            source_app=source_app,
+            title="PETG Orange",
+            primary_id=f"#{identifier}",
+            qr_payload=f"https://s.example.invalid/spool/show/{identifier}",
+        )
+
+
+def _spool(ct: ContentType = ContentType.SPOOL_CLASSIC) -> Any:
+    from app.schemas.print_request import PrintLookupRequest
+    from app.schemas.sheet_print import SheetItem
+
+    return SheetItem(content_type=ct, lookup=PrintLookupRequest(app="spoolman", identifier="12"))
+
+
+@pytest.mark.parametrize("ct", [ContentType.SPOOL_CLASSIC, ContentType.SPOOL_SWATCH])
+async def test_a_sheet_print_of_a_spool_without_spool_data_draws_spool_basic(
+    factory: async_sessionmaker[AsyncSession], session: AsyncSession, ct: ContentType
+) -> None:
+    printer = await make_printer(session, record(dpis=[300]))
+    code = await make_sheet(session)
+    queue = FakeQueue()
+    await run_print(
+        factory, printer, req([_spool(ct)], [on(code)]), queue=queue, lookup=_NoSpoolData()
+    )
+    (_, payload, _) = queue.submitted[0]
+    cell = next(c for c in payload.detail["cells"] if c["content_type"] == "spool_basic")
+    assert cell["requested_content_type"] == "spool_basic"
+    assert cell["content_type_fallback"] == {"requested": str(ct), "reason": "no_spool_data"}
+    rows = [r for r in await cell_rows(factory) if r.label and r.label["layout"]]
+    fallbacks = [r.label["layout"].get("content_type_fallback") for r in rows]
+    assert {"requested": str(ct), "reason": "no_spool_data"} in fallbacks
+
+
+async def test_a_sheet_preview_of_a_spool_without_spool_data_is_not_a_422(
+    session: AsyncSession,
+) -> None:
+    printer = await make_printer(session, record())
+    code = await make_sheet(session)
+    out = await run_preview(session, printer, req([_spool()], [on(code)]), lookup=_NoSpoolData())
+    assert [c for c in out.pages[0].cells if c.item_index == 0]
+
+
+async def test_a_sheet_print_of_a_spool_with_spool_data_keeps_its_layout(
+    factory: async_sessionmaker[AsyncSession], session: AsyncSession
+) -> None:
+    from tests.helpers.spool_swatch import SAMPLE_URL, swatch
+
+    class _WithData(FakeLookup):
+        async def lookup(self, source_app: str, identifier: str) -> LabelData:
+            return LabelData(
+                source_app=source_app,
+                title="x",
+                primary_id="#12",
+                qr_payload=SAMPLE_URL,
+                swatch=swatch(),
+            )
+
+    printer = await make_printer(session, record(dpis=[300]))
+    code = await make_sheet(session)
+    queue = FakeQueue()
+    await run_print(factory, printer, req([_spool()], [on(code)]), queue=queue, lookup=_WithData())
+    (_, payload, _) = queue.submitted[0]
+    cell = next(c for c in payload.detail["cells"] if c["content_type"] == "spool_classic")
+    assert cell.get("content_type_fallback") is None
+
+
+async def test_raw_spool_data_without_spool_data_stays_a_422_on_a_sheet(
+    factory: async_sessionmaker[AsyncSession], session: AsyncSession
+) -> None:
+    printer = await make_printer(session, record(dpis=[300]))
+    code = await make_sheet(session)
+    item = raw(1, ContentType.SPOOL_CLASSIC)
+    with pytest.raises(ItemContentMismatchError):
+        await run_print(factory, printer, req([item], [on(code)]))

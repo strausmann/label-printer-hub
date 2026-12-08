@@ -135,6 +135,9 @@ class ItemMeta:
     # A retry renders the stored cells as they are: their drawn content type and whether it was
     # mapped stay, whatever the sheet type allows now. ``None`` for a new print.
     drawn: tuple[str, bool] | None = None
+    # #503: a spool layout that fell back to ``spool_basic`` because the integration returned no
+    # spool data: the layout asked for and the reason, kept on the cell's label.
+    fallback: dict[str, str] | None = None
 
 
 def stored_label(meta: ItemMeta, allow_qr: bool) -> dict[str, Any] | None:
@@ -150,6 +153,7 @@ def stored_label(meta: ItemMeta, allow_qr: bool) -> dict[str, Any] | None:
         label_data=meta.label_data,
         allow_qr=allow_qr,
         drawn=meta.drawn,
+        fallback=meta.fallback,
     )
 
 

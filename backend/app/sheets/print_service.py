@@ -89,6 +89,7 @@ from app.services.errors import (
 from app.services.lookup_gate import BatchDeadline
 from app.services.lookup_service import AppLookupService, LookupFailedError, UnknownAppError
 from app.services.page_jobs import PagePayload, snapshot_to_deviation
+from app.services.print_service import content_type_for_data
 from app.services.ql_layout import INK_THRESHOLD
 from app.services.spool_label.draw import symbol_fits, text_fits
 from app.services.spool_label.font import to_px
@@ -488,16 +489,22 @@ async def resolve_items(
             # A raw item is capped by the schema; a lookup's answer is capped here, before
             # the job row stores it whole (R10-6).
             result = _capped_lookup_label(result, index)
+        # #503: a spool layout for a looked-up spool without spool data is drawn as spool_basic, as
+        # a tape print draws it; data the client sent itself is never replaced.
+        drawn_as, fallback = content_type_for_data(
+            item.content_type, result, from_lookup=item.lookup is not None
+        )
         resolved.append(
             ResolvedItem(
                 label=result,
-                content_type=item.content_type,
+                content_type=drawn_as,
                 meta=ItemMeta(
                     source=source,
                     purpose=_purpose(item, result),
                     ref=ref,
-                    content_type=item.content_type,
+                    content_type=drawn_as,
                     label_data=result.model_dump(mode="json"),  # what the cell keeps (#248)
+                    fallback=fallback,
                 ),
                 lookup=item.lookup,
             )
@@ -1613,6 +1620,7 @@ def _cell_payload(
         purpose=item.meta.purpose,
         ref=item.meta.ref,
         requested_content_type=item.content_type,
+        content_type_fallback=item.meta.fallback,
     )
 
 
@@ -2731,6 +2739,7 @@ def _retry_meta(cell: SheetCellPayload) -> ItemMeta:
         content_type=cell.requested_content_type or cell.content_type,
         label_data=cell.label_data,
         drawn=(cell.content_type.value, cell.mapped),
+        fallback=cell.content_type_fallback,
     )
 
 
