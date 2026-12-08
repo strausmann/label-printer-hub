@@ -547,6 +547,42 @@ class TempRepoCase(unittest.TestCase):
         )
 
 
+class GitCommitsTest(TempRepoCase):
+    """``git_commits`` reads the log in NUL-separated records (audit 1.8.0 run 1, R1-5)."""
+
+    def commits(self) -> list[ri.Commit]:
+        with mock.patch.object(ri, "REPO_ROOT", self.repo):
+            return ri.git_commits("v1.4.1..HEAD")
+
+    def test_a_forged_record_in_a_commit_body_hides_no_feat(self) -> None:
+        """The old reader split the log at the record separator ``0x1e`` and the sha at ``0x1f``,
+        both of which a commit body may contain: a body could add a forged revert record that
+        filters the real ``feat`` out of the PR check. A commit is exactly one record now."""
+        real = self.commit("feat: add the shelf view")
+        forged = f'chore: tidy\n\n\x1e{"f" * 40}\x1fRevert "feat: add the shelf view"\n\n'
+        forged += f"This reverts commit {real[:7]}."
+        self.commit(forged)
+
+        commits = self.commits()
+
+        self.assertEqual(len(commits), 2)  # the forged record is no commit of its own
+        kept = ri.filter_reverted(commits)
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(ri.max_impact(ri.commit_impact(c, RULES) for c in kept), "minor")
+
+    def test_the_body_keeps_its_separators_and_the_sha_is_the_commits_own(self) -> None:
+        sha = self.commit("fix: a\n\nbody with \x1e and \x1f inside\n\nsecond paragraph")
+        (only,) = self.commits()
+        self.assertEqual(only.hash, sha)
+        self.assertIn("body with \x1e and \x1f inside", only.message)
+        self.assertIn("second paragraph", only.message)
+
+    def test_the_range_lists_commits_newest_first_without_a_trailing_empty_record(self) -> None:
+        first = self.commit("fix: one")
+        second = self.commit("feat: two")
+        self.assertEqual([c.hash for c in self.commits()], [second, first])
+
+
 class ProvenanceTest(TempRepoCase):
     def violation(self, next_version: str = "1.5.0") -> str | None:
         return ri.provenance_violation(next_version, "1.4.1", RULES, cwd=self.repo)
