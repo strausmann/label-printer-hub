@@ -49,7 +49,7 @@ from app.models.job import Job
 from app.models.print_batch import PrintBatch
 from app.models.printer import Printer, is_page_printer
 from app.models.printer_tray import PrinterTray
-from app.models.sheet import SheetType, SheetTypeVersion
+from app.models.sheet import Sheet, SheetType, SheetTypeVersion
 from app.printer_backends.exceptions import ContentTypeDataMismatchError
 from app.printer_backends.ipp.attributes import Margins
 from app.repositories import print_batches as batches_repo
@@ -2312,6 +2312,127 @@ async def print_sheet_back(
 
 # ---------------------------------------------------------------------------- margin reprint
 
+
+@dataclass(frozen=True)
+class _ReprintPlan:
+    """The placement of a margin-code reprint and what it was decided on (``basis``)."""
+
+    basis: tuple[Any, ...]
+    placement: MarginPlacement | None
+    margin: MarginIdPayload | None
+
+
+def _decide_margin_reprint(
+    *,
+    view: SheetView,
+    code: str,
+    feed_mark_printed: bool,
+    geometry: Geometry,
+    rule: MarginRule,
+    facts: PrinterFacts,
+    deviation: Any,
+    scan: Callable[[str], str],
+    label: str,
+    language: str | None,
+) -> tuple[MarginPlacement | None, MarginIdPayload | None]:
+    """Where the margin ID of a reprint goes and what it carries; pure, so it runs in a thread."""
+    context = MarginContext(
+        deviation=deviation, scan_payload=scan, render_dpi=facts.render_dpi, language=language
+    )
+    # A feed mark already on the sheet, or on its way there, keeps its box: the one rule every
+    # placement uses (``printed_boxes``, review rounds 3-5); the code's own old box is left out,
+    # the reprint may land where it was.
+    taken = printed_boxes(view, context, facts.margins_hmm, include_id=False)
+    # A 1.7.x renderer (after a rollback) ends the text before a mark it was drawn beside: for a
+    # mark printed by 1.7.x (none recorded), the right-end mark.
+    printed_mark = (
+        choose_feed_mark(
+            geometry, hw=facts.margins_hmm, dev=deviation, text=feed_mark_text(language)
+        )[0]
+        if feed_mark_printed and view.printed_mark_rect is None
+        else None
+    )
+    placement = _place_id(geometry, rule, facts, deviation, scan, code, label, taken=taken)
+    margin = _margin_payload(
+        code=code,
+        margin_id=True,
+        placement=placement,
+        feed_mark=printed_mark,
+        type_label=label,
+        scan=scan,
+    )
+    return placement, margin
+
+
+async def _plan_margin_reprint(
+    session: AsyncSession,
+    sheet: Sheet,
+    *,
+    facts: PrinterFacts,
+    deviation: Any,
+    scan: Callable[[str], str],
+    language: str | None,
+    known: _ReprintPlan | None = None,
+) -> _ReprintPlan:
+    """The plan of a margin-code reprint for ``sheet``, read fresh from ``session``.
+
+    ``known`` is a plan made earlier: it is returned when the inputs read now (the type's
+    geometry and zones, the sheet's printed and in-flight boxes) are the ones it was decided on;
+    otherwise the placement is decided again, in a worker thread.
+    """
+    info = await _type_info(session, sheet.type_version_id, {})
+    sheet_type = await session.get(SheetType, sheet.type_id)
+    assert sheet_type is not None  # the foreign key holds it
+    rule = (await margin_rules(session, [sheet_type]))[sheet_type.id]
+    view = await load_sheet_view(session, sheet.code)
+    basis = (info.geometry, info.label, rule, view, sheet.feed_mark_printed)
+    if known is not None and known.basis == basis:
+        return known
+    placement, margin = await asyncio.to_thread(
+        _decide_margin_reprint,
+        view=view,
+        code=sheet.code,
+        feed_mark_printed=sheet.feed_mark_printed,
+        geometry=info.geometry,
+        rule=rule,
+        facts=facts,
+        deviation=deviation,
+        scan=scan,
+        label=info.label,
+        language=language,
+    )
+    return _ReprintPlan(basis, placement, margin)
+
+
+async def _plan_margin_reprint_early(
+    session_factory: async_sessionmaker[AsyncSession],
+    code: str,
+    *,
+    facts: PrinterFacts,
+    deviation: Any,
+    scan: Callable[[str], str],
+    language: str | None,
+) -> _ReprintPlan | None:
+    """The plan of a reprint before the lock, or ``None`` when the sheet cannot be reprinted yet.
+
+    A read in a session of its own: nothing it loads reaches the locked transaction, which reads
+    again. A sheet the request will refuse (unknown, discarded, not a printed margin sheet) gets
+    no plan; the refusal is the locked part's to make.
+    """
+    async with session_factory() as early:
+        sheet = await repo.get_by_code(early, code)
+        if (
+            sheet is None
+            or sheet.state == "discarded"
+            or sheet.id_placement != "margin"
+            or not sheet.id_printed
+        ):
+            return None
+        return await _plan_margin_reprint(
+            early, sheet, facts=facts, deviation=deviation, scan=scan, language=language
+        )
+
+
 _margin_reprint_lock = asyncio.Lock()
 """Serialises "Reprint margin code" from the in-flight check to the stored job: the page has no
 cells, so no reservation keeps a second request out between the check and the job row (the
@@ -2351,6 +2472,13 @@ async def print_margin_id(
         facts = await load_printer_facts(session, printer.id)
         deviation = snapshot_to_deviation(snapshot)
         await session.commit()
+        # The placement (keep-out zones of an imported type) is CPU work: it is decided here, in
+        # a worker thread and before the lock below, so neither the event loop nor the write
+        # transaction waits for it (ADR 0069; audit 1.8.0 run 1, R1-2). The checks of the request
+        # stay inside the lock; there the plan is used if what it was decided on still holds.
+        early = await _plan_margin_reprint_early(
+            session_factory, code, facts=facts, deviation=deviation, scan=scan, language=language
+        )
         async with _margin_reprint_lock:
             async with write_transaction(session):
                 sheet = await repo.get_by_code(session, code)
@@ -2366,40 +2494,11 @@ async def print_margin_id(
                     raise IdPlacementMismatchError()
                 info = await _type_info(session, sheet.type_version_id, {})
                 geometry = info.geometry
-                sheet_type = await session.get(SheetType, sheet.type_id)
-                assert sheet_type is not None  # the foreign key holds it
-                rule = (await margin_rules(session, [sheet_type]))[sheet_type.id]
-                # A feed mark already on the sheet, or on its way there, keeps its box: the one
-                # rule every placement uses (``printed_boxes``, review rounds 3-5); the code's
-                # own old box is left out, the reprint may land where it was.
-                view = await load_sheet_view(session, sheet.code)
-                context = MarginContext(
-                    deviation=deviation,
-                    scan_payload=scan,
-                    render_dpi=facts.render_dpi,
-                    language=language,
-                )
-                taken = printed_boxes(view, context, facts.margins_hmm, include_id=False)
-                # A 1.7.x renderer (after a rollback) ends the text before a mark it was drawn
-                # beside: for a mark printed by 1.7.x (none recorded), the right-end mark.
-                printed_mark = (
-                    choose_feed_mark(
-                        geometry, hw=facts.margins_hmm, dev=deviation, text=feed_mark_text(language)
-                    )[0]
-                    if sheet.feed_mark_printed and view.printed_mark_rect is None
-                    else None
-                )
-                placement = _place_id(
-                    geometry, rule, facts, deviation, scan, sheet.code, info.label, taken=taken
-                )
-                margin = _margin_payload(
-                    code=sheet.code,
-                    margin_id=True,
-                    placement=placement,
-                    feed_mark=printed_mark,
-                    type_label=info.label,
-                    scan=scan,
-                )
+                plan = await _plan_margin_reprint(
+                    session, sheet, facts=facts, deviation=deviation, scan=scan,
+                    language=language, known=early,
+                )  # fmt: skip
+                placement, margin = plan.placement, plan.margin
                 if margin is None:
                     raise MarginIdDoesNotFitError()
                 detail = SheetPageDetail(

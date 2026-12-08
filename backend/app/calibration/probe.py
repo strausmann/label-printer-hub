@@ -24,6 +24,7 @@ a retry draws the same page.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -145,7 +146,11 @@ async def build_probe_payload(
     rule = (await margin_rules(session, [sheet_type]))[sheet_type.id]
     code = await ss.peek_next_code(session, sheet_type.key)
     label = sheet_type_label(sheet_type.vendor, sheet_type.product_codes, sheet_type.key)
-    placement, _reason = margin_placement_beside_mark(
+    # Planning on a type's zones is CPU work (0.7 to 1 s for an imported type with 16 + 16 zones):
+    # off the event loop, as on the print and margin-check paths (ADR 0069; audit 1.8.0 run 1,
+    # R1-2).
+    placement, _reason = await asyncio.to_thread(
+        margin_placement_beside_mark,
         g,
         mark_text=feed_mark_text(language),
         hw=facts.margins_hmm,
