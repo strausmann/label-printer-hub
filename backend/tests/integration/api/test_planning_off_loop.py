@@ -106,3 +106,24 @@ async def test_margin_reprint_plans_again_when_the_sheet_changed_before_the_lock
         resp = await _margin(rig, code)
         assert resp.status_code == 202, resp.text
         assert seen == [(False, False), (False, True)]
+
+
+async def test_the_probe_print_plans_the_margin_off_the_loop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``build_probe_payload`` also serves the probe print (``POST .../probe``): the same
+    placement, in a worker thread, before the run takes its write lock."""
+    from tests.integration.api.test_probe_routes import _probe
+
+    async with running() as rig:
+        seen: list[bool] = []
+        real = planner.margin_placement_beside_mark
+
+        def watched(*args: Any, **kwargs: Any) -> Any:
+            seen.append(_on_loop())
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(planner, "margin_placement_beside_mark", watched)
+        resp = await _probe(rig)
+        assert resp.status_code == 202, resp.text
+        assert seen == [False]

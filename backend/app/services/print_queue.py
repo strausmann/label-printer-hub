@@ -42,6 +42,7 @@ from sqlmodel import col
 
 from app.config import MAX_HELD_RUNS_PER_KEY_PER_PRINTER as _MAX_HELD_RUNS_PER_KEY_PER_PRINTER
 from app.config import MAX_HELD_RUNS_PER_PRINTER as _MAX_HELD_RUNS_PER_PRINTER
+from app.integrations.links import bound_settings, rebased_job_payload
 from app.models.job import Job as DbJob
 from app.models.job import JobState as DbJobState
 from app.models.printer_state import PrinterState
@@ -337,6 +338,14 @@ class RunStateError(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
+
+
+@dataclass(frozen=True)
+class _ReprintPicture:
+    """A reprinted label: the payload its new row stores and the picture it prints."""
+
+    payload: dict[str, Any]
+    image: bytes
 
 
 @dataclass
@@ -1673,12 +1682,14 @@ class PrintQueue:
                     "awaits_confirmation": len(new_ids) >= MAX_LABELS_PER_TAPE_JOB,
                     "reprint_of": old,
                 }
-                if old not in run.payloads:  # dropped while the run waited (263-76)
-                    run.payloads.update(await self._redraw([old]))
+                # R1-3 (audit 1.8.0 run 1): a code stored under an internal base follows the web
+                # address set since (ADR 0033). The run's picture carries the old code, so such a
+                # label is drawn again from its rebased payload; the others keep their picture.
+                picture = await self._reprint_picture(run, old, payload)
                 job = Job(
                     id=str(new_id),
                     printer_id=run.printer_id,
-                    image_payload=run.payloads[old],
+                    image_payload=picture.image,
                     tape_mm=run.tape_mm,
                     options=dict(run.options),
                 )
@@ -1689,7 +1700,7 @@ class PrintQueue:
                         id=new_id,
                         printer_id=row.printer_id,
                         template_key=row.template_key,
-                        payload=payload,
+                        payload=picture.payload,
                         api_key_id=row.api_key_id,
                         source_ip=row.source_ip,
                     )
@@ -1698,7 +1709,7 @@ class PrintQueue:
                     # Cancelled while its row was saved (263-75): the cancel found no row, the
                     # save has just written ``queued``. Persist it, or a restart prints it.
                     await self._store.mark_cancelled(new_id)
-                run.payloads[job.id] = run.payloads[old]
+                run.payloads[job.id] = picture.image
         except BaseException:
             # Nothing of the reprint stays behind: the new jobs leave memory and their rows are
             # cancelled, so no recovery ever prints them. The run is stopped as before.
@@ -2044,6 +2055,32 @@ class PrintQueue:
         if dropped:
             logger.info("Dropped the pictures of %d labels of waiting runs", dropped)
         return dropped
+
+    async def _reprint_picture(
+        self, run: TapeRun, old: str, payload: dict[str, Any]
+    ) -> _ReprintPicture:
+        """The picture and the stored payload of one reprinted label.
+
+        The payload with the codes of its looked-up items on the integration's web address
+        (``rebased_job_payload``); when that changed something, the label is drawn again from it,
+        else the run's picture stays (drawn again from the stored row only when it was dropped).
+        """
+        rebased = rebased_job_payload(payload, bound_settings())
+        if rebased != payload and not _REQUIRED_RERENDER_KEYS - rebased.keys():
+            try:
+                image = await asyncio.to_thread(self._rerender_from_db_payload, rebased)
+                return _ReprintPicture(
+                    rebased, await asyncio.to_thread(_serialize_image_to_png, image)
+                )
+            except Exception as exc:
+                logger.warning("Run label %s cannot be drawn again (%s)", old, type(exc).__name__)
+                raise RunStateError(
+                    "run_pictures_lost",
+                    "The waiting labels cannot be drawn again; discard the run and print it again.",
+                ) from None
+        if old not in run.payloads:  # dropped while the run waited (263-76)
+            run.payloads.update(await self._redraw([old]))
+        return _ReprintPicture(payload, run.payloads[old])
 
     async def _redraw(self, keys: Sequence[str]) -> dict[str, bytes]:
         """Draw the labels *keys* again from their stored rows; copies share one PNG.

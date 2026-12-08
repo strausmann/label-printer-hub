@@ -696,6 +696,14 @@ async def _retry_deferred_job(
             "Printer is not available to the print queue",
             f"Printer {job.printer_id} is not known to the print queue",
         )
+    # R1-3 (audit 1.8.0 run 1): the code follows the web address set since (ADR 0033).
+    rebased = rebased_job_payload(
+        {"label_data": label_data}, getattr(request.app.state, "settings_store", None)
+    )["label_data"]
+    with contextlib.suppress(ValidationError):
+        raw = RawLabelData.model_validate(
+            {k: v for k, v in rebased.items() if k in RawLabelData.model_fields}
+        )
     new_id = await service.accept_deferred_job(
         raw,
         content_type=content_type,
