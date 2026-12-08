@@ -64,21 +64,15 @@ export function spoolLabelOffered(type: ContentType, ctx?: MediumContext): boole
 export const contentTypesFor = (app: LookupApp, ctx?: MediumContext): readonly ContentType[] =>
   app === "spoolman" ? [SPOOL_CLASSIC, SPOOL_TOWER, SPOOL_SWATCH].filter((type) => spoolLabelOffered(type, ctx)) : LOOKUP_CONTENT_TYPES;
 
-/** What the start layout depends on besides the app: the item's swatch data and the printer it goes to. */
-export interface DefaultContext extends MediumContext {
-  /** The lookup returned spool label data (`extra.swatch`). */
-  hasSwatch: boolean;
-}
-
 /**
- * The layout an item starts with (#346, #493, #503). A Spoolman item with swatch data starts on Classic wherever the
- * choice offers it, which includes while no printer or tape is known yet; everything else (a tape without a spool
- * label, no swatch data, another app) starts on the default.
+ * The layout an item starts with (#346, #493, #503). A Spoolman spool starts on Classic, with or without a printer,
+ * a tape or swatch data: it never starts on a generic template, which it does not offer. Other apps start on the
+ * default. On a tape that does not carry Classic the preview says so (409 `unsupported_tape`).
  */
-export const defaultContentTypeFor = (app: LookupApp, ctx?: DefaultContext): ContentType => {
-  if (app !== "spoolman" || !ctx?.hasSwatch) return DEFAULT_CONTENT_TYPE;
-  return spoolLabelOffered(SPOOL_CLASSIC, ctx) ? SPOOL_CLASSIC : DEFAULT_CONTENT_TYPE;
-};
+export const defaultContentTypeFor = (app: LookupApp): ContentType => (app === "spoolman" ? SPOOL_CLASSIC : DEFAULT_CONTENT_TYPE);
+
+/** A cart line as stored: a Spoolman spool with a generic template (stored before #503) is a Classic line. */
+export const spoolLineContentType = (app: LookupApp, type: ContentType): ContentType => (app === "spoolman" && !isSpoolLabel(type) ? SPOOL_CLASSIC : type);
 
 const APP_NAMES = { snipeit: msg`Snipe-IT`, grocy: msg`Grocy`, spoolman: msg`Spoolman` };
 

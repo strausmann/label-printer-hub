@@ -21,7 +21,7 @@ import {
   useAppName,
   useContentTypeLabel,
 } from "./apps";
-import { swatchOf, useLookup, usePreviewImage, usePrintNow, type LookupResult } from "./api";
+import { useLookup, usePreviewImage, usePrintNow, type LookupResult } from "./api";
 import { MAX_COPIES, useCart, type ContentType, type LookupApp } from "./cart";
 import { LayoutPicker } from "../layout/LayoutPicker";
 import { tapeMmOfStatus, useLabelLayout } from "../layout/ql";
@@ -149,7 +149,7 @@ function ItemDetail({ item }: { item: LookupResult }) {
   const rollBlocked = !pagePrinter && unsupportedRoll(selected ? status.data : undefined) !== null;
   const tapeMm = tapeMmOfStatus(selected ? status.data : null);
   const medium = { backend: selected?.backend, tapeMm };
-  const startType = defaultContentTypeFor(item.app, { hasSwatch: swatchOf(item) !== undefined, ...medium });
+  const startType = defaultContentTypeFor(item.app);
   // A pick the printer's tape does not carry (Tower on 12 mm tape) falls back to the start layout, and the picker says so (#493).
   const pickWasDropped = chosen !== null && !spoolLabelOffered(chosen, medium);
   const contentType = chosen !== null && !pickWasDropped ? chosen : startType;

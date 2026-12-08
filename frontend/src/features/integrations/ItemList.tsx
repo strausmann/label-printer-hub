@@ -60,7 +60,7 @@ export function ItemList({ app }: { app: LookupApp }) {
   // the user picks one, it follows the printer and tape like the item view (the spool label on a QL with a DK width).
   const [chosen, setContentType] = useState<ContentType | null>(null);
   const medium = { backend: printer?.backend, tapeMm };
-  const startType = defaultContentTypeFor(app, { hasSwatch: app === "spoolman", ...medium });
+  const startType = defaultContentTypeFor(app);
   // A pick the tape no longer carries (Tower after a change to 12 mm tape) falls back to the start layout, as in the item
   // view, so the field, the preview and the labels added to the cart agree (#493).
   const pickWasDropped = chosen !== null && !spoolLabelOffered(chosen, medium);

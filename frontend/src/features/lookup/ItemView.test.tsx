@@ -332,12 +332,11 @@ describe("the spool label of a Spoolman item (#346)", () => {
     expect(layout).toHaveValue("spool_tower");
   });
 
-  it("an item without swatch data starts on the default even on the QL", async () => {
+  it("an item without swatch data starts on Classic too, never on a generic layout", async () => {
     const { calls } = mockApi(spoolRoutes({ "GET /api/v1/lookup/spoolman/7": { ...spool(), extra: { secondary: ["640g remaining"] } } }));
     await renderApp({ path: "/spool/7" });
     await screen.findByRole("img", { name: "Label preview" });
-    // The layout list holds only the spool layouts; without swatch data the preview still asks for the default.
-    expect(previews(calls).every((b) => b.content_type === "qr_two_lines")).toBe(true);
+    expect(previews(calls).every((b) => b.content_type === "spool_classic")).toBe(true);
   });
 
   it("a sheet printer starts on the spool label", async () => {

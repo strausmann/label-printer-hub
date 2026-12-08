@@ -49,23 +49,14 @@ describe("content types per app (#346, #493, #503)", () => {
     expect(spoolLabelOffered("spool_tower", { backend: "brother_ql" })).toBe(true);
   });
 
-  // The start layout of a Spoolman item: Classic with swatch data wherever Classic is offered.
-  it.each([
-    ["sheet printer", { hasSwatch: true, backend: "ipp" }, "spool_classic"],
-    ["QL 62 mm", { hasSwatch: true, backend: "brother_ql", tapeMm: 62 }, "spool_classic"],
-    ["QL 102 mm", { hasSwatch: true, backend: "brother_ql", tapeMm: 102 }, "spool_classic"],
-    ["QL 54 mm", { hasSwatch: true, backend: "brother_ql", tapeMm: 54 }, "spool_classic"],
-    ["QL 29 mm", { hasSwatch: true, backend: "brother_ql", tapeMm: 29 }, "spool_classic"],
-    ["P-touch 24 mm", { hasSwatch: true, backend: "ptouch", tapeMm: 24 }, "spool_classic"],
-    ["P-touch 12 mm", { hasSwatch: true, backend: "ptouch", tapeMm: 12 }, "spool_classic"],
-    ["P-touch 9 mm (no spool label for that tape)", { hasSwatch: true, backend: "ptouch", tapeMm: 9 }, "qr_two_lines"],
-    ["QL 12 mm (no spool label for that tape)", { hasSwatch: true, backend: "brother_ql", tapeMm: 12 }, "qr_two_lines"],
-    ["QL, tape not known yet", { hasSwatch: true, backend: "brother_ql" }, "spool_classic"],
-    ["no printer", { hasSwatch: true }, "spool_classic"],
-    ["no swatch data on a QL", { hasSwatch: false, backend: "brother_ql", tapeMm: 62 }, "qr_two_lines"],
-    ["no swatch data on a sheet printer", { hasSwatch: false, backend: "ipp" }, "qr_two_lines"],
-  ] as const)("default is classic: Spoolman default on %s", (_, ctx, want) => {
-    expect(defaultContentTypeFor("spoolman", ctx)).toBe(want);
+  // The start layout of a Spoolman spool is Classic whatever is known about the item or the medium (#503): never a
+  // generic template. The call takes the app only.
+  it("a Spoolman spool starts on classic", () => {
+    expect(defaultContentTypeFor("spoolman")).toBe("spool_classic");
+  });
+
+  it("a Spoolman spool starts on classic without any context, as the quick add from the recent list asks", () => {
+    expect(defaultContentTypeFor("spoolman")).toBe("spool_classic");
   });
 
   it("spool_swatch is a spool label of its own and is not mapped to classic", () => {
@@ -74,16 +65,11 @@ describe("content types per app (#346, #493, #503)", () => {
     expect(apps).not.toHaveProperty("canonicalContentType");
   });
 
-  it("without any context a Spoolman item starts on the default", () => {
-    expect(defaultContentTypeFor("spoolman")).toBe("qr_two_lines");
-  });
-
   it("other apps do not offer the spool label", () => {
     for (const app of ["snipeit", "grocy"] as const) {
       expect(contentTypesFor(app)).toEqual(LOOKUP_CONTENT_TYPES);
       expect(contentTypesFor(app)).not.toContain("spool_classic");
       expect(defaultContentTypeFor(app)).toBe("qr_two_lines");
-      expect(defaultContentTypeFor(app, { hasSwatch: true, backend: "ipp" })).toBe("qr_two_lines");
     }
   });
 });

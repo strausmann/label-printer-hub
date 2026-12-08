@@ -16,7 +16,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 
 const asset: CartItem = { app: "snipeit", id: "42", name: "Drill", content_type: "qr_two_lines", copies: 1 };
-const spool: CartItem = { app: "spoolman", id: "7", name: "PLA red", content_type: "qr_one_line", copies: 2 };
+const spool: CartItem = { app: "spoolman", id: "7", name: "PLA red", content_type: "spool_classic", copies: 2 };
 
 beforeEach(() => {
   localStorage.clear();
@@ -75,6 +75,13 @@ describe("cart", () => {
     act(() => reloadCart());
     const { result } = renderHook(() => useCart(), { wrapper });
     expect(result.current.items).toEqual([{ ...spool, content_type: "spool_swatch" }]);
+  });
+
+  it.each(["qr_two_lines", "qr_only", "text_one_line"] as const)("a stored Spoolman line with the generic %s becomes classic; other apps keep it", (type) => {
+    localStorage.setItem(CART_KEY, JSON.stringify([{ ...asset, content_type: type }, { ...spool, content_type: type }]));
+    act(() => reloadCart());
+    const { result } = renderHook(() => useCart(), { wrapper });
+    expect(result.current.items).toEqual([{ ...asset, content_type: type }, { ...spool, content_type: "spool_classic" }]);
   });
 
   it("the same id in two apps is two items, and remove takes only the one asked for", () => {
@@ -210,7 +217,7 @@ describe("cart", () => {
     expect(JSON.parse(posts[0]!.body!)).toEqual({
       items: [
         { content_type: "qr_two_lines", options: { copies: 1 }, lookup: { app: "snipeit", identifier: "42" } },
-        { content_type: "qr_one_line", options: { copies: 2 }, lookup: { app: "spoolman", identifier: "7" } },
+        { content_type: "spool_classic", options: { copies: 2 }, lookup: { app: "spoolman", identifier: "7" } },
       ],
     });
     expect(posts[0]!.headers.get("X-CSRF-Token")).toBeDefined();
