@@ -83,7 +83,7 @@ Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/docum
 | [0060](0060-sheet-type-catalog.md) | Sheet types ship as a catalog in the image; an admin installs and updates them | Accepted |
 | [0061](0061-calibration-runs-and-history.md) | Calibration stores the printer's deviation; every calibration print is a numbered run; a saved correction is history | Accepted |
 | [0062](0062-confirmed-tape-prints.md) | A tape print counts only when the printer confirms it | Accepted |
-| [0063](0063-spool-label-layouts.md) | Spool labels come from a catalogue of fixed layouts; Classic and Tower replace the swatch label | Accepted |
+| [0063](0063-spool-label-layouts.md) | Spool labels come from a catalogue of fixed layouts; Classic and Tower replace the swatch label | Superseded by 0071 |
 | [0064](0064-sheet-type-log.md) | Each sheet type keeps an internal log of what was checked and changed, written by the hub | Accepted |
 | [0065](0065-geometry-suggestion-from-check-prints.md) | A check print may suggest a sheet geometry; only an admin applies it, as a new version | Accepted |
 | [0066](0066-sheet-code-waiting-signal.md) | A sheet page says whether its code or feed mark is waiting, apart from having no room | Accepted |
@@ -91,6 +91,7 @@ Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/docum
 | [0068](0068-job-error-texts-are-fixed-per-code.md) | A failed job stores a fixed text per error code; the exception's own message goes to the log only | Accepted |
 | [0069](0069-work-a-caller-can-start-is-bounded.md) | Work that a caller can start is bounded in size, time and share | Accepted |
 | [0070](0070-free-text-and-links-are-cleaned-on-write.md) | Free text and links are cleaned and checked when they are stored | Accepted |
+| [0071](0071-spool-labels-offer-only-spool-layouts.md) | A Spoolman spool offers only spool layouts: Classic, Tower, Swatch, and narrow-tape and fallback layouts | Accepted |
 The [decision register](register.md) lists the short `D<n>` labels cited in code.
 
 ## How we record decisions

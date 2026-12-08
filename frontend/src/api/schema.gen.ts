@@ -1373,7 +1373,7 @@ export interface paths {
         put?: never;
         /**
          * Render a label preview as PNG
-         * @description Render a label using the LayoutEngine and return the result as a PNG image (no printer interaction, no job created).  Useful for UI preview and debugging.  Renders through the same engine call as a print job, so ``orientation`` and ``layout_preset`` give the exact image the job would print (an ``along`` image is the landscape band before the printer backend rotates it).  Returns 422 when ``data`` is missing fields required by ``content_type`` or the QR payload does not fit the fixed QR code (``qr_payload_too_long``).  Returns 409 when ``tape_mm`` is not a supported tape width or the orientation is not available for it.  With ``item`` the server looks the item up (the same lookup, errors and rate limit as ``GET /api/v1/lookup/{app}/{id}``: 404, 422, 502, 503) and draws the QR payload a print of the item carries; a ``data.qr_payload`` sent with it is ignored.  A caller that cannot print (read scope) gets that code only under the integration's web address; while there is none, the image carries a stand-in code of the same size and the answer the header ``X-Labelyard-QR: withheld``.  Without ``item`` the label is drawn from ``data`` as sent.
+         * @description Render a label using the LayoutEngine and return the result as a PNG image (no printer interaction, no job created).  Useful for UI preview and debugging.  Renders through the same engine call as a print job, so ``orientation`` and ``layout_preset`` give the exact image the job would print (an ``along`` image is the landscape band before the printer backend rotates it).  Returns 422 when ``data`` is missing fields required by ``content_type`` or the QR payload does not fit the fixed QR code (``qr_payload_too_long``).  Returns 409 when ``tape_mm`` is not a supported tape width or the orientation is not available for it.  With ``item`` the server looks the item up (the same lookup, errors and rate limit as ``GET /api/v1/lookup/{app}/{id}``: 404, 422, 502, 503) and draws the QR payload a print of the item carries; a ``data.qr_payload`` sent with it is ignored.  A caller that cannot print (read scope) gets that code only under the integration's web address; while there is none, the image carries a stand-in code of the same size and the answer the header ``X-Labelyard-QR: withheld``.  With ``item``, a spool layout for a spool the integration returns no spool data for is drawn as ``spool_basic``, as a print draws it, and the answer carries the header ``X-Labelyard-Fallback: spool_basic``.  Without ``item`` the label is drawn from ``data`` as sent.
          */
         post: operations["render_preview_api_v1_render_preview_post"];
         delete?: never;
@@ -3367,11 +3367,12 @@ export interface components {
          * ContentType
          * @description Tape-independent semantic content types for label rendering.
          *
-         *     ``spool_swatch`` is deprecated: it is still accepted and means ``spool_classic``; new
-         *     clients send ``spool_classic`` or ``spool_tower`` (ADR 0051).
+         *     A Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``;
+         *     on P-touch tape below 12 mm ``spool_line`` and ``spool_two_lines``; without spool data
+         *     ``spool_basic``.
          * @enum {string}
          */
-        ContentType: "qr_only" | "qr_one_line" | "qr_two_lines" | "qr_three_lines" | "text_one_line" | "text_two_lines" | "qr_with_listing" | "spool_swatch" | "spool_classic" | "spool_tower";
+        ContentType: "qr_only" | "qr_one_line" | "qr_two_lines" | "qr_three_lines" | "text_one_line" | "text_two_lines" | "qr_with_listing" | "spool_swatch" | "spool_classic" | "spool_line" | "spool_two_lines" | "spool_basic" | "spool_tower";
         /** DeleteUnusedRequest */
         DeleteUnusedRequest: {
             /** Keys */
@@ -10617,6 +10618,8 @@ export interface operations {
             /** @description PNG label bitmap */
             200: {
                 headers: {
+                    /** @description ``spool_basic``: the spool layout asked for fell back to it, the integration returned no spool data for the item */
+                    "X-Labelyard-Fallback"?: "spool_basic";
                     /** @description ``withheld``: a stand-in QR (read scope, no web address) */
                     "X-Labelyard-QR"?: "withheld";
                     [name: string]: unknown;

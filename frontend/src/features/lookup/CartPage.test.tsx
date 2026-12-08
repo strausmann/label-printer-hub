@@ -120,16 +120,40 @@ describe("CartPage", () => {
     await renderApp({ path: "/cart" });
     const drill = await screen.findByRole("combobox", { name: "Layout of Cordless drill" });
     const spool = screen.getByRole("combobox", { name: "Layout of PLA red" });
-    expect(spool).toHaveValue("qr_two_lines");
-    // Only a Spoolman spool offers the spool label.
-    expect(within(spool).getAllByRole("option", { name: /^Spool label/ })).toHaveLength(2); // Classic and Tower
+    // A Spoolman spool offers the spool layouts and no generic one, and can always go back to the layout without spool
+    // data; other apps offer no spool label.
+    expect(within(spool).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["spool_classic", "spool_tower", "spool_swatch", "spool_line", "spool_two_lines", "spool_basic"]); // a P-touch whose tape is not known yet may carry any
     expect(within(drill).queryByRole("option", { name: /^Spool label/ })).toBeNull();
-    await userEvent.selectOptions(spool, "qr_only");
+    await userEvent.selectOptions(spool, "spool_swatch");
     const stored = JSON.parse(localStorage.getItem(CART_KEY)!) as { id: string; content_type: string }[];
     expect(stored.map((i) => [i.id, i.content_type])).toEqual([
       ["42", "qr_two_lines"],
-      ["7", "qr_only"],
+      ["7", "spool_swatch"],
     ]);
+  });
+
+  it("a stored narrow layout is shown, and Two lines and Basic can be picked on 9 mm tape (#503)", async () => {
+    localStorage.setItem(CART_KEY, JSON.stringify([{ app: "spoolman", id: "7", name: "PLA red", content_type: "spool_line", copies: 1 }]));
+    reloadCart();
+    mockApi(routes({ [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id, { tape_loaded: "9mm", tape_width_mm: 9 }) }));
+    await renderApp({ path: "/cart" });
+    const spool = await screen.findByRole("combobox", { name: "Layout of PLA red" });
+    await waitFor(() => expect(within(spool).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["spool_line", "spool_two_lines", "spool_basic"]));
+    expect(spool).toHaveValue("spool_line"); // what the preview and the print use
+    await userEvent.selectOptions(spool, "spool_two_lines");
+    await userEvent.selectOptions(spool, "spool_basic");
+    expect(JSON.parse(localStorage.getItem(CART_KEY)!)).toMatchObject([{ id: "7", content_type: "spool_basic" }]);
+    // and back: the layout without spool data does not strand the line
+    await waitFor(() => expect(within(spool).getAllByRole("option").map((o) => o.getAttribute("value"))).toContain("spool_line"));
+  });
+
+  it("the stored layout is always an option, whatever the medium", async () => {
+    localStorage.setItem(CART_KEY, JSON.stringify([{ app: "spoolman", id: "7", name: "PLA red", content_type: "spool_two_lines", copies: 1 }]));
+    reloadCart();
+    mockApi(routes());
+    await renderApp({ path: "/cart" });
+    const spool = await screen.findByRole("combobox", { name: "Layout of PLA red" });
+    expect(spool).toHaveValue("spool_two_lines");
   });
 
   it("an empty cart says so and offers no print button", async () => {

@@ -272,7 +272,7 @@ def test_classic_ql_is_upright_after_the_backend_turn() -> None:
     """The image handed to the backend is upright (QR left, text right); the backend's
     ``ROTATE_270`` for an along batch moves the left edge to the top, the first rows printed."""
     for tape in QL:
-        image = spool_label_for_batch(_render(tape), LabelOrientation.ALONG)
+        image = spool_label_for_batch(_render(tape), LabelOrientation.ALONG, tape_mm=tape)
         assert image.height == SPOOL_QL_DOTS[tape]
         x0, y0, x1, y1 = qr_bbox(image)
         text = ink_bbox(image.crop((x1, 0, image.width, image.height)))
@@ -296,22 +296,14 @@ def test_classic_ptouch_qr_is_at_the_start_of_the_tape() -> None:
         assert text[0] > 0  # the text block is to the right of the QR code
 
 
-def test_old_swatch_value_renders_as_classic_on_tape() -> None:
-    for tape in (24, 62):
-        old = _render(tape, ct=ContentType.SPOOL_SWATCH)
-        new = _render(tape, ct=ContentType.SPOOL_CLASSIC)
-        assert old.tobytes() == new.tobytes()
-
-
 @pytest.mark.parametrize("tape_mm", [4, 6, 9])
 def test_classic_not_offered_below_12mm_on_ptouch(tape_mm: int) -> None:
-    for ct in (ContentType.SPOOL_CLASSIC, ContentType.SPOOL_SWATCH):
-        with pytest.raises(UnsupportedTapeError) as exc:
-            _render(tape_mm, ct=ct)
-        assert exc.value.layout == "spool_classic"
-        known = describe_print_error(exc.value)
-        assert (known.status, known.code) == (409, "unsupported_tape")
-        assert known.detail == {"tape_mm": tape_mm, "layout": "spool_classic"}
+    with pytest.raises(UnsupportedTapeError) as exc:
+        _render(tape_mm, ct=ContentType.SPOOL_CLASSIC)
+    assert exc.value.layout == "spool_classic"
+    known = describe_print_error(exc.value)
+    assert (known.status, known.code) == (409, "unsupported_tape")
+    assert known.detail == {"tape_mm": tape_mm, "layout": "spool_classic"}
 
 
 def test_classic_unknown_tape_is_unsupported() -> None:

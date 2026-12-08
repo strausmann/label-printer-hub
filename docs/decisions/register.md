@@ -69,6 +69,7 @@ A guard test (`backend/tests/unit/test_decision_register.py`) fails if a `D<n>` 
 | D54 | Every non-local GitHub Action is pinned to a 40-character commit SHA with a version comment; Dependabot auto-merge reads dependency names through `env` and skips `.github/release-tools`; the licence section of the release notes is found by one unique marker at the very end (#405, run 31) | 2026-12-08 | Accepted | — |
 | D55 | Images are pushed with an organization access token; the Docker Hub description and the registry cleanup use a personal access token with that account's own username, because organization tokens cannot edit repository metadata (#444) | 2026-12-08 | Accepted | [0041](0041-docker-image-tag-scheme.md) |
 | D56 | Every copyable install example pins one plain image version that is not older than the newest released minor; a guard test keeps the pins in step (#475) | 2026-12-08 | Accepted | — |
+| D57 | A Spoolman spool offers only spool layouts: Classic, Tower, Swatch (QL 29–102 mm and sheets, `spool_swatch` is the swatch label again), `spool_line`/`spool_two_lines` on P-touch below 12 mm with the Spoolman short code on 6 mm, and `spool_basic` when Spoolman has no spool data; supersedes D46 (#503) | 2026-12-08 | Accepted | [0071](0071-spool-labels-offer-only-spool-layouts.md) |
 | V1 | Media type `labels` is settable on the test printer via `media-col` | 2026-11-06 | To verify | — |
 | V2 | L4731REV has no vertical gap (pitch 10 mm) | 2026-11-05 | To verify | — |
 | V3 | A QR does not scan reliably on 25.4 × 10 mm cells | 2026-11-05 | To verify | — |

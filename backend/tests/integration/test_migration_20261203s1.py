@@ -86,7 +86,14 @@ def _sheet(content_type: str, material: str | None) -> str:
     )
 
 
-_TYPES = ("spool_swatch", "spool_classic", "spool_tower")
+_TYPES = (
+    "spool_swatch",
+    "spool_classic",
+    "spool_tower",
+    "spool_line",
+    "spool_two_lines",
+    "spool_basic",
+)
 _JOBS: dict[str, str] = {
     # not JSON, but it contains what the downgrade looks for: only the json_valid guard keeps it out
     "broken": '{"content_type": "spool_tower", "material": ',
@@ -154,11 +161,18 @@ async def test_s1_downgrade_makes_every_payload_readable_by_1_7_1(tmp_path: Path
         if name == "broken":
             assert payload == _JOBS[name]  # left alone, not failed on
             continue
-        assert "spool_classic" not in payload and "spool_tower" not in payload, name
+        for new in ("spool_classic", "spool_tower", "spool_line", "spool_two_lines", "spool_basic"):
+            assert new not in payload, name
         assert '"material"' not in payload, name
         _validate_1_7_1(payload)
     # a Tower comes back as the old spool label; a job without spool data is untouched
     assert json.loads(by_id[ids["tape-spool_tower-PETG-CF"]])["content_type"] == "spool_swatch"
+    for narrow in ("spool_line", "spool_two_lines"):
+        assert json.loads(by_id[ids[f"tape-{narrow}-PETG-CF"]])["content_type"] == "spool_swatch"
+        sheet = json.loads(by_id[ids[f"sheet-{narrow}-None"]])["detail"]["cells"][0]
+        assert (sheet["content_type"], sheet["requested_content_type"]) == ("spool_swatch",) * 2
+    basic = json.loads(by_id[ids["tape-spool_basic-None"]])
+    assert basic["content_type"] == "qr_two_lines"  # 1.7.1 has no spool label without spool data
     assert by_id[ids["other"]] == _JOBS["other"]
     await migrate(db, _REV)  # and up again
     assert {r[0] for r in _rows(db, "SELECT id FROM jobs")} == set(ids.values())

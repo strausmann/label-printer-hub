@@ -101,7 +101,7 @@ describe("spool list", () => {
 
     expect(cartIds()).toEqual(["12", "13"]);
     const stored = JSON.parse(localStorage.getItem(CART_KEY)!) as Record<string, unknown>[];
-    expect(stored[0]).toMatchObject({ app: "spoolman", name: "Bambu Lab PLA Basic Red", content_type: "qr_two_lines", copies: 1 });
+    expect(stored[0]).toMatchObject({ app: "spoolman", name: "Bambu Lab PLA Basic Red", content_type: "spool_classic", copies: 1 });
     expect(screen.getByText(/Added 2 to the cart\./)).toBeVisible();
     expect(screen.getByRole("link", { name: "Open the cart" })).toHaveAttribute("href", "/cart");
     expect(screen.getByRole("checkbox", { name: "Select ELEGOO PETG-CF Black (#13)" })).not.toBeChecked();
@@ -121,9 +121,9 @@ describe("spool list", () => {
     await renderApp({ path: "/integrations/spoolman" });
     await list();
     const layout = screen.getByRole("combobox", { name: "Layout" });
-    expect(layout).toHaveValue("qr_two_lines"); // no printer or tape yet: the default
-    expect(within(layout).getAllByRole("option", { name: /^Spool label/ })).toHaveLength(2);
-    await userEvent.selectOptions(layout, "qr_only");
+    expect(layout).toHaveValue("spool_classic"); // no printer or tape yet: Classic, the first of the three
+    expect(within(layout).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["spool_classic", "spool_tower", "spool_swatch"]);
+    await userEvent.selectOptions(layout, "spool_swatch");
     const copies = screen.getByRole("spinbutton", { name: "Copies" });
     await userEvent.clear(copies);
     await userEvent.type(copies, "2");
@@ -132,11 +132,11 @@ describe("spool list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add 2 to the cart" }));
     const stored = JSON.parse(localStorage.getItem(CART_KEY)!) as { id: string; content_type: string; copies: number }[];
     expect(stored.map((i) => [i.id, i.content_type, i.copies])).toEqual([
-      ["12", "qr_only", 2],
-      ["13", "qr_only", 2],
+      ["12", "spool_swatch", 2],
+      ["13", "spool_swatch", 2],
     ]);
     // The choice stays for the next spools.
-    expect(layout).toHaveValue("qr_only");
+    expect(layout).toHaveValue("spool_swatch");
   });
 
   it("select all takes every shown spool; a partial choice shows as mixed", async () => {
@@ -283,9 +283,8 @@ describe("spool list preview", () => {
     expect(previews(calls).at(-1)).toMatchObject({ content_type: "spool_classic", tape_mm: 12, item: { id: "13" } });
 
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Bambu Lab PLA Matte Charcoal (#11)" }));
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Layout" }), "qr_only");
-    await waitFor(() => expect(previews(calls).at(-1)).toMatchObject({ content_type: "qr_only", item: { id: "11" } }));
-    expect(within(preview).getByText("QR code only, for example Bambu Lab PLA Matte Charcoal.")).toBeVisible();
+    await waitFor(() => expect(previews(calls).at(-1)).toMatchObject({ content_type: "spool_classic", item: { id: "11" } }));
+    expect(within(preview).getByText("Spool label, QR code left, for example Bambu Lab PLA Matte Charcoal.")).toBeVisible();
   });
 
   it("starts on the spool label for a QL with 62 mm tape, like the item view", async () => {
@@ -362,8 +361,9 @@ describe("spool list printer (#491)", () => {
     const { calls } = mockApi(routes());
     await renderApp({ path: "/integrations/spoolman" });
     const preview = await screen.findByRole("complementary", { name: "Preview" });
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("qr_two_lines"));
+    // 6 mm P-touch tape carries one spool layout, the one line (#503).
     expect(await within(preview).findByText("For Workshop PT-P750W, 6 mm tape.")).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_line");
 
     await userEvent.selectOptions(await picker(), PRINTER_B.id);
     expect(await within(preview).findByText("For Office QL-820NWB, 62 mm tape.")).toBeVisible();

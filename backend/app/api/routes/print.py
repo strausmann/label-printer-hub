@@ -35,6 +35,7 @@ from app.services.layout_engine import LayoutEngine
 from app.services.lookup_service import AppLookupService
 from app.services.print_error_codes import KNOWN_PRINT_ERROR_TYPES
 from app.services.print_queue import PrinterAlreadyActiveError
+from app.services.print_service import content_type_for_data
 from app.services.render_check import check_items, distinct_lookup_count, validate_layout
 from app.sheets.errors import MediaKindMismatchError
 
@@ -50,6 +51,8 @@ _lookup_service = AppLookupService()
 
 
 QR_WITHHELD_HEADER = "X-Labelyard-QR"
+FALLBACK_HEADER = "X-Labelyard-Fallback"
+"""Answered with ``spool_basic`` when a spool layout fell back to it (#503), as a print does."""
 """Set to ``withheld`` when the preview draws a stand-in code instead of the printed one."""
 
 
@@ -224,8 +227,10 @@ class _PreviewRequest(BaseModel):
         "of the item carries; a ``data.qr_payload`` sent with it is ignored.  A caller that "
         "cannot print (read scope) gets that code only under the integration's web address; "
         "while there is none, the image carries a stand-in code of the same size and the "
-        "answer the header ``X-Labelyard-QR: withheld``.  Without ``item`` the label is drawn "
-        "from ``data`` as sent."
+        "answer the header ``X-Labelyard-QR: withheld``.  With ``item``, a spool layout for a "
+        "spool the integration returns no spool data for is drawn as ``spool_basic``, as a "
+        "print draws it, and the answer carries the header ``X-Labelyard-Fallback: "
+        "spool_basic``.  Without ``item`` the label is drawn from ``data`` as sent."
     ),
     response_class=Response,
     responses={
@@ -236,7 +241,14 @@ class _PreviewRequest(BaseModel):
                 QR_WITHHELD_HEADER: {
                     "description": "``withheld``: a stand-in QR (read scope, no web address)",
                     "schema": {"type": "string", "enum": ["withheld"]},
-                }
+                },
+                FALLBACK_HEADER: {
+                    "description": (
+                        "``spool_basic``: the spool layout asked for fell back to it, the "
+                        "integration returned no spool data for the item"
+                    ),
+                    "schema": {"type": "string", "enum": ["spool_basic"]},
+                },
             },
         },
         404: {"description": "``item`` names an item the integration does not have"},
@@ -263,6 +275,7 @@ async def render_preview(
     engine = LayoutEngine()
     qr_payload = body.data.qr_payload
     withheld = False
+    found: LabelData | None = None
     if body.item is not None:
         # ADR 0033: the code a print of this item carries, never one the client chose. One
         # lookup, paid by the request's own token like GET /api/v1/lookup/{app}/{id}.
@@ -273,20 +286,25 @@ async def render_preview(
         # the web form if there is one, else a stand-in code (header below).
         qr_payload, withheld = preview_qr_for(_auth, body.item.app, qr_payload, settings)
     label_data = LabelData(
-        primary_id=body.data.primary_id,
-        title=body.data.title,
+        primary_id=body.data.primary_id or (found.primary_id if found else None),
+        title=body.data.title or (found.title if found else None),
         qr_payload=qr_payload,
         source_app="preview",
         secondary=body.data.secondary,
         items=body.data.items,
-        swatch=body.data.swatch,
+        swatch=body.data.swatch or (found.swatch if found else None),
+    )
+    # #503: what the print draws. A spool layout for an item the integration returns no spool data
+    # for is drawn as ``spool_basic``; data sent without ``item`` is drawn as sent.
+    drawn_as, fallback = content_type_for_data(
+        body.content_type, label_data, from_lookup=body.item is not None
     )
 
     def _render() -> bytes:
         # Same code path as a print job (#258): the job renders with the same engine call.
         image = engine.render(
             body.tape_mm,
-            body.content_type,
+            drawn_as,
             label_data,
             orientation=body.orientation,
             preset=body.layout_preset,
@@ -307,8 +325,10 @@ async def render_preview(
         # The shared table (#378): fixed texts, structured detail in ``error_detail``.
         return print_error_response(exc, http)
 
-    headers = {QR_WITHHELD_HEADER: "withheld"} if withheld else None
-    return Response(content=png_bytes, media_type="image/png", headers=headers)
+    headers = {QR_WITHHELD_HEADER: "withheld"} if withheld else {}
+    if fallback is not None:
+        headers[FALLBACK_HEADER] = str(drawn_as)
+    return Response(content=png_bytes, media_type="image/png", headers=headers or None)
 
 
 @render_router.post(

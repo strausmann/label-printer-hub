@@ -15,7 +15,6 @@ import {
   contentTypesFor,
   defaultContentTypeFor,
   isSpoolLabel,
-  spoolLabelOffered,
   QR_PATH_APP,
   safeHref,
   useAppName,
@@ -148,10 +147,10 @@ function ItemDetail({ item }: { item: LookupResult }) {
   // A roll the hub cannot print on: the button is off, the picker says why (the hub refuses it with 409 too).
   const rollBlocked = !pagePrinter && unsupportedRoll(selected ? status.data : undefined) !== null;
   const tapeMm = tapeMmOfStatus(selected ? status.data : null);
-  const medium = { backend: selected?.backend, tapeMm };
-  const startType = defaultContentTypeFor(item.app, { hasSwatch: swatchOf(item) !== undefined, ...medium });
+  const medium = { backend: selected?.backend, tapeMm, hasSwatch: swatchOf(item) !== undefined };
+  const startType = defaultContentTypeFor(item.app, medium);
   // A pick the printer's tape does not carry (Tower on 12 mm tape) falls back to the start layout, and the picker says so (#493).
-  const pickWasDropped = chosen !== null && !spoolLabelOffered(chosen, medium);
+  const pickWasDropped = chosen !== null && !contentTypesFor(item.app, medium).includes(chosen);
   const contentType = chosen !== null && !pickWasDropped ? chosen : startType;
   const layout = useLabelLayout(selected, tapeMm);
   // The spool label has no direction or arrangement to pick (#346): the picker hides and nothing is sent.

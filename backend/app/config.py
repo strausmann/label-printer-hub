@@ -204,9 +204,10 @@ class Settings(BaseSettings):
     spoolman_web_url: str = ""
     spoolman_timeout: float = 5.0
     spoolman_label_title_source: Literal["material", "name"] = "material"
-    """Which of the filament's ``material`` (default) or ``name`` the legacy ``title`` field of
-    the spool label data carries (#346). The printed Classic and Tower labels do not follow it:
-    they always show the filament name on line 2 and the material on line 3."""
+    """Which of the filament's ``material`` (default) or ``name`` the ``title`` field of the spool
+    label data carries (#346): the black bar of the Swatch label (the colour line under it shows
+    the other one). The Classic and Tower labels do not follow it: they always show the filament
+    name on line 2 and the material on line 3."""
 
     lookup_batch_deadline_s: float = Field(
         default=DEFAULT_LOOKUP_BATCH_DEADLINE_S, gt=0, le=300, allow_inf_nan=False

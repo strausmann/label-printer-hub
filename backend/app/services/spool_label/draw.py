@@ -24,7 +24,7 @@ import qrcode.util
 from PIL import Image, ImageDraw
 
 from app.printer_backends.exceptions import QrPayloadTooLongError
-from app.schemas.content_type import SpoolKind
+from app.schemas.content_type import LineSpoolKind
 from app.schemas.spool_swatch import SpoolSwatch
 from app.services.spool_label import font
 from app.services.spool_label.font import ATKINSON_CAP_RATIO, Weight, text_mm
@@ -130,14 +130,14 @@ def build_bare_qr(
     return BareQr(image.convert("1"), module, side)
 
 
-def _geometry_fn(kind: SpoolKind, *, bound_width: bool = True) -> Callable[..., _Geometry]:
+def _geometry_fn(kind: LineSpoolKind, *, bound_width: bool = True) -> Callable[..., _Geometry]:
     """The geometry function of ``kind``; ``bound_width`` only concerns Classic (see there)."""
     if kind == "tower":
         return tower_geometry
     return partial(classic_geometry, bound_width=bound_width)
 
 
-def symbol_edge_px(kind: SpoolKind, box_w_px: int, box_h_px: int, dpi: int) -> int:
+def symbol_edge_px(kind: LineSpoolKind, box_w_px: int, box_h_px: int, dpi: int) -> int:
     """The edge of the square the QR code gets in a box (before any margin enlargement)."""
     k = 25.4 / dpi
     geo = _geometry_fn(kind)(box_w_px * k, box_h_px * k)
@@ -145,7 +145,7 @@ def symbol_edge_px(kind: SpoolKind, box_w_px: int, box_h_px: int, dpi: int) -> i
 
 
 def symbol_fits(
-    kind: SpoolKind, modules: int, box_w_px: int, box_h_px: int, dpi: int, min_module_px: int
+    kind: LineSpoolKind, modules: int, box_w_px: int, box_h_px: int, dpi: int, min_module_px: int
 ) -> bool:  # a box of fixed width: the sheet cells
     """Whether a symbol of ``modules`` x ``modules`` can be drawn into a box: the arithmetic of
     ``_placed_symbol`` without building the symbol (the sheet planner asks before it reserves)."""
@@ -162,7 +162,7 @@ def symbol_fits(
     return module >= max(1, min_module_px)
 
 
-def text_fits(kind: SpoolKind, modules: int, box_w_px: int, box_h_px: int, dpi: int) -> bool:
+def text_fits(kind: LineSpoolKind, modules: int, box_w_px: int, box_h_px: int, dpi: int) -> bool:
     """Whether at least the first text line keeps the minimum size next to the symbol: the
     geometry of ``symbol_fits`` (margin enlarged for the quiet ring) and the rule of ``fit_block``.
     The sheet planner asks this too, so a cell never prints a QR code without any text (#494)."""
@@ -180,7 +180,7 @@ def text_fits(kind: SpoolKind, modules: int, box_w_px: int, box_h_px: int, dpi: 
 
 
 def _refusal(
-    payload: str, edge_px: int, min_module_px: int, *, kind: SpoolKind, sheet: bool, ecc: Ecc
+    payload: str, edge_px: int, min_module_px: int, *, kind: LineSpoolKind, sheet: bool, ecc: Ecc
 ) -> Exception:
     if sheet:
         from app.sheets.cell_render import QrDoesNotFitError
@@ -193,7 +193,7 @@ def _refusal(
 
 
 def _placed_symbol(
-    kind: SpoolKind,
+    kind: LineSpoolKind,
     w_mm: float,
     h_mm: float,
     payload: str,
@@ -246,7 +246,7 @@ def _ellipsize(line: SpoolLine, cap_mm: float, width_mm: float) -> SpoolLine:
 def render_spool_label(
     swatch: SpoolSwatch,
     qr_payload: str,
-    kind: SpoolKind,
+    kind: LineSpoolKind,
     box_w_px: int | None,
     box_h_px: int,
     dpi: int,

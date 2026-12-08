@@ -13,7 +13,8 @@ upgrade is a no-op.
 
 1.7.1 knows neither: its frozen ``ContentType`` has no such value and its ``SpoolSwatch`` is
 ``extra="forbid"``. The downgrade therefore rewrites every ``jobs`` payload that carries one of
-them: ``spool_classic`` and ``spool_tower`` become ``spool_swatch`` in ``content_type`` and
+them: ``spool_classic``, ``spool_tower``, ``spool_line`` and ``spool_two_lines`` become
+``spool_swatch`` and ``spool_basic`` becomes ``qr_two_lines`` (#503) in ``content_type`` and
 ``requested_content_type`` (a tape job's top level, and every cell of a sheet page job), and
 ``material`` is removed from every ``swatch`` object. A Tower job comes back as the old spool label
 on 1.7.x. The rewrite runs in Python (``json.loads``, walk, ``json.dumps``), not ``json_set``: the
@@ -38,7 +39,15 @@ depends_on: str | Sequence[str] | None = None
 
 _log = logging.getLogger("alembic.runtime.migration")
 
-_NEW_TYPES = frozenset({"spool_classic", "spool_tower"})
+_WAY_BACK = {
+    "spool_classic": "spool_swatch",
+    "spool_tower": "spool_swatch",
+    "spool_line": "spool_swatch",
+    "spool_two_lines": "spool_swatch",
+    "spool_basic": "qr_two_lines",
+}
+"""The 1.7.1 content type for each one 1.8.0 added: the spool layouts come back as the swatch
+label, the spool without spool data as the general QR layout with two lines (#503)."""
 _TYPE_KEYS = ("content_type", "requested_content_type")
 
 
@@ -51,8 +60,8 @@ def rewrite_for_1_7_1(node: Any) -> bool:
     changed = False
     if isinstance(node, dict):
         for key in _TYPE_KEYS:
-            if node.get(key) in _NEW_TYPES:
-                node[key] = "spool_swatch"
+            if node.get(key) in _WAY_BACK:
+                node[key] = _WAY_BACK[node[key]]
                 changed = True
         swatch = node.get("swatch")
         if isinstance(swatch, dict) and "material" in swatch:
@@ -74,6 +83,8 @@ def downgrade() -> None:
         sa.text(
             "SELECT id, payload FROM jobs WHERE json_valid(payload) AND ("
             "payload LIKE '%spool_classic%' OR payload LIKE '%spool_tower%' "
+            "OR payload LIKE '%spool_line%' OR payload LIKE '%spool_two_lines%' "
+            "OR payload LIKE '%spool_basic%' "
             "OR payload LIKE '%\"material\"%')"
         )
     ).fetchall()
