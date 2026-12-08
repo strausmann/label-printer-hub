@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0063 — Spool labels come from a catalogue of fixed layouts; Classic and Tower replace the swatch label
 
-- **Status:** Accepted
+- **Status:** Superseded by 0071
 - **Date:** 2026-12-03
 - **Deciders:** Björn Strausmann
 - **Decision labels:** D46
