@@ -2692,7 +2692,7 @@
         "type": "object"
       },
       "ContentType": {
-        "description": "Tape-independent semantic content types for label rendering.\n\nA Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``.",
+        "description": "Tape-independent semantic content types for label rendering.\n\nA Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``;\non P-touch tape below 12 mm ``spool_line`` and ``spool_two_lines``; without spool data\n``spool_basic``.",
         "enum": [
           "qr_only",
           "qr_one_line",
@@ -2703,6 +2703,9 @@
           "qr_with_listing",
           "spool_swatch",
           "spool_classic",
+          "spool_line",
+          "spool_two_lines",
+          "spool_basic",
           "spool_tower"
         ],
         "title": "ContentType",

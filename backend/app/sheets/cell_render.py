@@ -92,6 +92,9 @@ _MAPPED_WITHOUT_QR: Final[dict[ContentType, ContentType]] = {
     ContentType.SPOOL_SWATCH: ContentType.TEXT_TWO_LINES,
     ContentType.SPOOL_CLASSIC: ContentType.TEXT_TWO_LINES,
     ContentType.SPOOL_TOWER: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_LINE: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_TWO_LINES: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_BASIC: ContentType.TEXT_TWO_LINES,
 }
 
 # Font sizes (em, in px) as fractions of the box height; the cap height is about 0.73 em.
@@ -426,10 +429,22 @@ class RasterCellRenderer:
             )
         width, height = box_px(box_w_mm, box_h_mm, dpi)
         kind = spool_kind(content_type)
-        if kind is not None:
-            if kind == "swatch":
-                return _swatch_cell(box_w_mm, box_h_mm, width, height, dpi, data, qr_mask)
+        if kind == "swatch":
+            return _swatch_cell(box_w_mm, box_h_mm, width, height, dpi, data, qr_mask)
+        if kind == "classic" or kind == "tower":
             return _spool_cell(kind, width, height, dpi, data, qr_mask)
+        if kind == "line" or kind == "two_lines":
+            # #503: the narrow tape layouts have no sheet cell
+            raise ContentTypeDataMismatchError(
+                content_type=str(content_type), missing_fields=("label_size",)
+            )
+        if kind == "basic":
+            # #503: the spool without spool data is the QR code with two lines, ``#<id>`` first
+            ident = (data.primary_id or "").strip()
+            data = data.model_copy(
+                update={"primary_id": ident if ident.startswith("#") else f"#{ident}"}
+            )
+            content_type = ContentType.QR_TWO_LINES
         canvas = Image.new("1", (width, height), 1)
         text_x = 0
         if has_qr(content_type):

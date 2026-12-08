@@ -7,7 +7,10 @@ Which medium offers which layout:
 
 * QL DK endless 29, 38, 50, 54, 62, 102 mm: Classic. Tower on 62 and 102 mm only. Swatch on
   every one of them (``spool_swatch.SWATCH_TAPES``), in its own direction per width.
-* P-touch TZe 12, 18, 24 mm: Classic. Tower from 18 mm. Below 12 mm no spool label. No Swatch.
+* P-touch TZe 12, 18, 24 mm: Classic. Tower from 18 mm. No Swatch.
+* P-touch TZe 3.5, 6 and 9 mm: ``spool_line``; 9 mm also ``spool_two_lines``
+  (``spool_label.narrow``).
+* ``spool_basic``, the spool without spool data, on every medium that has a layout of its own.
 
 Every QL image is upright, its height the printable dots (the backend's ``along`` image, which
 it turns). A P-touch Classic is drawn in the tape's direction with the QR code at the start of
@@ -22,8 +25,9 @@ from typing import Final
 
 from PIL import Image
 
-from app.printer_backends.exceptions import UnsupportedTapeError
-from app.schemas.content_type import SpoolKind
+from app.printer_backends.exceptions import ContentTypeDataMismatchError, UnsupportedTapeError
+from app.schemas.content_type import ContentType, SpoolKind
+from app.schemas.label_data import LabelData
 from app.schemas.spool_swatch import SpoolSwatch
 from app.schemas.tape_geometry import GEOMETRY_DPI, TAPE_GEOMETRY
 from app.services.spool_label.draw import (
@@ -33,6 +37,7 @@ from app.services.spool_label.draw import (
 )
 from app.services.spool_label.geometry import tower_length_mm, tower_width_for_height_mm
 from app.services.spool_label.lines import spool_lines
+from app.services.spool_label.narrow import NARROW_TAPES_MM, render_narrow
 from app.services.spool_label.orientation import SPOOL_QL_DOTS
 from app.services.spool_swatch import SWATCH_TAPES, render_tape_swatch
 
@@ -55,6 +60,10 @@ def offers_spool_label(tape_mm: int, kind: SpoolKind) -> bool:
     """Whether ``tape_mm`` (QL DK width or P-touch TZe width) carries the ``kind`` layout."""
     if kind == "swatch":
         return tape_mm in SWATCH_TAPES
+    if kind in ("line", "two_lines"):
+        return tape_mm in NARROW_TAPES_MM[kind]
+    if kind == "basic":
+        return tape_mm in SPOOL_QL_DOTS or tape_mm in TAPE_GEOMETRY
     if tape_mm in SPOOL_QL_DOTS:
         return kind == "classic" or tape_mm in QL_TOWER_TAPES_MM
     if tape_mm in TAPE_GEOMETRY:
@@ -76,6 +85,10 @@ def render_tape_spool_label(
         raise _not_offered(tape_mm, kind)
     if kind == "swatch":
         return render_tape_swatch(swatch, qr_payload, tape_mm)
+    if kind == "line" or kind == "two_lines":
+        return render_narrow(swatch, qr_payload, tape_mm, kind)
+    if kind == "basic":
+        raise _not_offered(tape_mm, kind)  # drawn from the label data: ``render_tape_spool_basic``
     if tape_mm in SPOOL_QL_DOTS:
         dots = SPOOL_QL_DOTS[tape_mm]
         if kind == "classic":
@@ -126,3 +139,35 @@ def render_tape_spool_label(
         min_module_px=QR_MIN_MODULE_PX_PTOUCH,
     )
     return upright.transpose(Image.Transpose.ROTATE_90)
+
+
+def render_tape_spool_basic(data: LabelData, tape_mm: int) -> Image.Image:
+    """``spool_basic`` (#503): the QR code, ``#<id>`` and the spool's name on ``tape_mm``.
+
+    Where the general ``qr_two_lines`` layout exists (P-touch, QL 62 and 102 mm) it draws it, the
+    id line first; on QL 29, 38, 50 and 54 mm, where only spool labels print, Classic with the id
+    and the name as its lines.
+
+    Raises:
+        UnsupportedTapeError: ``tape_mm`` has no layout at all.
+        ContentTypeDataMismatchError: on 29 to 54 mm the id is not a spool number.
+    """
+    from app.services.layout_engine import LayoutEngine
+    from app.services.ql_layout import ALONG_TAPES_MM, render_along
+
+    if not offers_spool_label(tape_mm, "basic"):
+        raise _not_offered(tape_mm, "basic")
+    ident = (data.primary_id or "").strip()
+    shown = ident if ident.startswith("#") else f"#{ident}"
+    mapped = data.model_copy(update={"primary_id": shown})
+    if tape_mm in ALONG_TAPES_MM:
+        return render_along(ContentType.QR_TWO_LINES, mapped, tape_mm)
+    if tape_mm in TAPE_GEOMETRY:
+        return LayoutEngine()._render_qr_two_lines(TAPE_GEOMETRY[tape_mm], mapped)
+    digits = shown.lstrip("#")
+    if not digits.isdigit() or int(digits) < 1:
+        raise ContentTypeDataMismatchError(
+            content_type="spool_basic", missing_fields=("primary_id",)
+        )
+    swatch = SpoolSwatch(spool_id=int(digits), color_name=(data.title or "")[:64] or None)
+    return render_tape_spool_label(swatch, data.qr_payload or "", tape_mm, "classic")

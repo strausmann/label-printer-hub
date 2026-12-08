@@ -18,15 +18,18 @@ LineSpoolKind = Literal["classic", "tower"]
 """The two spool label layouts drawn by ``spool_label`` from the spool's lines: Classic (QR left)
 and Tower (QR on top)."""
 
-SpoolKind = Literal["classic", "tower", "swatch"]
-"""The three spool label layouts: ``LineSpoolKind`` and Swatch (the colour swatch label of 1.7.0,
-#346, drawn by ``spool_swatch``)."""
+SpoolKind = Literal["classic", "tower", "swatch", "line", "two_lines", "basic"]
+"""The spool label layouts: ``LineSpoolKind``, Swatch (the colour swatch label of 1.7.0, #346,
+drawn by ``spool_swatch``), the narrow-tape layouts ``line`` and ``two_lines`` (#503,
+``spool_label.narrow``) and ``basic``, the fallback for a spool without spool data."""
 
 
 class ContentType(StrEnum):
     """Tape-independent semantic content types for label rendering.
 
-    A Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``.
+    A Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``;
+    on P-touch tape below 12 mm ``spool_line`` and ``spool_two_lines``; without spool data
+    ``spool_basic``.
     """
 
     QR_ONLY = "qr_only"
@@ -58,6 +61,20 @@ class ContentType(StrEnum):
     """Spool label Classic (#493): the QR code on the left at full height, the spool's lines on
     the right. Needs ``qr_payload`` and ``swatch``."""
 
+    SPOOL_LINE = "spool_line"
+    """Spool label Line (#503): the QR code and one line, ``#<id> <material> <colour>`` bold, then
+    the vendor and the temperatures. P-touch 3.5, 6 and 9 mm. Needs ``qr_payload`` and
+    ``swatch``."""
+
+    SPOOL_TWO_LINES = "spool_two_lines"
+    """Spool label Two lines (#503): the QR code, ``#<id>  <material> <colour>`` bold, below it the
+    vendor and the temperatures. P-touch 9 mm only. Needs ``qr_payload`` and ``swatch``."""
+
+    SPOOL_BASIC = "spool_basic"
+    """Spool label for a spool without spool data (#503): the QR code, ``#<id>`` and the spool's
+    name, as ``qr_two_lines`` draws them. Every medium. Needs ``qr_payload``, ``primary_id`` and
+    ``title``."""
+
     SPOOL_TOWER = "spool_tower"
     """Spool label Tower (#493): the QR code on top, the spool's lines centred below it.
     Needs ``qr_payload`` and ``swatch``."""
@@ -81,6 +98,12 @@ def spool_kind(content_type: ContentType) -> SpoolKind | None:
             return "swatch"
         case ContentType.SPOOL_TOWER:
             return "tower"
+        case ContentType.SPOOL_LINE:
+            return "line"
+        case ContentType.SPOOL_TWO_LINES:
+            return "two_lines"
+        case ContentType.SPOOL_BASIC:
+            return "basic"
         case (
             ContentType.QR_ONLY
             | ContentType.QR_ONE_LINE

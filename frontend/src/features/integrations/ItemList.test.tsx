@@ -361,9 +361,9 @@ describe("spool list printer (#491)", () => {
     const { calls } = mockApi(routes());
     await renderApp({ path: "/integrations/spoolman" });
     const preview = await screen.findByRole("complementary", { name: "Preview" });
-    // 6 mm P-touch tape carries no spool layout: the choice lists nothing (#503).
+    // 6 mm P-touch tape carries one spool layout, the one line (#503).
     expect(await within(preview).findByText("For Workshop PT-P750W, 6 mm tape.")).toBeVisible();
-    expect(within(screen.getByRole("combobox", { name: "Layout" })).queryAllByRole("option")).toHaveLength(0);
+    expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_line");
 
     await userEvent.selectOptions(await picker(), PRINTER_B.id);
     expect(await within(preview).findByText("For Office QL-820NWB, 62 mm tape.")).toBeVisible();

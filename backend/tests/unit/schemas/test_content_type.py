@@ -22,6 +22,9 @@ class TestContentType:
             "spool_swatch",
             "spool_classic",
             "spool_tower",
+            "spool_line",
+            "spool_two_lines",
+            "spool_basic",
         }
 
     def test_string_value_round_trip(self) -> None:
@@ -39,6 +42,9 @@ class TestContentType:
             ContentType.SPOOL_SWATCH,
             ContentType.SPOOL_CLASSIC,
             ContentType.SPOOL_TOWER,
+            ContentType.SPOOL_LINE,
+            ContentType.SPOOL_TWO_LINES,
+            ContentType.SPOOL_BASIC,
         }
 
     def test_no_value_is_mapped_to_another(self) -> None:
@@ -50,6 +56,9 @@ class TestContentType:
             ContentType.SPOOL_SWATCH,
             ContentType.SPOOL_CLASSIC,
             ContentType.SPOOL_TOWER,
+            ContentType.SPOOL_LINE,
+            ContentType.SPOOL_TWO_LINES,
+            ContentType.SPOOL_BASIC,
         }
 
     def test_spool_kind_has_no_default(self) -> None:
@@ -59,6 +68,9 @@ class TestContentType:
         assert kinds[ContentType.SPOOL_SWATCH] == "swatch"
         assert kinds[ContentType.SPOOL_CLASSIC] == "classic"
         assert kinds[ContentType.SPOOL_TOWER] == "tower"
+        assert kinds[ContentType.SPOOL_LINE] == "line"
+        assert kinds[ContentType.SPOOL_TWO_LINES] == "two_lines"
+        assert kinds[ContentType.SPOOL_BASIC] == "basic"
         assert {m for m, k in kinds.items() if k is None} == {
             m for m in ContentType if not is_spool_label(m)
         }

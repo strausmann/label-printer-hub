@@ -21,6 +21,9 @@ describe("content types per app (#346, #493, #503)", () => {
     ["QL 54 mm", { backend: "brother_ql", tapeMm: 54 }, ["spool_classic", "spool_swatch"]],
     ["QL 62 mm", { backend: "brother_ql", tapeMm: 62 }, ["spool_classic", "spool_tower", "spool_swatch"]],
     ["QL 102 mm", { backend: "brother_ql", tapeMm: 102 }, ["spool_classic", "spool_tower", "spool_swatch"]],
+    ["P-touch 3.5 mm", { backend: "ptouch", tapeMm: 4 }, ["spool_line"]],
+    ["P-touch 6 mm", { backend: "ptouch", tapeMm: 6 }, ["spool_line"]],
+    ["P-touch 9 mm", { backend: "ptouch", tapeMm: 9 }, ["spool_line", "spool_two_lines"]],
     ["P-touch 12 mm", { backend: "ptouch", tapeMm: 12 }, ["spool_classic"]],
     ["P-touch 18 mm", { backend: "ptouch", tapeMm: 18 }, ["spool_classic", "spool_tower"]],
     ["P-touch 24 mm", { backend: "ptouch", tapeMm: 24 }, ["spool_classic", "spool_tower"]],
@@ -30,12 +33,38 @@ describe("content types per app (#346, #493, #503)", () => {
     expect(contentTypesFor("spoolman", ctx)).toEqual(want);
   });
 
-  it.each([4, 6, 9])("a tape no layout fits offers nothing: P-touch %i mm", (tapeMm) => {
-    expect(contentTypesFor("spoolman", { backend: "ptouch", tapeMm })).toEqual([]);
+  it("a medium none of the layouts fits still offers the spool without data layout, never nothing (#503)", () => {
+    expect(contentTypesFor("spoolman", { backend: "brother_ql", tapeMm: 12 })).toEqual(["spool_basic"]);
+    expect(contentTypesFor("spoolman", { backend: "ptouch", tapeMm: 3 })).toEqual(["spool_basic"]);
   });
 
-  it("a QL width no spool layout fits offers nothing", () => {
-    expect(contentTypesFor("spoolman", { backend: "brother_ql", tapeMm: 12 })).toEqual([]);
+  it.each([
+    ["no printer", undefined],
+    ["a sheet printer", { backend: "ipp" }],
+    ["QL 62 mm", { backend: "brother_ql", tapeMm: 62 }],
+    ["P-touch 6 mm", { backend: "ptouch", tapeMm: 6 }],
+    ["P-touch 24 mm", { backend: "ptouch", tapeMm: 24 }],
+  ] as const)("a spool without spool data offers only Basic: %s", (_, ctx) => {
+    expect(contentTypesFor("spoolman", { ...ctx, hasSwatch: false })).toEqual(["spool_basic"]);
+    expect(defaultContentTypeFor("spoolman", { ...ctx, hasSwatch: false })).toBe("spool_basic");
+  });
+
+  it("the narrow layouts are never offered on a QL or on sheets", () => {
+    for (const ctx of [{ backend: "brother_ql", tapeMm: 62 }, { backend: "brother_ql", tapeMm: 29 }, { backend: "ipp" }, undefined]) {
+      expect(spoolLabelOffered("spool_line", ctx)).toBe(false);
+      expect(spoolLabelOffered("spool_two_lines", ctx)).toBe(false);
+    }
+  });
+
+  it.each([
+    ["P-touch 3.5 mm", { backend: "ptouch", tapeMm: 4 }, "spool_line"],
+    ["P-touch 6 mm", { backend: "ptouch", tapeMm: 6 }, "spool_line"],
+    ["P-touch 9 mm", { backend: "ptouch", tapeMm: 9 }, "spool_line"],
+    ["P-touch 12 mm", { backend: "ptouch", tapeMm: 12 }, "spool_classic"],
+    ["QL 62 mm", { backend: "brother_ql", tapeMm: 62 }, "spool_classic"],
+    ["no printer", undefined, "spool_classic"],
+  ] as const)("a spool starts on %s with %s", (_, ctx, want) => {
+    expect(defaultContentTypeFor("spoolman", ctx)).toBe(want);
   });
 
   it("swatch is never offered on P-touch tape", () => {
@@ -49,18 +78,12 @@ describe("content types per app (#346, #493, #503)", () => {
     expect(spoolLabelOffered("spool_tower", { backend: "brother_ql" })).toBe(true);
   });
 
-  // The start layout of a Spoolman spool is Classic whatever is known about the item or the medium (#503): never a
-  // generic template. The call takes the app only.
-  it("a Spoolman spool starts on classic", () => {
-    expect(defaultContentTypeFor("spoolman")).toBe("spool_classic");
-  });
-
   it("a Spoolman spool starts on classic without any context, as the quick add from the recent list asks", () => {
     expect(defaultContentTypeFor("spoolman")).toBe("spool_classic");
   });
 
   it("spool_swatch is a spool label of its own and is not mapped to classic", () => {
-    expect(["spool_swatch", "spool_classic", "spool_tower"].every(isSpoolLabel)).toBe(true);
+    expect(["spool_swatch", "spool_classic", "spool_tower", "spool_line", "spool_two_lines", "spool_basic"].every(isSpoolLabel)).toBe(true);
     expect(isSpoolLabel("qr_two_lines")).toBe(false);
     expect(apps).not.toHaveProperty("canonicalContentType");
   });

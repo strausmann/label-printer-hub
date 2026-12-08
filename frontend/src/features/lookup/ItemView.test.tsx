@@ -294,10 +294,10 @@ describe("the spool label of a Spoolman item (#346)", () => {
       }),
     );
     await renderApp({ path: "/spool/7" });
-    // On 12 mm no spool layout fits: the picker lists nothing, and the item starts on the default (#493, #503).
+    // On a QL with 12 mm no spool layout fits: the picker offers the one for a spool without data, never nothing (#503).
     const select = await screen.findByRole("combobox", { name: "Layout" });
-    await screen.findByRole("img", { name: "Label preview" }).catch(() => undefined);
-    expect(within(select).queryAllByRole("option")).toHaveLength(0);
+    await waitFor(() => expect(select).toHaveValue("spool_basic"));
+    expect(within(select).getAllByRole("option")).toHaveLength(1);
   });
 
   it("a P-touch starts on classic, and the QL keeps it", async () => {
@@ -311,6 +311,19 @@ describe("the spool label of a Spoolman item (#346)", () => {
     await waitFor(() => expect(layout).toHaveValue("spool_classic"));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Printer" }), PRINTER_A.id);
     await waitFor(() => expect(layout).toHaveValue("spool_classic"));
+  });
+
+  it.each([
+    [4, ["spool_line"]],
+    [6, ["spool_line"]],
+    [9, ["spool_line", "spool_two_lines"]],
+  ] as const)("a P-touch with %i mm tape offers the narrow layouts and starts on one line (#503)", async (width, want) => {
+    localStorage.setItem("lph.printer", PRINTER_A.id);
+    mockApi(spoolRoutes({ [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id, { tape_loaded: `${width}mm`, tape_width_mm: width }) }));
+    await renderApp({ path: "/spool/7" });
+    const layout = await screen.findByRole("combobox", { name: "Layout" });
+    await waitFor(() => expect(layout).toHaveValue("spool_line"));
+    expect(within(layout).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(want);
   });
 
   it("a QL with 38 mm tape starts on the spool label", async () => {
@@ -332,11 +345,13 @@ describe("the spool label of a Spoolman item (#346)", () => {
     expect(layout).toHaveValue("spool_tower");
   });
 
-  it("an item without swatch data starts on Classic too, never on a generic layout", async () => {
+  it("an item without swatch data offers and starts on the layout without spool data (#503)", async () => {
     const { calls } = mockApi(spoolRoutes({ "GET /api/v1/lookup/spoolman/7": { ...spool(), extra: { secondary: ["640g remaining"] } } }));
     await renderApp({ path: "/spool/7" });
     await screen.findByRole("img", { name: "Label preview" });
-    expect(previews(calls).every((b) => b.content_type === "spool_classic")).toBe(true);
+    expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue("spool_basic");
+    expect(within(screen.getByRole("combobox", { name: "Layout" })).getAllByRole("option")).toHaveLength(1);
+    expect(previews(calls).every((b) => b.content_type === "spool_basic")).toBe(true);
   });
 
   it("a sheet printer starts on the spool label", async () => {

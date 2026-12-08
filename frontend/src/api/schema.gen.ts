@@ -3367,10 +3367,12 @@ export interface components {
          * ContentType
          * @description Tape-independent semantic content types for label rendering.
          *
-         *     A Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``.
+         *     A Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``;
+         *     on P-touch tape below 12 mm ``spool_line`` and ``spool_two_lines``; without spool data
+         *     ``spool_basic``.
          * @enum {string}
          */
-        ContentType: "qr_only" | "qr_one_line" | "qr_two_lines" | "qr_three_lines" | "text_one_line" | "text_two_lines" | "qr_with_listing" | "spool_swatch" | "spool_classic" | "spool_tower";
+        ContentType: "qr_only" | "qr_one_line" | "qr_two_lines" | "qr_three_lines" | "text_one_line" | "text_two_lines" | "qr_with_listing" | "spool_swatch" | "spool_classic" | "spool_line" | "spool_two_lines" | "spool_basic" | "spool_tower";
         /** DeleteUnusedRequest */
         DeleteUnusedRequest: {
             /** Keys */

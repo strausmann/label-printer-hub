@@ -24,7 +24,7 @@ Unter dem Suchfeld listet **Alle Spulen** deine Spulen auf, die neuesten zuerst,
 1. Tippe ins Filterfeld, um die Liste einzugrenzen. Jedes Wort muss passen: Hersteller, Filamentname, Material, Ort oder Charge. Groß- und Kleinschreibung zählt nicht, `bambu pla red` findet also ein rotes Bambu-Lab-PLA.
 2. Eine Zahl passt zur Spulen-ID (und zu Text, der sie enthält), `#12` nur zur Spule mit der ID 12, und `41-50` zu den Spulen mit den IDs 41 bis 50: praktisch, wenn du gerade zehn neue Spulen angelegt hast.
 3. Hake die Spulen an, die du willst, oder nimm **Alle angezeigten auswählen**. Die Auswahl bleibt, wenn du den Filter änderst.
-4. Wähle den **Drucker**, dieselbe Auswahl wie im Warenkorb und in der Einzelansicht. **Vorschau**, angebotene Layouts und die hinzugefügten Etiketten richten sich nach ihm, und der Warenkorb öffnet sich mit demselben Drucker. Bei einem Seitendrucker zeigt die Liste keine Bandvorschau: der Warenkorb legt die Etiketten auf einen Bogen. Wähle dann **Layout** und **Kopien** für diese Etiketten, dieselbe Wahl wie in der Ansicht einer einzelnen Spule. Die Vorschau zeichnet die erste angehakte Spule (oder die erste der Liste) in diesem Layout, für das Band dieses Druckers. Solange du kein Layout wählst, richtet es sich wie in der Einzelansicht nach dem Drucker: **Spulenetikett, QR-Code links** (Classic), wo das Band es trägt, sonst **QR-Code, Code und Titel**. Dann wähle **N in den Warenkorb**. Sie kommen in ID-Reihenfolge in den Warenkorb; Spulen, die schon im Warenkorb sind, kommen nicht doppelt hinein.
+4. Wähle den **Drucker**, dieselbe Auswahl wie im Warenkorb und in der Einzelansicht. **Vorschau**, angebotene Layouts und die hinzugefügten Etiketten richten sich nach ihm, und der Warenkorb öffnet sich mit demselben Drucker. Bei einem Seitendrucker zeigt die Liste keine Bandvorschau: der Warenkorb legt die Etiketten auf einen Bogen. Wähle dann **Layout** und **Kopien** für diese Etiketten, dieselbe Wahl wie in der Ansicht einer einzelnen Spule. Die Vorschau zeichnet die erste angehakte Spule (oder die erste der Liste) in diesem Layout, für das Band dieses Druckers. Solange du kein Layout wählst, richtet es sich wie in der Einzelansicht nach dem Drucker: das erste Spulen-Layout, das sein Band trägt (Classic, auf P-touch unter 12 mm eine Zeile). Dann wähle **N in den Warenkorb**. Sie kommen in ID-Reihenfolge in den Warenkorb; Spulen, die schon im Warenkorb sind, kommen nicht doppelt hinein.
 5. Öffne den Warenkorb. Dort hat jede Zeile ihr eigenes **Layout**, du kannst also einzelne Etiketten noch ändern und in der Vorschau prüfen. Drucke sie als einen Stapel.
 
 Eine Suche liest höchstens die 2 000 neuesten Spulen. Hast du mehr, steht in der Liste **Nur die neuesten Einträge wurden durchsucht**: Ein Wort oder ein ID-Bereich erreicht ältere Spulen nicht, denn die Suche liest nur die neuesten. Eine ältere Spule öffnest du, indem du ihre ID unter **Spule suchen** über der Liste eingibst. Der Hub behält das Gelesene 30 Sekunden lang, eine eben angelegte Spule kann deshalb bis zu 30 Sekunden brauchen, bis die Suche sie findet.
@@ -33,7 +33,7 @@ Aus einem Skript liefert `GET /api/v1/lookup/spoolman?q=<wörter>&page=1&page_si
 
 ## Spulenetikett
 
-Eine Spoolman-Spule bietet genau drei Spulenetiketten: **Spulenetikett, QR-Code links** (Classic), **Spulenetikett, QR-Code oben** (Tower) und **Spulenetikett, Farbmuster** (Swatch). Die allgemeinen Layouts (nur QR-Code, QR-Code mit ein bis drei Zeilen, nur Text, QR-Code mit Liste) werden für eine Spoolman-Spule nicht angeboten; andere Apps behalten sie. Welches der drei ein Medium trägt, steht in der Tabelle unter [Wo es passt](#wo-es-passt).
+Eine Spoolman-Spule bietet die Spulenetiketten **Spulenetikett, QR-Code links** (Classic), **Spulenetikett, QR-Code oben** (Tower) und **Spulenetikett, Farbmuster** (Swatch). Auf P-touch-Band unter 12 mm bietet sie stattdessen **Spulenetikett, eine Zeile** und auf 9 mm auch **Spulenetikett, zwei Zeilen** (siehe [Schmales P-touch-Band](#schmales-p-touch-band)); eine Spule ohne Spulendaten bietet nur **Spulenetikett, ID und Name** (siehe [Eine Spule ohne Spulendaten](#eine-spule-ohne-spulendaten)). Die allgemeinen Layouts (nur QR-Code, QR-Code mit ein bis drei Zeilen, nur Text, QR-Code mit Liste) werden für eine Spoolman-Spule nicht angeboten; andere Apps behalten sie. Welches der drei ein Medium trägt, steht in der Tabelle unter [Wo es passt](#wo-es-passt).
 
 ### Classic und Tower
 
@@ -106,6 +106,21 @@ Der QR-Code des Swatch-Etiketts behält Module von mindestens 0,25 mm. Ein läng
 
 Der API-Wert `spool_swatch` ist das Swatch-Etikett: Ein damit gespeicherter Auftrag oder eine damit gespeicherte Bogenzelle druckt das Swatch-Etikett, wie schon in 1.7.
 
+### Schmales P-touch-Band
+
+Classic braucht mehr Höhe, als ein Band mit 3,5, 6 oder 9 mm hat. Dort druckt eine Spule in einer Zeile neben dem QR-Code, auf 9 mm auch in zweien:
+
+- **Spulenetikett, eine Zeile** (3,5, 6 und 9 mm): der QR-Code, dann `#<ID> <Material> <Farbe>` fett, dann der Hersteller und `<Düse> / <Bett> °C`. Ein Teil ohne Wert entfällt; das Etikett ist so lang wie sein Inhalt.
+- **Spulenetikett, zwei Zeilen** (nur 9 mm): der QR-Code, oben `#<ID>  <Material> <Farbe>` fett, darunter Hersteller, Düsen- und Betttemperatur (`Bambu Lab · Düse 270 °C · Bett 75 °C`).
+
+Auf diesen Bändern bietet eine Spule nur diese Layouts an und startet mit **einer Zeile**. Zwei Zeilen auf 6 mm oder eine Zeile ab 12 mm wird abgewiesen (409, `unsupported_tape`, im Detail `spool_two_lines` oder `spool_line`). Für Bogenzellen gibt es sie nicht.
+
+Der QR-Code ist der, den die allgemeinen QR-Layouts auf demselben Band zeichnen: gleiche Größe und gleicher Rand, Fehlerkorrektur M, der Link unverändert. Was ein Scanner daraus liest, hängt vom Band ab: auf 9 mm jeden Spoolman-Link, auf 6 mm nur einen Link bis 14 Bytes (QR-Version 1), auf 3,5 mm keinen, weil das Symbol dort weniger Pixel als Module hat. Die allgemeinen Layouts verhalten sich genauso.
+
+### Eine Spule ohne Spulendaten
+
+Liefert Spoolman für ein Etikett keine Spulendaten, bietet die Spule auf jedem Medium ein Layout an, **Spulenetikett, ID und Name** (`spool_basic`): der QR-Code, `#<ID>` und der Name der Spule, so gezeichnet wie das allgemeine QR-Layout mit zwei Zeilen. Auf QL 29, 38, 50 und 54 mm, wo nur Spulenetiketten drucken, wird es wie Classic mit ID und Name als Zeilen gezeichnet. Ein allgemeines Layout wird für eine Spule nicht mehr angeboten.
+
 ### Material und Filamentname
 
 Standardmäßig zeigt der Balken des Swatch-Etiketts das Material des Filaments und die Zeile darunter den Filamentnamen. Steht bei dir das Produkt im Namen, tausch die beiden: **Einstellungen > Integrationen > Spoolman > Etikettenfelder > Balken zeigt**, oder setz `LABELYARD_SPOOLMAN_LABEL_TITLE_SOURCE` auf `name`. Die Etiketten Classic und Tower folgen dieser Einstellung nicht: Sie drucken immer den Filamentnamen in Zeile 2 und das Material in Zeile 3.
@@ -128,7 +143,7 @@ Nutzt dein Spoolman andere Schlüssel, änderst du sie unter **Einstellungen > I
 
 | Medium | Classic | Tower | Swatch |
 |---|---|---|---|
-| P-touch 4, 6 und 9 mm | nein | nein | nein |
+| P-touch 3,5, 6 und 9 mm | nein | nein | nein (eine Zeile, auf 9 mm auch zwei Zeilen) |
 | P-touch 12 mm | ja | nein | nein |
 | P-touch 18 und 24 mm | ja | ja, etwa 25 mm und 29 mm lang | nein |
 | QL 29, 38, 50 und 54 mm | ja | nein | ja |
@@ -136,7 +151,7 @@ Nutzt dein Spoolman andere Schlüssel, änderst du sie unter **Einstellungen > I
 | QL 102 mm | ja | ja, etwa 62 mm lang | ja |
 | Bogenzelle | ja | ja, um 90° gedreht, der QR-Code liegt am linken Rand | ja |
 
-Classic ist so lang, wie der Text es braucht; auf QL-Band nie kürzer als 30 mm. Classic und Tower sind auf QL-Band aufrechte Bilder in der druckbaren Höhe des Bands. Auf P-touch-Band liegt der QR-Code am Bandanfang, dem Ende, das den Drucker zuerst verlässt. Ein Layout, das ein Band nicht trägt, wird abgewiesen (409, `unsupported_tape`, im Detail das Layout); die Artikelansicht bietet nur an, was das eingelegte Band trägt. Trägt ein Band keines der drei (ein P-touch unter 12 mm), bietet die Artikelansicht kein Spulen-Layout an. Eine Spule öffnet auf Classic, wo das Band es trägt. Bei einem P-touch unter 12 mm, auf anderem Band oder wenn Spoolman nichts für das Etikett geliefert hat, öffnet sie auf **QR-Code, Code und Titel**.
+Classic ist so lang, wie der Text es braucht; auf QL-Band nie kürzer als 30 mm. Classic und Tower sind auf QL-Band aufrechte Bilder in der druckbaren Höhe des Bands. Auf P-touch-Band liegt der QR-Code am Bandanfang, dem Ende, das den Drucker zuerst verlässt. Ein Layout, das ein Band nicht trägt, wird abgewiesen (409, `unsupported_tape`, im Detail das Layout); die Artikelansicht bietet nur an, was das eingelegte Band trägt. Eine Spule öffnet mit dem ersten Layout, das ihr Band trägt: Classic, auf P-touch unter 12 mm eine Zeile, und ohne Spulendaten das Layout ohne Spulendaten.
 
 Auf 29, 38, 50 und 54 mm Band drucken bisher nur die Spulenetiketten: Der Warenkorb markiert jedes andere Etikett mit „Auf 38 mm Band druckt nur das Spulenetikett“, und ein Warenkorb, der sie noch enthält, wird mit dieser Meldung abgewiesen, bevor etwas gedruckt wird. Entferne diese Etiketten oder leg 62-mm-Band ein. Auf 62 und 102 mm Band druckt ein Warenkorb mit anderen Etiketten jedes Spulenetikett in seiner eigenen Richtung. Die Einstellungen für Richtung und Anordnung gelten nicht für die Spulenetiketten, deshalb blenden Artikelansicht und Warenkorb sie aus.
 

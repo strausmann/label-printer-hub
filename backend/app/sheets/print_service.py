@@ -1423,7 +1423,9 @@ def check_item_fits(
         if modules is None or to_px(edge, render_dpi) // (modules + 4) < 1:
             raise ItemContentMismatchError(index, ("qr_payload",))
         return
-    if kind is not None:
+    if kind == "line" or kind == "two_lines":
+        raise ItemContentMismatchError(index, ("label_size",))  # #503: tape layouts, no sheet cell
+    if kind == "classic" or kind == "tower":
         # #493: the same functions as the drawing (``spool_label.geometry`` and ``draw``): the
         # symbol's box at the job's resolution with modules of at least 0.25 mm.
         modules = _qr_modules(item.label.qr_payload or "")
