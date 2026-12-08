@@ -129,7 +129,7 @@ Den 6-mm-Code liest Spoolmans eigener Scanner und Mainsail, die nach diesem Form
 
 Liefert Spoolman für ein Etikett keine Spulendaten, bietet die Spule auf jedem Medium ein Layout an, **Spulenetikett, ID und Name** (`spool_basic`): der QR-Code, `#<ID>` und der Name der Spule, so gezeichnet wie das allgemeine QR-Layout mit zwei Zeilen. Auf QL 29, 38, 50 und 54 mm, wo nur Spulenetiketten drucken, wird es wie Classic mit ID und Name als Zeilen gezeichnet. Ein allgemeines Layout wird für eine Spule nicht mehr angeboten.
 
-Der Hub zeichnet es auch, wenn du eine Spule in einem anderen Layout druckst und Spoolman für diese Spule keine Spulendaten liefert (etwa eine Spule ohne Filament): Das Etikett druckt in diesem Layout, und der Auftrag vermerkt es als `content_type_fallback` mit dem gewünschten Layout und dem Grund `no_spool_data`. Daten, die ein Client selbst sendet, ersetzt der Hub nie: Eine Anfrage für Classic ohne `swatch`-Daten wird mit `422` beantwortet.
+Der Hub zeichnet es auch, wenn du eine Spule in einem anderen Layout druckst und Spoolman für diese Spule keine Spulendaten liefert (etwa eine Spule ohne Filament): Das Etikett druckt in diesem Layout, und der Auftrag vermerkt es als `content_type_fallback` mit dem gewünschten Layout und dem Grund `no_spool_data`. Die Vorschau (`POST /api/v1/render/preview` mit `item`) zeigt dasselbe Etikett und antwortet mit dem Header `X-Labelyard-Fallback: spool_basic`. Daten, die ein Client selbst sendet, ersetzt der Hub nie: Eine Anfrage für Classic ohne `swatch`-Daten wird mit `422` beantwortet.
 
 ### Material und Filamentname
 

@@ -164,3 +164,65 @@ async def test_read_key_preview_with_web_url_shows_the_printed_code(hub: Hub) ->
     assert r.status_code == 200, r.text
     assert decode_qr(r.content) == [WEB["grocy"] + PATH["grocy"]]
     assert "x-labelyard-qr" not in r.headers
+
+
+# -- a spool layout for a spool without spool data (#503) --------------------------------
+
+
+def _spool_preview(content_type: str = "spool_classic", **extra: Any) -> dict[str, Any]:
+    return {
+        "content_type": content_type,
+        "tape_mm": 24,
+        "data": {"title": "Shown", "primary_id": "#3", **extra},
+        "item": {"app": "spoolman", "id": ITEM["spoolman"]},
+    }
+
+
+def _without_spool_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.integrations.spoolman.plugin import SpoolmanPlugin
+
+    monkeypatch.setattr(SpoolmanPlugin, "_swatch", lambda _self, _payload: None)
+
+
+async def test_preview_of_a_spool_without_spool_data_falls_back_like_the_print(
+    hub: Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _without_spool_data(monkeypatch)
+    async with hub.running() as (client, keys):
+        preview = await client.post(
+            "/api/v1/render/preview", json=_spool_preview(), headers=h(keys.admin)
+        )
+        printed = await client.post(
+            "/api/v1/print",
+            json={
+                "content_type": "spool_classic",
+                "lookup": {"app": "spoolman", "identifier": ITEM["spoolman"]},
+            },
+            headers=h(keys.admin),
+        )
+        assert printed.status_code == 202, printed.text
+        job = await client.get(f"/api/v1/jobs/{printed.json()['job_id']}", headers=h(keys.admin))
+    assert preview.status_code == 200, preview.text
+    assert preview.headers["X-Labelyard-Fallback"] == "spool_basic"
+    payload = job.json()["payload"]
+    assert payload["content_type"] == "spool_basic"  # what the preview showed
+    assert payload["content_type_fallback"]["reason"] == "no_spool_data"
+    assert decode_qr(preview.content) == [payload["label_data"]["qr_payload"]]
+
+
+async def test_preview_of_a_spool_with_spool_data_keeps_its_layout(hub: Hub) -> None:
+    async with hub.running() as (client, keys):
+        r = await client.post(
+            "/api/v1/render/preview", json=_spool_preview(), headers=h(keys.admin)
+        )
+    assert r.status_code == 200, r.text
+    assert "X-Labelyard-Fallback" not in r.headers
+
+
+async def test_preview_without_item_does_not_fall_back(hub: Hub) -> None:
+    """Data as sent: a spool layout without ``swatch`` stays the 422 of a client error."""
+    body = _spool_preview(qr_payload="https://example.invalid/s")
+    del body["item"]
+    async with hub.running() as (client, keys):
+        r = await client.post("/api/v1/render/preview", json=body, headers=h(keys.read))
+    assert r.status_code == 422, r.text

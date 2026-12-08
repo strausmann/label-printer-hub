@@ -129,7 +129,7 @@ The 6 mm code is read by Spoolman's own scanner and by Mainsail, which look for 
 
 When Spoolman returns no spool data for a label, the spool offers one layout on every medium, **Spool label, ID and name** (`spool_basic`): the QR code, `#<ID>` and the spool's name, drawn as the general QR layout with two lines draws them. On QL 29, 38, 50 and 54 mm, where only spool labels print, it is drawn like Classic with the ID and the name as lines. No general layout is offered for a spool any more.
 
-The hub also draws it when you print a spool in another layout and Spoolman returns no spool data for that spool (for example a spool without a filament): the label prints as this layout, and the job records it as `content_type_fallback` with the requested layout and the reason `no_spool_data`. Data a client sends itself is never replaced: a request for Classic without `swatch` data is answered with `422`.
+The hub also draws it when you print a spool in another layout and Spoolman returns no spool data for that spool (for example a spool without a filament): the label prints as this layout, and the job records it as `content_type_fallback` with the requested layout and the reason `no_spool_data`. The preview (`POST /api/v1/render/preview` with `item`) shows the same label and answers with the header `X-Labelyard-Fallback: spool_basic`. Data a client sends itself is never replaced: a request for Classic without `swatch` data is answered with `422`.
 
 ### Material and filament name
 
