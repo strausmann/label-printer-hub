@@ -7,10 +7,10 @@ Der Hub hat zwei Stellen für Plugins. Beide findet er beim Start über Python-E
 
 | Du willst ergänzen | Andockstelle | Entry-Point-Gruppe |
 |---|---|---|
-| Unterstützung für ein weiteres Druckermodell | Druckermodell-Plugin ([ADR 0004](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0004-plugin-architecture-for-printer-models.md)) | `label_hub.printer_models` |
+| Unterstützung für ein weiteres Druckermodell | Druckermodell-Plugin ([ADR 0038](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0038-printer-model-drivers.md)) | `label_hub.printer_models` |
 | Etikettendaten aus einer anderen App | Nachschlage-Plugin | `label_hub.integrations` |
 
-Zwei Dinge sind keine Plugins. Wie die Bytes zum Drucker kommen, ist ein *Backend* (`backend/app/printer_backends/`, [ADR 0020](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0020-backend-kinds-ipp-page-printers.md)); IPP-Seitendrucker sind eine eigene Art von Backend. Und ein neuer Etikettenbogen ist ein Eintrag im Bogenarchiv, kein Code.
+Zwei Dinge sind keine Plugins. Wie die Bytes zum Drucker kommen, ist ein *Backend* (`backend/app/printer_backends/`, [ADR 0050](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0050-ipp-page-printers-backend-kind.md)); IPP-Seitendrucker sind eine eigene Art von Backend. Und ein neuer Etikettenbogen ist ein Eintrag im Bogenarchiv, kein Code.
 
 Richte zuerst das Backend ein: `cd backend && uv sync --all-extras`, danach führt `uv run pytest <datei>` eine einzelne Testdatei aus. Die Regeln für Commits und Pull Requests stehen unter [Mitmachen](/de/developers/contributing/).
 
@@ -33,12 +33,20 @@ Das Protokoll steht in `backend/app/printer_models/base.py`. Eine Treiberklasse 
 | `snmp_model_oid_value_substr` | Teil des SNMP-Modellwerts, der diesen Treiber auswählt; nicht leer |
 | `dpi` | `(width_dpi, height_dpi)` |
 | `print_head_pins` | Zahl der Nadeln im Druckkopf |
+| `backend` | das Raster-Backend, das ihn steuert: `ptouch` oder `brother_ql` |
+| `family` | `pt` oder `ql`; die Web-App bildet den Anzeigenamen des Modells aus der Vorlage dieser Familie |
+| `supported_tapes` | die Bänder oder Rollen, die er nimmt (Einträge vom Typ `TapeSpec`); ein QL-Druck und das Testetikett suchen die Rolle hier, je Modell |
+| `has_cutter`, `two_color` | Fähigkeiten des Modells |
+| `untested` | `True` für ein Modell, das der Hub wie ein getestetes steuert, auf dem aber noch niemand gedruckt hat; das Druckerformular markiert es als „nicht getestet“ |
+| `ptouch_class` | nur P-touch-Treiber: die Klasse der Bibliothek `ptouch`, mit der das Band-Backend druckt |
 
 und diese Methoden: `query_status`, `width_to_pixels`, `build_print_job` und `describe_tape`. `describe_tape` darf nie eine Ausnahme werfen: Für eine Breite, die sie nicht kennt, gibt sie eine sichere Bezeichnung wie `"<N>mm"` zurück.
 
 Ein Treiber wird beim Anlegen an genau ein Drucker-Backend gebunden (`PTP750WDriver(backend=...)`). Er bietet außerdem `make_queue_printer()`, das der Warteschlange das Objekt gibt, über das sie druckt (`backend/app/services/print_queue.py`).
 
-Ein leerer Eintrag in `pjl_signatures` oder ein leeres `snmp_model_oid_value_substr` wird bei der Registrierung abgewiesen: Ein leerer Teilstring passt auf jeden Drucker und würde die anderen Treiber verdecken.
+Ein leerer Eintrag in `pjl_signatures` oder ein leeres `snmp_model_oid_value_substr` wird bei der Registrierung abgewiesen: Ein leerer Teilstring passt auf jeden Drucker und würde die anderen Treiber verdecken. Passen mehrere Signaturen, gewinnt die längste, damit `PT-P900` nie einen `PT-P900W` für sich beansprucht.
+
+Der Treiber ist die einzige Stelle, an der ein Modell beschrieben wird: Die Backends, das Testetikett und das Druckerformular lesen die Angaben von ihm (`GET /api/v1/printer-models`). Ein Wächtertest (`backend/tests/unit/test_no_model_id_literal_outside_plugins.py`) schlägt fehl, sobald eine Modellkennung irgendwo sonst als Zeichenkette steht.
 
 ### 3. Ihn registrieren
 
@@ -47,10 +55,11 @@ Das Modul registriert seine Treiberklasse, sobald es importiert wird, mit `Model
 ```toml
 [project.entry-points."label_hub.printer_models"]
 pt-series = "app.printer_models.pt"
+ql-series = "app.printer_models.ql"
 my-family = "app.printer_models.my_family"
 ```
 
-`pyproject.toml` registriert heute nur `pt-series`. `ql.py` meldet seinen Treiber beim Import an (anderer Code des Hubs importiert es), hat aber keinen eigenen Entry Point. Eine neue Familie, die du aus einer der beiden Dateien kopierst, braucht deshalb einen eigenen Entry Point wie oben.
+`pyproject.toml` registriert heute `pt-series` und `ql-series`; eine neue Familie braucht einen eigenen Entry Point wie oben.
 
 Der Wert darf ein Modul nennen (der Hub sucht darin nach Treiberklassen) oder eine Treiberklasse. Installier das Paket neu (`uv sync`), damit der Entry Point erkannt wird. Ein Paket von Dritten trägt dieselbe Gruppe in seine eigene `pyproject.toml` ein; ein Plugin, das sich nicht laden lässt, wird protokolliert und übersprungen, es hält den Hub nicht an.
 
@@ -100,7 +109,7 @@ Ein Nachschlage-Plugin macht aus einer Kennung einer anderen App `LabelData`, de
 Die Schritte:
 
 1. Leg `backend/app/integrations/<name>/plugin.py` mit einer Klasse an, die von `StoreBoundPlugin` erbt. Der Konstruktor nimmt keine Argumente, weil die Erkennung `plugin_cls()` aufruft; die Einstellungen kommen über `bind`.
-2. Deklarier die Einstellungsschlüssel (Adresse, Schlüssel, Zeitlimit) in `backend/app/settings_store/registry.py`. Sie liegen in der Datenbank, und eine Umgebungsvariable sperrt das Feld ([ADR 0017](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0017-settings-in-database-env-locks-encrypted-secrets.md)).
+2. Deklarier die Einstellungsschlüssel (Adresse, Schlüssel, Zeitlimit) in `backend/app/settings_store/registry.py`. Sie liegen in der Datenbank, und eine Umgebungsvariable sperrt das Feld ([ADR 0049](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0049-settings-in-database-env-locks-sealed-secrets.md)).
 3. Registrier den Entry Point:
 
    ```toml

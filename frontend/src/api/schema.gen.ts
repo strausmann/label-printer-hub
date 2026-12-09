@@ -471,6 +471,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/release-cells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release the cells of a page job that is not running
+         * @description Settles the `reserved` sheet cells of a page job whose outcome never reached them (#298). A cell that may have printed becomes `unconfirmed` (settle it on the sheet); only a cell that certainly did not print is freed; the cells of a completed job become `used`. The state is the queue's in-memory job when it holds one, else the job row: a job the queue would still print, or holds at the printer, answers 409 `job_running`. Cells of a job with no row and no queue entry answer 409 `job_pending` while a print is being submitted: they may be that print's, which saves its job after it reserved them. A `queued` row whose cells are freed ends `cancelled` (error `cells_released`), so it never prints onto them. Recorded on the job as `result.cells_released`; a second call changes nothing. A job with no row, no cells and not in the queue answers 404. Needs admin scope.
+         */
+        post: operations["release_cells_api_v1_jobs__job_id__release_cells_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/resume": {
         parameters: {
             query?: never;
@@ -502,7 +522,7 @@ export interface paths {
         put?: never;
         /**
          * Retry a failed job
-         * @description Clones a ``failed`` (or ``failed_restart`` / ``cancelled``) job into a new ``queued`` job with a fresh UUID.  The original job is untouched and remains as an immutable history entry.  The new job is handed to the print queue immediately — no restart needed.  Returns 409 when the original job is still in an active state (``queued`` or ``printing``) or its printer is not available, and 422 when the stored payload cannot be re-rendered (e.g. webhook-created jobs).  A Grocy label job that failed before its render (printer offline, no tape) is accepted again on its printer and completes in the background, like the webhook; a Grocy label that could not be built answers 422 and creates no row.  A Grocy label for a sheet that ended before it reached the printer is accepted again the same way: a new job takes a free cell of the sheet type, chosen like a new label; it answers 409 ``printer_disabled``, ``media_kind_mismatch`` or ``sheet_type_archived``, 409 ``printer-identity-mismatch`` for a held printer, and 409 ``job_not_retryable`` when the sheet type was deleted, without creating a row.  Page jobs: a calibration page is re-submitted from its payload, so retry prints the same page again with its original calibration snapshot and date; a fresh check print with the current calibration is a new calibration-page request.  A sheet page is retried onto the same cells of the same sheet as a new job, with a fresh calibration snapshot and the margin ID and feed mark decided again for the printer.  It answers 409 ``job_not_retryable`` for a ``done`` job (or an ID-only job whose ID was printed since), 409 ``cells_unconfirmed`` while a cell of the job waits for confirmation, 409 ``cells_taken`` (with the cell numbers) when a cell is no longer free, 409 ``printer_disabled`` for a disabled printer (a calibration page too), 422 ``tray_unknown`` when the tray was removed or disabled since, and 409 ``sheet_discarded`` for a discarded sheet; nothing is reserved or created in any of these cases.  A page with the sheet code on the back is re-sent from its payload (same strip, date and turn) while its sheet is active and still has its code on the back, else 409 ``sheet_discarded`` or ``id_placement_mismatch``; the job never marks the code as printed.  A tray loading test page is re-sent like a test page.  The new job's payload carries ``retry_of``, the id of the job it repeats; that job may have been cleaned up since, so the id may no longer resolve.
+         * @description Clones a ``failed`` (or ``failed_restart`` / ``cancelled``) job into a new ``queued`` job with a fresh UUID.  The original job is untouched and remains as an immutable history entry.  The new job is handed to the print queue immediately — no restart needed.  Returns 409 when the original job is still in an active state (``queued`` or ``printing``) or its printer is not available, and 422 when the stored payload cannot be re-rendered (e.g. webhook-created jobs).  A Grocy label job that failed before its render (printer offline, no tape) is accepted again on its printer and completes in the background, like the webhook; a Grocy label that could not be built answers 422 and creates no row.  A Grocy label for a sheet that ended before it reached the printer is accepted again the same way: a new job takes a free cell of the sheet type, chosen like a new label; it answers 409 ``printer_disabled``, ``media_kind_mismatch`` or ``sheet_type_archived``, 409 ``printer-identity-mismatch`` for a held printer, and 409 ``job_not_retryable`` when the sheet type was deleted, without creating a row.  Page jobs: a calibration page is re-submitted from its payload, so retry prints the same page again with its original calibration snapshot and date; a fresh check print with the current calibration is a new calibration-page request.  A sheet page is retried onto the same cells of the same sheet as a new job, with a fresh calibration snapshot and the margin ID and feed mark decided again for the printer.  It answers 409 ``job_not_retryable`` for a ``done`` job (or an ID-only job whose ID was printed since), 409 ``cells_unconfirmed`` while a cell of the job waits for confirmation, 409 ``cells_taken`` (with the cell numbers) when a cell is no longer free, 409 ``printer_disabled`` for a disabled printer (a calibration page too), 422 ``tray_unknown`` when the tray was removed or disabled since, and 409 ``sheet_discarded`` for a discarded sheet, 409 ``sheet_purged`` (``error_detail.sheet_code``) for a purged one; nothing is reserved or created in any of these cases.  A page with the sheet code on the back is re-sent from its payload (same strip, date and turn) while its sheet is active and still has its code on the back, else 409 ``sheet_discarded`` or ``id_placement_mismatch``; the job never marks the code as printed.  A tray loading test page is re-sent like a test page.  The new job's payload carries ``retry_of``, the id of the job it repeats; that job may have been cleaned up since, so the id may no longer resolve.  A sheet page prints its stored cells as they are, so a key that is no admin gets 403 ``insufficient_scope`` (``error_detail.reason`` ``qr_withheld``) when a cell holds a code the hub keeps from it (its cell read gives ``qr_payload: null``); an admin key prints it again.  The code of a looked-up item follows the integration's web address as it is now: a job stored before the address was set prints the web form on retry, like a new print.  A tape job of a printer that is now a page printer answers 409 ``media_kind_mismatch``.
          */
         post: operations["retry_job_api_v1_jobs__job_id__retry_post"];
         delete?: never;
@@ -551,6 +571,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lookup/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List or search an integration's items
+         * @description One page of the integration's items, newest first, for picking several to print (#242, #383).  A blank ``q`` lists them all.  Spoolman matches every word of ``q`` against the spool id (a number, ``#12`` for the id only, ``41-50`` for a range) and against vendor, filament name, material, location and lot number.  An integration that cannot list its items answers 404 ``integration_search_unsupported``; errors otherwise map like the item lookup.  The hits carry no links: ``GET /api/v1/lookup/{app}/{id}`` has them.
+         */
+        get: operations["search_api_v1_lookup__app__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lookup/{app}/{entity_id}": {
         parameters: {
             query?: never;
@@ -560,7 +600,7 @@ export interface paths {
         };
         /**
          * Resolve an integration entity
-         * @description Looks up an entity from the given integration app by its identifier.  ``app`` must be one of ``snipeit``, ``grocy``, or ``spoolman`` — an unsupported value returns 422.  Returns 404 ProblemDetail when the entity does not exist in the integration's backend.  The ``url`` field is the deep-link to the entity in the integration's own web UI, suitable for embedding in a QR code or label.
+         * @description Looks up an entity from the given integration app by its identifier.  ``app`` must be one of ``snipeit``, ``grocy``, or ``spoolman`` — an unsupported value returns 422.  Returns 404 ProblemDetail when the entity does not exist in the integration's backend.  The ``url`` field is the deep-link to the entity under the integration's public web address (``integrations.<app>.web_url``); it is ``null`` while no web address is set.
          */
         get: operations["lookup_api_v1_lookup__app___entity_id__get"];
         put?: never;
@@ -580,7 +620,8 @@ export interface paths {
         };
         /**
          * List the hub's recent notices
-         * @description Notices of the last 30 days, newest first (sheet types marked verified or updated).
+         * @description Notices of the last 30 days, newest first (sheet types marked verified or updated, a
+         *     failed catalog step).
          */
         get: operations["list_notices_api_v1_notices_get"];
         put?: never;
@@ -589,6 +630,42 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/preprint-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List preprint presets */
+        get: operations["list_preprint_presets_api_v1_preprint_presets_get"];
+        put?: never;
+        /** Create a preprint preset */
+        post: operations["create_preprint_preset_api_v1_preprint_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/preprint-presets/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a preprint preset no sheet type links */
+        delete: operations["delete_preprint_preset_api_v1_preprint_presets__key__delete"];
+        options?: never;
+        head?: never;
+        /** Change the name or the zones of a preprint preset */
+        patch: operations["patch_preprint_preset_api_v1_preprint_presets__key__patch"];
         trace?: never;
     };
     "/api/v1/print": {
@@ -665,6 +742,26 @@ export interface paths {
          * @description Plans where the items would go and draws them, without reserving or printing anything. Per page: every cell with its state, a 150 dpi PNG of the new content only, whether the sheet ID and the feed-direction mark are printed, and where. Also the cells left free, the plan to send back as `expected_cells`, and where lookup items were printed before. The picture is never calibrated. Only page (IPP) printers print sheets. A run plans one sheet: a second placement is refused (`preview_too_large`), and the items the sheet does not take are left out (`placed`, `remaining`).
          */
         post: operations["preview_sheet_print_api_v1_print__printer_key__sheet_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printer-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the printer models the hub has a driver for
+         * @description Every registered printer-model driver with its metadata, sorted by model id: what a tape printer can be created with. `untested` marks a model driven like a tested one that nobody has printed on yet.
+         */
+        get: operations["list_printer_models_api_v1_printer_models_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -773,11 +870,64 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set the manual calibration of a tray */
+        /**
+         * Set the calibration of a tray (a new history entry)
+         * @description Store the tray's calibration and add a history entry in the same transaction.
+         *
+         *     With `readings` the stored values are the hub's fit of them on `measured_on` (`source`
+         *     `fit`); a sent value further than 0.05 mm from the fit is replaced and named in
+         *     `ignored_fields`, with `client_values_ignored` in `notes`. Without readings the values are
+         *     stored as sent (`source` `manual`).
+         */
         put: operations["put_calibration_api_v1_printers__printer_id__calibration__tray__put"];
         post?: never;
-        /** Reset a tray to no calibration */
+        /** Reset a tray to no calibration (a `reset` history entry) */
         delete: operations["delete_calibration_api_v1_printers__printer_id__calibration__tray__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}/calibration/{tray}/check-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the readings of a check print in the sheet-type log (the correction stays)
+         * @description Write a `check_print` entry to the log of the run's sheet type: the readings, each with its
+         *     residual from their fit, the run and the correction the page was printed with. The tray's
+         *     correction and its history are never changed; a check verifies the correction.
+         */
+        post: operations["record_check_readings_api_v1_printers__printer_id__calibration__tray__check_readings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}/calibration/{tray}/check-sheets/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The open check sheet of a printer, tray and sheet type version, if any
+         * @description The newest check sheet with a free pass, for the print dialog's "Print on the same sheet?
+         *     (pass 2 of 3)"; `null` when there is none (every pass printed, or no sheet started).
+         *     `run_line_slots` are the slots pass 1 reserved in the layout it was printed with (0 once its
+         *     job was cleaned up). Nothing is stored.
+         */
+        get: operations["get_open_check_sheet_api_v1_printers__printer_id__calibration__tray__check_sheets_open_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -794,6 +944,51 @@ export interface paths {
         put?: never;
         /** Fit calibration values from measured readings (nothing is saved) */
         post: operations["fit_calibration_api_v1_printers__printer_id__calibration__tray__fit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}/calibration/{tray}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Saved calibrations of a tray, newest first
+         * @description Every save, reset, revert and import of the tray (the newest 500 are kept), each with the
+         *     change to the values before it and the number of jobs printed with it. A `Link` header names
+         *     the next page. The tray is not checked against the printer's current trays.
+         */
+        get: operations["list_calibration_history_api_v1_printers__printer_id__calibration__tray__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}/calibration/{tray}/history/{entry_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use an earlier calibration of the tray again (a `revert` history entry)
+         * @description Write a new `revert` entry with the entry's values; nothing is deleted. A `reset` entry
+         *     clears the tray. When the entry's sheet type version was deleted since, the values are
+         *     restored without it and `notes` carries `measured_on_deleted`. The optional body's `note` is
+         *     kept on the new entry.
+         */
+        post: operations["restore_calibration_api_v1_printers__printer_id__calibration__tray__history__entry_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -817,6 +1012,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/printers/{printer_id}/calibration/{tray}/page/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How a calibration or check page fits the printable area of a printer and tray
+         * @description The layout the page would get now: the printer's hardware margins (5 mm per side when it
+         *     reports none) and the tray's stored offset decide the printable area, as when it is printed.
+         *     The summary describes exactly the page the same print request would draw. Nothing is stored
+         *     and no run is taken.
+         */
+        get: operations["get_calibration_page_layout_api_v1_printers__printer_id__calibration__tray__page_layout_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/printers/{printer_id}/calibration/{tray}/page/pdf": {
         parameters: {
             query?: never;
@@ -826,6 +1044,72 @@ export interface paths {
         };
         /** Download the calibration page as a PDF */
         get: operations["download_calibration_page_api_v1_printers__printer_id__calibration__tray__page_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}/calibration/{tray}/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print the probe page or the measurement sheet on plain paper (no sheet is created)
+         * @description Queue a probe page: every label outline of the sheet type with its number and row and
+         *     column, the preprint zones hatched and the planned sheet-ID rectangle dashed, drawn with the
+         *     tray's current correction (the measurement sheet, `grid`, without any). No sheet, reservation
+         *     or cell changes; the page takes the tray's next run number and can be retried from Jobs.
+         */
+        post: operations["print_probe_page_api_v1_printers__printer_id__calibration__tray__probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}/calibration/{tray}/probe/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the probe page or the measurement sheet as a PDF
+         * @description The page the job would print, without a run (no run number and time).
+         */
+        get: operations["download_probe_page_api_v1_printers__printer_id__calibration__tray__probe_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}/calibration/{tray}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calibration, check and probe pages printed on a tray, newest first
+         * @description Every run of the tray (at most 1000 are kept) and every retry of a run's job.
+         *
+         *     The tray is not checked against the printer's current trays: a tray the printer renamed keeps
+         *     its runs under the old key. ``actual_media_source`` is the printer's own text, bounded.
+         */
+        get: operations["list_calibration_runs_api_v1_printers__printer_id__calibration__tray__runs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1069,7 +1353,7 @@ export interface paths {
         put?: never;
         /**
          * Check cart items against the layout before printing
-         * @description Looks up every distinct item once (at most eight lookups at a time), draws it for ``tape_mm`` with the given ``orientation`` and ``layout_preset``, and answers one verdict per item in request order.  A failing item does not fail the request: its result carries ``error_code`` (``qr_payload_too_long``, ``content_type_data_mismatch``, ``integration_item_not_found``, ``integration_unknown_app``, ``integration_lookup_failed``, ``integration_not_configured``) and, where it helps, ``error_detail``.  Returns 409 (``unsupported_tape``) before any lookup when the tape width or the orientation is not available.  Rate limit: the request's own token pays for the first distinct lookup, each further one takes another token from the key's bucket (never more than a full bucket); a request the remaining budget cannot cover is refused with 429 ``rate_limit_exceeded`` before any lookup.  Nothing is printed and no job is created.
+         * @description Looks up every distinct item once (at most eight lookups at a time), draws it for ``tape_mm`` with the given ``orientation`` and ``layout_preset``, and answers one verdict per item in request order.  A failing item does not fail the request: its result carries ``error_code`` (``qr_payload_too_long``, ``content_type_data_mismatch``, ``integration_item_not_found``, ``integration_unknown_app``, ``integration_lookup_failed``, ``integration_not_configured``, ``lookup-timeout``: not looked up within ``integrations.lookup_batch_deadline_s``) and, where it helps, ``error_detail``.  Returns 409 (``unsupported_tape``) before any lookup when the tape width or the orientation is not available.  Rate limit: the request's own token pays for the first distinct lookup, each further one takes another token from the key's bucket (never more than a full bucket); a request the remaining budget cannot cover is refused with 429 ``rate_limit_exceeded`` before any lookup.  Nothing is printed and no job is created.
          */
         post: operations["render_check_api_v1_render_check_post"];
         delete?: never;
@@ -1089,7 +1373,7 @@ export interface paths {
         put?: never;
         /**
          * Render a label preview as PNG
-         * @description Render a label using the LayoutEngine and return the result as a PNG image (no printer interaction, no job created).  Useful for UI preview and debugging.  Renders through the same engine call as a print job, so ``orientation`` and ``layout_preset`` give the exact image the job would print (an ``along`` image is the landscape band before the printer backend rotates it).  Returns 422 when ``data`` is missing fields required by ``content_type`` or the QR payload does not fit the fixed QR code (``qr_payload_too_long``).  Returns 409 when ``tape_mm`` is not a supported tape width or the orientation is not available for it.
+         * @description Render a label using the LayoutEngine and return the result as a PNG image (no printer interaction, no job created).  Useful for UI preview and debugging.  Renders through the same engine call as a print job, so ``orientation`` and ``layout_preset`` give the exact image the job would print (an ``along`` image is the landscape band before the printer backend rotates it).  Returns 422 when ``data`` is missing fields required by ``content_type`` or the QR payload does not fit the fixed QR code (``qr_payload_too_long``).  Returns 409 when ``tape_mm`` is not a supported tape width or the orientation is not available for it.  With ``item`` the server looks the item up (the same lookup, errors and rate limit as ``GET /api/v1/lookup/{app}/{id}``: 404, 422, 502, 503) and draws the QR payload a print of the item carries; a ``data.qr_payload`` sent with it is ignored.  A caller that cannot print (read scope) gets that code only under the integration's web address; while there is none, the image carries a stand-in code of the same size and the answer the header ``X-Labelyard-QR: withheld``.  With ``item``, a spool layout for a spool the integration returns no spool data for is drawn as ``spool_basic``, as a print draws it, and the answer carries the header ``X-Labelyard-Fallback: spool_basic``.  Without ``item`` the label is drawn from ``data`` as sent.
          */
         post: operations["render_preview_api_v1_render_preview_post"];
         delete?: never;
@@ -1150,6 +1434,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sheet-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the sheet-type catalog
+         * @description `q` matches the key, the vendor or a product code; `w`/`h` the label size within 0.5 mm. The facets count under every filter except `vendor`.
+         */
+        get: operations["list_catalog_api_v1_sheet_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheet-catalog/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One catalog entry with its geometry */
+        get: operations["get_catalog_entry_api_v1_sheet_catalog__key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheet-catalog/{key}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install a catalog entry as a sheet type
+         * @description Under its own key the type is `seed` with catalog provenance; with `as_new_key` it is `imported` without provenance. Both keep the entry's `verified` (the catalog's own evidence, ADR 0060). `409 type_exists` when the key is taken; `409 prefix_taken` when the prefix is, with a free one in `error_detail.suggested_prefix`. When the local backing design of the entry's key differs from the entry's: other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`); a design no type links is brought to the entry's state while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`). The entry's preprint preset is created when its key is free and linked when the local one holds the entry's state, else `409 preprint_preset_differs` (`error_detail.preset`, `error_detail.types`); under `as_new_key` a local preset of that key is linked as stored.
+         */
+        post: operations["install_catalog_entry_api_v1_sheet_catalog__key__install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sheet-cells": {
         parameters: {
             query?: never;
@@ -1174,11 +1515,54 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List sheet types */
+        /**
+         * List sheet types
+         * @description Without `limit` the whole list comes back. With `limit` (1-200) and `offset` the list is paged; the `Link` header names the next page (`rel="next"`), the body stays a list. `sort=usage` puts the types with the most sheets that have free cells first (then free labels, then sheets), `sort=last_used` the most recently used first (never used last). `unused_since` keeps the types not used on or after that day, never used ones included.
+         */
         get: operations["list_sheet_types_api_v1_sheet_types_get"];
         put?: never;
         /** Create a sheet type with version 1 */
         post: operations["create_sheet_type_api_v1_sheet_types_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheet-types/delete-unused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete several unused sheet types at once
+         * @description Each key must name a type in state `unused` (no sheets at all), checked under the write lock: all of them are deleted or none. `409 not_unused` lists the keys that have sheets (`error_detail.keys`); `409 type_in_use` with reason `type_in_settings` names a Grocy label setting that points to one of them (`error_detail.setting`, `error_detail.key`). Prefix counters stay, so a type added again continues its sheet codes.
+         */
+        post: operations["delete_unused_sheet_types_api_v1_sheet_types_delete_unused_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheet-types/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendor and page-size counts for the type filters
+         * @description Counted under the list's filters except `vendor`, so choosing a vendor keeps the other vendors available. Archived types are counted only with `include_archived`; `usage_state` counts only the types in that state.
+         */
+        get: operations["sheet_type_facets_api_v1_sheet_types_facets_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1213,13 +1597,16 @@ export interface paths {
         get: operations["get_sheet_type_api_v1_sheet_types__key__get"];
         put?: never;
         post?: never;
-        /** Delete a custom sheet type without sheets */
+        /**
+         * Delete a sheet type without sheets
+         * @description Any type without sheets can be deleted, whatever its origin. `409 type_in_use` with `error_detail.reason` `has_sheets` (archive it instead) or `type_in_settings` (a Grocy label setting names it, `error_detail.setting`). Linked backing designs and the prefix counter stay.
+         */
         delete: operations["delete_sheet_type_api_v1_sheet_types__key__delete"];
         options?: never;
         head?: never;
         /**
          * Edit the non-geometric fields of a sheet type
-         * @description `id_placement` sets where the sheet code of a new sheet goes, `id_cell` the preferred cell of a `cell` sheet (checked against the current version's cell count), `backing_design` the vendor print on the back of the liner (a design key; `null` clears it).
+         * @description `id_placement` sets where the sheet code of a new sheet goes, `id_cell` the preferred cell of a `cell` sheet (checked against the current version's cell count), `backing_design` the vendor print on the back of the liner (a design key; `null` clears it). `id_margin_band`, `id_margin_align` and `id_margin_offset_mm` place the margin sheet code; its smallest box (4 x 10 mm) must lie on the page and off every cell. `preprint_zones` (at most 16) and `preprint_preset` (a preset key; `null` unlinks it) are kept free of the code and the feed mark; a zone must lie on the page and off every cell.
          */
         patch: operations["patch_sheet_type_api_v1_sheet_types__key__patch"];
         trace?: never;
@@ -1241,6 +1628,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sheet-types/{key}/catalog-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update a sheet type to its newer catalog revision
+         * @description Applies the catalog entry's type fields, backing design link, sheet code position and preprint preset link; adds a geometry version only when the entry's geometry differs from the current one (sheets stay on their version). `409 locally_edited` when the type was edited here, `409 no_update` when the catalog has no higher revision or the type is not from the catalog. When the entry's backing design differs from the local one, the other types that link it are updated with it and listed in `also_updated` when each is an unedited catalog type whose newest entry carries the same new design, else `409 backing_design_shared` (`error_detail.types`). A design that only this type links follows (the unedited type proves its state); one no type links follows while it still holds a shipped state, else `409 backing_design_differs` (`error_detail.design`). A local preprint preset of the entry's key that differs follows when this type alone links it, else `409 preprint_preset_differs` (`error_detail.preset`, `error_detail.types`).
+         */
+        post: operations["catalog_update_sheet_type_api_v1_sheet_types__key__catalog_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sheet-types/{key}/export": {
         parameters: {
             query?: never;
@@ -1256,6 +1663,70 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheet-types/{key}/id-placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether and where the margin sheet code fits each page printer
+         * @description One row per enabled page printer the credentials may use, evaluated on its default tray or on `tray`. A printer that cannot use the requested tray (unknown or disabled there) is evaluated on its default tray instead; `tray` in the row always names the tray used. The same decision the first job of a new sheet of the type makes: hardware margins, the tray's calibration, the type's keep-out zones and code position. `reason` says why it does not fit: `outside_printable` (the position lies outside the printable band), `overlaps_preprint` (zones leave no room), `too_small` (the band is shallower than 4 mm or too short) or `no_margin_band` (no margin on that side). Read-only.
+         */
+        get: operations["get_sheet_type_id_placement_api_v1_sheet_types__key__id_placement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheet-types/{key}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of a sheet type: checks, verdicts and changes, newest first
+         * @description Every check print whose readings were entered (`check_print`), every "Mark as verified" (`verified`), new version (`new_version`) and catalog update (`catalog_update`), and the hand entries (`note`), each with its printer and tray, the calibration history entry in effect (`correction`), the run, the readings per crossing, a verdict and a note. The hub keeps the newest 500 entries per type. 50 per page (`limit` up to 100, `offset`); a `Link` header names the next page. A key restricted to some printers sees only the entries of those printers and the entries without a printer. Internal only: the log is never part of an export, the catalog or a feedback issue.
+         */
+        get: operations["list_sheet_type_log_api_v1_sheet_types__key__log_get"];
+        put?: never;
+        /**
+         * Add a note to the log of a sheet type
+         * @description A hand entry (kind `note`) on the type's current version, optionally naming a printer and tray, with a verdict (`fits`, `sheet_geometry`, `feed_variance`, `printer`, `none`) and a note of at most 2000 characters (cleaned, line breaks kept).
+         */
+        post: operations["add_sheet_type_log_note_api_v1_sheet_types__key__log_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheet-types/{key}/log/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set the verdict and note of a log entry
+         * @description Only `verdict` and `note` change; an omitted field stays, `note: null` clears it. Everything else of the entry (kind, printer, readings, time) is kept as written.
+         */
+        patch: operations["patch_sheet_type_log_entry_api_v1_sheet_types__key__log__entry_id__patch"];
         trace?: never;
     };
     "/api/v1/sheet-types/{key}/unarchive": {
@@ -1282,10 +1753,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** The versions of a sheet type with their changed geometry, newest first */
+        get: operations["list_sheet_type_versions_api_v1_sheet_types__key__versions_get"];
         put?: never;
         /** Add a version with new geometry */
         post: operations["add_sheet_type_version_api_v1_sheet_types__key__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheet-types/{key}/versions/from-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a geometry suggestion from a check print as a new version
+         * @description Adds a version with the geometry of the version `run_id` was printed for and the given values in place (pitch and margins, mm), with a change note naming the run. The run must be a check print (`422 run_not_a_check_print`) of this type (`422 run_not_for_this_type`) and of its newest version (`409 run_version_not_current`) that gives a suggestion (`422 suggestion_unavailable`, `error_detail.reason` as in the fit's `suggestion_unavailable`). Geometry rules apply as for any new version (`422 invalid_geometry`, also for values equal to the stored ones).
+         */
+        post: operations["add_sheet_type_version_from_suggestion_api_v1_sheet_types__key__versions_from_suggestion_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1309,6 +1801,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sheet-types/{key}/versions/{n}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an older version's geometry as a new version
+         * @description Adds a version with version `n`'s geometry and the change note "Restored from version n". Refused with `409 newer_version_in_use` while a sheet is pinned to a newer version; the newest version itself is refused as unchanged geometry (`422 invalid_geometry`).
+         */
+        post: operations["restore_sheet_type_version_api_v1_sheet_types__key__versions__n__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sheets": {
         parameters: {
             query?: never;
@@ -1316,7 +1828,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List sheets */
+        /**
+         * List sheets
+         * @description At most `limit` sheets (default and largest 500) in the order: sheets with at least `free_at_least` free cells first, then the most free, then by code. When more match, the `Link` header names the next page (`rel="next"`); the body stays a list. Every filter is applied before the page is cut, so a page is never thinned out. `state=full` and `hide_used_up` look at active sheets without a free cell; `back_missing` keeps active sheets whose code on the back is not confirmed yet. Each page is a snapshot at its own request: a sheet that changes between two requests can move to another page, so a client that reads every page de-duplicates by `code`. Sheets carry no printer restriction (OC-37).
+         */
         get: operations["list_sheets_api_v1_sheets_get"];
         put?: never;
         /**
@@ -1361,6 +1876,26 @@ export interface paths {
         get: operations["next_code_api_v1_sheets_next_code_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheets/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Purge sheets discarded long ago
+         * @description Deletes discarded sheets that were discarded more than `older_than_days` days ago, with their cells, oldest discard first, at most `limit` (default and largest 1000) per call; `more` says further sheets match. `dry_run` defaults to true: the answer lists the codes and nothing is deleted. Active sheets are never touched. A purged code is never issued again, and jobs that name a purged sheet keep their payload (a retry answers 409 `sheet_purged`). With `codes` (the codes a dry run showed) only those sheets are purged, each only while it still matches; the others are listed in `skipped` with the reason. Needs admin scope.
+         */
+        post: operations["purge_sheets_api_v1_sheets_purge_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1486,6 +2021,46 @@ export interface paths {
         put?: never;
         /** Free cells that were marked by hand */
         post: operations["unmark_cells_api_v1_sheets__code__cells_unmark_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheets/{code}/cells/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was printed on one cell
+         * @description The label the hub stored when it reserved the cell (#248): source, ref, purpose, the content type the cell draws, the whole label data and the layout. `recorded` is false for a free cell, a cell marked by hand, the sheet ID label and every cell printed before 1.8.0. For a caller that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033); `url` opens the item in its integration when its web address is set. Needs `read` scope; sheets carry no printer restriction (OC-37).
+         */
+        get: operations["get_cell_label_api_v1_sheets__code__cells__n__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sheets/{code}/cells/{n}/preview.png": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The label printed on one cell, drawn as a PNG
+         * @description Draws the stored label of the cell at cell size (its content box at 300 dpi) on demand, under the render slots. Nothing is printed and nothing is stored. The QR is drawn as the caller may see it: a caller that cannot print gets the public form, or a placeholder of the same size while the integration has no web address (ADR 0033). Needs `read` scope.
+         */
+        get: operations["get_cell_preview_api_v1_sheets__code__cells__n__preview_png_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1840,7 +2415,7 @@ export interface components {
         BatchRequest: {
             /**
              * Half Cut Override
-             * @description Override half_cut for all items in this batch. If the printer backend does not support half_cut (e.g. QL-Series), the value is forced to False and a warning is logged.
+             * @description Override half_cut for all items in this batch. Omitted: the printer's 'Half cut by default' setting (cut_defaults.half_cut) decides. If the printer backend does not support half_cut (e.g. QL-Series), the value is forced to False and a warning is logged.
              */
             half_cut_override?: boolean | null;
             /** Items */
@@ -1908,6 +2483,77 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** CalibrationHistoryRead */
+        CalibrationHistoryRead: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "imported" | "save" | "revert" | "reset";
+            /** Actor */
+            actor: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Diff
+             * @description The values that differ from `previous`, by name (old → new).
+             */
+            diff: {
+                [key: string]: components["schemas"]["ValueChange"];
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Jobs Count
+             * @description Jobs on the printer printed with this entry, of every key. `GET /api/v1/jobs?calibration=<id>` lists the same jobs, but shows a key without the admin scope only the jobs it submitted, so its list can be shorter than this count.
+             */
+            jobs_count: number;
+            /** @description Null when no version was named, or when it was deleted since. */
+            measured_on: components["schemas"]["MeasuredOn"] | null;
+            /**
+             * Measured On Deleted
+             * @description The entry named a sheet type version that no longer exists.
+             */
+            measured_on_deleted: boolean;
+            /** Method */
+            method: string | null;
+            /** Note */
+            note: string | null;
+            /** @description The values before this entry; null for the first entry of the tray. */
+            previous: components["schemas"]["HistoryValues"] | null;
+            /** Readings */
+            readings: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Residuals Mm */
+            residuals_mm: number[] | null;
+            /** Reverted From Id */
+            reverted_from_id: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /**
+             * Run No
+             * @description Null without a run, or when the run was dropped.
+             */
+            run_no: number | null;
+            /**
+             * Seq
+             * @description Number per printer and tray, from 1.
+             */
+            seq: number;
+            /**
+             * Source
+             * @description `fit`: the hub's fit of `readings`; `manual`: typed values; null otherwise.
+             */
+            source: ("manual" | "fit") | null;
+            values: components["schemas"]["HistoryValues"];
+        };
         /**
          * CalibrationIn
          * @description A printer's measured deviation; the hub applies the inverse when it renders (D17).
@@ -1961,8 +2607,13 @@ export interface components {
         };
         /** CalibrationPut */
         CalibrationPut: {
-            /** @description The sheet type version the page was measured on (optional). */
+            /** @description The sheet type version the page was measured on (optional; needed with `readings`). */
             measured_on?: components["schemas"]["MeasuredOn"] | null;
+            /**
+             * Note
+             * @description A note for the history entry (at most 500 characters, cleaned).
+             */
+            note?: string | null;
             /**
              * Offset X Mm
              * @description mm; allowed -10.0 to 10.0, at most 2 decimals (checked by the service).
@@ -1976,11 +2627,21 @@ export interface components {
              */
             offset_y_mm: number;
             /**
+             * Readings
+             * @description The readings the values were fitted from. With readings the hub fits them again on the `measured_on` version and stores its own fit; a sent value further than 0.05 mm from it (scale and rotation: at the page corner) is named in `ignored_fields`.
+             */
+            readings?: components["schemas"]["ReadingIn"][] | null;
+            /**
              * Rotation Deg
              * @description degrees, positive is clockwise; allowed -2.0 to 2.0, at most 6 decimals (checked by the service).
              * @default 0
              */
             rotation_deg: number;
+            /**
+             * Run Id
+             * @description The run (calibration page print) the readings were taken on; it must belong to this printer and tray, else `422 run_not_for_this_tray`, and with `measured_on` it must have been printed for that version, else `422 run_version_mismatch`. A check print's run is refused with `422 run_is_a_check_print` (its readings are a verification), a probe print's run with `422 run_is_a_probe_print`.
+             */
+            run_id?: string | null;
             /**
              * Scale X
              * @description factor; allowed 0.95 to 1.05, at most 6 decimals (checked by the service).
@@ -1999,9 +2660,19 @@ export interface components {
          * @description One enabled tray; the values are ``None`` while the tray has no calibration (identity).
          */
         CalibrationRead: {
+            /**
+             * Ignored Fields
+             * @description The sent values the hub's fit replaced.
+             */
+            ignored_fields?: string[];
             measured_on?: components["schemas"]["MeasuredOn"] | null;
             /** Method */
             method?: string | null;
+            /**
+             * Notes
+             * @description Only in the answer to a save or a restore: `client_values_ignored` when the stored values are the hub's fit of the readings instead of the sent ones (`ignored_fields` names them), `measured_on_deleted` when the restored entry was measured on a sheet type version that no longer exists.
+             */
+            notes?: ("client_values_ignored" | "measured_on_deleted")[];
             /** Offset X Mm */
             offset_x_mm?: number | null;
             /** Offset Y Mm */
@@ -2018,6 +2689,76 @@ export interface components {
             updated_at?: string | null;
             /** Updated By */
             updated_by?: string | null;
+        };
+        /**
+         * CalibrationRunRead
+         * @description One print of a run: the run itself, or a retry of its job (same number, ``retry``).
+         */
+        CalibrationRunRead: {
+            /**
+             * Actual Media Source
+             * @description The tray the printer reported, only when it differs from the request.
+             */
+            actual_media_source: string | null;
+            /** Check Sheet Id */
+            check_sheet_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the run was sent, or the retry.
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             * @description The run id; the reading form sends it with a fit and a save.
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             * @description The job; it may have been cleaned up since.
+             */
+            job_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "calibration_page" | "check_page" | "probe_page";
+            /**
+             * Media Source Reported
+             * @description False: the printer did not say which tray it took ("not reported").
+             */
+            media_source_reported: boolean;
+            /** Pass No */
+            pass_no: number | null;
+            /** Requested Tray */
+            requested_tray: string;
+            /**
+             * Retry
+             * @description A retry of the run's job: shown as `#7 (retry)`.
+             */
+            retry: boolean;
+            /**
+             * Run No
+             * @description Number per printer and tray, from 1, never reused.
+             */
+            run_no: number;
+            /**
+             * Submitted
+             * @description False when the run has no job row although jobs are still kept for it (`jobs.retention_days`): its submit failed or was interrupted.
+             */
+            submitted: boolean;
+            /**
+             * Type Key
+             * @description Null when the sheet type was deleted since.
+             */
+            type_key: string | null;
+            /**
+             * Version
+             * @description Null when the sheet type was deleted since.
+             */
+            version: number | null;
         };
         /**
          * CalibrationScale
@@ -2078,6 +2819,318 @@ export interface components {
              */
             trays: components["schemas"]["TrayCapability"][] | null;
         };
+        /** CatalogEntryDetail */
+        CatalogEntryDetail: {
+            /** Allow Qr */
+            allow_qr: boolean;
+            /**
+             * Catalog Newer
+             * @description The type installed from this entry was edited and is an older revision.
+             */
+            catalog_newer: boolean;
+            /** Cols */
+            cols: number;
+            /** Description */
+            description: string | null;
+            /** Evidence */
+            evidence: string | null;
+            /** @description The entry's geometry (for the grid preview). */
+            geometry: components["schemas"]["GeometryMm"];
+            /** Geometry Hash */
+            geometry_hash: string;
+            /**
+             * Installed
+             * @description A type with this key, or installed from this entry, exists here.
+             */
+            installed: boolean;
+            /** Key */
+            key: string;
+            /** Label H Mm */
+            label_h_mm: number;
+            /** Label W Mm */
+            label_w_mm: number;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Page Size
+             * @enum {string}
+             */
+            page_size: "A4" | "Letter";
+            /** Prefix */
+            prefix: string;
+            /** Product Codes */
+            product_codes: string[];
+            /**
+             * Revision
+             * @description The entry's catalog revision, from 1.
+             */
+            revision: number;
+            /** Rows */
+            rows: number;
+            /** Source Name */
+            source_name: string | null;
+            /** Source Url */
+            source_url: string | null;
+            /**
+             * Update Available
+             * @description The type installed from this entry is unedited and an older revision.
+             */
+            update_available: boolean;
+            /** Vendor */
+            vendor: string | null;
+            /**
+             * Verified
+             * @description Checked on paper by the maintainer (`verified_on`).
+             */
+            verified: boolean;
+            /** Verified On */
+            verified_on: string | null;
+        };
+        /**
+         * CatalogEntryRead
+         * @description One entry of the catalog that ships in the image (ADR 0060, spec 6.1.2).
+         */
+        CatalogEntryRead: {
+            /**
+             * Catalog Newer
+             * @description The type installed from this entry was edited and is an older revision.
+             */
+            catalog_newer: boolean;
+            /** Cols */
+            cols: number;
+            /** Evidence */
+            evidence: string | null;
+            /** Geometry Hash */
+            geometry_hash: string;
+            /**
+             * Installed
+             * @description A type with this key, or installed from this entry, exists here.
+             */
+            installed: boolean;
+            /** Key */
+            key: string;
+            /** Label H Mm */
+            label_h_mm: number;
+            /** Label W Mm */
+            label_w_mm: number;
+            /**
+             * Page Size
+             * @enum {string}
+             */
+            page_size: "A4" | "Letter";
+            /** Product Codes */
+            product_codes: string[];
+            /**
+             * Revision
+             * @description The entry's catalog revision, from 1.
+             */
+            revision: number;
+            /** Rows */
+            rows: number;
+            /** Source Name */
+            source_name: string | null;
+            /** Source Url */
+            source_url: string | null;
+            /**
+             * Update Available
+             * @description The type installed from this entry is unedited and an older revision.
+             */
+            update_available: boolean;
+            /** Vendor */
+            vendor: string | null;
+            /**
+             * Verified
+             * @description Checked on paper by the maintainer (`verified_on`).
+             */
+            verified: boolean;
+            /** Verified On */
+            verified_on: string | null;
+        };
+        /** CatalogPage */
+        CatalogPage: {
+            /** @description Vendor and page-size counts under every filter except `vendor`. */
+            facets: components["schemas"]["SheetTypeFacets"];
+            /** Items */
+            items: components["schemas"]["CatalogEntryRead"][];
+            /**
+             * Total
+             * @description Entries matching every filter (before `limit`/`offset`).
+             */
+            total: number;
+        };
+        /**
+         * CatalogWriteRead
+         * @description The answer of a catalog install or update.
+         */
+        CatalogWriteRead: {
+            /** Allow Qr */
+            allow_qr: boolean;
+            /**
+             * Also Updated
+             * @description Other sheet types updated in the same transaction because they share the backing design the write changed (each to its own newest catalog entry).
+             * @default []
+             */
+            also_updated: string[];
+            /** Archived At */
+            archived_at: string | null;
+            /** @description The vendor print on the back of the liner; `null` for a plain liner. */
+            backing_design: components["schemas"]["BackingDesignRead"] | null;
+            /**
+             * Catalog Key
+             * @description The catalog entry this type was installed from; `null` when it is not one.
+             */
+            catalog_key?: string | null;
+            /**
+             * Catalog Missing
+             * @description The type came from the catalog; the image no longer has it.
+             * @default false
+             */
+            catalog_missing: boolean;
+            /**
+             * Catalog Newer
+             * @description The catalog has a higher revision, but the type was edited here.
+             * @default false
+             */
+            catalog_newer: boolean;
+            /**
+             * Catalog Revision
+             * @description The catalog revision installed; `null` without `catalog_key`.
+             */
+            catalog_revision?: number | null;
+            /** Created At */
+            created_at: string | null;
+            /** Current Version */
+            current_version: number;
+            /** Description */
+            description: string | null;
+            /**
+             * Free Labels
+             * @description Free cells on those sheets.
+             * @default 0
+             */
+            free_labels: number;
+            /** @description Geometry of the current version. */
+            geometry: components["schemas"]["GeometryMm"];
+            /**
+             * Hints
+             * @description Advisory codes about the current geometry.
+             */
+            hints: string[];
+            /**
+             * Id Cell
+             * @description The preferred cell of a `cell` sheet's code.
+             */
+            id_cell: number | null;
+            /**
+             * Id Margin Align
+             * @description The end of the band the code starts from: `start` is left (or top).
+             * @default start
+             * @enum {string}
+             */
+            id_margin_align: "start" | "end";
+            /**
+             * Id Margin Band
+             * @description The band of the margin sheet code; `auto` lets the hub choose.
+             * @default auto
+             * @enum {string}
+             */
+            id_margin_band: "auto" | "top" | "bottom" | "left" | "right";
+            /**
+             * Id Margin Offset Mm
+             * @description Distance of the code's start from that end of the grid.
+             * @default 0
+             */
+            id_margin_offset_mm: number;
+            /**
+             * Id Placement
+             * @description Where the sheet code of a new sheet goes. `auto` resolves to `margin` or `back_side` (see `id_placement_resolved`).
+             * @enum {string}
+             */
+            id_placement: "auto" | "margin" | "back_side" | "cell";
+            /**
+             * Id Placement Auto
+             * @description What `auto` resolves to for this type, whatever `id_placement` is set to: `margin` when a margin band can hold the code, otherwise `back_side`.
+             * @enum {string}
+             */
+            id_placement_auto: "margin" | "back_side";
+            /**
+             * Id Placement Resolved
+             * @description `id_placement` resolved without a printer: `auto` is `margin` when a margin band of 4 mm fits with the assumed 5 mm hardware margin, otherwise `back_side`.
+             * @enum {string}
+             */
+            id_placement_resolved: "margin" | "back_side" | "cell";
+            /** Key */
+            key: string;
+            /**
+             * Last Used At
+             * @description When a sheet of this type was last used.
+             */
+            last_used_at?: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "seed" | "custom" | "imported";
+            /** Prefix */
+            prefix: string;
+            /** @description A linked preprint preset; its zones count as well. */
+            preprint_preset?: components["schemas"]["PreprintPresetRead"] | null;
+            /**
+             * Preprint Zones
+             * @description The type's own keep-out zones on the front of the sheet.
+             * @default []
+             */
+            preprint_zones: components["schemas"]["PreprintZoneMm"][];
+            /** Product Codes */
+            product_codes: string[];
+            /**
+             * Sheets In Use
+             * @description Sheets of any state of this type (kept as it was). For what is left on them see `sheets_with_free_cells`, `free_labels`, `sheets_total`, `last_used_at` and `usage_state`.
+             */
+            sheets_in_use: number;
+            /**
+             * Sheets Total
+             * @description Sheets of this type in any state; purged sheets are not counted.
+             * @default 0
+             */
+            sheets_total: number;
+            /**
+             * Sheets With Free Cells
+             * @description Active sheets of this type with at least one free cell.
+             * @default 0
+             */
+            sheets_with_free_cells: number;
+            /** Source Name */
+            source_name: string | null;
+            /** Source Url */
+            source_url: string | null;
+            /**
+             * Source Url Shipped
+             * @description True only for a seed type whose source URL is the one shipped with the hub.
+             */
+            source_url_shipped: boolean;
+            /**
+             * Update Available
+             * @description The catalog has a higher revision and the type was not edited here: `POST /api/v1/sheet-types/{key}/catalog-update` applies it.
+             * @default false
+             */
+            update_available: boolean;
+            /** Updated At */
+            updated_at: string | null;
+            /**
+             * Usage State
+             * @description `in_use`: a sheet has free cells; `used_before`: sheets exist, none with free cells; `unused`: no sheets (the type can be deleted).
+             * @default unused
+             * @enum {string}
+             */
+            usage_state: "in_use" | "used_before" | "unused";
+            /** Vendor */
+            vendor: string | null;
+            /** Verified */
+            verified: boolean;
+        };
         /** CellHitRead */
         CellHitRead: {
             /** Cell */
@@ -2094,6 +3147,67 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /**
+         * CellLabel
+         * @description The label the hub stored for a cell when it reserved it (#248): what was printed there.
+         */
+        CellLabel: {
+            /**
+             * Content Type
+             * @description The content type the cell draws (already mapped).
+             */
+            content_type: string;
+            /**
+             * Label Data
+             * @description The whole label data the job drew, `items` and `swatch` included. For a caller that is not an admin every `qr_payload` is in its public form or `null` (ADR 0033).
+             */
+            label_data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Layout
+             * @description `requested_content_type` and whether it was `mapped` for the sheet type.
+             */
+            layout: {
+                [key: string]: unknown;
+            };
+            /** Purpose */
+            purpose: string | null;
+            /** Ref */
+            ref: string | null;
+            /** Source */
+            source: string;
+        };
+        /**
+         * CellLabelRead
+         * @description ``GET /api/v1/sheets/{code}/cells/{n}`` (#248).
+         */
+        CellLabelRead: {
+            /** Cell */
+            cell: number;
+            /** Is Id Cell */
+            is_id_cell: boolean;
+            label: components["schemas"]["CellLabel"] | null;
+            /** Marked By Hand */
+            marked_by_hand: boolean;
+            /** Printed At */
+            printed_at: string | null;
+            /**
+             * Recorded
+             * @description Whether a label is stored: `false` shows "not recorded", "marked by hand" or "sheet code".
+             */
+            recorded: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "free" | "reserved" | "used" | "unconfirmed";
+            /**
+             * Url
+             * @description The item in its integration, built from the integration's web address (#247); `null` without one, and for a label that is not an integration item.
+             */
+            url: string | null;
+        };
         /** CellNumbers */
         CellNumbers: {
             /** Cells */
@@ -2108,10 +3222,18 @@ export interface components {
              * @description Whether the cell holds the sheet's ID label (the hub fills it). Set by the hub; do not infer it from `source`.
              */
             is_id_cell: boolean;
-            /** Job Id */
+            /**
+             * Job Id
+             * @description The job that reserved or printed the cell, `null` for a cell marked by hand. It is a pointer, not a grant: `GET /api/v1/jobs/{id}` answers `404` for a key whose `allowed_printer_ids` do not hold the job's printer, and for a job another plain key submitted, exactly like an unknown job.
+             */
             job_id: string | null;
             /** Marked By Hand */
             marked_by_hand: boolean;
+            /**
+             * Printed At
+             * @description When a print turned the cell `used` (the job's end, or the resolve by hand); `null` for a hand mark, a cell not printed yet and every cell printed before 1.8.0.
+             */
+            printed_at?: string | null;
             /** Purpose */
             purpose: string | null;
             /** Ref */
@@ -2123,8 +3245,109 @@ export interface components {
              * @enum {string}
              */
             state: "reserved" | "used" | "unconfirmed";
+            /** @description The stored label in short (#248); `null` when none is recorded (a hand mark, the sheet ID label, a cell printed before 1.8.0). */
+            summary?: components["schemas"]["CellSummary"] | null;
             /** Updated At */
             updated_at: string | null;
+        };
+        /**
+         * CellSummary
+         * @description What a used cell shows in the grid without a render (#248): its first line and how it is
+         *     drawn. The full label is ``GET /api/v1/sheets/{code}/cells/{n}``.
+         */
+        CellSummary: {
+            /**
+             * Content Type
+             * @description The content type the cell draws (already mapped).
+             */
+            content_type: string;
+            /**
+             * First Line
+             * @description The first line the label draws (primary id, else title); never a QR code.
+             */
+            first_line: string;
+        };
+        /**
+         * CellsReleased
+         * @description What ``POST /api/v1/jobs/{id}/release-cells`` changed, in cell numbers (#298).
+         */
+        CellsReleased: {
+            /** Freed */
+            freed: number[];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Unconfirmed */
+            unconfirmed: number[];
+            /** Used */
+            used: number[];
+        };
+        /** CheckReadingsRequest */
+        CheckReadingsRequest: {
+            /** Readings */
+            readings: components["schemas"]["ReadingIn"][];
+            /**
+             * Run Id
+             * Format: uuid
+             * @description The check print the readings were taken on.
+             */
+            run_id: string;
+        };
+        /**
+         * CheckSheetOpen
+         * @description A check sheet that still has a free pass (design 7.2).
+         */
+        CheckSheetOpen: {
+            /**
+             * Check Sheet Id
+             * Format: uuid
+             */
+            check_sheet_id: string;
+            /**
+             * Next Pass
+             * @description The pass a print on it takes.
+             */
+            next_pass: number;
+            /**
+             * Passes
+             * @description The printed passes, by pass number.
+             */
+            passes: components["schemas"]["CheckSheetPassRead"][];
+            /**
+             * Passes Total
+             * @description Passes the sheet takes.
+             */
+            passes_total: number;
+            /** Passes Used */
+            passes_used: number;
+            /**
+             * Passes Without Run Line
+             * @description The passes still to print (2 or 3) that would print without their run line now: pass 1 left no slot for them, or the current correction moves the slot out of the printable area.
+             */
+            passes_without_run_line?: number[];
+            /**
+             * Run Line Slots
+             * @description The slots pass 1 reserved for passes 2 and 3 that the tray's current correction can still print; `passes_without_run_line` names the passes to come that lack one.
+             */
+            run_line_slots: number;
+        };
+        /** CheckSheetPassRead */
+        CheckSheetPassRead: {
+            /** Pass No */
+            pass_no: number;
+            /**
+             * Run Id
+             * Format: uuid
+             * @description The run id; readings of this pass are saved against it.
+             */
+            run_id: string;
+            /**
+             * Run No
+             * @description The run of the pass (per printer and tray).
+             */
+            run_no: number;
         };
         /** CheckStatus */
         CheckStatus: {
@@ -2143,9 +3366,23 @@ export interface components {
         /**
          * ContentType
          * @description Tape-independent semantic content types for label rendering.
+         *
+         *     A Spoolman spool has three layouts: ``spool_classic``, ``spool_tower`` and ``spool_swatch``;
+         *     on P-touch tape below 12 mm ``spool_line`` and ``spool_two_lines``; without spool data
+         *     ``spool_basic``.
          * @enum {string}
          */
-        ContentType: "qr_only" | "qr_one_line" | "qr_two_lines" | "qr_three_lines" | "text_one_line" | "text_two_lines" | "qr_with_listing" | "spool_swatch";
+        ContentType: "qr_only" | "qr_one_line" | "qr_two_lines" | "qr_three_lines" | "text_one_line" | "text_two_lines" | "qr_with_listing" | "spool_swatch" | "spool_classic" | "spool_line" | "spool_two_lines" | "spool_basic" | "spool_tower";
+        /** DeleteUnusedRequest */
+        DeleteUnusedRequest: {
+            /** Keys */
+            keys: string[];
+        };
+        /** DeleteUnusedResult */
+        DeleteUnusedResult: {
+            /** Deleted */
+            deleted: string[];
+        };
         /**
          * DetailError
          * @description The error body the routes actually send: FastAPI's ``{"detail": "<text>"}``.
@@ -2193,14 +3430,33 @@ export interface components {
              * Format Version
              * @enum {integer}
              */
-            format_version: 1 | 2;
+            format_version: 1 | 2 | 3;
             type: components["schemas"]["TypeDoc"];
             version: components["schemas"]["VersionDoc"];
+        };
+        /** FacetCount */
+        FacetCount: {
+            /** Count */
+            count: number;
+            /** Value */
+            value: string;
+        };
+        /** FieldChange */
+        FieldChange: {
+            /** New */
+            new: number | string | null;
+            /** Old */
+            old: number | string | null;
         };
         /** FitRequest */
         FitRequest: {
             /** Readings */
             readings: components["schemas"]["ReadingIn"][];
+            /**
+             * Run Id
+             * @description The run (printed page) the readings were taken on; it must belong to this printer and tray, else `422 run_not_for_this_tray`, and be printed for the fitted version, else `422 run_version_mismatch`. A check print's run adds the geometry suggestion.
+             */
+            run_id?: string | null;
             /**
              * Type
              * @description Sheet type key.
@@ -2226,6 +3482,13 @@ export interface components {
             out_of_range: string[];
             /** Residuals Mm */
             residuals_mm: number[];
+            /** @description With the `run_id` of a check print whose correction was measured on another sheet type: the geometry the remaining readings point at (null fields are unchanged). */
+            suggestion?: components["schemas"]["GeometrySuggestion"] | null;
+            /**
+             * Suggestion Unavailable
+             * @description Why a run gives no suggestion: `no_check_run` (not a check print, or printed without a correction), `same_type` (the correction was measured on this sheet type, so its geometry error is already in the correction), `unknown_correction` (the sheet type the correction was measured on is not known: typed in by hand, or its history entry or version is gone). Null without `run_id`.
+             */
+            suggestion_unavailable?: ("same_type" | "no_check_run" | "unknown_correction") | null;
             values: components["schemas"]["CalibrationIn"];
         };
         /** GeometryMm */
@@ -2262,6 +3525,41 @@ export interface components {
              * @enum {string}
              */
             shape: "rectangle" | "round";
+        };
+        /**
+         * GeometrySuggestion
+         * @description Proposed geometry values in hundredths of a millimetre; ``null`` means "keep it": a change
+         *     under 0.05 mm (unless the other value of its axis needs it to keep the grid on the page),
+         *     too few gaps on that axis, or an axis the geometry rules would refuse, such as a pitch below
+         *     the label size (then pitch and margin of that axis are both ``null``). The proposal as a
+         *     whole is always a geometry a new version may have.
+         */
+        GeometrySuggestion: {
+            /**
+             * Margin Left Hmm
+             * @description From the constant part across the S gaps.
+             */
+            margin_left_hmm: number | null;
+            /**
+             * Margin Top Hmm
+             * @description From the constant part across the Z gaps.
+             */
+            margin_top_hmm: number | null;
+            /**
+             * Pitch X Hmm
+             * @description From the trend across the S gaps.
+             */
+            pitch_x_hmm: number | null;
+            /**
+             * Pitch Y Hmm
+             * @description From the trend across the Z gaps.
+             */
+            pitch_y_hmm: number | null;
+            /**
+             * Uneven
+             * @description A reading lies more than 0.3 mm off the trend: the pattern is not a pitch or margin error, check the sheet rather than the printer.
+             */
+            uneven: boolean;
         };
         /**
          * GrocyBatteryResult
@@ -2301,7 +3599,7 @@ export interface components {
             next_estimated_charge?: string | null;
             /**
              * Url
-             * @description The battery's page in Grocy's web UI
+             * @description The battery's page under Grocy's web address (``integrations.grocy.web_url``); null without one
              */
             url?: string | null;
         };
@@ -2342,7 +3640,7 @@ export interface components {
             next_estimated_execution?: string | null;
             /**
              * Url
-             * @description The chore's page in Grocy's web UI
+             * @description The chore's page under Grocy's web address (``integrations.grocy.web_url``); null without one
              */
             url?: string | null;
         };
@@ -2414,6 +3712,76 @@ export interface components {
             version: string;
         };
         /**
+         * HistoryValues
+         * @description Values in API units; all ``None`` for a reset.
+         */
+        HistoryValues: {
+            /** Offset X Mm */
+            offset_x_mm: number | null;
+            /** Offset Y Mm */
+            offset_y_mm: number | null;
+            /** Rotation Deg */
+            rotation_deg: number | null;
+            /** Scale X */
+            scale_x: number | null;
+            /** Scale Y */
+            scale_y: number | null;
+        };
+        /**
+         * IdPlacementRow
+         * @description Whether and where the margin sheet code of a type fits one page printer (#246, #326).
+         */
+        IdPlacementRow: {
+            /** Band */
+            band: ("top" | "bottom" | "right" | "left") | null;
+            /** Content */
+            content: ("qr_code_type" | "qr_code" | "code") | null;
+            /** Fits */
+            fits: boolean;
+            /**
+             * H Mm
+             * @description Height of the code's rectangle on the page.
+             */
+            h_mm: number | null;
+            /**
+             * Offset Mm
+             * @description Distance of the code's start from the grid's start along its band.
+             */
+            offset_mm: number | null;
+            /**
+             * Printer Id
+             * Format: uuid
+             */
+            printer_id: string;
+            /** Printer Name */
+            printer_name: string;
+            /**
+             * Reason
+             * @description Why it does not fit, when `fits` is false.
+             */
+            reason: ("outside_printable" | "overlaps_preprint" | "too_small" | "no_margin_band") | null;
+            /**
+             * Tray
+             * @description The tray evaluated: the printer's default or `tray`.
+             */
+            tray: string;
+            /**
+             * W Mm
+             * @description Width of the code's rectangle on the page.
+             */
+            w_mm: number | null;
+            /**
+             * X Mm
+             * @description Left edge of the code's rectangle, from the page's left.
+             */
+            x_mm?: number | null;
+            /**
+             * Y Mm
+             * @description Top edge of the code's rectangle, from the page's top.
+             */
+            y_mm?: number | null;
+        };
+        /**
          * IdentityResolve
          * @description Body of ``POST /admin/printers/{id}/identity/resolve``.
          */
@@ -2478,6 +3846,11 @@ export interface components {
         InfoAuth: {
             /** Bootstrap Open */
             bootstrap_open: boolean;
+            /**
+             * First Run
+             * @description True while no enabled, unexpired admin key exists. Public: it tells any caller whether the hub has a usable admin key (unlike bootstrap_open, which needs a bootstrap key to be set).
+             */
+            first_run: boolean;
             /** Sso Configured */
             sso_configured: boolean;
         };
@@ -2493,6 +3866,24 @@ export interface components {
              * @enum {string}
              */
             name: "snipeit" | "grocy" | "spoolman";
+            /**
+             * Searchable
+             * @default false
+             */
+            searchable: boolean;
+        };
+        /** InstallRequest */
+        InstallRequest: {
+            /**
+             * As New Key
+             * @description Install under this key instead: the type is then `imported`, without catalog provenance.
+             */
+            as_new_key?: string | null;
+            /**
+             * Prefix
+             * @description The sheet code prefix; left out: the entry's.
+             */
+            prefix?: string | null;
         };
         /** IntegrationTestResult */
         IntegrationTestResult: {
@@ -2567,12 +3958,32 @@ export interface components {
          * LayoutDefault
          * @description A stored layout default for one tape width of one printer.
          *
-         *     ``None`` fields fall back to the built-in default for the tape (62 mm: across, compact;
+         *     ``None`` fields fall back to the built-in default for the tape (62 and 102 mm: across, compact;
          *     every other width: along).
          */
         LayoutDefault: {
             orientation?: components["schemas"]["LabelOrientation"] | null;
             preset?: components["schemas"]["QlLayoutPreset"] | null;
+        };
+        /**
+         * LogCorrection
+         * @description The calibration history entry in effect; ``null`` once retention dropped it.
+         */
+        LogCorrection: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Offset X Mm */
+            offset_x_mm: number | null;
+            /** Offset Y Mm */
+            offset_y_mm: number | null;
+            /**
+             * Seq
+             * @description The entry's number on its printer and tray.
+             */
+            seq: number;
         };
         /** LogEntry */
         LogEntry: {
@@ -2587,6 +3998,181 @@ export interface components {
              * Format: date-time
              */
             ts: string;
+        };
+        /**
+         * LogEntryPatch
+         * @description Verdict and note of an entry; an omitted field is left as it is, `note: null` clears it.
+         */
+        LogEntryPatch: {
+            /**
+             * Note
+             * @description At most 2000 characters after cleaning; line breaks are kept.
+             */
+            note?: string | null;
+            /** Verdict */
+            verdict?: ("fits" | "sheet_geometry" | "feed_variance" | "printer" | "none") | null;
+        };
+        /**
+         * LogNoteCreate
+         * @description A hand entry (kind `note`).
+         */
+        LogNoteCreate: {
+            /**
+             * Note
+             * @description At most 2000 characters after cleaning; line breaks are kept.
+             */
+            note?: string | null;
+            /**
+             * Printer Id
+             * @description The printer the note is about.
+             */
+            printer_id?: string | null;
+            /**
+             * Tray
+             * @description Tray key; only with a printer.
+             */
+            tray?: string | null;
+            /**
+             * Verdict
+             * @default none
+             * @enum {string}
+             */
+            verdict: "fits" | "sheet_geometry" | "feed_variance" | "printer" | "none";
+        };
+        /** LogPrinter */
+        LogPrinter: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * LogReading
+         * @description One crossing of a check print: the ink's offset from the crossing on the real sheet.
+         */
+        LogReading: {
+            /**
+             * Across Mm
+             * @description Ink offset to the right, mm.
+             */
+            across_mm: number;
+            /**
+             * Col Gap
+             * @description Vertical gap S1, S2, ... counted from 1.
+             */
+            col_gap: number;
+            /**
+             * Down Mm
+             * @description Ink offset downwards, mm.
+             */
+            down_mm: number;
+            /**
+             * Residual Mm
+             * @description Distance from the fit of all readings of the entry, mm.
+             */
+            residual_mm?: number | null;
+            /**
+             * Row Gap
+             * @description Horizontal gap Z1, Z2, ... counted from 1.
+             */
+            row_gap: number;
+        };
+        /**
+         * LogRun
+         * @description The calibration run the entry is about; ``null`` once the run is gone.
+         */
+        LogRun: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @description `calibration_page`, `check_page` or `probe_page`.
+             */
+            kind: string;
+            /**
+             * Pass No
+             * @description The pass of a check sheet, else null.
+             */
+            pass_no: number | null;
+            /** Run No */
+            run_no: number;
+        };
+        /**
+         * LookupHit
+         * @description One item of a listing or search (#242, #383): enough to recognise and pick it.
+         *
+         *     ``id`` is ready for ``GET /api/v1/lookup/{app}/{id}`` and for the batch print. The texts
+         *     come from the integration and are cut like a label's text; there is no link to the
+         *     integration here, the item view has it.
+         */
+        LookupHit: {
+            /**
+             * Colors
+             * @description Spools only: the filament colours as RRGGBB codes (several: multi-colour)
+             */
+            colors?: string[];
+            /**
+             * Detail
+             * @description One line of context from the integration (for a spool: its material)
+             */
+            detail?: string | null;
+            /**
+             * Id
+             * @description The identifier the item lookup and the batch print take
+             */
+            id: string;
+            /**
+             * Location
+             * @description Where the item is, if the app knows
+             */
+            location?: string | null;
+            /**
+             * Name
+             * @description The item's name, the same title its label carries
+             */
+            name: string;
+            /**
+             * Remaining G
+             * @description Spools only: the filament left on the spool, in grams
+             */
+            remaining_g?: number | null;
+        };
+        /**
+         * LookupPage
+         * @description One page of an integration's items, newest first (ADR 0046, #242, #383).
+         */
+        LookupPage: {
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "snipeit" | "grocy" | "spoolman";
+            /** Items */
+            items: components["schemas"]["LookupHit"][];
+            /**
+             * Page
+             * @description The page asked for, from 1
+             */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /**
+             * Total
+             * @description How many items match, over all pages
+             */
+            total: number;
+            /**
+             * Truncated
+             * @description The search read only the newest items of a very large collection: older ones can match without being counted
+             * @default false
+             */
+            truncated: boolean;
         };
         /**
          * LookupResult
@@ -2659,6 +4245,16 @@ export interface components {
              */
             feed_mark: boolean;
             /**
+             * Feed Mark End
+             * @description Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.
+             */
+            feed_mark_end?: ("top_right" | "top_left" | "bottom") | null;
+            /**
+             * Feed Mark Reason
+             * @description `no_free_place`: the top band has room, but no end free of zones and code, and the bottom band has no free gap either.
+             */
+            feed_mark_reason?: "no_free_place" | null;
+            /**
              * Printable
              * @description Whether the margin ID fits somewhere at all.
              */
@@ -2673,11 +4269,51 @@ export interface components {
              * @description Why not, when `printable` is false.
              */
             reason: string | null;
+            /** @description The rectangle the margin code takes, or `null`. */
+            rect?: components["schemas"]["MarginRectMm"] | null;
             /**
              * Usable Mm
              * @description Depth of the chosen band that is drawn (capped).
              */
             usable_mm: number | null;
+        };
+        /**
+         * MarginRectMm
+         * @description The rectangle the margin sheet code takes on the page, in mm from its top left (#246).
+         */
+        MarginRectMm: {
+            /**
+             * Content
+             * @description What is drawn: QR, code and type; QR and code; or the text alone (`code`: the code first, the type as far as it fits).
+             * @enum {string}
+             */
+            content: "qr_code_type" | "qr_code" | "code";
+            /** H Mm */
+            h_mm: number;
+            /** W Mm */
+            w_mm: number;
+            /** X Mm */
+            x_mm: number;
+            /** Y Mm */
+            y_mm: number;
+        };
+        /**
+         * MarginTextSummary
+         * @description Per margin block: `full` (6 pt), `reduced` (smaller, at least 4.5 pt) or `omitted`.
+         */
+        MarginTextSummary: {
+            /**
+             * Bottom
+             * @description The correction, the values not as shipped, the checkerboard hint.
+             * @enum {string}
+             */
+            bottom: "full" | "reduced" | "omitted";
+            /**
+             * Top
+             * @description The run, its date and time, the sheet type and tray.
+             * @enum {string}
+             */
+            top: "full" | "reduced" | "omitted";
         };
         /**
          * Margins
@@ -2785,6 +4421,29 @@ export interface components {
              */
             job_id: string;
         };
+        /**
+         * PageLayoutSummary
+         * @description What the print dialog says before a calibration or check page is printed (design 7.2).
+         */
+        PageLayoutSummary: {
+            /** @description How the run information fits the margins above and below the grid. It never goes across the labels: a block that does not fit at 6 pt is printed smaller (down to 4.5 pt), and one that does not fit even then is left out, so the dialog can say before printing that the page prints without that margin text. The page codes carry the run, the sheet type, its version and the correction either way. */
+            margin_text: components["schemas"]["MarginTextSummary"];
+            /**
+             * Page Codes
+             * @description How many of the four page codes the page carries on this printer and tray; fewer than 4: "This sheet type leaves room for 2 of the 4 page codes on this printer".
+             */
+            page_codes: number;
+            /**
+             * Passes Total
+             * @description Passes the sheet takes.
+             */
+            passes_total: number;
+            /**
+             * Run Line Slots
+             * @description Run-line slots reserved for the later passes of a check sheet; fewer than `passes_total - 1`: the later passes print without their run line.
+             */
+            run_line_slots: number;
+        };
         /** PageMedia */
         PageMedia: {
             hardware_margins_mm: components["schemas"]["HardwareMargins"] | null;
@@ -2797,6 +4456,11 @@ export interface components {
         };
         /** PageRequest */
         PageRequest: {
+            /**
+             * Check Sheet
+             * @description Only with `corrected`: print a pass of a check sheet (design 7.2). `new` starts a sheet with pass 1, the full check page; `next` prints the lowest free pass of the newest open sheet of this printer, tray and sheet type version (passes 2 and 3: their crosses and a run line only), else `409 check_sheet_full`. Without it the check page is the single full page, as before 1.8.0.
+             */
+            check_sheet?: ("new" | "next") | null;
             /**
              * Corrected
              * @description Print with the tray's stored correction, to check it (not to measure).
@@ -2879,6 +4543,96 @@ export interface components {
              */
             skip?: number[];
         };
+        /** PreprintPresetCreate */
+        PreprintPresetCreate: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Page Size
+             * @enum {string}
+             */
+            page_size: "A4" | "Letter";
+            /**
+             * Zones
+             * @default []
+             */
+            zones: components["schemas"]["PreprintZoneMm"][];
+        };
+        /**
+         * PreprintPresetDoc
+         * @description A preprint preset inside a sheet type document (#246).
+         */
+        PreprintPresetDoc: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Page Size
+             * @enum {string}
+             */
+            page_size: "A4" | "Letter";
+            /** Zones */
+            zones: components["schemas"]["PreprintZoneMm"][];
+        };
+        /**
+         * PreprintPresetPatch
+         * @description Only the fields the client sends change; the page size of a preset is fixed.
+         */
+        PreprintPresetPatch: {
+            /** Name */
+            name?: string | null;
+            /** Zones */
+            zones?: components["schemas"]["PreprintZoneMm"][] | null;
+        };
+        /**
+         * PreprintPresetRead
+         * @description A preprint preset: the vendor print on the front of a sheet, where nothing is printed.
+         */
+        PreprintPresetRead: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "seed" | "custom" | "imported";
+            /**
+             * Page Size
+             * @enum {string}
+             */
+            page_size: "A4" | "Letter";
+            /**
+             * Types In Use
+             * @description Sheet types that link this preset.
+             */
+            types_in_use: number;
+            /**
+             * Zones
+             * @description Keep-out zones on the front of the sheet in mm, from the page's top left.
+             */
+            zones: components["schemas"]["PreprintZoneMm"][];
+        };
+        /**
+         * PreprintZoneMm
+         * @description A keep-out zone on the front of the sheet, in mm, page coordinates (#246).
+         */
+        PreprintZoneMm: {
+            /** H Mm */
+            h_mm: number;
+            /** Note */
+            note?: string | null;
+            /** W Mm */
+            w_mm: number;
+            /** X Mm */
+            x_mm: number;
+            /** Y Mm */
+            y_mm: number;
+        };
         /** PreviewCell */
         PreviewCell: {
             /** Cell */
@@ -2906,6 +4660,12 @@ export interface components {
             /** Purpose */
             purpose: string | null;
             /**
+             * Qr Withheld
+             * @description New cells only: the picture carries a stand-in code, not the one that prints. The key may not print and the integration has no web address (#247).
+             * @default false
+             */
+            qr_withheld: boolean;
+            /**
              * State
              * @enum {string}
              */
@@ -2916,6 +4676,22 @@ export interface components {
              */
             truncated: boolean;
         };
+        /**
+         * PreviewItem
+         * @description The integration item a preview draws (#247): the server computes its QR payload.
+         */
+        PreviewItem: {
+            /**
+             * App
+             * @description The integration (``snipeit``, ``grocy``, …)
+             */
+            app: string;
+            /**
+             * Id
+             * @description The item, as for the lookup
+             */
+            id: string;
+        };
         /** PreviewPage */
         PreviewPage: {
             /** Cells */
@@ -2925,12 +4701,39 @@ export interface components {
              * @description The feed-direction mark is printed on this page.
              */
             feed_mark: boolean;
+            /**
+             * Feed Mark End
+             * @description Where the feed mark goes: the top band's `top_right` or `top_left` end, or `bottom`, a free place in the bottom band, clear of the preprinted areas; `null` if it is not printed.
+             */
+            feed_mark_end?: ("top_right" | "top_left" | "bottom") | null;
+            /**
+             * Feed Mark Pending
+             * @description The feed-direction mark is due but not on this page (see `feed_mark_reason`).
+             * @default false
+             */
+            feed_mark_pending: boolean;
+            /**
+             * Feed Mark Reason
+             * @description Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.
+             */
+            feed_mark_reason?: ("in_flight" | "no_free_place") | null;
             geometry: components["schemas"]["GeometryMm"];
             /**
              * Id Not Printed
              * @description No margin band is deep enough: no ID on this page.
              */
             id_not_printed: boolean;
+            /**
+             * Id Pending
+             * @description The sheet code is not printed yet and not on this page because another job carries it (a margin code in flight, an ID cell `reserved` or `unconfirmed`). `id_not_printed` is for no room; the two are never both true.
+             * @default false
+             */
+            id_pending: boolean;
+            /**
+             * Id Pending Reason
+             * @description Why the sheet code waits: `in_flight`, a page still in the queue carries it; `unconfirmed`, a page that has ended owns unconfirmed cells, and the code waits until they are resolved. `null` when `id_pending` is false.
+             */
+            id_pending_reason?: ("in_flight" | "unconfirmed") | null;
             /**
              * Load Hint
              * @description How to load the tray, if the printer has a hint.
@@ -2943,6 +4746,8 @@ export interface components {
              * @description The sheet ID is printed in a margin band on this page.
              */
             margin_id: boolean;
+            /** @description The rectangle the margin code takes on this page; the job stores the same. */
+            margin_id_rect?: components["schemas"]["MarginRectMm"] | null;
             /**
              * New Code Hint
              * @description The probable code of a new sheet.
@@ -3041,9 +4846,9 @@ export interface components {
             copies: number;
             /**
              * Half Cut
-             * @default false
+             * @description Half cut between the labels of this print. Omitted: the printer's 'Half cut by default' setting (cut_defaults.half_cut) decides, and a single label is cut fully. true or false is taken as asked. Never a half cut on a printer without a half cutter (QL printers, a PT model with a full cutter only): the value is ignored there.
              */
-            half_cut: boolean;
+            half_cut?: boolean | null;
             /**
              * High Resolution
              * @default false
@@ -3072,7 +4877,6 @@ export interface components {
              * @default {
              *       "auto_cut": true,
              *       "copies": 1,
-             *       "half_cut": false,
              *       "high_resolution": false,
              *       "last_page": true
              *     }
@@ -3101,6 +4905,17 @@ export interface components {
              */
             feed_mark: boolean;
             /**
+             * Feed Mark Pending
+             * @description The feed-direction mark is due but not on this page (see `feed_mark_reason`).
+             * @default false
+             */
+            feed_mark_pending: boolean;
+            /**
+             * Feed Mark Reason
+             * @description Why the mark is not on this page: `in_flight`, another job carries it; `no_free_place`, neither end of the top band nor a place in the bottom band is free. It stays due for a later page. `null` when the mark is printed or not due.
+             */
+            feed_mark_reason?: ("in_flight" | "no_free_place") | null;
+            /**
              * Id Cell
              * @description The cell of a `cell` sheet's ID label, if any.
              */
@@ -3110,6 +4925,17 @@ export interface components {
              * @description No margin band is deep enough: no ID on this page.
              */
             id_not_printed: boolean;
+            /**
+             * Id Pending
+             * @description The sheet code is not printed yet and not on this page because another job carries it (a margin code in flight, an ID cell `reserved` or `unconfirmed`). `id_not_printed` is for no room; the two are never both true.
+             * @default false
+             */
+            id_pending: boolean;
+            /**
+             * Id Pending Reason
+             * @description Why the sheet code waits: `in_flight`, a page still in the queue carries it; `unconfirmed`, a page that has ended owns unconfirmed cells, and the code waits until they are resolved. `null` when `id_pending` is false.
+             */
+            id_pending_reason?: ("in_flight" | "unconfirmed") | null;
             /**
              * Job Id
              * Format: uuid
@@ -3163,7 +4989,7 @@ export interface components {
             enabled: boolean;
             /**
              * Layout Defaults
-             * @description Stored label layout per tape width in mm (#258), used when a print job names none: {"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist for 62 mm only; a missing width uses the tape default (62 mm across/compact, else along). Ignored for page printers.
+             * @description Stored label layout per tape width in mm (#258), used when a print job names none: {"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist for 62 and 102 mm only; a missing width uses the tape default (62 and 102 mm across/compact, else along). Ignored for page printers.
              */
             layout_defaults?: {
                 [key: string]: components["schemas"]["LayoutDefault"];
@@ -3188,6 +5014,57 @@ export interface components {
              * @default false
              */
             half_cut: boolean;
+        };
+        /**
+         * PrinterModelRead
+         * @description One registered printer-model driver.
+         */
+        PrinterModelRead: {
+            /**
+             * Backend
+             * @description The driver a printer of it uses.
+             * @enum {string}
+             */
+            backend: "ptouch" | "brother_ql";
+            dpi: components["schemas"]["TapeResolution"];
+            /**
+             * Family
+             * @description P-touch tape or QL roll.
+             * @enum {string}
+             */
+            family: "pt" | "ql";
+            /**
+             * Half Cut Supported
+             * @description The model has a half cutter; without one the hub always cuts fully.
+             */
+            half_cut_supported: boolean;
+            /** Has Cutter */
+            has_cutter: boolean;
+            /**
+             * Max Tape Mm
+             * @description The widest tape or roll it takes.
+             */
+            max_tape_mm: number;
+            /**
+             * Model Id
+             * @description The model id a tape printer is stored with.
+             */
+            model_id: string;
+            /**
+             * Tape Widths Mm
+             * @description Widths of the tapes or rolls it takes, sorted.
+             */
+            tape_widths_mm: number[];
+            /**
+             * Two Color
+             * @description The model can print two colours (the hub prints one).
+             */
+            two_color: boolean;
+            /**
+             * Untested
+             * @description Driven like a tested model, but nobody has printed on one with the hub yet.
+             */
+            untested: boolean;
         };
         /**
          * PrinterQueueSettings
@@ -3365,7 +5242,7 @@ export interface components {
             enabled?: boolean | null;
             /**
              * Layout Defaults
-             * @description Stored label layout per tape width in mm (#258), used when a print job names none: {"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist for 62 mm only; a missing width uses the tape default (62 mm across/compact, else along). Ignored for page printers. Replaces the stored set.
+             * @description Stored label layout per tape width in mm (#258), used when a print job names none: {"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist for 62 and 102 mm only; a missing width uses the tape default (62 and 102 mm across/compact, else along). Ignored for page printers. Replaces the stored set.
              */
             layout_defaults?: {
                 [key: string]: components["schemas"]["LayoutDefault"];
@@ -3375,6 +5252,38 @@ export interface components {
             queue?: components["schemas"]["PrinterQueueSettings"] | null;
             /** Trays */
             trays?: components["schemas"]["TrayIn"][] | null;
+        };
+        /** ProbeJobAccepted */
+        ProbeJobAccepted: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Run No
+             * @description The run number the page carries (per printer and tray).
+             */
+            run_no: number;
+        };
+        /** ProbeRequest */
+        ProbeRequest: {
+            /**
+             * Grid
+             * @description Print the measurement sheet: the probe page plus a millimetre grid over the whole page (lines every 1 mm, heavier every 5 mm, labelled every 10 mm, origin at the page's top-left corner), drawn without any correction.
+             * @default false
+             */
+            grid: boolean;
+            /**
+             * Type
+             * @description Sheet type key.
+             */
+            type: string;
+            /**
+             * Version
+             * @description Defaults to the current version.
+             */
+            version?: number | null;
         };
         /**
          * ProbeSummary
@@ -3461,8 +5370,68 @@ export interface components {
             type: string;
         };
         /**
+         * PurgeRequest
+         * @description ``POST /api/v1/sheets/purge`` (#204, S5): a dry run unless ``dry_run`` is false.
+         */
+        PurgeRequest: {
+            /**
+             * Codes
+             * @description Only these sheets, as a dry run listed them: each is purged only while it still matches (discarded more than `older_than_days` ago); every other code is answered in `skipped`. Without it, the oldest matching sheets are purged. At most `limit` different codes, else the request is refused (422).
+             */
+            codes?: string[] | null;
+            /**
+             * Dry Run
+             * @description List the sheets that would be purged and delete nothing (the default).
+             * @default true
+             */
+            dry_run: boolean;
+            /**
+             * Limit
+             * @description At most this many sheets per call, oldest discard first.
+             * @default 1000
+             */
+            limit: number;
+            /**
+             * Older Than Days
+             * @description Purge sheets discarded more than this many days ago.
+             */
+            older_than_days: number;
+        };
+        /** PurgeResult */
+        PurgeResult: {
+            /**
+             * Codes
+             * @description The purged sheets (or, in a dry run, those that would be), oldest first.
+             */
+            codes: string[];
+            /** Dry Run */
+            dry_run: boolean;
+            /**
+             * More
+             * @description Further sheets match: call again to purge them.
+             */
+            more: boolean;
+            /**
+             * Skipped
+             * @description The named `codes` that were not purged, in the order given, with why.
+             */
+            skipped?: components["schemas"]["PurgeSkip"][];
+        };
+        /** PurgeSkip */
+        PurgeSkip: {
+            /** Code */
+            code: string;
+            /**
+             * Reason
+             * @description `not_found`: no such sheet (or purged meanwhile); `not_discarded`: the sheet is active; `discarded_recently`: discarded less than `older_than_days` ago.
+             * @enum {string}
+             */
+            reason: "not_found" | "not_discarded" | "discarded_recently";
+        };
+        /**
          * QlLayoutPreset
-         * @description The built-in QL 62 mm across-width layouts (``docs/design/ql-layout-presets``).
+         * @description The built-in QL across-width layouts (``docs/design/ql-layout-presets``) for 62 mm; on
+         *     102 mm the same layouts are scaled to the roll's 1164 px (#259).
          * @enum {string}
          */
         QlLayoutPreset: "compact" | "small_qr" | "standard";
@@ -3722,6 +5691,17 @@ export interface components {
             outcome: "printed" | "not_printed";
         };
         /**
+         * RestoreRequest
+         * @description Optional body of a restore: a note for the new `revert` entry.
+         */
+        RestoreRequest: {
+            /**
+             * Note
+             * @description A note for the revert entry (at most 500 characters, cleaned).
+             */
+            note?: string | null;
+        };
+        /**
          * RollColourUpdate
          * @description Body of ``PUT /printers/{id}/roll``.
          */
@@ -3883,7 +5863,7 @@ export interface components {
             note?: string | null;
             /**
              * Printer
-             * @description Printer slug or UUID. Required for `cell` and `back_side`, ignored otherwise.
+             * @description Printer slug or UUID, an enabled page printer the credentials may use. Required for `cell` and `back_side`, and for every placement with credentials restricted to printers (`allowed_printer_ids`); for `margin` and `manual` it is only checked.
              */
             printer?: string | null;
             /**
@@ -4237,12 +6217,40 @@ export interface components {
             archived_at: string | null;
             /** @description The vendor print on the back of the liner; `null` for a plain liner. */
             backing_design: components["schemas"]["BackingDesignRead"] | null;
+            /**
+             * Catalog Key
+             * @description The catalog entry this type was installed from; `null` when it is not one.
+             */
+            catalog_key?: string | null;
+            /**
+             * Catalog Missing
+             * @description The type came from the catalog; the image no longer has it.
+             * @default false
+             */
+            catalog_missing: boolean;
+            /**
+             * Catalog Newer
+             * @description The catalog has a higher revision, but the type was edited here.
+             * @default false
+             */
+            catalog_newer: boolean;
+            /**
+             * Catalog Revision
+             * @description The catalog revision installed; `null` without `catalog_key`.
+             */
+            catalog_revision?: number | null;
             /** Created At */
             created_at: string | null;
             /** Current Version */
             current_version: number;
             /** Description */
             description: string | null;
+            /**
+             * Free Labels
+             * @description Free cells on those sheets.
+             * @default 0
+             */
+            free_labels: number;
             /** @description Geometry of the current version. */
             geometry: components["schemas"]["GeometryMm"];
             /**
@@ -4255,6 +6263,26 @@ export interface components {
              * @description The preferred cell of a `cell` sheet's code.
              */
             id_cell: number | null;
+            /**
+             * Id Margin Align
+             * @description The end of the band the code starts from: `start` is left (or top).
+             * @default start
+             * @enum {string}
+             */
+            id_margin_align: "start" | "end";
+            /**
+             * Id Margin Band
+             * @description The band of the margin sheet code; `auto` lets the hub choose.
+             * @default auto
+             * @enum {string}
+             */
+            id_margin_band: "auto" | "top" | "bottom" | "left" | "right";
+            /**
+             * Id Margin Offset Mm
+             * @description Distance of the code's start from that end of the grid.
+             * @default 0
+             */
+            id_margin_offset_mm: number;
             /**
              * Id Placement
              * @description Where the sheet code of a new sheet goes. `auto` resolves to `margin` or `back_side` (see `id_placement_resolved`).
@@ -4275,6 +6303,11 @@ export interface components {
             id_placement_resolved: "margin" | "back_side" | "cell";
             /** Key */
             key: string;
+            /**
+             * Last Used At
+             * @description When a sheet of this type was last used.
+             */
+            last_used_at?: string | null;
             /** Notes */
             notes: string | null;
             /**
@@ -4284,13 +6317,33 @@ export interface components {
             origin: "seed" | "custom" | "imported";
             /** Prefix */
             prefix: string;
+            /** @description A linked preprint preset; its zones count as well. */
+            preprint_preset?: components["schemas"]["PreprintPresetRead"] | null;
+            /**
+             * Preprint Zones
+             * @description The type's own keep-out zones on the front of the sheet.
+             * @default []
+             */
+            preprint_zones: components["schemas"]["PreprintZoneMm"][];
             /** Product Codes */
             product_codes: string[];
             /**
              * Sheets In Use
-             * @description Sheets of any state of this type.
+             * @description Sheets of any state of this type (kept as it was). For what is left on them see `sheets_with_free_cells`, `free_labels`, `sheets_total`, `last_used_at` and `usage_state`.
              */
             sheets_in_use: number;
+            /**
+             * Sheets Total
+             * @description Sheets of this type in any state; purged sheets are not counted.
+             * @default 0
+             */
+            sheets_total: number;
+            /**
+             * Sheets With Free Cells
+             * @description Active sheets of this type with at least one free cell.
+             * @default 0
+             */
+            sheets_with_free_cells: number;
             /** Source Name */
             source_name: string | null;
             /** Source Url */
@@ -4300,8 +6353,21 @@ export interface components {
              * @description True only for a seed type whose source URL is the one shipped with the hub.
              */
             source_url_shipped: boolean;
+            /**
+             * Update Available
+             * @description The catalog has a higher revision and the type was not edited here: `POST /api/v1/sheet-types/{key}/catalog-update` applies it.
+             * @default false
+             */
+            update_available: boolean;
             /** Updated At */
             updated_at: string | null;
+            /**
+             * Usage State
+             * @description `in_use`: a sheet has free cells; `used_before`: sheets exist, none with free cells; `unused`: no sheets (the type can be deleted).
+             * @default unused
+             * @enum {string}
+             */
+            usage_state: "in_use" | "used_before" | "unused";
             /** Vendor */
             vendor: string | null;
             /** Verified */
@@ -4309,12 +6375,75 @@ export interface components {
             /** Versions */
             versions: components["schemas"]["VersionRead"][];
         };
+        /** SheetTypeFacets */
+        SheetTypeFacets: {
+            /** Page Sizes */
+            page_sizes: components["schemas"]["FacetCount"][];
+            /**
+             * Vendors
+             * @description Sorted case-insensitively.
+             */
+            vendors: components["schemas"]["FacetCount"][];
+        };
+        /** SheetTypeLogRead */
+        SheetTypeLogRead: {
+            /** Actor */
+            actor: string | null;
+            correction: components["schemas"]["LogCorrection"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @description `check_print` (readings of a check print entered), `verified` (marked as verified), `new_version`, `catalog_update` or `note` (a hand entry).
+             * @enum {string}
+             */
+            kind: "check_print" | "verified" | "new_version" | "catalog_update" | "note";
+            /** Note */
+            note: string | null;
+            /** @description The printer, null for an entry without one or after the printer was deleted. */
+            printer: components["schemas"]["LogPrinter"] | null;
+            /**
+             * Readings
+             * @description The readings per crossing, if entered.
+             */
+            readings: components["schemas"]["LogReading"][] | null;
+            run: components["schemas"]["LogRun"] | null;
+            /** Tray */
+            tray: string | null;
+            /**
+             * Tray Label
+             * @description The tray's label on that printer, if known.
+             */
+            tray_label: string | null;
+            /**
+             * Type Version
+             * @description The sheet type version the entry is about; null once the version is gone.
+             */
+            type_version: number | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "fits" | "sheet_geometry" | "feed_variance" | "printer" | "none";
+        };
         /**
          * SheetTypeNotice
          * @description A shipped sheet type was marked verified or got new dimensions (spec 10i, R-334-4).
          *
          *     Information only: it carries no secret and no write path. ``code`` is the type's product
          *     code without its pack-size suffix, as it stood when the notice was written.
+         *
+         *     ``catalog_migration_failed`` (#335, ADR 0060): the one-time step that links the installed
+         *     sheet types to the catalog failed and runs again on the next start; ``key`` and ``code``
+         *     are empty, the notice names no type.
          */
         SheetTypeNotice: {
             /** At */
@@ -4338,7 +6467,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "sheet_type_verified" | "sheet_type_updated";
+            kind: "sheet_type_verified" | "sheet_type_updated" | "catalog_migration_failed";
         };
         /**
          * SheetTypePatch
@@ -4360,6 +6489,22 @@ export interface components {
              */
             id_cell?: number | null;
             /**
+             * Id Margin Align
+             * @enum {string}
+             */
+            id_margin_align?: "start" | "end";
+            /**
+             * Id Margin Band
+             * @description A named band is a rule: without room there the page carries no margin code.
+             * @enum {string}
+             */
+            id_margin_band?: "auto" | "top" | "bottom" | "left" | "right";
+            /**
+             * Id Margin Offset Mm
+             * @description In mm, two decimals at most; checked against the sheet.
+             */
+            id_margin_offset_mm?: number;
+            /**
              * Id Placement
              * @enum {string}
              */
@@ -4368,6 +6513,16 @@ export interface components {
             notes?: string | null;
             /** Prefix */
             prefix?: string;
+            /**
+             * Preprint Preset
+             * @description Key of a preprint preset; `null` unlinks it.
+             */
+            preprint_preset?: string | null;
+            /**
+             * Preprint Zones
+             * @description Replaces the type's own zones; each lies on the page and off every cell.
+             */
+            preprint_zones?: components["schemas"]["PreprintZoneMm"][];
             /** Product Codes */
             product_codes?: string[];
             /** Source Name */
@@ -4387,12 +6542,40 @@ export interface components {
             archived_at: string | null;
             /** @description The vendor print on the back of the liner; `null` for a plain liner. */
             backing_design: components["schemas"]["BackingDesignRead"] | null;
+            /**
+             * Catalog Key
+             * @description The catalog entry this type was installed from; `null` when it is not one.
+             */
+            catalog_key?: string | null;
+            /**
+             * Catalog Missing
+             * @description The type came from the catalog; the image no longer has it.
+             * @default false
+             */
+            catalog_missing: boolean;
+            /**
+             * Catalog Newer
+             * @description The catalog has a higher revision, but the type was edited here.
+             * @default false
+             */
+            catalog_newer: boolean;
+            /**
+             * Catalog Revision
+             * @description The catalog revision installed; `null` without `catalog_key`.
+             */
+            catalog_revision?: number | null;
             /** Created At */
             created_at: string | null;
             /** Current Version */
             current_version: number;
             /** Description */
             description: string | null;
+            /**
+             * Free Labels
+             * @description Free cells on those sheets.
+             * @default 0
+             */
+            free_labels: number;
             /** @description Geometry of the current version. */
             geometry: components["schemas"]["GeometryMm"];
             /**
@@ -4405,6 +6588,26 @@ export interface components {
              * @description The preferred cell of a `cell` sheet's code.
              */
             id_cell: number | null;
+            /**
+             * Id Margin Align
+             * @description The end of the band the code starts from: `start` is left (or top).
+             * @default start
+             * @enum {string}
+             */
+            id_margin_align: "start" | "end";
+            /**
+             * Id Margin Band
+             * @description The band of the margin sheet code; `auto` lets the hub choose.
+             * @default auto
+             * @enum {string}
+             */
+            id_margin_band: "auto" | "top" | "bottom" | "left" | "right";
+            /**
+             * Id Margin Offset Mm
+             * @description Distance of the code's start from that end of the grid.
+             * @default 0
+             */
+            id_margin_offset_mm: number;
             /**
              * Id Placement
              * @description Where the sheet code of a new sheet goes. `auto` resolves to `margin` or `back_side` (see `id_placement_resolved`).
@@ -4425,6 +6628,11 @@ export interface components {
             id_placement_resolved: "margin" | "back_side" | "cell";
             /** Key */
             key: string;
+            /**
+             * Last Used At
+             * @description When a sheet of this type was last used.
+             */
+            last_used_at?: string | null;
             /** Notes */
             notes: string | null;
             /**
@@ -4434,13 +6642,33 @@ export interface components {
             origin: "seed" | "custom" | "imported";
             /** Prefix */
             prefix: string;
+            /** @description A linked preprint preset; its zones count as well. */
+            preprint_preset?: components["schemas"]["PreprintPresetRead"] | null;
+            /**
+             * Preprint Zones
+             * @description The type's own keep-out zones on the front of the sheet.
+             * @default []
+             */
+            preprint_zones: components["schemas"]["PreprintZoneMm"][];
             /** Product Codes */
             product_codes: string[];
             /**
              * Sheets In Use
-             * @description Sheets of any state of this type.
+             * @description Sheets of any state of this type (kept as it was). For what is left on them see `sheets_with_free_cells`, `free_labels`, `sheets_total`, `last_used_at` and `usage_state`.
              */
             sheets_in_use: number;
+            /**
+             * Sheets Total
+             * @description Sheets of this type in any state; purged sheets are not counted.
+             * @default 0
+             */
+            sheets_total: number;
+            /**
+             * Sheets With Free Cells
+             * @description Active sheets of this type with at least one free cell.
+             * @default 0
+             */
+            sheets_with_free_cells: number;
             /** Source Name */
             source_name: string | null;
             /** Source Url */
@@ -4450,8 +6678,21 @@ export interface components {
              * @description True only for a seed type whose source URL is the one shipped with the hub.
              */
             source_url_shipped: boolean;
+            /**
+             * Update Available
+             * @description The catalog has a higher revision and the type was not edited here: `POST /api/v1/sheet-types/{key}/catalog-update` applies it.
+             * @default false
+             */
+            update_available: boolean;
             /** Updated At */
             updated_at: string | null;
+            /**
+             * Usage State
+             * @description `in_use`: a sheet has free cells; `used_before`: sheets exist, none with free cells; `unused`: no sheets (the type can be deleted).
+             * @default unused
+             * @enum {string}
+             */
+            usage_state: "in_use" | "used_before" | "unused";
             /** Vendor */
             vendor: string | null;
             /** Verified */
@@ -4499,6 +6740,8 @@ export interface components {
             location?: string | null;
             /** Lot */
             lot?: string | null;
+            /** Material */
+            material?: string | null;
             /** Net Weight G */
             net_weight_g?: number | null;
             /** Nozzle C */
@@ -4558,7 +6801,7 @@ export interface components {
         TapeMedia: {
             /**
              * Printable Mm
-             * @description printable_px / dpi_y * 25.4, two decimals.
+             * @description Width of the printed band in mm, two decimals: printable_px at the resolution the tape geometry is drawn for (180 dpi on P-touch, which a 360 dpi model prints scaled; the model's dpi on QL).
              */
             printable_mm: number;
             /** Printable Px */
@@ -4826,6 +7069,23 @@ export interface components {
             /** Id Cell */
             id_cell?: number | null;
             /**
+             * Id Margin Align
+             * @default start
+             * @enum {string}
+             */
+            id_margin_align: "start" | "end";
+            /**
+             * Id Margin Band
+             * @default auto
+             * @enum {string}
+             */
+            id_margin_band: "auto" | "top" | "bottom" | "left" | "right";
+            /**
+             * Id Margin Offset Mm
+             * @default 0
+             */
+            id_margin_offset_mm: number;
+            /**
              * Id Placement
              * @default auto
              * @enum {string}
@@ -4837,6 +7097,12 @@ export interface components {
             notes?: string | null;
             /** Prefix */
             prefix: string;
+            preprint_preset?: components["schemas"]["PreprintPresetDoc"] | null;
+            /**
+             * Preprint Zones
+             * @default []
+             */
+            preprint_zones: components["schemas"]["PreprintZoneMm"][];
             /**
              * Product Codes
              * @default []
@@ -4867,6 +7133,13 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** ValueChange */
+        ValueChange: {
+            /** New */
+            new: number | null;
+            /** Old */
+            old: number | null;
+        };
         /** VersionCreate */
         VersionCreate: {
             /** Change Note */
@@ -4876,6 +7149,72 @@ export interface components {
         /** VersionDoc */
         VersionDoc: {
             geometry: components["schemas"]["GeometryMm"];
+            /** Version */
+            version: number;
+        };
+        /**
+         * VersionFromSuggestion
+         * @description The values of a geometry suggestion an admin applies (design 7.4); at least one.
+         */
+        VersionFromSuggestion: {
+            /**
+             * Margin Left Mm
+             * @description Millimetres, two decimals.
+             */
+            margin_left_mm?: number | null;
+            /**
+             * Margin Top Mm
+             * @description Millimetres, two decimals.
+             */
+            margin_top_mm?: number | null;
+            /**
+             * Pitch X Mm
+             * @description Millimetres, two decimals.
+             */
+            pitch_x_mm?: number | null;
+            /**
+             * Pitch Y Mm
+             * @description Millimetres, two decimals.
+             */
+            pitch_y_mm?: number | null;
+            /**
+             * Run Id
+             * Format: uuid
+             * @description The check print the suggestion came from.
+             */
+            run_id: string;
+        };
+        /**
+         * VersionHistoryRead
+         * @description A version in the type's version list, with what changed against the version before it.
+         */
+        VersionHistoryRead: {
+            /** Change Note */
+            change_note: string | null;
+            /**
+             * Changed Fields
+             * @description Geometry fields (mm, as in `geometry`) that differ from the previous version, old → new; empty for version 1.
+             */
+            changed_fields: {
+                [key: string]: components["schemas"]["FieldChange"];
+            };
+            /** Created At */
+            created_at: string | null;
+            /** Created By */
+            created_by: string | null;
+            geometry: components["schemas"]["GeometryMm"];
+            /** Geometry Hash */
+            geometry_hash: string;
+            /**
+             * Restorable
+             * @description `POST …/versions/{n}/restore` is possible: an older version whose geometry differs from the newest, and no sheet is pinned to a newer one.
+             */
+            restorable: boolean;
+            /**
+             * Sheets
+             * @description Sheets of any state pinned to this version.
+             */
+            sheets: number;
             /** Version */
             version: number;
         };
@@ -4917,6 +7256,7 @@ export interface components {
         _PreviewRequest: {
             content_type: components["schemas"]["ContentType"];
             data: components["schemas"]["RawLabelData"];
+            item?: components["schemas"]["PreviewItem"] | null;
             layout_preset?: components["schemas"]["QlLayoutPreset"] | null;
             orientation?: components["schemas"]["LabelOrientation"] | null;
             /**
@@ -5011,6 +7351,23 @@ export interface components {
             trays?: components["schemas"]["TrayRead"][] | null;
             /** Updated At */
             updated_at: string;
+            /**
+             * Wiring
+             * @description Whether the hub is connected to this printer: wired, not_wired (it could not be wired when it was last attached) or disabled (switched off on purpose). Kept in memory: a restart retries
+             * @default wired
+             * @enum {string}
+             */
+            wiring: "wired" | "not_wired" | "disabled";
+            /**
+             * Wiring At
+             * @description When the last wiring attempt failed; null unless the printer is not wired
+             */
+            wiring_at?: string | null;
+            /**
+             * Wiring Reason
+             * @description Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config, secret_undecryptable (the stored SNMP community cannot be read with this hub's LABELYARD_SECRET_KEY; enter it again) or unexpected. Never the error text; null when wired, disabled or unknown
+             */
+            wiring_reason?: ("model_unknown" | "discovery_failed" | "invalid_config" | "secret_undecryptable" | "unexpected") | null;
         };
         /**
          * PrinterRead
@@ -5057,7 +7414,7 @@ export interface components {
             id: string;
             /**
              * Layout Defaults
-             * @description Stored label layout per tape width in mm (#258), keyed by the width as a string; the print dialog preselects it. A missing width uses the tape default (62 mm across/compact, else along)
+             * @description Stored label layout per tape width in mm (#258), keyed by the width as a string; the print dialog preselects it. A missing width uses the tape default (62 and 102 mm across/compact, else along)
              */
             layout_defaults?: {
                 [key: string]: components["schemas"]["LayoutDefault"];
@@ -5088,6 +7445,23 @@ export interface components {
             slug: string;
             /** Updated At */
             updated_at: string;
+            /**
+             * Wiring
+             * @description Whether the hub is connected to this printer: wired, not_wired (it could not be wired when it was last attached) or disabled (switched off on purpose). Kept in memory: a restart retries
+             * @default wired
+             * @enum {string}
+             */
+            wiring: "wired" | "not_wired" | "disabled";
+            /**
+             * Wiring At
+             * @description When the last wiring attempt failed; null unless the printer is not wired
+             */
+            wiring_at?: string | null;
+            /**
+             * Wiring Reason
+             * @description Why the printer is not wired, as a fixed code: model_unknown, discovery_failed, invalid_config, secret_undecryptable (the stored SNMP community cannot be read with this hub's LABELYARD_SECRET_KEY; enter it again) or unexpected. Never the error text; null when wired, disabled or unknown
+             */
+            wiring_reason?: ("model_unknown" | "discovery_failed" | "invalid_config" | "secret_undecryptable" | "unexpected") | null;
         };
     };
     responses: never;
@@ -5835,7 +8209,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The run is in another state (`run_not_awaiting_confirmation`, `run_not_stopped`, `run_not_held`), or a run that waited 15 minutes and gave up its pictures cannot draw them again from the stored labels (`run_pictures_lost`; discard it). */
+            /** @description The run is in another state (`run_not_awaiting_confirmation`, `run_not_stopped`, `run_not_held`), or a run that waited 15 minutes and gave up its pictures cannot draw them again from the stored labels (`run_pictures_lost`; discard it). `continue` and `reprint` also answer `media_kind_mismatch` when the batch's printer is a page printer (IPP) by now. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5941,7 +8315,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The run is in another state (`run_not_awaiting_confirmation`, `run_not_stopped`, `run_not_held`), or a run that waited 15 minutes and gave up its pictures cannot draw them again from the stored labels (`run_pictures_lost`; discard it). */
+            /** @description The run is in another state (`run_not_awaiting_confirmation`, `run_not_stopped`, `run_not_held`), or a run that waited 15 minutes and gave up its pictures cannot draw them again from the stored labels (`run_pictures_lost`; discard it). `continue` and `reprint` also answer `media_kind_mismatch` when the batch's printer is a page printer (IPP) by now. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6019,6 +8393,8 @@ export interface operations {
                 limit?: number;
                 /** @description Sort by creation time: ``oldest`` first (default) or ``newest`` first. With ``newest`` and a ``limit`` the latest jobs come back, not the first ones. */
                 order?: "oldest" | "newest";
+                /** @description Only the jobs printed with this calibration history entry (`GET /api/v1/printers/{id}/calibration/{tray}/history`): those that name it in `payload.calibration_history_id`, and jobs from before 1.8.0 whose calibration snapshot has the entry's values and that were created before the tray's next entry. */
+                calibration?: string | null;
             };
             header?: never;
             path?: never;
@@ -6148,6 +8524,58 @@ export interface operations {
             };
         };
     };
+    release_cells_api_v1_jobs__job_id__release_cells_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CellsReleased"];
+                };
+            };
+            /** @description Not an admin key. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The job is unknown and holds no cells. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `job_running`: the queue still runs the job. `job_pending`: a print is being submitted and may own cells of a job that has no row yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     resume_job_api_v1_jobs__job_id__resume_post: {
         parameters: {
             query?: never;
@@ -6198,6 +8626,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobRead"];
                 };
+            };
+            /** @description A sheet page holds a code the key may not read (`insufficient_scope`, `error_detail.reason` `qr_withheld`): only an admin key prints it again. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6284,6 +8719,54 @@ export interface operations {
             };
         };
     };
+    search_api_v1_lookup__app__get: {
+        parameters: {
+            query?: {
+                /** @description Words to match */
+                q?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                app: "snipeit" | "grocy" | "spoolman";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupPage"];
+                };
+            };
+            /** @description The integration cannot list or search its items. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request names an integration this hub does not have. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The integration failed or its upstream could not be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     lookup_api_v1_lookup__app___entity_id__get: {
         parameters: {
             query?: never;
@@ -6341,6 +8824,149 @@ export interface operations {
             };
         };
     };
+    list_preprint_presets_api_v1_preprint_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreprintPresetRead"][];
+                };
+            };
+        };
+    };
+    create_preprint_preset_api_v1_preprint_presets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreprintPresetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreprintPresetRead"];
+                };
+            };
+            /** @description The key exists (`preprint_preset_exists`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request: a zone is smaller than 1 mm (`invalid_geometry`, `error_detail.field` names it, e.g. `zones.0`), reaches outside the page (`preprint_zone_off_page`) or, on a change, covers a label cell of a type that links the preset (`preprint_zone_overlaps_cell`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_preprint_preset_api_v1_preprint_presets__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Preset key, e.g. `avery-zweckform`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Preprint preset not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A sheet type links the preset (`preset_in_use`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_preprint_preset_api_v1_preprint_presets__key__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Preset key, e.g. `avery-zweckform`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreprintPresetPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreprintPresetRead"];
+                };
+            };
+            /** @description Preprint preset not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request: a zone is smaller than 1 mm (`invalid_geometry`, `error_detail.field` names it, e.g. `zones.0`), reaches outside the page (`preprint_zone_off_page`) or, on a change, covers a label cell of a type that links the preset (`preprint_zone_overlaps_cell`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     create_print_job_api_v1_print_post: {
         parameters: {
             query?: never;
@@ -6363,7 +8989,7 @@ export interface operations {
                     "application/json": components["schemas"]["PrintJobResponse"];
                 };
             };
-            /** @description Known printer or render errors: `printer_disabled`, `tape_mismatch`, `media_type_mismatch`, `tape_empty`, `no_tape_loaded`, `printer_cover_open`, `printer_error`, `unsupported_tape`. Body: `{error_code, error_message, error_detail?}`; a disabled printer answers `{"error": "printer_disabled", "slug"}`. */
+            /** @description `media_kind_mismatch`: the default printer is a page printer (IPP). Known printer or render errors: `printer_disabled`, `tape_mismatch`, `media_type_mismatch`, `tape_empty`, `no_tape_loaded`, `printer_cover_open`, `printer_error`, `unsupported_tape`. Body: `{error_code, error_message, error_detail?}`; a disabled printer answers `{"error": "printer_disabled", "slug"}`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6388,6 +9014,13 @@ export interface operations {
             };
             /** @description `no_tape_printer`: no tape printer is configured. Known printer or render errors: `printer_offline`, `snmp_query_failed`. Body: `{error_code, error_message, error_detail?}`; a disabled printer answers `{"error": "printer_disabled", "slug"}`. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Known printer or render errors: `lookup-timeout`. Body: `{error_code, error_message, error_detail?}`; a disabled printer answers `{"error": "printer_disabled", "slug"}`. */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6471,6 +9104,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Known printer or render errors: `lookup-timeout`. Body: `{detail: {error_code, error_message, error_detail?}}`. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     print_sheet_api_v1_print__printer_key__sheet_post: {
@@ -6525,7 +9165,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`. */
+            /** @description Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an item whose label is larger than a cell keeps (`cell_label_too_large`, 4 KiB), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6606,7 +9246,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), a plan of more than one sheet (`preview_too_large`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`. */
+            /** @description Invalid request (`invalid_request`, field paths only), an unknown or disabled tray (`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an item whose label is larger than a cell keeps (`cell_label_too_large`), a plan of more than one sheet (`preview_too_large`), or an unknown integration (`integration_unknown_app`). Item errors carry `item_index`. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6642,13 +9282,33 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description A page took longer than `LABELYARD_RENDER_TIMEOUT_S` to draw (`render-timeout`). The drawing goes on: the key's next preview answers 429 `too-many-previews` until it has ended. */
+            /** @description A page took longer than `LABELYARD_RENDER_TIMEOUT_S` to draw (`render-timeout`). The drawing goes on: the key's next preview answers 429 `too-many-previews` until it has ended. Or the integration lookups did not finish within `integrations.lookup_batch_deadline_s` (`lookup-timeout`, with `item_index`). */
             504: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_printer_models_api_v1_printer_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterModelRead"][];
                 };
             };
         };
@@ -6815,14 +9475,12 @@ export interface operations {
                     "application/json": components["schemas"]["CalibrationRead"];
                 };
             };
-            /** @description Validation Error */
+            /** @description A value is out of range (`calibration_out_of_range`), the tray is unknown (`tray_unknown`), `run_id` names a run of another printer or tray (`run_not_for_this_tray`) or was printed for another version than `measured_on` (`run_version_mismatch`), `run_id` names a check print, whose readings verify the correction and are never one (`run_is_a_check_print`), or a probe print (`run_is_a_probe_print`), `readings` came without `measured_on` (`invalid_geometry`, `error_detail.field` is `measured_on`), has fewer than 3 or more than 200 entries (request validation), the readings lie on one line (`readings_insufficient`), or a reading names a gap outside the sheet (`invalid_geometry`, `error_detail.field` names the reading, such as `readings[0].col_gap`). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -6858,6 +9516,86 @@ export interface operations {
             };
         };
     };
+    record_check_readings_api_v1_printers__printer_id__calibration__tray__check_readings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Printer id (a page printer). */
+                printer_id: string;
+                /** @description Tray key. */
+                tray: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckReadingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetTypeLogRead"];
+                };
+            };
+            /** @description `run_id` names a run of another printer or tray (`run_not_for_this_tray`) or a page that is no check print (`run_not_a_check_print`), the tray is unknown (`tray_unknown`), the readings lie on one line (`readings_insufficient`), or a reading names a gap outside the sheet (`invalid_geometry`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_open_check_sheet_api_v1_printers__printer_id__calibration__tray__check_sheets_open_get: {
+        parameters: {
+            query: {
+                /** @description Sheet type key. */
+                type: string;
+                /** @description Defaults to the current version. */
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Printer id (a page printer). */
+                printer_id: string;
+                /** @description Tray key. */
+                tray: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckSheetOpen"] | null;
+                };
+            };
+            /** @description The key may not use this printer (`printer_not_allowed`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The sheet type has no crossings to measure (`calibration_type_unsuitable`), or its grid has more than 2500 cells (`calibration_grid_too_large`, with `cells` and `max_cells`). Other errors of the type, printer and tray lookups carry their own codes. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     fit_calibration_api_v1_printers__printer_id__calibration__tray__fit_post: {
         parameters: {
             query?: never;
@@ -6885,6 +9623,55 @@ export interface operations {
                     "application/json": components["schemas"]["FitResponse"];
                 };
             };
+            /** @description `run_id` names a run of another printer or tray (`run_not_for_this_tray`) or was printed for another version (`run_version_mismatch`), the readings lie on one line (`readings_insufficient`), or a reading names a gap outside the sheet (`invalid_geometry`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_calibration_history_api_v1_printers__printer_id__calibration__tray__history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Printer id (a page printer). */
+                printer_id: string;
+                /** @description Tray key. */
+                tray: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationHistoryRead"][];
+                };
+            };
+            /** @description The key may not use this printer (`printer_not_allowed`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such printer (`printer_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -6893,6 +9680,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    restore_calibration_api_v1_printers__printer_id__calibration__tray__history__entry_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Printer id (a page printer). */
+                printer_id: string;
+                /** @description Tray key. */
+                tray: string;
+                /** @description History entry id. */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationRead"];
+                };
+            };
+            /** @description The key lacks the admin scope (`insufficient_scope`) or may not use this printer (`printer_not_allowed`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such printer, or no such entry on this printer and tray (`calibration_history_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The tray is not an enabled tray of the printer (`tray_unknown`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6923,8 +9762,56 @@ export interface operations {
                     "application/json": components["schemas"]["PageJobAccepted"];
                 };
             };
-            /** @description The printer is a tape printer (`media_kind_mismatch`), is not known to the print queue (`printer-unavailable`), or the device behind it changed (`printer-identity-mismatch`). */
+            /** @description The printer is a tape printer (`media_kind_mismatch`), is not known to the print queue (`printer-unavailable`), the device behind it changed (`printer-identity-mismatch`), or `check_sheet` `next` found no open check sheet with a free pass (`check_sheet_full`). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The sheet type has no crossings to measure (`calibration_type_unsuitable`), or its grid has more than 2500 cells (`calibration_grid_too_large`, with `cells` and `max_cells`). Other errors of the type, printer and tray lookups carry their own codes. The run code would not fit its QR symbol at 0.25 mm modules (`calibration_qr_too_large`, with `length`, `version_needed` and `max_version`); it is never shortened. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_calibration_page_layout_api_v1_printers__printer_id__calibration__tray__page_layout_get: {
+        parameters: {
+            query: {
+                /** @description Sheet type key. */
+                type: string;
+                /** @description Defaults to the current version. */
+                version?: number | null;
+                /** @description `check_page` is printed with the tray's stored correction. */
+                kind?: "calibration_page" | "check_page";
+                /** @description With `check_page`: the page is pass 1 of a check sheet (as `check_sheet` on the print request); `passes_total` counts the sheet's passes and `run_line_slots` the slots pass 1 reserves for them. Without it the check page is the single full page, one pass. Ignored for `calibration_page`. */
+                check_sheet?: ("new" | "next") | null;
+            };
+            header?: never;
+            path: {
+                /** @description Printer id (a page printer). */
+                printer_id: string;
+                /** @description Tray key. */
+                tray: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageLayoutSummary"];
+                };
+            };
+            /** @description The key may not use this printer (`printer_not_allowed`). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6932,6 +9819,27 @@ export interface operations {
             };
             /** @description The sheet type has no crossings to measure (`calibration_type_unsuitable`), or its grid has more than 2500 cells (`calibration_grid_too_large`, with `cells` and `max_cells`). Other errors of the type, printer and tray lookups carry their own codes. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A render of the key is stuck past the time limit (`too-many-previews`). The body has the rate limit's shape (`retry_after_seconds`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No render slot became free in time (`render-unavailable`). The layout measures the page's text and shares the render slots with the downloads. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The layout took longer than `LABELYARD_RENDER_TIMEOUT_S` (`render-timeout`). */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6995,6 +9903,178 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    print_probe_page_api_v1_printers__printer_id__calibration__tray__probe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Printer id (a page printer). */
+                printer_id: string;
+                /** @description Tray key. */
+                tray: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeJobAccepted"];
+                };
+            };
+            /** @description The key lacks the print scope (`insufficient_scope`) or may not use this printer (`printer_not_allowed`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such printer (`printer_not_found`) or sheet type. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The printer is disabled (`printer_disabled`), is a tape printer (`media_kind_mismatch`), its fresh status says it is offline (`printer-offline`; a stale status never refuses), it is not known to the print queue (`printer-unavailable`), or the device behind it changed (`printer-identity-mismatch`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The tray is not an enabled tray of the printer (`tray_unknown`), or the grid has more than 2500 cells (`calibration_grid_too_large`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    download_probe_page_api_v1_printers__printer_id__calibration__tray__probe_pdf_get: {
+        parameters: {
+            query: {
+                /** @description Sheet type key. */
+                type: string;
+                /** @description Defaults to the current version. */
+                version?: number | null;
+                /** @description The measurement sheet: with the millimetre grid, uncorrected. */
+                grid?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Printer id (a page printer). */
+                printer_id: string;
+                /** @description Tray key. */
+                tray: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The probe page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description The key may not use this printer (`printer_not_allowed`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The tray is not an enabled tray of the printer (`tray_unknown`), or the grid has more than 2500 cells (`calibration_grid_too_large`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A render of the key is stuck past the time limit (`too-many-previews`). The body has the rate limit's shape (`retry_after_seconds`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No render slot became free in time (`render-unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The page took longer than `LABELYARD_RENDER_TIMEOUT_S` to draw (`render-timeout`). */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_calibration_runs_api_v1_printers__printer_id__calibration__tray__runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Printer id (a page printer). */
+                printer_id: string;
+                /** @description Tray key. */
+                tray: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationRunRead"][];
+                };
+            };
+            /** @description The key may not use this printer (`printer_not_allowed`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such printer (`printer_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -7365,6 +10445,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Known printer or render errors: `lookup-timeout`. Body: a problem under `detail` (`type` is the code, `title` the message, structured values in `extensions`). */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     put_tray_loading_api_v1_printers__printer_id__trays__tray__loading_put: {
@@ -7531,11 +10618,22 @@ export interface operations {
             /** @description PNG label bitmap */
             200: {
                 headers: {
+                    /** @description ``spool_basic``: the spool layout asked for fell back to it, the integration returned no spool data for the item */
+                    "X-Labelyard-Fallback"?: "spool_basic";
+                    /** @description ``withheld``: a stand-in QR (read scope, no web address) */
+                    "X-Labelyard-QR"?: "withheld";
                     [name: string]: unknown;
                 };
                 content: {
                     "image/png": unknown;
                 };
+            };
+            /** @description ``item`` names an item the integration does not have */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unsupported tape width or orientation */
             409: {
@@ -7546,6 +10644,34 @@ export interface operations {
             };
             /** @description Data missing required fields, or QR payload too long */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A render of this key is in progress (`too-many-previews`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ``item``: the integration failed or could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ``item``: the integration is not configured, or no render slot is free (`render-unavailable`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The preview took too long to draw (`render-timeout`) */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7676,6 +10802,133 @@ export interface operations {
             };
         };
     };
+    list_catalog_api_v1_sheet_catalog_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                page?: ("A4" | "Letter") | null;
+                vendor?: string | null;
+                /** @description Label width, ±0.5 mm. */
+                w?: number | null;
+                /** @description Label height, ±0.5 mm. */
+                h?: number | null;
+                verified?: boolean | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_catalog_entry_api_v1_sheet_catalog__key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Entry key, e.g. `avery-5160`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogEntryDetail"];
+                };
+            };
+            /** @description No catalog entry under this key (`catalog_entry_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_catalog_entry_api_v1_sheet_catalog__key__install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Entry key, e.g. `avery-5160`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstallRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogWriteRead"];
+                };
+            };
+            /** @description No catalog entry under this key (`catalog_entry_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `type_exists`, `prefix_taken`, `backing_design_shared`, `backing_design_differs` or `preprint_preset_differs`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `as_new_key` is reserved or invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     find_cells_api_v1_sheet_cells_get: {
         parameters: {
             query: {
@@ -7720,6 +10973,11 @@ export interface operations {
                 /** @description Label height, ±0.5 mm. */
                 h?: number | null;
                 include_archived?: boolean;
+                limit?: number | null;
+                offset?: number;
+                sort?: "key" | "usage" | "last_used";
+                usage_state?: ("in_use" | "used_before" | "unused") | null;
+                unused_since?: string | null;
             };
             header?: never;
             path?: never;
@@ -7730,6 +10988,8 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description The next page, `rel="next"`; absent on the last page. */
+                    Link?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7767,6 +11027,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetTypeRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_unused_sheet_types_api_v1_sheet_types_delete_unused_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteUnusedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteUnusedResult"];
+                };
+            };
+            /** @description A key names no type (`error_detail.keys`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description A type has sheets or is named in a setting. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    sheet_type_facets_api_v1_sheet_types_facets_get: {
+        parameters: {
+            query?: {
+                page?: ("A4" | "Letter") | null;
+                /** @description Key, codes, description. */
+                q?: string | null;
+                /** @description Label width, ±0.5 mm. */
+                w?: number | null;
+                /** @description Label height, ±0.5 mm. */
+                h?: number | null;
+                include_archived?: boolean;
+                usage_state?: ("in_use" | "used_before" | "unused") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetTypeFacets"];
                 };
             };
             /** @description Validation Error */
@@ -7824,7 +11174,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The document is invalid, or with `mode=new_version` a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7904,7 +11254,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Type is in use or not custom. */
+            /** @description Type has sheets or is named in a setting. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7958,7 +11308,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description A field is invalid, `id_cell` is outside the sheet (`id_cell_out_of_range`) or the design is for another page size (`backing_design_page_size_mismatch`). */
+            /** @description A field is invalid, `id_cell` is outside the sheet (`id_cell_out_of_range`), the design or preset is for another page size (`backing_design_page_size_mismatch`, `preprint_preset_page_size_mismatch`), the code position leaves the page or covers a cell (`id_position_off_page`, `id_position_overlaps_cell`) or a zone does (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `error_detail.field` names it). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8000,6 +11350,56 @@ export interface operations {
                 };
             };
             /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    catalog_update_sheet_type_api_v1_sheet_types__key__catalog_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Type key, e.g. `avery-l4736`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogWriteRead"];
+                };
+            };
+            /** @description Sheet type not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description `locally_edited`, `no_update`, `backing_design_differs`, `backing_design_shared` or `preprint_preset_differs`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description When the entry adds a geometry version, a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8053,6 +11453,191 @@ export interface operations {
             };
         };
     };
+    get_sheet_type_id_placement_api_v1_sheet_types__key__id_placement_get: {
+        parameters: {
+            query?: {
+                tray?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Type key, e.g. `avery-l4736`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdPlacementRow"][];
+                };
+            };
+            /** @description Sheet type not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_sheet_type_log_api_v1_sheet_types__key__log_get: {
+        parameters: {
+            query?: {
+                /** @description Only entries of this printer. */
+                printer?: string | null;
+                /** @description Only entries of this tray. */
+                tray?: string | null;
+                /** @description Only entries of this kind. */
+                kind?: ("check_print" | "verified" | "new_version" | "catalog_update" | "note") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Type key, e.g. `avery-l4736`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetTypeLogRead"][];
+                };
+            };
+            /** @description Sheet type not found (`sheet_type_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    add_sheet_type_log_note_api_v1_sheet_types__key__log_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Type key, e.g. `avery-l4736`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogNoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetTypeLogRead"];
+                };
+            };
+            /** @description Sheet type or printer not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The note is too long (`label_too_long`), `tray` came without `printer_id` (`invalid_geometry`, `error_detail.field` is `tray`) or is no tray of that printer (`tray_unknown`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_sheet_type_log_entry_api_v1_sheet_types__key__log__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Type key, e.g. `avery-l4736`. */
+                key: string;
+                /** @description Log entry id. */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogEntryPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetTypeLogRead"];
+                };
+            };
+            /** @description Sheet type or entry not found (`sheet_type_log_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The note is too long (`label_too_long`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
     unarchive_sheet_type_api_v1_sheet_types__key__unarchive_post: {
         parameters: {
             query?: never;
@@ -8072,6 +11657,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetTypeRead"];
+                };
+            };
+            /** @description Sheet type not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_sheet_type_versions_api_v1_sheet_types__key__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Type key, e.g. `avery-l4736`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionHistoryRead"][];
                 };
             };
             /** @description Sheet type not found. */
@@ -8128,7 +11754,61 @@ export interface operations {
                     "application/json": components["schemas"]["SheetApiErrorResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The geometry is invalid or unchanged (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    add_sheet_type_version_from_suggestion_api_v1_sheet_types__key__versions_from_suggestion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Type key, e.g. `avery-l4736`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionFromSuggestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRead"];
+                };
+            };
+            /** @description Sheet type not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The type has a newer version (`run_version_not_current`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The run is not a check print of this type (`run_not_for_this_type`, `run_not_a_check_print`), gives no suggestion (`suggestion_unavailable`), no value was sent (request validation), the geometry is invalid or unchanged (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8181,6 +11861,57 @@ export interface operations {
             };
         };
     };
+    restore_sheet_type_version_api_v1_sheet_types__key__versions__n__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Type key, e.g. `avery-l4736`. */
+                key: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRead"];
+                };
+            };
+            /** @description Sheet type not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description A sheet uses a newer version (`newer_version_in_use`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The geometry is the newest version's (`invalid_geometry`), or a keep-out zone of the type or its preset, or the sheet code position, would leave the new geometry's page or cover one of its cells (`preprint_zone_off_page`, `preprint_zone_overlaps_cell`, `id_position_off_page`, `id_position_overlaps_cell`; `error_detail.field` names the zone or field). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
     list_sheets_api_v1_sheets_get: {
         parameters: {
             query?: {
@@ -8190,6 +11921,12 @@ export interface operations {
                 state?: "active" | "full" | "discarded" | "all";
                 /** @description Part of the code. */
                 q?: string | null;
+                /** @description Only sheets whose code on the back is not confirmed yet. */
+                back_missing?: boolean;
+                /** @description Leave out active sheets without a free cell. */
+                hide_used_up?: boolean;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -8200,6 +11937,10 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description The next page, `<…?limit=…&offset=…>; rel="next"` (a relative reference with the other query parameters kept); absent on the last page. */
+                    Link?: string;
+                    /** @description Only with `hide_used_up=true`: how many sheets matching the other filters it left out, over all pages. */
+                    "X-Used-Up-Hidden"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8239,7 +11980,7 @@ export interface operations {
                     "application/json": components["schemas"]["SheetCreated"];
                 };
             };
-            /** @description These credentials may not use the printer. */
+            /** @description These credentials may not use the printer, or they are restricted to printers and the request names none (`printer_not_allowed`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8371,6 +12112,48 @@ export interface operations {
             };
             /** @description Sheet type not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    purge_sheets_api_v1_sheets_purge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurgeResult"];
+                };
+            };
+            /** @description Not an admin key. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8759,6 +12542,119 @@ export interface operations {
             };
         };
     };
+    get_cell_label_api_v1_sheets__code__cells__n__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sheet code, e.g. `L4736-0002`. */
+                code: string;
+                /** @description Cell number, 1-based. */
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CellLabelRead"];
+                };
+            };
+            /** @description Sheet not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The cell number is outside the sheet (`cell_out_of_range`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_cell_preview_api_v1_sheets__code__cells__n__preview_png_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sheet code, e.g. `L4736-0002`. */
+                code: string;
+                /** @description Cell number, 1-based. */
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cell's label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Sheet not found, or no label is recorded for the cell (`cell_label_not_recorded`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The cell number is outside the sheet (`cell_out_of_range`), or the stored label cannot be drawn (`cell_preview_unavailable`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description A render of this key is in progress (`too-many-previews`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description No render slot is free (`render-unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+            /** @description The render took too long (`render-timeout`). */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetApiErrorResponse"];
+                };
+            };
+        };
+    };
     discard_sheet_api_v1_sheets__code__discard_post: {
         parameters: {
             query?: never;
@@ -8987,12 +12883,19 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Known printer or render errors: `lookup-timeout`. Body: `{error_code, error_message, error_detail?}`; a disabled printer answers `{"error": "printer_disabled", "slug"}`. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     grocy_label_webhook_api_v1_webhook_grocy_label_post: {
         parameters: {
             query?: {
-                /** @description A Labelyard API key with the print scope (D24, ADR 0027). Read from a literal 'token=' parameter only; the X-Label-Hub-Key header wins when both are sent. The hub hides the value in its own logs */
+                /** @description A Labelyard API key with the print scope (D24, ADR 0059). Read from a literal 'token=' parameter only; the X-Label-Hub-Key header wins when both are sent. The hub hides the value in its own logs */
                 token?: string;
             };
             header?: {
@@ -9163,6 +13066,13 @@ export interface operations {
             };
             /** @description The webhook key is not configured, no enabled tape printer, or `integration_not_configured` (problem body). Known printer or render errors: `printer_offline`, `snmp_query_failed`. Body: `{error_code, error_message, error_detail?}`; a disabled printer answers `{"error": "printer_disabled", "slug"}`. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Known printer or render errors: `lookup-timeout`. Body: `{error_code, error_message, error_detail?}`; a disabled printer answers `{"error": "printer_disabled", "slug"}`. */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

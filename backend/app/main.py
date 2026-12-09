@@ -15,8 +15,8 @@ Routers live under :mod:`app.api` and are mounted here. Keeping the app
 instance in one place makes it trivial for tests to import.
 
 See:
-    docs/decisions/0002-python-fastapi-backend.md — choice of FastAPI
-    docs/decisions/0011-openapi-as-api-contract.md — /openapi.json contract
+    docs/decisions/0037-python-fastapi-backend.md — choice of FastAPI
+    docs/decisions/0045-openapi-contract-scalar-docs-generated-ui-types.md — /openapi.json contract
 """
 
 from __future__ import annotations
@@ -108,6 +108,7 @@ from app.api.routes import info as info_routes
 from app.api.routes import jobs as jobs_routes
 from app.api.routes import lookup as lookup_routes
 from app.api.routes import notices as notices_routes
+from app.api.routes import printer_models as printer_models_routes
 from app.api.routes import printer_roll as printer_roll_routes
 from app.api.routes import printers as printers_routes
 from app.api.routes import qr as qr_routes
@@ -119,9 +120,11 @@ from app.api.routes.admin_printers_api import router as admin_printers_api_route
 from app.api.routes.backing_designs import router as backing_designs_router
 from app.api.routes.calibration import router as calibration_router
 from app.api.routes.capabilities import router as capabilities_router
+from app.api.routes.preprint_presets import router as preprint_presets_router
 from app.api.routes.print import render_router
 from app.api.routes.print import router as print_router
 from app.api.routes.settings_api import router as settings_api_router
+from app.api.routes.sheet_catalog import router as sheet_catalog_router
 from app.api.routes.sheet_types import router as sheet_types_router
 from app.api.routes.sheets import router as sheets_router
 from app.api.routes.tray_loading import router as tray_loading_router
@@ -131,6 +134,8 @@ from app.auth.sessions import purge_expired as purge_expired_sessions
 from app.auth.sessions import warn_if_insecure as warn_if_insecure_cookies
 from app.build_info import PROJECT_LICENSE, public_repo_url
 from app.calibration.page import render_calibration_page
+from app.calibration.probe import render_probe_page
+from app.calibration.runs import RUN_PAGE_KINDS, RunMediaSource
 from app.config import get_settings
 from app.config_legacy import listen_port_warning, report_from_process, warn_legacy_env
 from app.db.engine import async_session, engine
@@ -140,6 +145,7 @@ from app.db.lifespan import (
     verify_alembic_at_head,
 )
 from app.db.session import get_session
+from app.integrations import links as integration_links
 from app.integrations.registry import IntegrationRegistry
 from app.observability.access_log import install_access_log
 from app.observability.log_buffer import install_log_buffer
@@ -150,14 +156,17 @@ from app.printer_models.registry import ModelRegistry
 from app.repositories import printer_status_cache as printer_status_cache_repo
 from app.repositories import printers as printers_repo
 from app.schemas.readiness import ReadinessResponse
+from app.services import lookup_gate, render_slots
 from app.services.cleanup_task import CleanupTask
 from app.services.event_bus import EventBus
 from app.services.job_store_sqlite import SQLiteJobStore
 from app.services.layout_engine import LayoutEngine
 from app.services.page_jobs import (
+    register_media_source_listener,
     register_outcome_handler,
     register_page_renderer,
     register_recovery_check,
+    unregister_media_source_listener,
     unregister_outcome_handler,
     unregister_recovery_check,
 )
@@ -168,8 +177,10 @@ from app.services.producers.print_queue_producer import PrintQueueProducer
 from app.services.producers.printer_pause_producer import PrinterPauseProducer
 from app.services.readiness import build_readiness_response
 from app.settings_store import SettingsStore
+from app.sheets import limits as sheet_limits
 from app.sheets.back_side import render_sheet_back_page, render_tray_loading_page
 from app.sheets.grocy_sheet import GrocySheetLabels
+from app.sheets.naming import reserve_static_segments
 from app.sheets.outcome import SheetCellsOutcome, sweep_orphan_reservations
 from app.sheets.sheet_page import render_sheet_page
 from app.sheets.sweep import SheetReservationSweep
@@ -178,7 +189,7 @@ from app.web.no_store import add_no_store
 from app.web.spa import add_security_headers, mount_spa
 from app.web.version_header import add_version_header
 
-# Per ADR 0011 we pin the OpenAPI version explicitly rather than relying on
+# Per ADR 0045 we pin the OpenAPI version explicitly rather than relying on
 # FastAPI's default, so a FastAPI upgrade can't drift the API contract version.
 OPENAPI_VERSION = "3.1.0"
 
@@ -220,7 +231,7 @@ class Healthz(BaseModel):
 def _pinned_openapi_schema(app: FastAPI) -> Any:
     """Build the OpenAPI schema with an explicitly pinned version.
 
-    Per ADR 0011 we lock the OpenAPI document version to a known value so a
+    Per ADR 0045 we lock the OpenAPI document version to a known value so a
     future FastAPI upgrade can't silently change it. We do this by overriding
     ``app.openapi`` with a function that calls FastAPI's own ``get_openapi``
     with our chosen ``openapi_version`` — that is the framework-supported
@@ -309,13 +320,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await run_migrations()
     await verify_alembic_at_head(settings)
 
-    # Sheet type archive: seed the shipped types. A failure is logged and never blocks startup.
+    # Sheet types ship as a catalog (ADR 0060): nothing is inserted on start. The one-time
+    # catalog step gives an upgraded installation's seeded types their provenance; it records
+    # its own failure as a notice and runs again on the next start. Never blocks startup.
     try:
-        from app.seed.sheet_seed import run_sheet_seed
+        from app.catalog.upgrade import run_catalog_migration
 
-        await run_sheet_seed(async_session)
+        await run_catalog_migration(async_session)
     except Exception:
-        _log.exception("Sheet type seeding failed; continuing without it")
+        _log.exception("Sheet type catalog step failed; continuing without it")
 
     # 2. Plugin registries (idempotent — skips already-registered names).
     # Re-run if the registry was cleared (e.g. by test fixtures that call
@@ -353,6 +366,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         _bind = getattr(_plugin, "bind", None)
         if callable(_bind):
             _bind(settings_store)
+    # #247, ADR 0033: the print paths read the integrations' web addresses from the store.
+    _previous_link_settings = integration_links.bind_settings(settings_store)
+    # #405: the deadline over the lookups of one fan-out request follows the setting live.
+    lookup_gate.bind_batch_deadline(
+        lambda: float(settings_store.get("integrations.lookup_batch_deadline_s"))
+    )
+    # #405: the number of concurrent renders follows the setting (applies once idle).
+    render_slots.bind_max_concurrent(lambda: int(settings_store.get("render.max_concurrent")))
+    # #204: the caps on active sheets follow the settings live.
+    _previous_sheet_caps = sheet_limits.bind_caps(
+        lambda: sheet_limits.SheetCaps(
+            max_active=int(settings_store.get("sheets.max_active")),
+            max_active_per_type=int(settings_store.get("sheets.max_active_per_type")),
+        )
+    )
     # -------------------------------------------------------------------------
 
     # Phase 2: JobStore + CleanupTask
@@ -413,6 +441,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     register_outcome_handler("sheet_page", sheet_outcome)
     sheet_recovery = sheet_outcome.may_recover  # one bound method: unregister compares by identity
     register_recovery_check("sheet_page", sheet_recovery)
+    # #336: the tray a calibration page was really printed from goes to its run (ADR 0061).
+    run_media_source = RunMediaSource(async_session)
+    for _run_kind in RUN_PAGE_KINDS:  # calibration and check pages, probe pages (#241)
+        register_media_source_listener(_run_kind, run_media_source)
     # Persisted manual pauses must be in place before any worker task exists.
     async with async_session() as _pause_session:
         _initially_paused = await load_manual_pauses(_pause_session)
@@ -444,6 +476,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await cleanup_task.stop()
         unregister_outcome_handler("sheet_page", sheet_outcome)
         unregister_recovery_check("sheet_page", sheet_recovery)
+        for _run_kind in RUN_PAGE_KINDS:
+            unregister_media_source_listener(_run_kind, run_media_source)
         await engine.dispose()
         # Close shared HTTP clients held by integration plugins that support it.
         # Plugins that pre-date connection pooling may not have aclose(); skip them.
@@ -456,6 +490,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # plugin instances rather than reusing stale ones whose httpx pools have
         # already been closed.
         IntegrationRegistry.clear()
+        integration_links.bind_settings(_previous_link_settings)
+        sheet_limits.bind_caps(_previous_sheet_caps)
 
 
 class _LifespanManager:
@@ -616,6 +652,7 @@ register_page_renderer("sheet_page", render_sheet_page)
 register_page_renderer("test_page", render_test_page)
 register_page_renderer("sheet_back_page", render_sheet_back_page)
 register_page_renderer("tray_loading_page", render_tray_loading_page)
+register_page_renderer("probe_page", render_probe_page)
 
 
 def _may_name_default_printer(auth: AuthContext | None, state: Any) -> bool:
@@ -624,6 +661,20 @@ def _may_name_default_printer(auth: AuthContext | None, state: Any) -> bool:
     if auth is None or pid is None or not auth.allowed_printer_ids:
         return True
     return str(pid) in auth.allowed_printer_ids
+
+
+def _reserve_sheet_type_keys(paths: list[str]) -> None:
+    """Reserve every fixed path segment under ``/api/v1/sheet-types/`` as a type key.
+
+    ``paths`` are the paths of the routes of the included routers (``APIRoute.path`` carries the
+    router's prefix). Without a single route under that prefix the derivation found nothing it
+    is meant to protect: the start fails loudly instead of reserving nothing (as it silently did
+    while it read ``app.routes``, which FastAPI 0.165 fills with included routers without paths).
+    """
+    lead = "/api/v1/sheet-types/"
+    if not any(path.startswith(lead) for path in paths):
+        raise RuntimeError("no route under /api/v1/sheet-types/: reserved type keys unknown")
+    reserve_static_segments("/api/v1/sheet-types", paths)
 
 
 def create_app() -> _LifespanManager:
@@ -650,7 +701,7 @@ def create_app() -> _LifespanManager:
         redoc_url=None,
         license_info={"name": PROJECT_LICENSE, "identifier": PROJECT_LICENSE},
     )
-    # Pin the OpenAPI document version per ADR 0011 via the supported
+    # Pin the OpenAPI document version per ADR 0045 via the supported
     # extension point: replace `app.openapi` with our wrapped builder.
     app.openapi = lambda: _pinned_openapi_schema(app)  # type: ignore[method-assign]
 
@@ -717,32 +768,45 @@ def create_app() -> _LifespanManager:
         return body
 
     register_error_handlers(app)
-    app.include_router(print_router)
-    app.include_router(render_router)
-    app.include_router(batch_routes.router)
-    app.include_router(batches_routes.router)
-    app.include_router(events_v1_routes.router)
-    app.include_router(printers_routes.router)
-    app.include_router(printer_roll_routes.router)
-    app.include_router(jobs_routes.router)
-    app.include_router(lookup_routes.router)
-    app.include_router(webhooks_routes.router)
-    app.include_router(grocy_label_routes.router)
-    app.include_router(qr_routes.router)
-    app.include_router(admin_api_keys_router)
-    app.include_router(auth_session_routes.router)
-    app.include_router(admin_printers_api_router)
-    app.include_router(settings_api_router)
-    app.include_router(sheet_types_router)
-    app.include_router(backing_designs_router)
-    app.include_router(sheets_router)
-    app.include_router(sheet_print_routes.router)
-    app.include_router(calibration_router)
-    app.include_router(tray_loading_router)
-    app.include_router(test_print_routes.router)
-    app.include_router(capabilities_router)
-    app.include_router(info_routes.router)
-    app.include_router(notices_routes.router)
+    api_routers = [
+        print_router,
+        render_router,
+        batch_routes.router,
+        batches_routes.router,
+        events_v1_routes.router,
+        printers_routes.router,
+        printer_roll_routes.router,
+        jobs_routes.router,
+        lookup_routes.router,
+        webhooks_routes.router,
+        grocy_label_routes.router,
+        qr_routes.router,
+        admin_api_keys_router,
+        auth_session_routes.router,
+        admin_printers_api_router,
+        printer_models_routes.router,
+        settings_api_router,
+        sheet_types_router,
+        sheet_catalog_router,
+        backing_designs_router,
+        preprint_presets_router,
+        sheets_router,
+        sheet_print_routes.router,
+        calibration_router,
+        tray_loading_router,
+        test_print_routes.router,
+        capabilities_router,
+        info_routes.router,
+        notices_routes.router,
+    ]
+    for api_router in api_routers:
+        app.include_router(api_router)
+    # A type key equal to a fixed path segment under /api/v1/sheet-types/ would be shadowed by that
+    # route. Derived from the routes of every included router (not only one), so a route added
+    # later reserves its segment too; the floor in ``naming`` covers callers without routes.
+    _reserve_sheet_type_keys(
+        [getattr(route, "path", "") for api_router in api_routers for route in api_router.routes]
+    )
 
     # #164: inside the security headers and the access log, around every router.
     install_body_limit(app)

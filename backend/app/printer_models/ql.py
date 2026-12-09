@@ -3,7 +3,7 @@
 
 """Phase 1i Sub-Task G: QL-Series Printer-Model.
 
-Naming follows pt.py (ADR 0004 — m2-Fix: ql.py, not ql_series.py).
+Naming follows pt.py (ADR 0038 — m2-Fix: ql.py, not ql_series.py).
 
 Tape data sourced from:
   brother_ql.labels.ALL_LABELS — endless (continuous) DK labels.
@@ -16,7 +16,7 @@ die-cut labels can be added in a future phase with their own MediaType entry.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 from uuid import UUID, uuid4
 
 from PIL import Image
@@ -102,28 +102,54 @@ QL_DK_ENDLESS_TAPES: tuple[TapeSpec, ...] = (
         cutter_min_length_mm=0,
     ),
 )
+"""The endless DK rolls of the QL-820NWB (62 mm head)."""
+
+QL_DK_102_ENDLESS_TAPES: tuple[TapeSpec, ...] = (
+    TapeSpec(
+        width_mm=102,
+        media_type=MediaType.CONTINUOUS_LENGTH_TAPE,
+        print_area_pins=1164,  # brother_ql label "102": dots_printable (1164, 0) at 300 dpi
+        print_area_dots=1164,
+        bytes_per_raster=146,  # ceil(1164/8) = 146
+        min_length_mm=0,
+        max_length_mm=30480,
+        cutter_min_length_mm=0,
+    ),
+)
+"""The 102 mm endless DK roll, which only the wide QL models take (#259)."""
+
+QL_DK_1110_ENDLESS_TAPES: tuple[TapeSpec, ...] = QL_DK_ENDLESS_TAPES + QL_DK_102_ENDLESS_TAPES
+"""The endless DK rolls of the QL-1110NWB: the QL-820NWB's rolls plus 102 mm. It is the wide model
+of the same family, so a 62 mm roll prints on it with the same 696 dots (brother_ql label ``"62"``;
+the model's ``additional_offset_r`` centres it on the wider head). brother-ql-next 0.12 lists the
+QL-1110NWB in no label's ``restricted_to_models``; nothing in the library reads that list.
+Die-cut rolls are refused on every QL model (``media_type_mismatch``)."""
 
 
 _ql_log = logging.getLogger(__name__)
 
 
-class QL820NWBDriver:
-    """Driver for the Brother QL-820NWB. Bound to one PrinterBackend at construction.
+class _QLDriverBase:
+    """What every QL driver shares: status, queue printer, tape descriptions (#259).
 
-    Implements PrinterModel structurally (duck-typed) and provides
-    make_queue_printer() for the lifespan printer queue.
-
-    QL-820NWB specs:
-      - 300 DPI (horizontal and vertical)
-      - 696 print-head pins (62mm tape — maximum)
-      - two_color capable (black + red on DK-2251), but red=False in Phase 1i
+    Implements PrinterModel structurally (duck-typed) and provides make_queue_printer() for the
+    lifespan printer queue. Has no ``model_id``, so the registry scan never registers it; each
+    model is a subclass with its own ids, head and tapes (ADR 0038: the driver is the only place a
+    model is named).
     """
 
-    model_id = "QL-820NWB"
-    pjl_signatures: ClassVar[list[str]] = ["QL-820NWB"]
-    snmp_model_oid_value_substr = "QL-820NWB"
-    dpi = (300, 300)
-    print_head_pins = 696  # maximum for 62mm tape
+    model_id: ClassVar[str]
+    pjl_signatures: ClassVar[list[str]]
+    snmp_model_oid_value_substr: ClassVar[str]
+    dpi: ClassVar[tuple[int, int]]
+    print_head_pins: ClassVar[int]
+    backend: ClassVar[Literal["ptouch", "brother_ql"]] = "brother_ql"
+    family: ClassVar[Literal["pt", "ql"]] = "ql"
+    supported_tapes: ClassVar[tuple[TapeSpec, ...]]
+    has_cutter: ClassVar[bool] = True
+    half_cut_supported: ClassVar[bool] = False  # the half cut is a P-touch feature
+    two_color: ClassVar[bool] = False
+    untested: ClassVar[bool] = True
 
     def __init__(self, backend: PrinterBackend) -> None:
         self._backend = backend
@@ -164,7 +190,7 @@ class QL820NWBDriver:
         PTP750WDriver pattern).
         """
         raise NotImplementedError(
-            "QL820NWBDriver delegates encoding to backend.print_image() via "
+            f"{type(self).__name__} delegates encoding to backend.print_image() via "
             "the brother_ql library. build_print_job() has no caller in Phase 1i."
         )
 
@@ -174,7 +200,7 @@ class QL820NWBDriver:
         Falls back to ``"<N>mm DK"`` for unknown widths so the method never
         raises (mirrors PTP750WDriver.describe_tape Finding F6 fix).
         """
-        for spec in QL_DK_ENDLESS_TAPES:
+        for spec in self.supported_tapes:
             if spec.width_mm == width_mm:
                 return TapeDescription(label=f"{width_mm}mm DK")
         return TapeDescription(label=f"{width_mm}mm DK")
@@ -196,13 +222,50 @@ class QL820NWBDriver:
         )
 
 
+class QL820NWBDriver(_QLDriverBase):
+    """Driver for the Brother QL-820NWB. Bound to one PrinterBackend at construction.
+
+    QL-820NWB specs:
+      - 300 DPI (horizontal and vertical)
+      - 696 print-head pins (62mm tape — maximum)
+      - two_color capable (black + red on DK-2251), but red=False in Phase 1i
+    """
+
+    model_id = "QL-820NWB"
+    pjl_signatures: ClassVar[list[str]] = ["QL-820NWB"]
+    snmp_model_oid_value_substr = "QL-820NWB"
+    dpi = (300, 300)
+    print_head_pins = 696  # printable dots of the 62 mm roll (the head has 720 pins)
+    supported_tapes: ClassVar[tuple[TapeSpec, ...]] = QL_DK_ENDLESS_TAPES
+    two_color: ClassVar[bool] = True  # black and red on DK-2251; printed black only (red=False)
+    untested: ClassVar[bool] = False
+
+
+class QL1110NWBDriver(_QLDriverBase):
+    """Driver for the Brother QL-1110NWB on continuous DK rolls from 12 to 102 mm (#259).
+
+    300 dpi, 1164 printable pins on 102 mm (``brother_ql`` label ``"102"``), black only
+    (``brother_ql`` model ``two_color=False``), full cut. Not printed on hardware yet: a community
+    tester's report on #259 is part of the 1.8.0 release checklist.
+    """
+
+    model_id = "QL-1110NWB"
+    pjl_signatures: ClassVar[list[str]] = ["QL-1110NWB"]
+    snmp_model_oid_value_substr = "QL-1110NWB"
+    dpi = (300, 300)
+    print_head_pins = 1164  # printable dots of the 102 mm roll (head: 162 bytes, 1296 pins)
+    supported_tapes: ClassVar[tuple[TapeSpec, ...]] = QL_DK_1110_ENDLESS_TAPES
+    two_color: ClassVar[bool] = False
+    untested: ClassVar[bool] = True
+
+
 class _QLQueuePrinter:
-    """Private _PrinterLike adapter — produced by QL820NWBDriver.make_queue_printer."""
+    """Private _PrinterLike adapter — produced by a QL driver's make_queue_printer."""
 
     def __init__(
         self,
         *,
-        driver: QL820NWBDriver,
+        driver: _QLDriverBase,
         backend: PrinterBackend,
         tape_registry: TapeRegistry,
         default_media_type: MediaType,
@@ -221,7 +284,7 @@ class _QLQueuePrinter:
         missing for jobs queued before #258) and decides the backend's rotation.
         """
         media_type = options.pop("media_type", self._default_media_type)
-        tape_spec = self._tape_registry.lookup_ql(tape_mm, media_type)
+        tape_spec = self._tape_registry.lookup_ql(self._driver.model_id, tape_mm, media_type)
         # The PrinterBackend protocol has no ``orientation``; the QL backend does.
         backend: Any = self._backend
         # #393: the test print decides how this printer confirms its prints.
@@ -249,14 +312,14 @@ class _QLQueuePrinter:
 
         Gemini-Review G-R2-1 (PR #106): lookup_ql benötigt tape_mm UND
         media_type — analog zu _PTPQueuePrinter.print_images. Nur mit tape_mm
-        würfe lookup_ql einen TypeError.
+        würfe lookup_ql einen TypeError. #259: und das Modell, dessen Rollen gelten.
         """
         from app.printer_backends.exceptions import PrintFailedError, refused_before_sending
         from app.services.tape_registry import UnknownTapeError
 
         media_type = options.pop("media_type", self._default_media_type)
         try:
-            tape_spec = self._tape_registry.lookup_ql(tape_mm, media_type)
+            tape_spec = self._tape_registry.lookup_ql(self._driver.model_id, tape_mm, media_type)
         except UnknownTapeError as exc:
             # #277: no tape spec: refused before anything was sent, the labels did not print.
             raise refused_before_sending(PrintFailedError(str(exc))) from exc
@@ -280,7 +343,7 @@ class _QLQueuePrinter:
 
         media_type = options.get("media_type", self._default_media_type)
         try:
-            tape_spec = self._tape_registry.lookup_ql(tape_mm, media_type)
+            tape_spec = self._tape_registry.lookup_ql(self._driver.model_id, tape_mm, media_type)
         except UnknownTapeError:
             return
         check = getattr(self._backend, "check_label_lengths", None)
@@ -330,5 +393,6 @@ def _orientation(value: object) -> LabelOrientation | None:
 
 
 # Module-level registration so any import path triggers it.
-# cast: QL820NWBDriver satisfies PrinterModel structurally at runtime.
+# cast: the QL drivers satisfy PrinterModel structurally at runtime.
 ModelRegistry.register(cast("type[PrinterModel]", QL820NWBDriver))
+ModelRegistry.register(cast("type[PrinterModel]", QL1110NWBDriver))

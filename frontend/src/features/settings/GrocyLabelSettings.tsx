@@ -8,6 +8,7 @@ import { Button } from "react-aria-components";
 import { PRIMARY_BUTTON } from "../../shell/SignIn";
 import { StatusBadge } from "../../shell/StatusBadge";
 import { useSheetTypes, type SheetTypeRead } from "../archive/api";
+import { NoTypesInstalled } from "../archive/NoTypesInstalled";
 import { useContentTypeLabel } from "../lookup/apps";
 import { typeLabel } from "../sheets/typeLabel";
 import type { ContentType } from "../lookup/cart";
@@ -28,6 +29,7 @@ import {
   grocyPrinterKey,
   grocySheetTypeKey,
   grocyTargetIssues,
+  isLoopbackUrl,
   isPagePrinter,
   labelPrinterOptions,
   type GrocyLabelType,
@@ -106,6 +108,7 @@ function LabelTarget({
           placeholder={t`Choose a sheet type`}
         />
       ) : null}
+      {page && types !== null && types.length === 0 ? <NoTypesInstalled /> : null}
     </div>
   );
 }
@@ -127,7 +130,7 @@ function ConfigBlock({ publicUrl }: { publicUrl: string }) {
       <h4 id="grocy-config-heading" className="font-bold">
         {t`In Grocy's config.php`}
       </h4>
-      <p className="max-w-prose text-ink">
+      <p className="text-ink">
         <Trans>
           Add these lines to Grocy's <code className="font-mono">data/config.php</code> and replace{" "}
           <code className="font-mono">&lt;print-key&gt;</code> with an API key of this hub.
@@ -135,6 +138,10 @@ function ConfigBlock({ publicUrl }: { publicUrl: string }) {
       </p>
       {publicUrl.trim() === "" ? (
         <p className={HINT}>{t`No public URL is set for this hub, so the address starts with <public-url>. Set LABELYARD_PUBLIC_URL in the container.`}</p>
+      ) : isLoopbackUrl(publicUrl) ? (
+        <p className={HINT}>
+          {t`This address points to the hub's own machine (localhost), which Grocy's server cannot reach. Replace the part before /api/v1/ with an address Grocy reaches: the hub's address in your network, or its container name when both run in the same Docker network.`}
+        </p>
       ) : null}
       {/* A long line scrolls inside the block; the keyboard reaches it to scroll it. */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
@@ -149,7 +156,7 @@ function ConfigBlock({ publicUrl }: { publicUrl: string }) {
           {copy === "done" ? t`Copied` : copy === "failed" ? t`Copy failed. Select the lines and copy them by hand.` : ""}
         </span>
       </div>
-      <div className="flex max-w-prose flex-col gap-2 rounded-r2 bg-sunken p-3">
+      <div className="flex flex-col gap-2 rounded-r2 bg-sunken p-3">
         <StatusBadge state="warn" label={t`About the key`} />
         <p className="text-ink">
           {t`Use a key with the print scope, restricted to the label printer. Grocy writes the address with the key to its own log, and shows it to the Grocy user when the hub refuses a label or does not answer within 2 seconds.`}
@@ -226,12 +233,12 @@ export function GrocyLabelSettings({ views }: { views: SettingView[] }) {
           </h3>
           <StatusBadge state={enabled ? "ok" : "idle"} label={enabled ? t`On` : t`Off`} />
         </div>
-        <p className="max-w-prose text-ink-2">
+        <p className="text-ink-2">
           {t`Grocy can send its own labels to this hub: products, stock entries, chores, batteries and recipes. Each label becomes a print job on the printer you choose here. On a page printer it takes one cell of a sheet: the next free cell of the fullest started sheet of its sheet type, else a new sheet.`}
         </p>
       </div>
 
-      <div className="grid max-w-xl gap-5">
+      <div className="grid gap-5">
         <SettingField
           view={enabledView}
           label={t`Print Grocy's labels`}
@@ -284,7 +291,7 @@ export function GrocyLabelSettings({ views }: { views: SettingView[] }) {
             );
           })}
         </ul>
-        <p className={`${HINT} max-w-prose`}>
+        <p className={`${HINT}`}>
           {t`The layout with a detail line needs a second line from Grocy. Grocy sends one only for a stock entry with a due date; other labels print without the detail line.`}
         </p>
       </div>

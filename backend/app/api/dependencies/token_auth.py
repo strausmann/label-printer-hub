@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""A print-scope API key passed as the URL ``token`` (#281, ADR 0027).
+"""A print-scope API key passed as the URL ``token`` (#281, ADR 0059).
 
 Grocy's label printer webhook calls a fixed URL and sends no headers of its own, so the
 key travels in the query string. The rules:

@@ -11,5 +11,7 @@ export const SECONDARY_BUTTON =
 export const PRIMARY_BUTTON =
   `press inline-flex h-11 items-center justify-center rounded-r2 bg-accent px-5 font-bold text-accent-ink transition-colors duration-150 hover:bg-amber-600 hover:text-white data-[disabled]:opacity-60 ${FOCUS}`;
 
+/** The one content width of a section (settings, about, archive empty state); set on the container, never on a block inside it. */
+export const SECTION_WIDTH = "w-full max-w-4xl";
 export const PANEL = "rounded-r3 border border-line bg-surface p-4";
 export const SECTION_HEADING = "text-section font-bold";

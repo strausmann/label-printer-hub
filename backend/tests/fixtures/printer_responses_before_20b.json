@@ -1,0 +1,46 @@
+{
+  "admin list": {
+    "status": 200,
+    "body": "[{\"id\":\"00000000-0000-4000-8000-0000000020b1\",\"name\":\"Contract tape\",\"slug\":\"contract-tape\",\"model\":\"PT-P750W\",\"backend\":\"ptouch\",\"connection\":{\"host\":\"192.0.2.61\",\"port\":9100,\"snmp\":{\"discover\":false,\"community_set\":false}},\"queue\":{\"timeout_s\":30},\"cut_defaults\":{\"half_cut\":false},\"layout_defaults\":{},\"enabled\":true,\"created_at\":\"2026-11-01T12:00:00\",\"updated_at\":\"2026-11-01T12:00:00\",\"trays\":null,\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"wiring\":\"wired\",\"wiring_reason\":null,\"wiring_at\":null},{\"id\":\"00000000-0000-4000-8000-0000000020b2\",\"name\":\"Contract roll\",\"slug\":\"contract-roll\",\"model\":\"QL-820NWB\",\"backend\":\"brother_ql\",\"connection\":{\"host\":\"192.0.2.62\",\"port\":9100,\"snmp\":{\"discover\":false,\"community_set\":false}},\"queue\":{\"timeout_s\":30},\"cut_defaults\":{\"half_cut\":false},\"layout_defaults\":{},\"enabled\":true,\"created_at\":\"2026-11-01T12:00:00\",\"updated_at\":\"2026-11-01T12:00:00\",\"trays\":null,\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"wiring\":\"wired\",\"wiring_reason\":null,\"wiring_at\":null},{\"id\":\"00000000-0000-4000-8000-0000000020b3\",\"name\":\"Contract page\",\"slug\":\"contract-page\",\"model\":\"\",\"backend\":\"ipp\",\"connection\":{\"uri\":\"ipp://printer.example.invalid/ipp/print\",\"tls_verify\":true},\"queue\":{\"timeout_s\":30},\"cut_defaults\":{\"half_cut\":false},\"layout_defaults\":{},\"enabled\":false,\"created_at\":\"2026-11-01T12:00:00\",\"updated_at\":\"2026-11-01T12:00:00\",\"trays\":[],\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"wiring\":\"disabled\",\"wiring_reason\":null,\"wiring_at\":null}]"
+  },
+  "admin detail tape": {
+    "status": 200,
+    "body": "{\"id\":\"00000000-0000-4000-8000-0000000020b1\",\"name\":\"Contract tape\",\"slug\":\"contract-tape\",\"model\":\"PT-P750W\",\"backend\":\"ptouch\",\"connection\":{\"host\":\"192.0.2.61\",\"port\":9100,\"snmp\":{\"discover\":false,\"community_set\":false}},\"queue\":{\"timeout_s\":30},\"cut_defaults\":{\"half_cut\":false},\"layout_defaults\":{},\"enabled\":true,\"created_at\":\"2026-11-01T12:00:00\",\"updated_at\":\"2026-11-01T12:00:00\",\"trays\":null,\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"wiring\":\"wired\",\"wiring_reason\":null,\"wiring_at\":null}"
+  },
+  "admin detail roll": {
+    "status": 200,
+    "body": "{\"id\":\"00000000-0000-4000-8000-0000000020b2\",\"name\":\"Contract roll\",\"slug\":\"contract-roll\",\"model\":\"QL-820NWB\",\"backend\":\"brother_ql\",\"connection\":{\"host\":\"192.0.2.62\",\"port\":9100,\"snmp\":{\"discover\":false,\"community_set\":false}},\"queue\":{\"timeout_s\":30},\"cut_defaults\":{\"half_cut\":false},\"layout_defaults\":{},\"enabled\":true,\"created_at\":\"2026-11-01T12:00:00\",\"updated_at\":\"2026-11-01T12:00:00\",\"trays\":null,\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"wiring\":\"wired\",\"wiring_reason\":null,\"wiring_at\":null}"
+  },
+  "admin detail page": {
+    "status": 200,
+    "body": "{\"id\":\"00000000-0000-4000-8000-0000000020b3\",\"name\":\"Contract page\",\"slug\":\"contract-page\",\"model\":\"\",\"backend\":\"ipp\",\"connection\":{\"uri\":\"ipp://printer.example.invalid/ipp/print\",\"tls_verify\":true},\"queue\":{\"timeout_s\":30},\"cut_defaults\":{\"half_cut\":false},\"layout_defaults\":{},\"enabled\":false,\"created_at\":\"2026-11-01T12:00:00\",\"updated_at\":\"2026-11-01T12:00:00\",\"trays\":[],\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"wiring\":\"disabled\",\"wiring_reason\":null,\"wiring_at\":null}"
+  },
+  "read list": {
+    "status": 200,
+    "body": "[{\"id\":\"00000000-0000-4000-8000-0000000020b1\",\"slug\":\"contract-tape\",\"name\":\"Contract tape\",\"model\":\"PT-P750W\",\"backend\":\"ptouch\",\"connection\":{\"host\":\"192.0.2.61\",\"port\":9100,\"snmp\":{\"discover\":false,\"community_set\":false}},\"enabled\":true,\"paused\":false,\"pause\":null,\"created_at\":\"2026-11-01T12:00:00Z\",\"updated_at\":\"2026-11-01T12:00:00Z\",\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"layout_defaults\":{},\"print_confirmation\":null,\"wiring\":\"wired\",\"wiring_reason\":null,\"wiring_at\":null},{\"id\":\"00000000-0000-4000-8000-0000000020b2\",\"slug\":\"contract-roll\",\"name\":\"Contract roll\",\"model\":\"QL-820NWB\",\"backend\":\"brother_ql\",\"connection\":{\"host\":\"192.0.2.62\",\"port\":9100,\"snmp\":{\"discover\":false,\"community_set\":false}},\"enabled\":true,\"paused\":false,\"pause\":null,\"created_at\":\"2026-11-01T12:00:00Z\",\"updated_at\":\"2026-11-01T12:00:00Z\",\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"layout_defaults\":{},\"print_confirmation\":null,\"wiring\":\"wired\",\"wiring_reason\":null,\"wiring_at\":null}]"
+  },
+  "read detail tape": {
+    "status": 200,
+    "body": "{\"id\":\"00000000-0000-4000-8000-0000000020b1\",\"slug\":\"\",\"name\":\"Contract tape\",\"model\":\"PT-P750W\",\"backend\":\"ptouch\",\"connection\":{\"host\":\"192.0.2.61\",\"port\":9100,\"snmp\":{\"discover\":false,\"community_set\":false}},\"enabled\":true,\"paused\":false,\"pause\":null,\"created_at\":\"2026-11-01T12:00:00Z\",\"updated_at\":\"2026-11-01T12:00:00Z\",\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"layout_defaults\":{},\"print_confirmation\":null,\"wiring\":\"wired\",\"wiring_reason\":null,\"wiring_at\":null}"
+  },
+  "read detail roll": {
+    "status": 200,
+    "body": "{\"id\":\"00000000-0000-4000-8000-0000000020b2\",\"slug\":\"\",\"name\":\"Contract roll\",\"model\":\"QL-820NWB\",\"backend\":\"brother_ql\",\"connection\":{\"host\":\"192.0.2.62\",\"port\":9100,\"snmp\":{\"discover\":false,\"community_set\":false}},\"enabled\":true,\"paused\":false,\"pause\":null,\"created_at\":\"2026-11-01T12:00:00Z\",\"updated_at\":\"2026-11-01T12:00:00Z\",\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"layout_defaults\":{},\"print_confirmation\":null,\"wiring\":\"wired\",\"wiring_reason\":null,\"wiring_at\":null}"
+  },
+  "read detail page": {
+    "status": 200,
+    "body": "{\"id\":\"00000000-0000-4000-8000-0000000020b3\",\"slug\":\"\",\"name\":\"Contract page\",\"model\":\"\",\"backend\":\"ipp\",\"connection\":{\"uri\":\"ipp://printer.example.invalid/ipp/print\",\"tls_verify\":true},\"enabled\":false,\"paused\":false,\"pause\":null,\"created_at\":\"2026-11-01T12:00:00Z\",\"updated_at\":\"2026-11-01T12:00:00Z\",\"hardware_id\":null,\"hardware_id_kind\":null,\"hardware_id_seen_at\":null,\"observed_id\":null,\"observed_kind\":null,\"layout_defaults\":{},\"print_confirmation\":null,\"wiring\":\"disabled\",\"wiring_reason\":null,\"wiring_at\":null}"
+  },
+  "capabilities tape": {
+    "status": 200,
+    "body": "{\"kind\":\"tape\",\"resolution_dpi\":{\"x\":180,\"y\":180},\"media\":null,\"trays\":null,\"document_formats\":null,\"captured_at\":null,\"print_confirmation\":null,\"stale\":false}"
+  },
+  "capabilities roll": {
+    "status": 200,
+    "body": "{\"kind\":\"tape\",\"resolution_dpi\":{\"x\":300,\"y\":300},\"media\":null,\"trays\":null,\"document_formats\":null,\"captured_at\":null,\"print_confirmation\":null,\"stale\":false}"
+  },
+  "capabilities page": {
+    "status": 200,
+    "body": "{\"kind\":\"page\",\"resolution_dpi\":{\"max\":null,\"supported\":[]},\"media\":null,\"trays\":[],\"document_formats\":null,\"captured_at\":null,\"print_confirmation\":null,\"stale\":false}"
+  }
+}

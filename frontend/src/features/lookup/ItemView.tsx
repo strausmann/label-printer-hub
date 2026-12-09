@@ -14,6 +14,7 @@ import { PANEL } from "../ui";
 import {
   contentTypesFor,
   defaultContentTypeFor,
+  isSpoolLabel,
   QR_PATH_APP,
   safeHref,
   useAppName,
@@ -31,6 +32,7 @@ import { PrinterPicker, usePrinterChoice } from "./PrinterPicker";
 import { SheetSection } from "../sheets/print/SheetSection";
 import { notePrintError } from "../printers/coverRefusals";
 import { unsupportedRoll } from "../printers/roll";
+import { linkHost } from "../archive/search";
 
 const lookupRoute = getRouteApi("/lookup/$app/$id");
 
@@ -99,9 +101,21 @@ function Item({ app, id }: { app: LookupApp; id: string }) {
         </div>
       );
     }
+    // The cause in words (newcomer walkthrough of 1.8.0-rc.1): the integration, the hub, or neither known.
+    const lookupFailed = error instanceof ApiError && error.code === "integration_lookup_failed";
+    const cause = lookupFailed
+      ? t`${name} did not answer, or refused the request. Check its address and API key under Settings › Integrations, then try again.`
+      : error instanceof ApiError && error.status === 0 && error.code === "network_error"
+        ? t`The server cannot be reached.`
+        : t`The item could not be loaded.`;
     return (
       <div className="flex flex-col gap-3">
-        <p role="alert">{t`The item could not be loaded.`}</p>
+        <p role="alert">{cause}</p>
+        {lookupFailed ? (
+          <Link to="/settings/integrations" className="w-fit text-link underline underline-offset-2">
+            {t`Open Settings › Integrations`}
+          </Link>
+        ) : null}
         <Button className="w-fit text-link underline underline-offset-2" onPress={() => void lookup.refetch()}>
           {t`Try again`}
         </Button>
@@ -133,11 +147,14 @@ function ItemDetail({ item }: { item: LookupResult }) {
   // A roll the hub cannot print on: the button is off, the picker says why (the hub refuses it with 409 too).
   const rollBlocked = !pagePrinter && unsupportedRoll(selected ? status.data : undefined) !== null;
   const tapeMm = tapeMmOfStatus(selected ? status.data : null);
-  const contentType =
-    chosen ?? defaultContentTypeFor(item.app, { hasSwatch: swatchOf(item) !== undefined, backend: selected?.backend, tapeMm });
+  const medium = { backend: selected?.backend, tapeMm, hasSwatch: swatchOf(item) !== undefined };
+  const startType = defaultContentTypeFor(item.app, medium);
+  // A pick the printer's tape does not carry (Tower on 12 mm tape) falls back to the start layout, and the picker says so (#493).
+  const pickWasDropped = chosen !== null && !contentTypesFor(item.app, medium).includes(chosen);
+  const contentType = chosen !== null && !pickWasDropped ? chosen : startType;
   const layout = useLabelLayout(selected, tapeMm);
   // The spool label has no direction or arrangement to pick (#346): the picker hides and nothing is sent.
-  const swatch = contentType === "spool_swatch";
+  const swatch = isSpoolLabel(contentType);
   const layoutOptions = swatch ? undefined : layout.options;
   const preview = usePreviewImage(item, contentType, tapeMm, !printers.isPending && !pagePrinter && !(selected && status.isPending), layoutOptions);
 
@@ -145,7 +162,6 @@ function ItemDetail({ item }: { item: LookupResult }) {
   const printerName = selected?.name ?? "";
   const href = safeHref(item.url);
   const title = item.name ?? item.id;
-  const inCart = cart.items.length;
   const asItem = { app: item.app, id: item.id, name: title, content_type: contentType, copies };
 
   return (
@@ -157,17 +173,15 @@ function ItemDetail({ item }: { item: LookupResult }) {
             <span>{appName}</span>
             <code className="text-ink">{item.id}</code>
             {href && (
-              <a href={href} target="_blank" rel="noopener noreferrer" className="text-link underline underline-offset-2">
-                {t`Open in ${appName}`}
-              </a>
+              <>
+                <a href={href} target="_blank" rel="noopener noreferrer" className="text-link underline underline-offset-2">
+                  {t`Open in ${appName}`}
+                </a>
+                {linkHost(href) ? <span className="font-mono text-small text-ink-2 [overflow-wrap:anywhere]">{linkHost(href)}</span> : null}
+              </>
             )}
           </p>
         </div>
-        {inCart > 0 && (
-          <Link to="/cart" className="press inline-flex h-11 items-center text-link underline underline-offset-2">
-            {t`Cart (${inCart})`}
-          </Link>
-        )}
       </header>
 
       <div className={pagePrinter ? "grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]" : "grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"}>
@@ -190,12 +204,13 @@ function ItemDetail({ item }: { item: LookupResult }) {
           <label className="flex flex-col gap-1.5">
             <span className="font-bold">{t`Layout`}</span>
             <select className={FIELD} value={contentType} onChange={(e) => setContentType(e.target.value as ContentType)}>
-              {contentTypesFor(item.app).map((c) => (
+              {contentTypesFor(item.app, medium).map((c) => (
                 <option key={c} value={c}>
                   {contentLabel(c)}
                 </option>
               ))}
             </select>
+            {pickWasDropped && <span role="status" className="text-small text-ink-2">{t`This tape does not carry that layout; the label uses ${contentLabel(contentType)} instead.`}</span>}
           </label>
           {layout.active && !swatch && (
             <LayoutPicker
@@ -203,6 +218,7 @@ function ItemDetail({ item }: { item: LookupResult }) {
               preset={layout.choice.preset}
               onOrientation={layout.setOrientation}
               onPreset={layout.setPreset}
+              widthMm={tapeMm}
             />
           )}
           <label className="flex flex-col gap-1.5">

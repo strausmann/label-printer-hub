@@ -11,7 +11,7 @@ import { CART_KEY, reloadCart } from "./cart";
 const BATCH = "cccccccc-0000-4000-8000-000000000001";
 const items = [
   { app: "snipeit", id: "42", name: "Cordless drill", content_type: "qr_two_lines", copies: 1 },
-  { app: "spoolman", id: "7", name: "PLA red", content_type: "qr_two_lines", copies: 2 },
+  { app: "spoolman", id: "7", name: "PLA red", content_type: "spool_classic", copies: 2 },
 ];
 
 beforeEach(() => {
@@ -49,6 +49,9 @@ describe("the QL 62 mm layout choice in the cart", () => {
       layout_preset: "small_qr",
       data: { title: "Cordless drill", primary_id: "42", secondary: ["Shelf 3"] },
     });
+    // #247: the hub draws the item's printed code; the client sends the item, not a payload.
+    expect(preview.item).toMatchObject({ id: "42" });
+    expect(preview.data).not.toHaveProperty("qr_payload");
     await userEvent.click(screen.getByRole("radio", { name: "Standard" }));
     await userEvent.click(screen.getByRole("button", { name: "Print 3 labels" }));
     await screen.findByText(/3 labels sent to Office QL-820NWB/);
@@ -56,7 +59,7 @@ describe("the QL 62 mm layout choice in the cart", () => {
     const sent = JSON.parse(post.body!).items as { options: Record<string, unknown> }[];
     expect(sent.map((i) => i.options)).toEqual([
       { copies: 1, orientation: "across", layout_preset: "standard" },
-      { copies: 2, orientation: "across", layout_preset: "standard" },
+      { copies: 2 }, // a spool label has no direction or arrangement to send
     ]);
   });
 

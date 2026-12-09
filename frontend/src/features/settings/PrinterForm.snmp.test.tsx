@@ -5,7 +5,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../../test-utils";
-import { ADMIN_PRINTER, apiErrorBody, mockApi, PAGE_PRINTER, respond, type Call } from "../test-api";
+import { ADMIN_PRINTER, apiErrorBody, mockApi, PAGE_PRINTER, PRINTER_MODELS, respond, type Call } from "../test-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -213,7 +213,7 @@ describe("SNMP fields in the printer form", () => {
   });
 
   it("a new printer sends the community it was given", async () => {
-    const { calls } = mockApi({ "GET /api/v1/admin/printers": [], "POST /api/v1/admin/printers": ADMIN_PRINTER });
+    const { calls } = mockApi({ "GET /api/v1/admin/printers": [], "GET /api/v1/printer-models": PRINTER_MODELS, "POST /api/v1/admin/printers": ADMIN_PRINTER });
     await renderApp({ path: "/settings/printers" });
     await userEvent.click(await screen.findByRole("button", { name: "Add printer" }));
     await enter("Name", "Bench");
@@ -221,6 +221,8 @@ describe("SNMP fields in the printer form", () => {
     await enter("Host", "192.0.2.20");
     await userEvent.click(screen.getByRole("switch", { name: "Status discovery" }));
     await enter("SNMP community", "bench");
+    await userEvent.click(screen.getByRole("button", { name: /Model/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /PT-P750W/ }));
     await userEvent.click(screen.getByRole("button", { name: "Create printer" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const body = JSON.parse(calls.find((c) => c.method === "POST")!.body!) as { connection: unknown };

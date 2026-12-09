@@ -180,6 +180,34 @@ def test_bar_and_colour_line_and_vendor() -> None:
 
 
 @pytest.mark.skipif(not _DEJAVU.exists(), reason="DejaVu Sans not installed")
+def test_colour_line_is_the_filament_name_next_to_a_material_bar() -> None:
+    """Material on the bar (``title_source=material``): the name stays on the colour line."""
+    text = swatch_text(_swatch(title="PETG", color_name="Orange", material="PETG"))
+    assert (text.title, text.color_name) == ("PETG", "Orange")
+
+
+def test_colour_line_shows_the_material_when_the_name_is_on_the_bar() -> None:
+    """``title_source=name`` as 1.7.x printed it: name on the bar, material on the colour line.
+
+    The builder sends the name as ``color_name`` too (the Classic and Tower labels read it
+    there), so the colour line must not repeat the bar.
+    """
+    text = swatch_text(_swatch(title="HT-PLA Pro", color_name="HT-PLA Pro", material="PLA"))
+    assert (text.title, text.color_name) == ("HT-PLA Pro", "PLA")
+
+
+def test_colour_line_is_empty_when_it_would_repeat_the_bar() -> None:
+    """Name equal to the material: one line, as 1.7.x left the colour line out then."""
+    text = swatch_text(_swatch(title="PETG", color_name="PETG", material="PETG"))
+    assert (text.title, text.color_name) == ("PETG", "")
+
+
+def test_a_stored_1_7_x_swatch_prints_as_it_did() -> None:
+    """No ``material``: the stored title and colour name are taken as they are."""
+    text = swatch_text(_swatch(title="PETG", color_name="Orange"))
+    assert (text.title, text.color_name) == ("PETG", "Orange")
+
+
 def test_swatch_font_is_atkinson_whatever_the_pdf_font(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LABELYARD_PDF_FONT", str(_DEJAVU))
     swatch_font.cache_clear()

@@ -111,6 +111,8 @@ class StoreBoundPlugin:
     display_name: str
     #: suffix of the secret setting ("api_key"), or None when the app needs none.
     secret_suffix: str | None = None
+    #: drop a trailing ``/api`` the user copied from the app's API page (the paths add it).
+    strip_api: bool = False
 
     def _init_live(self) -> None:
         self._store: SettingsStore | None = None
@@ -136,7 +138,9 @@ class StoreBoundPlugin:
         if store is None:
             return
         try:
-            self._base_url = base_url(str(store.get(self._key("url")) or ""))
+            self._base_url = base_url(
+                str(store.get(self._key("url")) or ""), strip_api=self.strip_api
+            )
         except ValueError:
             # Environment URLs bypass the settings validator; a broken optional
             # integration must never stop the hub. The URL itself is not logged.

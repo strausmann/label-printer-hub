@@ -81,7 +81,7 @@ async def docs_no_bundle(
 async def test_openapi_info_version_is_the_hub_version(docs: AsyncClient) -> None:
     info = (await docs.get("/openapi.json")).json()["info"]
     assert info["version"] == "7.6.5"
-    # The OpenAPI *specification* version stays pinned (ADR 0011), unrelated to info.version.
+    # The OpenAPI *specification* version stays pinned (ADR 0045), unrelated to info.version.
     assert (await docs.get("/openapi.json")).json()["openapi"] == "3.1.0"
 
 

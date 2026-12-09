@@ -9,7 +9,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 Ein Seitendrucker druckt selten genau dorthin, wo die Seite es vorgibt. Das Papier verschiebt sich im Fach ein wenig, der Druck ist einen Hauch zu groß oder zu klein, und ein Etikettenbogen lässt dafür keinen Spielraum: Ein Druck, der einen halben Millimeter daneben liegt, trifft schon den Rand eines Etiketts. Die **Kalibrierung** misst, wie weit ein Fach danebenliegt. Labelyard verschiebt dann jeden Druck aus diesem Fach um das Gegenteil.
 
-Das machst du einmal je Drucker und Fach und noch einmal, wenn du das Papier oder das Fach wechselst. Es dauert etwa zehn Minuten. Öffne **Kalibrierung** in der Web-App; sie führt dich durch drei Schritte: Kalibrierseite drucken, Abweichung eingeben, Ergebnis prüfen.
+Das machst du einmal je Drucker und Fach und noch einmal, wenn du das Papier oder das Fach wechselst. Es dauert etwa zehn Minuten. Öffne **Kalibrierung** in der Web-App und wähle oben Drucker, Fach und Bogentyp. Die Seite hat vier Reiter: **Seite drucken** (Schritt 1), **Messwerte** (Schritt 2), **Ergebnis** (Schritt 3, die gespeicherten Werte und die Kontrollseite) und **Verlauf**. Ein Fach mit gespeicherter Korrektur öffnet auf **Ergebnis**, jedes andere auf **Seite drucken**.
 
 ## Was du brauchst
 
@@ -19,7 +19,7 @@ Das machst du einmal je Drucker und Fach und noch einmal, wenn du das Papier ode
 
 ## Schritt 1: Kalibrierseite drucken
 
-Wähle den Drucker, das Fach und den Bogentyp und drücke **Kalibrierseite drucken** (oder lade das PDF herunter und drucke es selbst). Die Seite zeigt die Schnittlinien des Bogentyps und an jeder Kreuzung zwischen vier Etiketten eine kleine Skala.
+Wähle den Drucker, das Fach und den Bogentyp und drücke **Kalibrierseite drucken (ohne Korrektur)** (oder lade das PDF herunter und drucke es selbst). Die Seite zeigt die Schnittlinien des Bogentyps und an jeder Kreuzung zwischen vier Etiketten eine kleine Skala.
 
 Die Seite startet mit dem Fach, aus dem deine Bogen zuletzt gedruckt wurden. Kalibriere dieses Fach; die Seite warnt, wenn die Kalibrierseite aus einem anderen Fach kam.
 
@@ -67,7 +67,15 @@ Die Nummern in der Zeichnung folgen dieser Liste. S zählt die Lücken zwischen 
 
 ### Messwerte eingeben
 
-Gib die Messwerte im **Messwert-Helfer** ein: Wähle zu jedem die Kreuzung, tippe die Werte für quer und abwärts ein (Dezimalkomma oder -punkt gehen beide) und drücke **Berechnen**. Labelyard berechnet aus deinen Messwerten Versatz, Maßstab und Drehung des Fachs und trägt die Werte unten ein. Noch ist nichts gespeichert: Prüfe die Werte und speichere sie dann. Ein Messwert, der nicht zu den anderen passt, ist mit **diesen Messwert prüfen** markiert; lies diese Kreuzung noch einmal ab.
+Gib die Messwerte unter **Messwerte** ein:
+
+1. **Messwerte von Druck** nennt die Seite, von der die Messwerte stammen, mit der Laufnummer, die in ihrem Rand steht. Vorgewählt ist der neueste Druck dieses Druckers, Fachs und Typs, eine Kalibrierseite oder ein Kontrolldurchgang. Für einen Kontrolldruck wählst du seinen Durchgang des Kontrollbogens („Kontrollbogen von Lauf #12 — Durchgang 2, Lauf #14“): des offenen, oder des letzten, sobald sein letzter Durchgang gedruckt ist.
+2. Wähle zu jedem Messwert die Kreuzung (jede S- und Z-Linie des Bogens wird angeboten) und dann für jede Richtung, wo die Tinte liegt: **Links der Lücke** oder **Rechts der Lücke**, **Über dem Schnitt** oder **Unter dem Schnitt**. Die Tasten setzen das Vorzeichen, du tippst nur den Betrag. Ein getipptes Minus geht auch: `-0,4` wählt links (oder über) und lässt 0,4 stehen.
+3. Tippe den Betrag ein oder nimm **−** und **+** (oder die Pfeiltasten). Sie gehen in Schritten von 0,1 mm, oder um einen Strich der gedruckten Skala (0,5 mm), wenn du diese Schrittweite wählst. Ein Wert mit mehr Nachkommastellen wird auf 0,1 mm gerundet, und das Feld sagt es („Du hast 0,43 eingegeben … gespeichert wird also 0,4 mm“). Ein Messwert jenseits des Skalenendes (±2,0 mm) wird angemahnt: Prüfe dann das Fach, den Bogentyp oder den Drucker.
+
+Ab drei Messwerten zeigt die **laufende Berechnung** Versatz, Maßstab und Drehung und was an jeder Kreuzung übrig bleibt, 0,4 s nach deiner letzten Änderung. Eine Kreuzung, die mehr als 0,3 mm neben der Berechnung liegt, ist mit **wohl falsch abgelesen** markiert; lies sie noch einmal ab. Drücke **Berechnen**, um die Werte unten einzutragen. Noch ist nichts gespeichert: Prüfe die Werte und speichere sie dann. Das Speichern behält die Messwerte und den Druck, von dem sie stammen, im Verlauf.
+
+Die Messwerte eines Kontrolldrucks zeigen, was mit der gespeicherten Korrektur übrig bleibt; Berechnen zeigt sie, trägt sie aber nicht ein, und der Hub speichert sie nie als Korrektur. **Messwerte von Druck** beginnt beim neuesten Druck dieses Fachs und Bogentyps, nach einem Kontrolldruck ist also sein Durchgang vorgewählt.
 
 Auf einem Bogen mit nur zwei Spalten oder zwei Zeilen liegen alle Kreuzungen auf einer Linie; die Messwerte lassen sich dann nicht berechnen, und der Messwert-Helfer wird nicht angeboten. Gib die Werte direkt in das Formular darunter ein.
 
@@ -78,6 +86,15 @@ Auf einem Bogen mit nur zwei Spalten oder zwei Zeilen liegen alle Kreuzungen auf
 ## Schritt 3: Ergebnis prüfen
 
 Drucke die Kontrollseite. Es ist dieselbe Seite, jetzt mit der Korrektur. Liegt jede Kreuzung innerhalb von ±0,5 mm, bist du fertig. Wenn nicht, miss noch einmal und stell nach.
+
+Ein Etikettenbogen reicht für bis zu drei Kontrolldrucke. Vor einem Kontrolldruck fragt Labelyard, auf welchen Bogen du druckst:
+
+- **Auf denselben Bogen drucken (Durchgang 2 von 3)**: Leg den Bogen der letzten Kontrolle wieder ins Fach. Dieser Durchgang druckt nur seine eigenen Kreuze, jeweils mit `K2` oder `K3` beschriftet, an Kreuzungen, die die früheren nie berühren, und dazu eine kurze Zeile mit seiner Laufnummer, wo der Rand Platz hat.
+- **Neuer Bogen**: Durchgang 1 auf einem frischen Bogen. Das ist die vollständige Kontrollseite mit Zellnummern und Codes; ihre Kreuze tragen `K1`.
+
+Der Dialog sagt, wie viele Durchgänge der Bogen nimmt („Dieser Bogen nimmt 2 Kontrolldurchgänge“). Er sagt auch vor dem Druck, was der Seite auf diesem Drucker fehlt: weniger als vier Seitencodes, Randtext, der nicht passt, oder spätere Durchgänge ohne ihre Laufzeile. Ein Bogentyp mit weniger als fünf Kreuzungen nimmt einen Durchgang, die vollständige Kontrollseite.
+
+Wenn du die Messwerte eines späteren Durchgangs eingibst, nimm die Kreuzungen mit dem `K` dieses Durchgangs.
 
 ## Drucker oder Bogentyp?
 
@@ -97,6 +114,20 @@ Liegt die Seite danach immer noch daneben, sagt dir die Abweichung, wo du suchen
 
 </div>
 
+Die Faustregel für das, was nach der Berechnung übrig bleibt:
+
+- überall gleich: Versatz des Druckers;
+- wächst gleichmäßig in beide Richtungen: Maßstab des Druckers;
+- wächst gleichmäßig über die Lücken nur eines Typs: das Rastermaß dieses Typs.
+
+**Die Einschränkung:** Auf einer Kalibrierseite nimmt die Berechnung alle drei auf, denn ein Fehler im Rastermaß wächst wie ein Maßstabsfehler gleichmäßig mit der Lücke, und ein Fehler im Rand ist ein Versatz. Er zeigt sich erst auf einem **Kontrolldruck** des Typs, gedruckt mit einer Korrektur, die auf einem **anderen** Bogentyp gemessen wurde.
+
+### Vorschlag für die Maße
+
+Gibst du die Messwerte eines solchen Kontrolldrucks ein, schlägt der Messwert-Helfer neue Werte für den Typ vor, zum Beispiel „Rastermaß quer 48,50 → 48,20 mm“. Folgen die Messwerte keiner geraden Linie, sagt er **ungleichmäßig**: Prüfe dann den Bogen, nicht den Drucker. Gibt es keinen Vorschlag, sagt er warum: Die Korrektur wurde auf demselben Typ gemessen, es ist nicht bekannt, auf welchem Typ sie gemessen wurde, oder der Kontrolldruck wurde ohne Korrektur gemacht (dann zeigt er den Drucker, nicht den Bogen; drucke die Kontrollseite mit der Korrektur).
+
+Ein Admin kann **Als neue Version übernehmen** drücken: Labelyard legt eine Version des Bogentyps mit diesen Werten an, mit einer Änderungsnotiz, die den Druck nennt, und öffnet die vorbereitete Rückmeldung auf GitHub, damit auch der Katalog korrigiert werden kann. Bereits angelegte Bögen behalten ihre Version. **Rückmeldung auf GitHub ausfüllen** öffnet dieselbe Rückmeldung, ohne etwas zu ändern.
+
 Ein falscher Abstand zeigt sich nicht als Sprung, sondern als stetiges Wandern, ähnlich einem Maßstabsfehler des Druckers. Deshalb kommt es auf die Bogentypen an: Wandert ein Typ, während andere mit derselben Korrektur sitzen, sieh dir diesen Typ an. Ein echter Fall war ein Bogentyp, dessen Zeilenabstand 9,98 statt 10,0 mm betrug.
 
 Für den Kontrolldruck gilt dieselbe Regel: Liegt jede Kreuzung innerhalb von ±0,5 mm, bist du fertig. Ein größerer Rest oder einer, der zu einem Rand hin wächst, gehört zu einer der Zeilen oben.
@@ -108,3 +139,42 @@ Für den Kontrolldruck gilt dieselbe Regel: Liegt jede Kreuzung innerhalb von ±
 - Ist die Skala schwer zu lesen, dient die bekannte Lückenbreite (Spaltenabstand minus Etikettenbreite) als Lineal.
 - Datenblätter der Hersteller können danebenliegen. Miss einen Abstand mit dem Lineal über zehn Etiketten und teile durch zehn.
 - Für Fotos: volle Auflösung, an jede Kreuzung heranzoomen, und flaches Licht macht den Schnitt sichtbar. Gebogenes Papier lässt Linien krumm wirken, beurteile deshalb nur an der Kreuzung.
+
+## Probedruck auf Normalpapier
+
+Bevor du einen Etikettenbogen verbrauchst, kannst du auf Normalpapier sehen, ob ein Bogentyp passt. Der **Probedruck** zeichnet den Umriss jedes Etiketts des Typs mit seiner Nummer und seiner Zeile und Spalte (`R2 C3`), die vorgedruckten Flächen schraffiert und den Platz des Bogencodes gestrichelt. Er verwendet die aktuelle Korrektur des Fachs. Halte die Seite vor einem Fenster oder einer Lampe gegen einen echten Bogen: Liegen die Umrisse auf den Schnitten, stimmen Bogentyp und Korrektur.
+
+Du öffnest ihn mit **Probedruck auf Normalpapier** an einem Bogentyp im [Bogenarchiv](/de/using/sheets/) oder neben **Kalibrierseite drucken (ohne Korrektur)** im Reiter **Seite drucken**. Wähle Drucker und Fach und drücke **Probedruck drucken**, oder **PDF herunterladen**, um ihn selbst zu drucken. Das Archiv verbraucht keinen Bogen und reserviert keine Zelle; die Seite geht auf Normalpapier. Die Seite läuft wie jede andere über die Druckwarteschlange: Du findest sie unter **Aufträge**, wo du sie abbrechen oder wiederholen kannst, und sie bekommt die nächste Laufnummer des Fachs, daher führt der **Verlauf** sie zusammen mit den Kalibrierseiten.
+
+Der Dialog sagt vor dem Druck, wenn der neueste Status des Druckers sagt, dass er offline ist (schalte ihn ein oder wähle einen anderen Drucker), und wenn der Hub hinter dem Drucker ein anderes Gerät sieht: Dann wird kein Probedruck gedruckt, bis ein Admin das Gerät bestätigt, denn die gespeicherte Korrektur wäre für dieses Gerät falsch.
+
+### Den Messbogen fotografieren
+
+Der **Messbogen** ist der Probedruck mit einem Millimeterraster über die ganze Seite: eine Linie je Millimeter, alle 5 mm eine kräftigere und alle 10 mm eine Zahl, gezählt ab der oberen linken Ecke der Seite. Er wird **ohne** Korrektur gezeichnet, das Raster zeigt also die eigenen Millimeter der Seite. Damit findest du heraus, wo der Vordruck eines Herstellers (ein Logo, ein gedruckter Rand, ein Textfeld) auf einem Bogen liegt:
+
+1. Wähle **Messbogen** am Bogentyp oder setze im Dialog den Haken bei **Messbogen: Millimeterraster dazu, ohne Korrektur**.
+2. Drucke ihn **auf einen echten Bogen** des Typs, nicht auf Normalpapier, damit Vordruck und Raster auf derselben Seite landen.
+3. Fotografiere den Bogen gerade von oben, in voller Auflösung und bei gleichmäßigem Licht. Zoome an die Kanten jeder vorgedruckten Fläche heran und lies ihre Lage am Raster ab.
+4. Trage das Abgelesene als vorgedruckte Flächen des Bogentyps ein (siehe [Bögen und Layouts](/de/using/sheets/)).
+
+Die Fußzeile der Seite lautet „Measurement sheet — no correction“. Bei Bogentypen, deren Ränder für eine Textzeile zu schmal sind (etwa Avery 3474, 3490 oder 5159), stehen diese Fußzeile sowie Laufnummer und Uhrzeit stattdessen in der ersten Etikettenzelle, die im bedruckbaren Bereich liegt. Rechne auf dem Foto dort mit ihnen.
+
+## Verlauf
+
+Jedes Speichern bleibt erhalten. Der Reiter **Verlauf** listet die Korrekturen des Fachs, die neueste zuerst; die gerade benutzte ist markiert. Jeder Eintrag zeigt seine Werte, wie stark sich jeder gegenüber dem Eintrag davor geändert hat (**zum vorigen**), woher die Werte kommen (berechnet aus den Messwerten eines nummerierten Drucks, von Hand eingegeben oder aus einem früheren Eintrag wiederhergestellt), den Bogentyp, auf dem gemessen wurde, und eine Notiz, falls eine da ist. Die Korrektur, die ein Fach beim Update auf 1.8.0 hatte, ist der erste Eintrag, markiert mit **Übernommen**. Labelyard behält die neuesten 500 Einträge je Drucker und Fach.
+
+**N Aufträge damit gedruckt** öffnet die Auftragsliste mit genau den Aufträgen, die mit dieser Korrektur gedruckt wurden.
+
+**Diese Werte wiederherstellen** (nur für Admins) verwendet einen früheren Eintrag wieder. Die Rückfrage nennt die Werte und nimmt eine Notiz an. Wiederherstellen legt einen neuen Eintrag an; nichts wird überschrieben oder gelöscht.
+
+Unter den Korrekturen listet **Aus diesem Fach gedruckte Seiten** jede Kalibrier-, Kontroll- und Probeseite mit ihrer Laufnummer. Ein erneutes Senden behält die Nummer seines Laufs und sagt **(erneut gesendet)**; eine Seite, die nie beim Drucker ankam, ist mit **nicht gesendet** markiert. **Gedruckt aus** ist das Fach, das der Drucker meldet. Ist es nicht das gewünschte, warnt der Reiter oben: Eine Korrektur, die auf so einer Seite gemessen wurde, gehört zu dem Fach, aus dem die Seite wirklich kam. Manche Drucker melden das Fach nicht; die Spalte sagt das dann.
+
+## Das Protokoll des Bogentyps
+
+Jeder Bogentyp führt ein Protokoll darüber, was an ihm geprüft und entschieden wurde. Der Reiter **Protokoll** eines Typs im [Bogenarchiv](/de/using/sheets/) zeigt es, neueste Einträge zuerst, gefiltert nach Drucker und Art; **Verlauf** hier zeigt den Teil des Protokolls für den gewählten Bogentyp, Drucker und das Fach.
+
+- **Kontrollmesswerte.** Stammen die Messwerte von einem Kontrolldruck, schreibt **Kontrollmesswerte protokollieren** (nur Admins) sie ins Protokoll des Bogentyps, jeden mit seinem Abstand zur Berechnung, dazu den Druck und die Korrektur, mit der er gedruckt wurde. Die Korrektur ändert sich dabei nie: Ein Kontrolldruck prüft sie. **Berechnen** daneben zeigt nur das Ergebnis, und die laufende Berechnung schreibt nichts.
+- **Von selbst geschrieben.** „Als geprüft markieren“, jede neue Version (auch eine wiederhergestellte, aus einem Vorschlag übernommene oder importierte) und jede Katalog-Aktualisierung fügen einen Eintrag hinzu.
+- **Bewertung und Notiz.** Ein Admin schreibt mit **Notiz hinzufügen** eine Notiz und setzt mit **Bewertung und Notiz bearbeiten** an jedem Eintrag eine Bewertung: **Passt**, **Bogengeometrie** (die Maße des Typs stimmen nicht), **Einzugsschwankung** (der Papiereinzug weicht von Bogen zu Bogen ab) oder **Drucker**. Eine Notiz fasst bis zu 2000 Zeichen.
+
+Das Protokoll nennt deine Drucker und Fächer, deshalb bleibt es im Hub: Es ist nie Teil eines Exports, des Katalogs oder eines vorausgefüllten Feedback-Issues. Labelyard behält die neuesten 500 Einträge je Bogentyp. Andere Werkzeuge lesen es über die API (`GET /api/v1/sheet-types/{key}/log`); ein Schlüssel, der auf einige Drucker beschränkt ist, sieht nur deren Einträge und die Einträge ohne Drucker.

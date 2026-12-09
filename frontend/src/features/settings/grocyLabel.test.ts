@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { SHEET_TYPE } from "../test-api";
-import { GROCY_LABEL_TYPES, grocyConfigBlock, grocyLabelChanges, grocyLabelKeys, grocyTargetIssues, labelPrinterOptions } from "./grocyLabel";
+import { GROCY_LABEL_TYPES, grocyConfigBlock, grocyLabelChanges, grocyLabelKeys, grocyTargetIssues, isLoopbackUrl, labelPrinterOptions } from "./grocyLabel";
 
 describe("grocyConfigBlock", () => {
   it("gives the four lines of Grocy's config.php for the public URL, without its closing slash", () => {
@@ -24,6 +24,16 @@ describe("grocyConfigBlock", () => {
 
   it("points at the label route with the key as a placeholder", () => {
     expect(grocyConfigBlock("https://hub.example.invalid")).toContain("/api/v1/webhook/grocy/label?token=<print-key>");
+  });
+});
+
+describe("isLoopbackUrl (newcomer walkthrough: a localhost address Grocy cannot reach)", () => {
+  it.each(["http://localhost:8000", "http://LOCALHOST/", "http://127.0.0.1:8000", "http://127.1.2.3", "http://[::1]:8000", "http://hub.localhost:8000"])("%s is on the hub's own machine", (url) => {
+    expect(isLoopbackUrl(url)).toBe(true);
+  });
+
+  it.each(["https://hub.example.invalid", "http://192.0.2.10:8000", "http://localhost.example.invalid", "", "not a url"])("%s is not", (url) => {
+    expect(isLoopbackUrl(url)).toBe(false);
   });
 });
 

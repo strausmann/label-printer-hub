@@ -69,10 +69,11 @@
     "workbox-window": "7.4.1",
     "yaml": "2.9.1"
   },
+  "//pnpm.overrides": "minimatch: the advisories need >= 11.0.8; the range pins everything >= 7 to the 11.x line that glob 14 uses. glob@11.1.0 (workbox-build) is replaced by 14.x, because minimatch 11 breaks the PWA precache under glob 11. Drop both once workbox-build ships with glob >= 14.0.6 and minimatch >= 11.0.8 of its own.",
   "pnpm": {
     "overrides": {
-      "minimatch@>=7 <11.0.1": "11.0.1",
-      "glob@11.1.0": "14.0.4"
+      "minimatch@>=7 <11.0.10": "11.0.10",
+      "glob@11.1.0": "14.0.7"
     }
   }
 }

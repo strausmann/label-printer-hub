@@ -48,6 +48,7 @@ from app.printer_backends.exceptions import (
     TapeMismatchError,
     UnsupportedTapeError,
 )
+from app.services.errors import LookupDeadlineError
 from app.services.lookup_service import LookupFailedError, UnknownAppError
 from app.services.print_error_codes import KNOWN_PRINT_ERROR_TYPES, SYNC_ERROR_MAP
 from app.services.rate_limiter import _rate_limiter
@@ -67,6 +68,12 @@ PRINTING = re.compile(
 NOT_PRINTING = {
     ("POST", "/api/v1/printers/{printer_id}/calibration/{tray}/fit"): (
         "computes a fit, never prints or renders a label"
+    ),
+    ("POST", "/api/v1/printers/{printer_id}/calibration/{tray}/history/{entry_id}/restore"): (
+        "writes a stored calibration, never prints or renders a label"
+    ),
+    ("POST", "/api/v1/printers/{printer_id}/calibration/{tray}/check-readings"): (
+        "writes the readings of a check print to the sheet-type log, never prints or renders"
     ),
 }
 
@@ -90,6 +97,7 @@ def _sample(cls: type[Exception]) -> Exception:
     samples: dict[type[Exception], Callable[[], Exception]] = {
         UnknownAppError: lambda: UnknownAppError("no such app"),
         LookupFailedError: lambda: LookupFailedError("https://grocy.example.invalid/x secret"),
+        LookupDeadlineError: LookupDeadlineError,  # #405
         PrinterDisabledError: lambda: PrinterDisabledError(uuid4(), SLUG),
         TapeMismatchError: lambda: TapeMismatchError(expected_mm=12, loaded_mm=24),
         TapeEmptyError: TapeEmptyError,
@@ -285,6 +293,9 @@ NET = [
          "app.sheets.print_service.preview", "dt", _SHEET_BODY),
     Case("calibration-page", "/api/v1/printers/{printer_id}/calibration/{tray}/page",
          "app.calibration.page.build_payload", "dt", {"type": "acme-t1"}),
+    # #241: the probe route checks the page printer first (the hub's printer is a tape printer).
+    Case("probe-page", "/api/v1/printers/{printer_id}/calibration/{tray}/probe",
+         "app.calibration.service.page_printer", "dt", {"type": "acme-t1"}),
     Case("job-retry", "/api/v1/jobs/{job_id}/retry",
          "app.services.print_queue.PrintQueue.enqueue_persisted", "dt"),
 ]  # fmt: skip

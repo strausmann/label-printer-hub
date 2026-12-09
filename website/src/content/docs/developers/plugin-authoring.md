@@ -7,10 +7,10 @@ The hub has two plugin points. Both are discovered through Python entry points w
 
 | You want to add | Plugin point | Entry-point group |
 |---|---|---|
-| Support for another printer model | printer model plugin ([ADR 0004](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0004-plugin-architecture-for-printer-models.md)) | `label_hub.printer_models` |
+| Support for another printer model | printer model plugin ([ADR 0038](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0038-printer-model-drivers.md)) | `label_hub.printer_models` |
 | Label data from another app | lookup plugin | `label_hub.integrations` |
 
-Two things are not plugins. How bytes reach a printer is a *backend* (`backend/app/printer_backends/`, [ADR 0020](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0020-backend-kinds-ipp-page-printers.md)); IPP page printers are a backend kind of their own. And a new sheet of labels is data in the sheet archive, not code.
+Two things are not plugins. How bytes reach a printer is a *backend* (`backend/app/printer_backends/`, [ADR 0050](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0050-ipp-page-printers-backend-kind.md)); IPP page printers are a backend kind of their own. And a new sheet of labels is data in the sheet archive, not code.
 
 Set up the backend first: `cd backend && uv sync --all-extras`, then `uv run pytest <file>` runs one test file. [Contributing](/developers/contributing/) has the commit and pull-request rules.
 
@@ -33,12 +33,20 @@ The protocol is in `backend/app/printer_models/base.py`. A driver class carries 
 | `snmp_model_oid_value_substr` | substring of the SNMP model value that selects this driver; not empty |
 | `dpi` | `(width_dpi, height_dpi)` |
 | `print_head_pins` | number of pins on the print head |
+| `backend` | the raster backend that drives it: `ptouch` or `brother_ql` |
+| `family` | `pt` or `ql`; the web app builds the model's display name from the template of this family |
+| `supported_tapes` | the tapes or rolls it takes (`TapeSpec` entries); a QL print and the test label look the roll up here, per model |
+| `has_cutter`, `two_color` | capabilities of the model |
+| `untested` | `True` for a model the hub drives like a tested one but nobody has printed on; the printer form marks it "not tested" |
+| `ptouch_class` | P-touch drivers only: the class of the `ptouch` library the tape backend prints with |
 
 and these methods: `query_status`, `width_to_pixels`, `build_print_job` and `describe_tape`. `describe_tape` must never raise: it returns a safe label such as `"<N>mm"` for a width it does not know.
 
 A driver is bound to one printer backend at construction (`PTP750WDriver(backend=...)`). It also provides `make_queue_printer()`, which gives the print queue the object it prints through (`backend/app/services/print_queue.py`).
 
-An empty `pjl_signatures` entry or an empty `snmp_model_oid_value_substr` is rejected at registration: an empty substring would match every printer and shadow the other drivers.
+An empty `pjl_signatures` entry or an empty `snmp_model_oid_value_substr` is rejected at registration: an empty substring would match every printer and shadow the other drivers. When several signatures match, the longest wins, so `PT-P900` never claims a `PT-P900W`.
+
+The driver is the only place a model is described: the backends, the test label and the printer form read the metadata from it (`GET /api/v1/printer-models`). A guard test (`backend/tests/unit/test_no_model_id_literal_outside_plugins.py`) fails on a model id written as a string anywhere else.
 
 ### 3. Register it
 
@@ -47,10 +55,11 @@ The module registers its driver class when it is imported, with `ModelRegistry.r
 ```toml
 [project.entry-points."label_hub.printer_models"]
 pt-series = "app.printer_models.pt"
+ql-series = "app.printer_models.ql"
 my-family = "app.printer_models.my_family"
 ```
 
-`pyproject.toml` registers only `pt-series` today. `ql.py` registers its driver when it is imported (other hub code imports it), but it has no entry point of its own, so a new family copied from either file needs its own entry point as shown.
+`pyproject.toml` registers `pt-series` and `ql-series` today; a new family needs its own entry point as shown.
 
 The value may name a module (the hub scans it for driver classes) or a driver class. Reinstall the package (`uv sync`) so the entry point is picked up. A third-party package declares the same group in its own `pyproject.toml`; a plugin that fails to load is logged and skipped, it does not stop the hub.
 
@@ -100,7 +109,7 @@ A lookup plugin turns an identifier from another app into `LabelData`, the conte
 Steps:
 
 1. Create `backend/app/integrations/<name>/plugin.py` with a class derived from `StoreBoundPlugin`. The constructor takes no arguments, because discovery calls `plugin_cls()`; configuration arrives through `bind`.
-2. Declare the settings keys (URL, key, timeout) in `backend/app/settings_store/registry.py`. They are stored in the database and an environment variable locks the field ([ADR 0017](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0017-settings-in-database-env-locks-encrypted-secrets.md)).
+2. Declare the settings keys (URL, key, timeout) in `backend/app/settings_store/registry.py`. They are stored in the database and an environment variable locks the field ([ADR 0049](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0049-settings-in-database-env-locks-sealed-secrets.md)).
 3. Register the entry point:
 
    ```toml

@@ -232,6 +232,8 @@ function AddSheetForm({ onClose, onTitle }: { onClose: () => void; onTitle: (tit
       used_cells: [...marked].sort((a, b) => a - b).map((cell) => ({ cell })),
       id_placement: placement,
       ...(placement === "cell" ? { printer: printerId, tray: trayKey, ...(type.id_cell ? { id_cell: type.id_cell } : {}) } : {}),
+      // A printer-restricted key creates a sheet only through one of its printers (audit run 31, R31-3).
+      ...(placement !== "cell" && printerId !== NO_PRINTER ? { printer: printerId } : {}),
     };
     const hint = next.data?.code ?? null;
     create.mutate(body, { onSuccess: (sheet) => setCreated({ sheet, hint }) });

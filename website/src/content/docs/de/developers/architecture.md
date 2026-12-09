@@ -20,14 +20,14 @@ Der Überblick im Großen. Das **Warum** hinter jeder Entscheidung steht in den 
                                      └──────────────────────────────┘
 ```
 
-Ein Container (ADR [0015](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0015-single-process-deployment.md), löst ADR [0001](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0001-two-container-architecture.md) ab):
+Ein Container (ADR [0047](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0047-single-process-deployment.md), ersetzt den Zwei-Container-Aufbau aus ADR [0001](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0001-two-container-architecture.md)):
 - `labelyard` – Python/FastAPI; spricht mit den Druckern, führt die Warteschlange, bietet die JSON-API, den JSON-Ereignisstrom und die statische Weboberfläche (mit `index.html` als Rückfall für die Routen im Browser)
 
-Die Weboberfläche wird beim Bau des Images aus `frontend/` gebaut (mehrstufiges Dockerfile, Build-Kontext ist die Wurzel des Repositorys) und ins Image kopiert; es gibt keinen eigenen Prozess und kein eigenes Image für das Frontend. Der Reverse Proxy des Betreibers (Traefik / Pangolin / Caddy / ohne Proxy – siehe [Reverse Proxy](/de/install/reverse-proxy/) und [`examples/`](https://github.com/strausmann/labelyard/tree/main/examples)) zeigt direkt auf den Hub auf Port 8000. Drucker, Integrationen und Schlüssel verwaltest du in der Oberfläche, sie liegen in der Datenbank (ADR [0017](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0017-settings-in-database-env-locks-encrypted-secrets.md)); Geheimnisse sind mit `LABELYARD_SECRET_KEY` verschlüsselt.
+Die Weboberfläche wird beim Bau des Images aus `frontend/` gebaut (mehrstufiges Dockerfile, Build-Kontext ist die Wurzel des Repositorys) und ins Image kopiert; es gibt keinen eigenen Prozess und kein eigenes Image für das Frontend. Der Reverse Proxy des Betreibers (Traefik / Pangolin / Caddy / ohne Proxy – siehe [Reverse Proxy](/de/install/reverse-proxy/) und [`examples/`](https://github.com/strausmann/labelyard/tree/main/examples)) zeigt direkt auf den Hub auf Port 8000. Drucker, Integrationen und Schlüssel verwaltest du in der Oberfläche, sie liegen in der Datenbank (ADR [0049](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0049-settings-in-database-env-locks-sealed-secrets.md)); Geheimnisse sind mit `LABELYARD_SECRET_KEY` verschlüsselt.
 
 ## Die Bausteine
 
-### Backend ([ADR 0002](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0002-python-fastapi-backend.md))
+### Backend ([ADR 0037](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0037-python-fastapi-backend.md))
 
 ```
 backend/app/
@@ -38,29 +38,31 @@ backend/app/
 │   ├── routes/                   # ein Router je Ressource (print, jobs, printers, sheets, webhooks, events, ...)
 │   └── dependencies/             # Anmeldung, Ratenlimits, Webhook-Schlüssel
 ├── auth/                         # API-Schlüssel, Sitzungen, CSRF
-├── printer_models/               # ein Plugin je Modellfamilie (ADR 0004)
+├── printer_models/               # ein Plugin je Modellfamilie (ADR 0038)
 │   ├── base.py                   # Protokoll PrinterModel
 │   ├── pt.py                     # Treiber der Brother-PT-Serie
 │   ├── ql.py                     # Treiber der Brother-QL-Serie
 │   └── registry.py               # ModelRegistry: Entry Points, Suche nach PJL-Zeichenkette / SNMP-Wert
-├── printer_backends/             # wie die Bytes zum Drucker kommen (ADR 0020)
+├── printer_backends/             # wie die Bytes zum Drucker kommen (ADR 0050)
 │   ├── base.py                   # Schnittstelle der Backends
 │   ├── ptouch_backend.py         # PT-Serie über TCP/9100
+│   ├── ptouch_raw.py             # PT-Serie: Rohversand (Druck, IPP-Rendering)
+│   ├── ptouch_status.py          # PT-Serie: Statusabfragen (Socket, SNMP)
 │   ├── brother_ql_backend.py     # QL-Serie über TCP/9100
 │   ├── mock_backend.py           # Schein-Drucker für Tests und die Smoke-Compose-Datei
 │   └── ipp/                      # eigener IPP-Client für Seitendrucker
 ├── services/
 │   ├── layout_engine.py          # zeichnet ein Etikett aus LabelData und einem Inhaltstyp
 │   ├── print_service.py          # Vorprüfung, Nachschlagen, Zeichnen, Speichern, Einreihen
-│   ├── print_queue.py            # asyncio-Warteschlange + Worker je Drucker (ADR 0005)
+│   ├── print_queue.py            # asyncio-Warteschlange + Worker je Drucker (ADR 0039)
 │   ├── page_job_runner.py        # Seitenaufträge auf IPP-Druckern, abgerechnet nach dem, was der Drucker meldet
-│   ├── printer_runtime.py        # der eine Codepfad, der einen Drucker in den laufenden Hub einhängt (ADR 0024)
-│   ├── hardware_identity.py      # Identität eines Druckers aus seiner Seriennummer (ADR 0024)
+│   ├── printer_runtime.py        # der eine Codepfad, der einen Drucker in den laufenden Hub einhängt (ADR 0056)
+│   ├── hardware_identity.py      # Identität eines Druckers aus seiner Seriennummer (ADR 0056)
 │   ├── status_block.py           # liest den 32-Byte-Statusblock von Brother
 │   ├── status_freshness.py       # wie alt ein zwischengespeicherter Status sein darf, bevor er als unbekannt gilt
 │   ├── roll_tracker.py           # erkennt den Wechsel der Rolle (Bandkassette)
 │   ├── tape_registry.py          # Nachschlagetabelle der Brother-Bänder
-│   ├── event_bus.py              # Publish/Subscribe im Speicher für SSE (ADR 0009)
+│   ├── event_bus.py              # Publish/Subscribe im Speicher für SSE (ADR 0043)
 │   └── producers/                # speisen den Event-Bus (Warteschlange, Statusabfrage, Bandwechsel, IPP-Status)
 ├── integrations/
 │   ├── base.py                   # Protokoll IntegrationPlugin
@@ -68,10 +70,10 @@ backend/app/
 │   ├── snipeit/plugin.py
 │   ├── spoolman/plugin.py
 │   └── grocy/plugin.py
-├── sheets/                       # Bogentypen, Planer, Reservierungen (ADR 0023)
+├── sheets/                       # Bogentypen, Planer, Reservierungen (ADR 0053)
 ├── calibration/                  # Kalibrierung der Seitendrucker (Anpassung, Modell, Dienst)
 ├── page_render/                  # PDF-Seiten für Seitendrucker
-├── settings_store/               # Einstellungen in der Datenbank; die Umgebung sperrt Felder (ADR 0017)
+├── settings_store/               # Einstellungen in der Datenbank; die Umgebung sperrt Felder (ADR 0049)
 ├── models/                       # SQLModel-Persistenz (Aufträge, Drucker, Rollen, Bögen, ...)
 ├── repositories/                 # Datenbankzugriff
 ├── schemas/                      # Modelle für Anfragen und Antworten
@@ -79,13 +81,13 @@ backend/app/
 └── seed/                         # Bogentypen, die beim Start geladen werden
 ```
 
-### Weboberfläche ([ADR 0016](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0016-react-typescript-web-ui.md), löst [0003](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0003-go-tailwind-htmx-pwa-frontend.md) ab)
+### Weboberfläche ([ADR 0048](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0048-react-typescript-web-ui.md), ersetzt das Go-Frontend aus [0003](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0003-go-tailwind-htmx-pwa-frontend.md))
 
 ```
 frontend/
 ├── src/
 │   ├── app/                 # Router, Sitzung, Query-Client, Hinweis auf neue Versionen
-│   ├── api/                 # Client, Ereignisstrom, Typen aus dem OpenAPI-Vertrag erzeugt (ADR 0011)
+│   ├── api/                 # Client, Ereignisstrom, Typen aus dem OpenAPI-Vertrag erzeugt (ADR 0045)
 │   ├── features/            # Übersicht, Drucker, Aufträge, Integrationen, Nachschlagen, Scannen, Suche, Einstellungen
 │   ├── shell/, pages/       # App-Rahmen (Seitenleiste / Tab-Leiste) und Seitenrahmen
 │   ├── design/              # Design-Tokens (Spec 5.2)
@@ -120,7 +122,7 @@ Der Hub nimmt Webhooks für Spulen aus Spoolman (`POST /api/v1/webhook/spoolman`
 4. Die Antwort ist `202` mit der Nummer des Auftrags; der Aufrufer wartet nicht auf das Ende des Drucks (Webhook-Aufträge haben keinen Besitzer, deshalb sehen sie nur Admins und SSO-Aufrufer)
 5. Das Backend druckt; jeder offene SSE-Strom sieht die Zustandswechsel live
 
-### Status je Phase ([ADR 0006](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0006-status-sources-by-phase.md))
+### Status je Phase ([ADR 0040](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0040-status-sources.md))
 
 | Frage | Quelle |
 |---|---|
@@ -129,16 +131,16 @@ Der Hub nimmt Webhooks für Spulen aus Spoolman (`POST /api/v1/webhook/spoolman`
 | Seitendrucker (IPP): Status und Verbrauchsmaterial | `IppStatusProducer`, abgefragt mit Rückzug nach Fehlschlägen |
 | Ist der zwischengespeicherte Status noch gut? | `status_freshness`: Älter als 90 s oder drei Abfrageintervalle (das Längere zählt) erscheint er als unbekannt |
 
-## Warteschlange ([ADR 0005](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0005-print-queue-is-mandatory.md))
+## Warteschlange ([ADR 0039](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0039-print-queue.md))
 
 - Eine `asyncio.Queue` und eine Worker-Koroutine **je Drucker**
 - In SQLite gespeichert (Aufträge überstehen einen Neustart des Hubs)
 - Zustände: `queued | paused | printing | completed | failed | cancelled`
-- Abbrechen mitten im Druck geht bei Banddruckern **nicht** (die Brother-Spezifikation verbietet Befehle während des Drucks). IPP-Seitendrucker können einen laufenden Auftrag abbrechen (`Cancel-Job`, [ADR 0020](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0020-backend-kinds-ipp-page-printers.md))
+- Abbrechen mitten im Druck geht bei Banddruckern **nicht** (die Brother-Spezifikation verbietet Befehle während des Drucks). IPP-Seitendrucker können einen laufenden Auftrag abbrechen (`Cancel-Job`, [ADR 0050](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0050-ipp-page-printers-backend-kind.md))
 - Seitenaufträge (IPP-Drucker) verfolgt der Hub am Drucker bis zu einem Endzustand und rechnet sie nach einem Neustart nach dem ab, was der Drucker meldet; Bandaufträge in `printing` werden zu `failed_restart`
 - Aktionen: Pause/Fortsetzen/Abbrechen/Wiederholen/Priorität bei Aufträgen; Pause/Fortsetzen/Leeren beim Worker eines Druckers
 
-## API-Vertrag ([ADR 0011](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0011-openapi-as-api-contract.md))
+## API-Vertrag ([ADR 0045](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0045-openapi-contract-scalar-docs-generated-ui-types.md))
 
 Die OpenAPI-3.1-Spezifikation des Backends ist maßgeblich:
 
@@ -149,13 +151,13 @@ Die OpenAPI-3.1-Spezifikation des Backends ist maßgeblich:
 
 Die API-Typen der Weboberfläche werden aus dem OpenAPI-Dokument des Backends erzeugt (`pnpm gen:api`), und die CI schlägt fehl, wenn der erzeugte Client nicht mehr zum Vertrag passt.
 
-## Releases ([ADR 0008](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0008-conventional-commits-and-semantic-release.md))
+## Releases ([ADR 0042](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0042-conventional-commits-and-semantic-release.md))
 
 - Conventional Commits bestimmen über semantic-release die Versionssprünge
 - Der Release-Workflow läuft jede Nacht um 04:00 UTC oder per manuellem Start auf `main`, nicht bei jedem Push. Er veröffentlicht nur, wenn releasefähige Commits vorliegen: Tag und GitHub-Release als Entwurf → Docker-Image auf GHCR + Docker Hub → SBOM als Asset am Entwurf → der Entwurf wird veröffentlicht. Ein veröffentlichtes Release ist unveränderlich, deshalb wird zuletzt veröffentlicht
 - Die Registry-Anmeldungen im Image-Workflow werden bis zu viermal versucht; ein dauerhafter Fehler lässt den Lauf fehlschlagen
 - Scheitern die Images, die SBOM oder das Veröffentlichen, bleibt das Release ein Entwurf. Die Step-Summary des Laufs nennt dann die fehlende Version und die Lauf-ID. Neu gebaut wird mit `gh run rerun <lauf-id> --failed`: Das wiederholt die Image-Jobs, die Release-SBOM und das Veröffentlichen auf `refs/heads/main`. Die Images werden also signiert, die SBOM wird angehängt, und das Release wird veröffentlicht. Lässt sich der Lauf nicht mehr wiederholen, baut `gh workflow run docker-publish.yml --ref main -f tag=<version>` den Commit des Tags; die SBOM kommt dann von Hand mit `gh release upload` an den Entwurf. Danach veröffentlicht `gh release edit v<version> --draft=false --latest` ihn. Ist schon eine höhere Version veröffentlicht, gilt `--latest=false`. Achtung: Dieser Start setzt `latest`, `X.Y` und `X` auf diese Version; nutze ihn nur für das neueste stabile Release. Nicht auf dem Tag-Ref starten: Images aus einem Tag-Ref werden nicht signiert
-- Tag-Schema ([ADR 0007](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0007-docker-image-tag-scheme.md)): Jedes stabile Release veröffentlicht `1.0.0`, `1.0`, `1` und `latest` – Vorabversionen bekommen nur die volle Version
+- Tag-Schema ([ADR 0041](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0041-docker-image-tag-scheme.md)): Jedes stabile Release veröffentlicht `1.0.0`, `1.0`, `1` und `latest` – Vorabversionen bekommen nur die volle Version
 - Mehrere Architekturen: `linux/amd64` + `linux/arm64`
 
 ## SSE-EventBus

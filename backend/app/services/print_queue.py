@@ -31,7 +31,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from io import BytesIO
-from typing import Any, Literal, Protocol, runtime_checkable
+from types import MappingProxyType
+from typing import Any, Final, Literal, Protocol, runtime_checkable
 from uuid import UUID, uuid4
 
 from PIL import Image
@@ -41,6 +42,7 @@ from sqlmodel import col
 
 from app.config import MAX_HELD_RUNS_PER_KEY_PER_PRINTER as _MAX_HELD_RUNS_PER_KEY_PER_PRINTER
 from app.config import MAX_HELD_RUNS_PER_PRINTER as _MAX_HELD_RUNS_PER_PRINTER
+from app.integrations.links import bound_settings, rebased_job_payload
 from app.models.job import Job as DbJob
 from app.models.job import JobState as DbJobState
 from app.models.printer_state import PrinterState
@@ -202,9 +204,34 @@ _UNREACHABLE_TEXT: dict[str, str] = {
     "printer_status_unavailable": "The printer's status could not be read.",
 }
 
+_PRINTER_ERROR_TEXTS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "tape_mismatch": "The loaded tape does not match the tape the label needs.",
+        "tape_empty": "The printer has no tape left.",
+        "printer_cover_open": "The printer's cover is open.",
+        "printer_offline": _UNREACHABLE_TEXT["printer_offline"],
+        "printer_status_unavailable": _UNREACHABLE_TEXT["printer_status_unavailable"],
+        "print_failed": "The label could not be printed.",
+        "media_type_mismatch": "The loaded roll is die-cut labels; the hub prints on continuous "
+        "tape only.",
+        "printer_error": "The printer reports an error state.",
+        "labels_not_confirmed": "The printer did not confirm every label that was sent.",
+        "outcome_unknown": "The printer did not confirm the labels in time and may still print "
+        "them; check the printer before you reprint.",
+        "tape_label_too_long": "The label is longer than this tape allows.",
+    }
+)
+"""The text a failed job stores for each error code (#405); the structured values go to the
+detail, the exception's own message (which can name the printer's address) to the log only."""
+
+
+def fixed_error_text(code: str) -> str:
+    """The fixed text of ``code``; a code without one gets the text of ``print_failed``."""
+    return _PRINTER_ERROR_TEXTS.get(code, _PRINTER_ERROR_TEXTS["print_failed"])
+
 
 def _printer_error_to_record(exc: PrinterError) -> tuple[str, str, dict[str, Any] | None]:
-    """Map a PrinterError subclass to (error_code, error_message, error_detail)."""
+    """Map a PrinterError subclass to (error_code, fixed error text, error_detail)."""
     code = _ERROR_CODE_MAP.get(type(exc), "print_failed")
     detail: dict[str, Any] | None = None
     if isinstance(exc, TapeMismatchError):
@@ -217,17 +244,11 @@ def _printer_error_to_record(exc: PrinterError) -> tuple[str, str, dict[str, Any
         detail = {"printed": exc.printed, "expected": exc.expected}
     elif isinstance(exc, TapeLabelTooLongError):
         detail = {"length_mm": exc.length_mm, "max_mm": exc.max_mm}
-    if isinstance(exc, (PrinterOfflineError, StatusQueryFailedError)):
-        # The cause names the printer's address (a ptouch connection error) and the record is
-        # readable with a read key (#234): a fixed text is stored, the cause goes to the log.
-        logger.warning("Printer unreachable (%s): %s", code, exc)
-        text = _UNREACHABLE_TEXT[
-            "printer_offline"
-            if isinstance(exc, PrinterOfflineError)
-            else "printer_status_unavailable"
-        ]
-        return code, text, detail
-    return code, str(exc) or code, detail
+    # The cause can name the printer's address (a ptouch connection error, a socket error in
+    # ``PrintFailedError``) and the record is readable with a read key (#234, #405): a fixed
+    # text per code is stored, the cause goes to the log.
+    logger.warning("Printer error (%s): %s", code, exc)
+    return code, fixed_error_text(code), detail
 
 
 def _serialize_image_to_png(image: Image.Image) -> bytes:
@@ -317,6 +338,14 @@ class RunStateError(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
+
+
+@dataclass(frozen=True)
+class _ReprintPicture:
+    """A reprinted label: the payload its new row stores and the picture it prints."""
+
+    payload: dict[str, Any]
+    image: bytes
 
 
 @dataclass
@@ -438,6 +467,21 @@ class _RunSlot:
 
 _TERMINAL_JOB_STATES = frozenset({JobState.COMPLETED, JobState.FAILED, JobState.CANCELLED})
 _BATCH_OPTION_KEYS = ("auto_cut", "high_resolution", "half_cut", "orientation")
+
+
+def queued_options(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """The send options of a stored row that is queued again (a restart, a retry).
+
+    The stored ``options``; a test label (#377) adds ``drawn_dpi``, the resolution it was
+    drawn at (``test_label.dpi``), so the P-touch backend does not scale it a second time
+    (whole-branch review 1.8.0, M3). The option is not stored in ``options`` itself, which
+    1.7.x reads with a strict schema.
+    """
+    options = dict(payload.get("options") or {})
+    stored = payload.get("test_label")
+    if isinstance(stored, dict) and stored.get("dpi") is not None:
+        options["drawn_dpi"] = int(stored["dpi"])
+    return options
 
 
 def _recovered_run_id(payload: Mapping[str, Any]) -> UUID | None:
@@ -922,7 +966,7 @@ class PrintQueue:
                 printer_id=db_job.printer_id,
                 rerender=self._lazy_render(db_job.payload),
                 tape_mm=db_job.payload.get("tape_mm"),
-                options=db_job.payload.get("options", {}),
+                options=queued_options(db_job.payload),
             )
             self._jobs[str(db_job.id)] = wrapper
             run_id = _recovered_run_id(db_job.payload)
@@ -1189,7 +1233,7 @@ class PrintQueue:
             ValidationError: wenn ``label_data`` nicht in LabelData passt.
             ValueError: wenn ``content_type`` kein gültiger ContentType-Wert ist.
         """
-        from app.schemas.content_type import ContentType
+        from app.schemas.content_type import ContentType, spool_kind
         from app.schemas.label_data import LabelData
         from app.schemas.label_layout import LabelOrientation, QlLayoutPreset
 
@@ -1220,13 +1264,18 @@ class PrintQueue:
             orientation=LabelOrientation(orientation) if orientation else None,
             preset=QlLayoutPreset(preset) if preset else None,
         )
-        if content_type is ContentType.SPOOL_SWATCH:
+        kind = spool_kind(content_type)
+        if kind is not None:
             # #346: rendered in its tape's own direction; turned for the batch's direction
-            # exactly as the first try did (recovery, re-send and retry alike).
-            from app.services.spool_swatch import swatch_for_batch
+            # exactly as the first try did (recovery, re-send and retry alike). A stored
+            # ``spool_swatch`` job re-renders as the Swatch label again (#503).
+            from app.services.spool_label.orientation import spool_label_for_batch
 
-            image = swatch_for_batch(
-                image, tape_mm, LabelOrientation(orientation) if orientation else None
+            image = spool_label_for_batch(
+                image,
+                LabelOrientation(orientation) if orientation else None,
+                tape_mm=tape_mm,
+                kind=kind,
             )
         return image
 
@@ -1637,12 +1686,14 @@ class PrintQueue:
                     "awaits_confirmation": len(new_ids) >= MAX_LABELS_PER_TAPE_JOB,
                     "reprint_of": old,
                 }
-                if old not in run.payloads:  # dropped while the run waited (263-76)
-                    run.payloads.update(await self._redraw([old]))
+                # R1-3 (audit 1.8.0 run 1): a code stored under an internal base follows the web
+                # address set since (ADR 0033). The run's picture carries the old code, so such a
+                # label is drawn again from its rebased payload; the others keep their picture.
+                picture = await self._reprint_picture(run, old, payload)
                 job = Job(
                     id=str(new_id),
                     printer_id=run.printer_id,
-                    image_payload=run.payloads[old],
+                    image_payload=picture.image,
                     tape_mm=run.tape_mm,
                     options=dict(run.options),
                 )
@@ -1653,7 +1704,7 @@ class PrintQueue:
                         id=new_id,
                         printer_id=row.printer_id,
                         template_key=row.template_key,
-                        payload=payload,
+                        payload=picture.payload,
                         api_key_id=row.api_key_id,
                         source_ip=row.source_ip,
                     )
@@ -1662,7 +1713,7 @@ class PrintQueue:
                     # Cancelled while its row was saved (263-75): the cancel found no row, the
                     # save has just written ``queued``. Persist it, or a restart prints it.
                     await self._store.mark_cancelled(new_id)
-                run.payloads[job.id] = run.payloads[old]
+                run.payloads[job.id] = picture.image
         except BaseException:
             # Nothing of the reprint stays behind: the new jobs leave memory and their rows are
             # cancelled, so no recovery ever prints them. The run is stopped as before.
@@ -2009,6 +2060,32 @@ class PrintQueue:
             logger.info("Dropped the pictures of %d labels of waiting runs", dropped)
         return dropped
 
+    async def _reprint_picture(
+        self, run: TapeRun, old: str, payload: dict[str, Any]
+    ) -> _ReprintPicture:
+        """The picture and the stored payload of one reprinted label.
+
+        The payload with the codes of its looked-up items on the integration's web address
+        (``rebased_job_payload``); when that changed something, the label is drawn again from it,
+        else the run's picture stays (drawn again from the stored row only when it was dropped).
+        """
+        rebased = rebased_job_payload(payload, bound_settings())
+        if rebased != payload and not _REQUIRED_RERENDER_KEYS - rebased.keys():
+            try:
+                image = await asyncio.to_thread(self._rerender_from_db_payload, rebased)
+                return _ReprintPicture(
+                    rebased, await asyncio.to_thread(_serialize_image_to_png, image)
+                )
+            except Exception as exc:
+                logger.warning("Run label %s cannot be drawn again (%s)", old, type(exc).__name__)
+                raise RunStateError(
+                    "run_pictures_lost",
+                    "The waiting labels cannot be drawn again; discard the run and print it again.",
+                ) from None
+        if old not in run.payloads:  # dropped while the run waited (263-76)
+            run.payloads.update(await self._redraw([old]))
+        return _ReprintPicture(payload, run.payloads[old])
+
     async def _redraw(self, keys: Sequence[str]) -> dict[str, bytes]:
         """Draw the labels *keys* again from their stored rows; copies share one PNG.
 
@@ -2269,6 +2346,15 @@ class PrintQueue:
         """True if the queue tracks *job_id* in memory (any state)."""
         return str(job_id) in self._jobs
 
+    def held_state(self, job_id: str | UUID) -> JobState | None:
+        """The in-memory state of *job_id*, ``None`` if the queue does not track it.
+
+        Synchronous on purpose: the release of a job's cells (#298) asks it under the write lock,
+        after its reads, so a job the queue takes up meanwhile is still seen.
+        """
+        job = self._jobs.get(str(job_id))
+        return None if job is None else job.state
+
     async def cancel(self, job_id: str) -> bool:
         """Cancel a queued or paused job. Returns False for non-cancellable states.
 
@@ -2285,7 +2371,7 @@ class PrintQueue:
         if job.kind is not None and job.state == JobState.PRINTING:
             # A page job at the printer: send Cancel-Job; the tracking decides the outcome
             # (cancelled, or failed/interrupted when the page had started). The job stays
-            # PRINTING until then. A tape job on the wire is never cancelled (ADR 0005).
+            # PRINTING until then. A tape job on the wire is never cancelled (ADR 0039).
             if UUID(job_id) in self._resuming:
                 # Recovered, tracking not resumed yet: the runner sends Cancel-Job when it
                 # picks the job up (``_resume_page_jobs``).
@@ -2328,31 +2414,6 @@ class PrintQueue:
                 job.kind, UUID(job.id), state="cancelled", started=False, error_code="cancelled"
             )
         return True
-
-    async def retry_job(self, job_id: str) -> str | None:
-        """Submit a fresh copy of a FAILED job. Returns new job id or None.
-
-        Not used by the API: its retry routes write the new row first and hand it to
-        :meth:`enqueue_persisted`. The copy here is queue-only, so a store that keeps rows
-        vetoes it at ``mark_printing`` (a missing row never prints); it serves a queue without
-        a store.
-        """
-        original = self._jobs[job_id]
-        if original.state != JobState.FAILED:
-            return None
-        new_job = Job(
-            id=str(uuid.uuid4()),
-            printer_id=original.printer_id,
-            image_payload=original.image_payload,
-            rerender=original.rerender,  # #168: a recovered job that failed undrawn draws now
-            tape_mm=original.tape_mm,
-            options=dict(original.options),
-            retry_count=original.retry_count + 1,
-        )
-        new_job.options["parent_job_id"] = original.id
-        self._jobs[new_job.id] = new_job
-        await self._queues[new_job.printer_id].put(new_job)
-        return new_job.id
 
     # --- per-printer control -----------------------------------------------
 
@@ -2543,7 +2604,7 @@ class PrintQueue:
             id=job_key,
             printer_id=printer_id,
             tape_mm=db_job.payload.get("tape_mm"),
-            options=db_job.payload.get("options", {}),
+            options=queued_options(db_job.payload),
         )
         self._jobs[job_key] = job
         try:
@@ -2708,7 +2769,8 @@ class PrintQueue:
                 )
                 if job.tape_mm is None:
                     raise RuntimeError(
-                        f"Job {job.id} has no tape_mm — submit() and retry_job() must populate it"
+                        f"Job {job.id} has no tape_mm — submit() and enqueue_persisted() must "
+                        "populate it"
                     )
                 if job.image_payload is None:
                     raise RuntimeError(f"Job {job.id} has no image payload")

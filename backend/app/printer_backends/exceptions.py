@@ -152,24 +152,32 @@ class UnsupportedTapeError(PrinterError):
     The user must switch to a supported tape; retrying with the same loaded
     tape will fail again.
 
-    Defensive: with 7 supported sizes (4/6/9/12/18/24/62mm) this should not
+    Defensive: with 8 supported sizes (4/6/9/12/18/24/62/102mm) this should not
     occur in typical hardware setups (PT-Serie + QL-820NWB). Die bestehende
     TapeRegistry kennt zusätzliche QL-DK-Breiten (29/38/50/54mm), die in
     1k.1 bewusst noch nicht abgedeckt sind — Erweiterung als Folge-Phase
     möglich.
     """
 
-    def __init__(self, *, tape_mm: int, orientation: str | None = None) -> None:
+    def __init__(
+        self, *, tape_mm: int, orientation: str | None = None, layout: str | None = None
+    ) -> None:
         self.tape_mm = tape_mm
         self.orientation = orientation
+        self.layout = layout
+        """The layout that is not offered on this tape (``spool_classic``, ``spool_tower``, #493);
+        ``None`` for a width the engine does not know at all."""
+        if layout is not None:
+            super().__init__(f"The {layout} layout is not available for {tape_mm}mm tape.")
+            return
         if orientation is not None:
-            # #258: the across-width layout exists for QL 62 mm only (other DK widths follow).
+            # #258, #259: the across-width layout exists for QL 62 mm and 102 mm only.
             super().__init__(
                 f"The {orientation} layout is not available for {tape_mm}mm tape "
-                f"(only for 62mm QL tape)."
+                f"(only for 62mm and 102mm QL tape)."
             )
             return
-        supported = (4, 6, 9, 12, 18, 24, 62)
+        supported = (4, 6, 9, 12, 18, 24, 62, 102)
         super().__init__(
             f"Tape width {tape_mm}mm is not supported by the layout engine. Supported: {supported}"
         )
@@ -185,6 +193,8 @@ class SpoolLabelOnlyTapeError(UnsupportedTapeError):
     def __init__(self, *, tape_mm: int, content_types: tuple[str, ...]) -> None:
         super().__init__(tape_mm=tape_mm)
         self.content_types = content_types
+        self.spool_layout = "spool_classic"
+        """The spool label layout these widths carry (Classic only, #493)."""
         Exception.__init__(
             self,
             f"Only the spool label prints on {tape_mm}mm tape; the other labels "

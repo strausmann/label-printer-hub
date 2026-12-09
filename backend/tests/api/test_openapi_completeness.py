@@ -140,7 +140,7 @@ def test_json_responses_have_schemas(openapi_schema: dict[str, Any]) -> None:
 
 
 def test_endpoint_count_in_range(openapi_schema: dict[str, Any]) -> None:
-    """Operation count must be between 28 and 104 (sheet types, sheets, IPP probe, calibration).
+    """Operation count must be between 28 and 160 (130 on 1.8.0).
 
     Expected breakdown:
       printers (7) + templates (1) + jobs (6) + lookup (1) + webhooks (2)
@@ -155,17 +155,31 @@ def test_endpoint_count_in_range(openapi_schema: dict[str, Any]) -> None:
       + notices (1)
       + 1.7.0 #350: backing designs (4), sheet back side and confirm (2),
         tray loading and its test page (2)
-      Total = 29+
+      + 1.8.0 #204: sheet purge (1) -> 101
+      + 1.8.0 #219: sheet-type facets (1) -> 102
+      + 1.8.0 #335: sheet catalog list, entry, install, catalog update, delete-unused (5) -> 107
+      + 1.8.0 #246: preprint presets (4), per-printer sheet code placement (1) -> 112
+      + 1.8.0 #336: calibration runs of a tray (1) -> 113
+      + 1.8.0 #336: calibration history and restore, type versions and restore (4) -> 117
+      + 1.8.0 #240: a geometry suggestion as a new type version (1) -> 118
+      + 1.8.0 #240: how a calibration or check page fits a printer and tray (1) -> 119
+      + 1.8.0 #240: the open check sheet of a tray (1) -> 120
+      + 1.8.0 #241: the probe print and its PDF (2) -> 122
+      + 1.8.0 #351: the sheet-type log, a hand entry, a verdict and note, the check readings
+        of a check print (4) -> 126
+      + 1.8.0 #248: what was printed on a cell and its preview (2) -> 128
+      + 1.8.0 #413: the registered printer models (1) -> 129
+      + 1.8.0 #298: release the cells of a page job that is not running (1) -> 130
+      Total = 130
 
-    The range 28-104 is intentionally wide to tolerate minor additions
-    (e.g. a future ``/healthz/db`` probe) without requiring this test to be
-    updated.  It will still catch the case where an entire router is
-    accidentally unregistered (count drops below 28) or a rogue batch of
-    undocumented endpoints lands (count exceeds 104).
+    The upper bound leaves room for 30 more operations, so a new route does not
+    have to touch this test; add it to the breakdown above all the same.  The
+    range still catches the app collapsing to a few routers (count below 28) or
+    a rogue batch of undocumented endpoints (count above 160).
     """
     count = sum(1 for _ in _iter_operations(openapi_schema))
-    assert 28 <= count <= 104, (
-        f"Operation count {count} is outside the expected 28-104 range.  "
+    assert 28 <= count <= 160, (
+        f"Operation count {count} is outside the expected 28-160 range.  "
         "If you intentionally added or removed endpoints, update this test."
     )
 
@@ -207,16 +221,22 @@ def test_path_segments_are_lowercase(openapi_schema: dict[str, Any]) -> None:
     violation.
 
     Allowed pattern: ``[a-z][a-z0-9_-]*`` — starts with a letter, followed
-    by lowercase letters, digits, underscores, or hyphens.
+    by lowercase letters, digits, underscores, or hyphens. The **last** segment
+    of a route that answers an image may end in ``.png`` (#248:
+    ``/api/v1/sheets/{code}/cells/{n}/preview.png``, the name the design gives it).
     """
     segment_re = re.compile(r"^[a-z][a-z0-9_-]*$")
+    file_re = re.compile(r"^[a-z][a-z0-9_-]*\.png$")
     violations: list[str] = []
     for path in openapi_schema["paths"]:
-        for segment in path.split("/"):
+        segments = path.split("/")
+        for index, segment in enumerate(segments):
             if not segment:
                 continue
             # Path parameters like {printer_id} are exempt.
             if segment.startswith("{") and segment.endswith("}"):
+                continue
+            if index == len(segments) - 1 and file_re.match(segment):
                 continue
             if not segment_re.match(segment):
                 violations.append(f"{path!r} — bad segment: {segment!r}")
@@ -271,6 +291,8 @@ SHEET_ARCHIVE_ENDPOINTS: frozenset[tuple[str, str]] = frozenset(
         ("post", "/api/v1/sheets/{code}/cells/unmark"),
         ("post", "/api/v1/sheets/{code}/cells/resolve"),
         ("get", "/api/v1/sheet-cells"),
+        ("get", "/api/v1/sheets/{code}/cells/{n}"),
+        ("get", "/api/v1/sheets/{code}/cells/{n}/preview.png"),
         ("post", "/api/v1/print/{printer_key}/sheet/preview"),
         ("post", "/api/v1/print/{printer_key}/sheet"),
         ("get", "/api/v1/printers/{printer_id}/capabilities"),
@@ -286,7 +308,7 @@ SHEET_ARCHIVE_ENDPOINTS: frozenset[tuple[str, str]] = frozenset(
 
 
 def test_sheet_archive_endpoints_listed(openapi_schema: dict[str, Any]) -> None:
-    """Each endpoint of spec 15 is in the OpenAPI document, with a summary and a tag (ADR 0011)."""
+    """Each endpoint of spec 15 is in the OpenAPI document, with a summary and a tag (ADR 0045)."""
     listed = {(method, path) for path, method, _ in _iter_operations(openapi_schema)}
     missing = sorted(SHEET_ARCHIVE_ENDPOINTS - listed)
     assert not missing, (
@@ -295,3 +317,10 @@ def test_sheet_archive_endpoints_listed(openapi_schema: dict[str, Any]) -> None:
     for path, method, op in _iter_operations(openapi_schema):
         if (method, path) in SHEET_ARCHIVE_ENDPOINTS:
             assert op.get("summary") and op.get("tags"), (method, path)
+
+
+def test_content_type_enum_lists_old_and_new_values(openapi_schema: dict[str, Any]) -> None:
+    """#493: ``spool_swatch`` stays in the enum (ADR 0051); the two layouts are added after it."""
+    enum = openapi_schema["components"]["schemas"]["ContentType"]["enum"]
+    assert {"spool_swatch", "spool_classic", "spool_tower"} <= set(enum)
+    assert enum.index("spool_swatch") < enum.index("spool_classic") < enum.index("spool_tower")

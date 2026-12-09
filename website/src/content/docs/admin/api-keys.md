@@ -18,7 +18,7 @@ Each scope includes the ones above it. A `read` or `print` key can also be limit
 ## Creating a key
 
 1. Sign in with an admin key and open **Settings > Access and keys**.
-2. Create a key with a name that says who uses it and its scope. The form sets no printer list or rate limit; set `allowed_printer_ids` (not for `admin`) and `rate_limit_per_minute` through the API, with `POST /api/v1/admin/api-keys` or `PATCH /api/v1/admin/api-keys/{id}`.
+2. Create a key with a name that says who uses it, its scope and its printers: **All printers**, or **Only these printers** and tick them. With the `admin` scope the choice stays on all printers. **Printers** on a key's row changes the list later; the key itself is not shown again. The form sets no rate limit; set `rate_limit_per_minute` through the API, with `POST /api/v1/admin/api-keys` or `PATCH /api/v1/admin/api-keys/{id}` (which also take `allowed_printer_ids`).
 3. Copy the key. It is shown **once**; the hub stores only a bcrypt hash of it.
 
 Create one key per caller, so you can revoke one without touching the others.
@@ -39,7 +39,7 @@ Requests authenticated by a key header are not subject to the CSRF check; that c
 
 ## Keys in a URL
 
-One route accepts a key in the address instead of the header: Grocy's label printer webhook, `POST /api/v1/webhook/grocy/label?token=<key>`, because Grocy cannot send headers ([ADR 0027](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0027-url-token-for-the-grocy-label-webhook.md)). Every other route ignores a `token` parameter.
+One route accepts a key in the address instead of the header: Grocy's label printer webhook, `POST /api/v1/webhook/grocy/label?token=<key>`, because Grocy cannot send headers ([ADR 0059](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0059-url-token-for-the-grocy-label-webhook.md)). Every other route ignores a `token` parameter.
 
 A key in an address is seen by more than the hub. Grocy writes the address to its own log. It also shows it to the Grocy user when the hub refuses a label or does not answer within 2 seconds, and proxies may log it too. The hub hides the value in its own logs. So:
 
@@ -64,6 +64,8 @@ Sheets are shared physical material: the sheet routes are not limited by a key's
 | `POST /api/v1/sheets/{code}/discard` | `admin` |
 
 Discarding a sheet needs `admin` since 1.5.x; before, a `print` key could do it. A discard cannot be undone and the code is never issued again, so a key that only prints labels should not retire a sheet. A `print` key gets `403` with `insufficient_scope`. Marking and resolving cells stay with `print`, also for keys limited to some printers.
+
+Retrying a failed sheet page (`POST /api/v1/jobs/{id}/retry`) prints the stored cells as they are, except that the code of a looked-up item goes onto the integration's web address when one was set after the first print. When a cell holds a code that names an address the hub keeps from your key, the same code your key reads as `null` on the cell, only an `admin` key can print it again: a `print` key gets `403` with `insufficient_scope` and `error_detail.reason` `qr_withheld`, and nothing is queued. A page without such a code is retried by any `print` key. Every route that prints a tape label answers `409` with `media_kind_mismatch` when the printer is a page printer (IPP); this includes `POST /api/v1/print`, the batch routes and the retry of a tape job.
 
 ## Batches, previews and drawing
 

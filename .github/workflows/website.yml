@@ -125,7 +125,7 @@ jobs:
       - name: The links validator ran
         run: grep -q "All internal links are valid" website-build.log
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: website-dist
           path: website/dist
@@ -146,21 +146,34 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: website-dist
           path: website/dist
       # Root-relative links resolve against the built site (internal links are already checked by
-      # the build). labelyard.app and github.com/strausmann/labelyard are excluded until the first Pages
-      # deploy is live with HTTPS and the repository is renamed (both in Task 13).
+      # the build). The site's own absolute links (labelyard.app) and links into this repository stay
+      # excluded: on a pull request or a milestone push they point at pages and files that reach the
+      # live site and main only with the merge, so checking them against the live state reports
+      # changes that are correct. The token (the action's default, set here so the step shows it)
+      # raises the GitHub rate limit for every other github.com link; retries ride out a slow
+      # third-party site. The job only has `contents: read`.
+      # GitHub blob views of the CrowdSec hub (`github.com/crowdsecurity/hub/blob/...`) answer a
+      # CI crawler with HTTP 503 since 2026-12-02, although the files exist. They are excluded by
+      # that exact prefix only; existence of the linked files is checked via the GitHub contents
+      # API (HTTP 200) when the links are changed, not by this crawl.
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           args: >-
             --no-progress
+            --max-retries 3
+            --retry-wait-time 5
             --root-dir '${{ github.workspace }}/website/dist'
             --index-files index.html
             --exclude '^https://(www\.)?labelyard\.app'
             --exclude '^https://github\.com/strausmann/labelyard'
+            --exclude '^https://github\.com/crowdsecurity/hub/blob/'
             'website/dist/**/*.html'
           fail: true
 

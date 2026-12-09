@@ -18,7 +18,7 @@ Jeder Bereich schließt die darüber ein. Ein `read`- oder `print`-Schlüssel l�
 ## Einen Schlüssel anlegen
 
 1. Melde dich mit einem Admin-Schlüssel an und öffne **Einstellungen > Zugang und Schlüssel**.
-2. Leg einen Schlüssel an, mit einem Namen, der sagt, wer ihn nutzt, und einem Bereich. Das Formular setzt weder eine Druckerliste noch ein Ratenlimit; setze `allowed_printer_ids` (nicht bei `admin`) und `rate_limit_per_minute` über die API, mit `POST /api/v1/admin/api-keys` oder `PATCH /api/v1/admin/api-keys/{id}`.
+2. Leg einen Schlüssel an, mit einem Namen, der sagt, wer ihn nutzt, einem Bereich und seinen Druckern: **Alle Drucker** oder **Nur diese Drucker**, und kreuz sie an. Mit dem Bereich `admin` bleibt die Wahl bei allen Druckern. **Drucker** in der Zeile eines Schlüssels ändert die Liste später; der Schlüssel selbst wird nicht noch einmal gezeigt. Ein Ratenlimit setzt das Formular nicht; setze `rate_limit_per_minute` über die API, mit `POST /api/v1/admin/api-keys` oder `PATCH /api/v1/admin/api-keys/{id}` (die auch `allowed_printer_ids` nehmen).
 3. Kopier den Schlüssel. Er wird **einmal** angezeigt; der Hub speichert nur einen bcrypt-Hash davon.
 
 Leg einen Schlüssel je Aufrufer an, damit du einen widerrufen kannst, ohne die anderen anzufassen.
@@ -39,7 +39,7 @@ Anfragen, die sich mit einem Schlüssel im Header anmelden, laufen nicht durch d
 
 ## Schlüssel in einer Adresse
 
-Eine Route nimmt einen Schlüssel in der Adresse statt im Header an: Grocys Etikettendrucker-Webhook, `POST /api/v1/webhook/grocy/label?token=<schlüssel>`, weil Grocy keine Header schicken kann ([ADR 0027](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0027-url-token-for-the-grocy-label-webhook.md)). Alle anderen Routen ignorieren einen Parameter `token`.
+Eine Route nimmt einen Schlüssel in der Adresse statt im Header an: Grocys Etikettendrucker-Webhook, `POST /api/v1/webhook/grocy/label?token=<schlüssel>`, weil Grocy keine Header schicken kann ([ADR 0059](https://github.com/strausmann/labelyard/blob/main/docs/decisions/0059-url-token-for-the-grocy-label-webhook.md)). Alle anderen Routen ignorieren einen Parameter `token`.
 
 Einen Schlüssel in einer Adresse sieht mehr als nur der Hub. Grocy schreibt die Adresse in sein eigenes Protokoll. Außerdem zeigt Grocy sie dem Grocy-Nutzer, wenn der Hub ein Etikett ablehnt oder nicht innerhalb von 2 Sekunden antwortet. Auch Proxys protokollieren sie oft. Der Hub verbirgt den Wert in seinen eigenen Protokollen. Deshalb:
 
@@ -64,6 +64,8 @@ Bögen sind gemeinsames, greifbares Material: Die Routen für Bögen sind nicht 
 | `POST /api/v1/sheets/{code}/discard` | `admin` |
 
 Einen Bogen zu verwerfen braucht seit 1.5.x `admin`; vorher konnte das ein `print`-Schlüssel. Ein verworfener Bogen lässt sich nicht zurückholen, und sein Code wird nie wieder vergeben – ein Schlüssel, der nur Etiketten druckt, soll also keinen Bogen ausmustern. Ein `print`-Schlüssel bekommt `403` mit `insufficient_scope`. Zellen markieren und klären bleibt bei `print`, auch für Schlüssel, die auf einige Drucker beschränkt sind.
+
+Eine fehlgeschlagene Bogenseite noch einmal zu versuchen (`POST /api/v1/jobs/{id}/retry`) druckt die gespeicherten Zellen so, wie sie sind; nur der Code eines abgefragten Eintrags geht auf die Webadresse der Integration, wenn sie nach dem ersten Druck gesetzt wurde. Enthält eine Zelle einen Code, der eine Adresse nennt, die der Hub deinem Schlüssel nicht zeigt – derselbe Code, den dein Schlüssel auf der Zelle als `null` liest –, kann nur ein `admin`-Schlüssel ihn noch einmal drucken: Ein `print`-Schlüssel bekommt `403` mit `insufficient_scope` und `error_detail.reason` `qr_withheld`, und nichts wird eingereiht. Eine Seite ohne einen solchen Code kann jeder `print`-Schlüssel wiederholen. Jede Route, die ein Bandetikett druckt, antwortet mit `409` und `media_kind_mismatch`, wenn der Drucker ein Seitendrucker (IPP) ist; dazu gehören `POST /api/v1/print`, die Stapel-Routen und der Wiederholungsversuch eines Bandauftrags.
 
 ## Stapel, Vorschauen und Zeichnen
 

@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0030 — A tape print counts only when the printer confirms it
 
-- **Status:** Accepted
+- **Status:** Superseded by 0062
 - **Accepted:** 2026-11-21 — shipped in 1.7.0 (#389, #393); written down after the fact by the ADR audit of 2026-11-21
 - **Date:** 2026-11-21
 - **Deciders:** maintainer

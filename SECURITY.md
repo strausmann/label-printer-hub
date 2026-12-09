@@ -100,7 +100,8 @@ While researching, please do not:
   restrictions, sessions with CSRF protection, trusted SSO headers only with a shared token).
 - The webhook endpoints (Spoolman, Grocy) with their own key and rate limit.
 - Credentials and tokens never appear in logs, error messages or pages; stored integration keys
-  are encrypted with `LABELYARD_SECRET_KEY`.
+  and the SNMP community of tape printers are encrypted with `LABELYARD_SECRET_KEY`. Without the
+  key, integrations cannot sign in and tape printers stay not wired.
 - The container runs as a non-root user (UID 1000); dependencies are kept current by Dependabot.
 
 ## Trademarks

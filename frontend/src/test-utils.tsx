@@ -19,12 +19,12 @@ export const INFO: InfoData = {
   source_url: "https://github.com/strausmann/labelyard",
   default_language: "en",
   display_name: "Labelyard",
-  auth: { sso_configured: false, bootstrap_open: false },
+  auth: { sso_configured: false, bootstrap_open: false, first_run: false },
   features: { jobs: true, lookup: true, scan: true, sheets: false, calibration: false, asn: false, kept: false },
   integrations: [
-    { name: "snipeit", configured: true },
-    { name: "grocy", configured: true },
-    { name: "spoolman", configured: true },
+    { name: "snipeit", configured: true, searchable: false },
+    { name: "grocy", configured: true, searchable: false },
+    { name: "spoolman", configured: true, searchable: true },
   ],
 };
 

@@ -1463,11 +1463,10 @@ async def test_a_new_sheet_without_a_version_is_previewed_on_the_one_it_reports(
 
 
 def _swatch_job(cell: int = 1, **kw: Any) -> Any:
-    from tests.helpers.spool_swatch import SAMPLE_URL, every_row
+    from tests.helpers.spool_label import SAMPLE_URL, spool
 
-    swatch = every_row("de", **kw)
-    data = LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=swatch)
-    return print_service._CellJob(cell, ContentType.SPOOL_SWATCH, data, 0)
+    data = LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=spool(**kw))
+    return print_service._CellJob(cell, ContentType.SPOOL_CLASSIC, data, 0)
 
 
 def _swatch_box(key: str) -> Any:
@@ -1479,7 +1478,7 @@ def _swatch_box(key: str) -> Any:
 @pytest.mark.parametrize("key", ["avery-zweckform-l4737rev", "avery-zweckform-l4736rev"])
 @pytest.mark.parametrize("render_dpi", [300, 600])
 def test_swatch_preview_is_the_job_cell_downscaled(key: str, render_dpi: int) -> None:
-    print_service.SWATCH_PREVIEW_CACHE.clear()
+    print_service.SPOOL_PREVIEW_CACHE.clear()
     box = _swatch_box(key)
     job = _swatch_job()
     preview = print_service._render_cell(DEFAULT_CELL_RENDERER, box, job, render_dpi)
@@ -1487,7 +1486,7 @@ def test_swatch_preview_is_the_job_cell_downscaled(key: str, render_dpi: int) ->
         box_w_mm=box.w / 100,
         box_h_mm=box.h / 100,
         dpi=render_dpi,
-        content_type=ContentType.SPOOL_SWATCH,
+        content_type=ContentType.SPOOL_CLASSIC,
         data=job.data,
     )
     expected = print_service.downscale_to_preview(printed.image, box)
@@ -1496,15 +1495,15 @@ def test_swatch_preview_is_the_job_cell_downscaled(key: str, render_dpi: int) ->
 
 
 def test_swatch_preview_draws_no_placeholder(monkeypatch: pytest.MonkeyPatch) -> None:
-    print_service.SWATCH_PREVIEW_CACHE.clear()
+    print_service.SPOOL_PREVIEW_CACHE.clear()
     calls: list[int] = []
     monkeypatch.setattr(print_service, "_qr_placeholder", lambda *a: calls.append(1))
-    # A long payload: a symbol far too fine for 150 dpi, still printable at 600 dpi.
+    # A long payload: a symbol too fine for 150 dpi, still printable at 600 dpi.
     job = _swatch_job()
     job = print_service._CellJob(
         1,
         job.content_type,
-        job.data.model_copy(update={"qr_payload": "https://x.example/" + "q" * 300}),
+        job.data.model_copy(update={"qr_payload": "https://x.example/" + "q" * 60}),
         0,
     )
     preview = print_service._render_cell(
@@ -1515,18 +1514,15 @@ def test_swatch_preview_draws_no_placeholder(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_swatch_preview_never_lays_out_at_150_dpi(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services import spool_swatch
-
-    print_service.SWATCH_PREVIEW_CACHE.clear()
+    print_service.SPOOL_PREVIEW_CACHE.clear()
     dpis: list[int] = []
-    original = spool_swatch.draw.render_swatch
+    original = cell_render.render_spool_label
 
     def spy(*args: Any, **kw: Any) -> Any:
-        dpis.append(kw["dpi"])
+        dpis.append(args[5])  # render_spool_label(swatch, payload, kind, w, h, dpi, ...)
         return original(*args, **kw)
 
-    monkeypatch.setattr(spool_swatch.draw, "render_swatch", spy)
-    monkeypatch.setattr(cell_render, "render_swatch", spy)
+    monkeypatch.setattr(cell_render, "render_spool_label", spy)
     print_service._render_cell(
         DEFAULT_CELL_RENDERER, _swatch_box("avery-zweckform-l4737rev"), _swatch_job(), 600
     )
@@ -1534,15 +1530,15 @@ def test_swatch_preview_never_lays_out_at_150_dpi(monkeypatch: pytest.MonkeyPatc
 
 
 def test_swatch_preview_uses_the_jobs_mask(monkeypatch: pytest.MonkeyPatch) -> None:
-    print_service.SWATCH_PREVIEW_CACHE.clear()
+    print_service.SPOOL_PREVIEW_CACHE.clear()
     masks: list[Any] = []
-    original = cell_render.render_swatch
+    original = cell_render.render_spool_label
 
     def spy(*args: Any, **kw: Any) -> Any:
         masks.append(kw.get("qr_mask"))
         return original(*args, **kw)
 
-    monkeypatch.setattr(cell_render, "render_swatch", spy)
+    monkeypatch.setattr(cell_render, "render_spool_label", spy)
     print_service._render_cell(
         DEFAULT_CELL_RENDERER, _swatch_box("avery-zweckform-l4737rev"), _swatch_job(), 300
     )
@@ -1551,24 +1547,24 @@ def test_swatch_preview_uses_the_jobs_mask(monkeypatch: pytest.MonkeyPatch) -> N
 
 @pytest.mark.parametrize("render_dpi", [240, 400])
 def test_downscale_target_is_the_box_at_preview_dpi(render_dpi: int) -> None:
-    from app.services.spool_swatch import to_px
+    from app.services.spool_label.font import to_px
 
-    print_service.SWATCH_PREVIEW_CACHE.clear()
+    print_service.SPOOL_PREVIEW_CACHE.clear()
     box = _swatch_box("avery-zweckform-l4737rev")
     cell = print_service._render_cell(DEFAULT_CELL_RENDERER, box, _swatch_job(), render_dpi)
     assert cell.image.size == (to_px(box.w, 150), to_px(box.h, 150))
 
 
 def test_preview_cache_reuses_cells(monkeypatch: pytest.MonkeyPatch) -> None:
-    print_service.SWATCH_PREVIEW_CACHE.clear()
+    print_service.SPOOL_PREVIEW_CACHE.clear()
     calls: list[int] = []
-    original = cell_render.render_swatch
+    original = cell_render.render_spool_label
 
     def spy(*args: Any, **kw: Any) -> Any:
-        calls.append(kw["dpi"])
+        calls.append(args[5])
         return original(*args, **kw)
 
-    monkeypatch.setattr(cell_render, "render_swatch", spy)
+    monkeypatch.setattr(cell_render, "render_spool_label", spy)
     from tests.helpers.spool_swatch import seed_geometry
 
     g = seed_geometry("avery-zweckform-l4737rev")

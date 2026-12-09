@@ -11,7 +11,9 @@ import { IntegrationTiles } from "../integrations/IntegrationTiles";
 import type { Notification } from "../notifications/derive";
 import { useEntryText } from "../notifications/useEntryText";
 import { useAttention } from "../notifications/useNotifications";
-import { PANEL, SECONDARY_BUTTON, SECTION_HEADING } from "../ui";
+import { PANEL, PRIMARY_BUTTON, SECONDARY_BUTTON, SECTION_HEADING } from "../ui";
+import { useSession } from "../../app/session";
+import { docsUrl } from "../../shell/docsUrl";
 import { SheetTiles } from "./SheetTiles";
 import { usePrinters, usePrinterStatuses, useRecentJobs, type Job, type Printer, type PrinterStatus } from "../printers/api";
 import { formatAge } from "../printers/age";
@@ -24,6 +26,8 @@ import { FlagLine, RollLine } from "../printers/PrinterCard";
 import { usePrinterWaiting } from "../printers/flags";
 import { unsupportedRoll } from "../printers/roll";
 import { TapeSwatch } from "../printers/TapeSwatch";
+import { WiringLines } from "../printers/wiring";
+import { useViewDetail } from "../printers/offlineDetail";
 
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -37,6 +41,63 @@ function Block({ id, title, children }: { id: string; title: string; children: R
 }
 
 const jobLabel = (job: Job, fallback: string) => job.template_key ?? fallback;
+
+/**
+ * A hub without printers (newcomer walkthrough of 1.8.0-rc.1): an admin gets the first steps, any other key the line
+ * that says who adds printers. Gone as soon as one printer exists.
+ */
+function FirstSteps() {
+  const { t, i18n } = useLingui();
+  const admin = useSession().scope === "admin";
+  if (!admin) {
+    return (
+      <section aria-labelledby="printers-h" className="flex flex-col gap-3">
+        <h2 id="printers-h" className={SECTION_HEADING}>{t`Printers`}</h2>
+        <p className="text-ink-2">{t`No printers yet. An admin adds them under Settings › Printers.`}</p>
+      </section>
+    );
+  }
+  const step = "flex flex-wrap items-center justify-between gap-4 rounded-r2 bg-sunken p-3";
+  return (
+    <section aria-labelledby="setup-h" className={`${PANEL} flex flex-col gap-4`}>
+      <div className="flex flex-col gap-1">
+        <h2 id="setup-h" className={SECTION_HEADING}>{t`Set up this hub`}</h2>
+        <p className="text-ink-2">{t`The hub has no printer yet. These steps take a few minutes; the panel goes away once a printer is added.`}</p>
+      </div>
+      <ol className="m-0 flex list-none flex-col gap-2 p-0">
+        <li className={step}>
+          <span className="flex min-w-0 flex-[1_1_18rem] flex-col gap-1">
+            <span className="font-bold">{t`Add a printer`}</span>
+            <span className="text-ink-2">{t`A tape printer (P-touch or QL) by its address, or a page printer for sheets of labels.`}</span>
+          </span>
+          <Link to="/settings/printers" className={PRIMARY_BUTTON}>
+            {t`Add a printer`}
+          </Link>
+        </li>
+        <li className={step}>
+          <span className="flex min-w-0 flex-[1_1_18rem] flex-col gap-1">
+            <span className="font-bold">{t`Connect an app`}</span>
+            <span className="text-ink-2">{t`Optional: Snipe-IT, Grocy or Spoolman, so a scan finds the item and its label.`}</span>
+          </span>
+          <Link to="/settings/integrations" className={SECONDARY_BUTTON}>
+            {t`Open Settings › Integrations`}
+          </Link>
+        </li>
+        <li className={step}>
+          <span className="flex min-w-0 flex-[1_1_18rem] flex-col gap-1">
+            <span className="font-bold">{t`Print a test label`}</span>
+            <span className="text-ink-2">{t`On the printer's page, press Test print. The hub checks the printer first.`}</span>
+          </span>
+          <span className="text-small text-ink-3">{t`After the first step`}</span>
+        </li>
+      </ol>
+      <a href={docsUrl("install/getting-started", i18n.locale)} target="_blank" rel="noopener noreferrer" className="w-fit text-small text-link underline underline-offset-2">
+        {t`Getting started on labelyard.app`}
+        <span className="sr-only"> {t`(opens in a new tab)`}</span>
+      </a>
+    </section>
+  );
+}
 
 /** The three questions of the spec (5.3): what is printing, what is stuck and why, is material running out. */
 export function OverviewPage() {
@@ -135,10 +196,14 @@ export function OverviewPage() {
         </Block>
       </div>
 
-      <section aria-labelledby="printers-h" className="flex flex-col gap-3">
-        <h2 id="printers-h" className={SECTION_HEADING}>{t`Printers`}</h2>
-        <PrinterGrid />
-      </section>
+      {printers.isSuccess && list.length === 0 ? (
+        <FirstSteps />
+      ) : (
+        <section aria-labelledby="printers-h" className="flex flex-col gap-3">
+          <h2 id="printers-h" className={SECTION_HEADING}>{t`Printers`}</h2>
+          <PrinterGrid />
+        </section>
+      )}
 
       <section aria-labelledby="recent-h" className="flex flex-col gap-3">
         <h2 id="recent-h" className={SECTION_HEADING}>{t`Recent jobs`}</h2>
@@ -182,6 +247,7 @@ function AttentionItem({
   onDismiss: () => void;
 }) {
   const { t, i18n } = useLingui();
+  const viewDetail = useViewDetail();
   const kinds = useKindLabel();
   const stateOf = useJobStateBadge();
   const text = useEntryText();
@@ -214,13 +280,15 @@ function AttentionItem({
 
   if (entry.kind === "printer" && printer && !entry.id.endsWith(":material")) {
     const view = describePrinter(printer, status, busy.has(printer.id), waitingOf(printer.id, status));
+    const detailText = viewDetail(view);
     const lastAge = status?.last_probe_age_s;
     const ageWord = typeof lastAge === "number" ? formatAge(lastAge, i18n.locale) : "";
     return (
       <li className="flex flex-col items-start gap-2">
         <span className="font-bold">{printer.name}</span>
         <StatusBadge state={view.badge} label={kinds[view.kind]} />
-        {view.detail && <span className="text-small text-ink-2">{view.detail}</span>}
+        {detailText && <span className="text-small text-ink-2">{detailText}</span>}
+        <WiringLines printer={printer} />
         <RollLine roll={view.roll} />
         {view.kind === "paused" && <PauseReason pause={printer.pause} />}
         <ReasonLine reasons={view.reasons} />

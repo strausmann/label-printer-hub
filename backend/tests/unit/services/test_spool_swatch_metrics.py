@@ -21,6 +21,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from app.services.spool_label.font import _glyph_units
 from app.services.spool_swatch import (
     SHEET_METRICS,
     SWATCH_REFERENCE_VALUES,
@@ -35,7 +36,6 @@ from app.services.spool_swatch import (
     text_mm,
     to_px,
 )
-from app.services.spool_swatch.font import _glyph_units
 from app.services.spool_swatch.text import COLUMN_1_KEYS, COLUMN_2_KEYS
 from PIL import Image, ImageDraw, ImageFont
 

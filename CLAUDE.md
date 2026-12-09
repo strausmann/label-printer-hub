@@ -17,7 +17,8 @@ When you start working in this repository, read in this order:
 4. [`docs/policies/privacy.md`](docs/policies/privacy.md) — what must NOT be committed (binding)
 5. [`docs/policies/trademarks.md`](docs/policies/trademarks.md) — Brother trademark rules (binding)
 6. [`docs/learnings/code-review-patterns.md`](docs/learnings/code-review-patterns.md) — recurring AI-review findings, **avoid these proactively** so we don't burn review cycles on the same mistakes
-7. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Conventional Commits, TDD workflow, PR rules
+7. [`docs/learnings/print-feasibility.md`](docs/learnings/print-feasibility.md) — what prints and scans on which medium (QR payloads, tape widths), **check it before choosing a layout or QR content**
+8. [`CONTRIBUTING.md`](CONTRIBUTING.md) — Conventional Commits, TDD workflow, PR rules
 
 If you're about to make a non-trivial change without having read those first, stop and read them.
 
@@ -63,6 +64,7 @@ Version numbers are planned through milestones ([CONTRIBUTING.md — Milestones,
 | User-facing tutorial / FAQ / integration recipe | [Wiki](https://github.com/strausmann/labelyard/wiki) |
 | Sample compose file | [`examples/`](examples/) |
 | Brother spec extracts / research | [`docs/research/`](docs/research/) |
+| Result of a print on real hardware (what prints and scans on which medium) | [`docs/learnings/print-feasibility.md`](docs/learnings/print-feasibility.md) |
 | Ongoing bugfix or feature | Issue + branch + PR (fix → `main`, feature → `milestone/x.y.0`) |
 
 ## When you don't know

@@ -547,6 +547,42 @@ class TempRepoCase(unittest.TestCase):
         )
 
 
+class GitCommitsTest(TempRepoCase):
+    """``git_commits`` reads the log in NUL-separated records (audit 1.8.0 run 1, R1-5)."""
+
+    def commits(self) -> list[ri.Commit]:
+        with mock.patch.object(ri, "REPO_ROOT", self.repo):
+            return ri.git_commits("v1.4.1..HEAD")
+
+    def test_a_forged_record_in_a_commit_body_hides_no_feat(self) -> None:
+        """The old reader split the log at the record separator ``0x1e`` and the sha at ``0x1f``,
+        both of which a commit body may contain: a body could add a forged revert record that
+        filters the real ``feat`` out of the PR check. A commit is exactly one record now."""
+        real = self.commit("feat: add the shelf view")
+        forged = f'chore: tidy\n\n\x1e{"f" * 40}\x1fRevert "feat: add the shelf view"\n\n'
+        forged += f"This reverts commit {real[:7]}."
+        self.commit(forged)
+
+        commits = self.commits()
+
+        self.assertEqual(len(commits), 2)  # the forged record is no commit of its own
+        kept = ri.filter_reverted(commits)
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(ri.max_impact(ri.commit_impact(c, RULES) for c in kept), "minor")
+
+    def test_the_body_keeps_its_separators_and_the_sha_is_the_commits_own(self) -> None:
+        sha = self.commit("fix: a\n\nbody with \x1e and \x1f inside\n\nsecond paragraph")
+        (only,) = self.commits()
+        self.assertEqual(only.hash, sha)
+        self.assertIn("body with \x1e and \x1f inside", only.message)
+        self.assertIn("second paragraph", only.message)
+
+    def test_the_range_lists_commits_newest_first_without_a_trailing_empty_record(self) -> None:
+        first = self.commit("fix: one")
+        second = self.commit("feat: two")
+        self.assertEqual([c.hash for c in self.commits()], [second, first])
+
+
 class ProvenanceTest(TempRepoCase):
     def violation(self, next_version: str = "1.5.0") -> str | None:
         return ri.provenance_violation(next_version, "1.4.1", RULES, cwd=self.repo)
@@ -627,6 +663,21 @@ class ProvenanceTest(TempRepoCase):
         other = self.commit("fix: something")
         sneaked = self.commit("feat: sneaked in")
         self.commit(f'Revert "fix: something"\n\nThis reverts commit {other}.')
+        self.merge_milestone("1.5.0")
+        message = self.violation()
+        assert message is not None
+        self.assertIn(sneaked[:7], message)
+
+    def test_a_forged_revert_in_a_commit_body_does_not_hide_a_feat_on_main(self) -> None:
+        """R2-3: ``provenance_violation`` split ``git log`` on 0x1e/0x1f itself, so a body with
+        those bytes added a forged revert record that hid a ``feat`` pushed to main."""
+        self.git("switch", "-q", "-c", "milestone/1.5.0")
+        self.commit("feat: inside")
+        self.git("switch", "-q", "main")
+        sneaked = self.commit("feat: sneaked in")
+        forged = f'chore: tidy\n\n\x1e{"f" * 40}\x1fRevert "feat: sneaked in"\n\n'
+        forged += f"This reverts commit {sneaked[:7]}."
+        self.commit(forged)
         self.merge_milestone("1.5.0")
         message = self.violation()
         assert message is not None
@@ -993,6 +1044,552 @@ class OutputTest(unittest.TestCase):
     def test_markdown_cells_escape_pipes(self) -> None:
         table = ri.summary_table([ri.Entry("abc1234", "feat: a | b `c`", "minor")])
         self.assertIn("feat: a \\| b 'c'", table)
+
+
+# --------------------------------------------------------------------------- highlights (#408)
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURE = ROOT / "scripts" / "fixtures" / "release-notes-valid.md"
+
+
+def item(n: int, ref: str = "") -> str:
+    ref = ref or f"([#{n}](https://github.com/strausmann/labelyard/issues/{n}))"
+    return f"- **Item {n}.** Something the user gets. {ref}"
+
+
+def notes(
+    *,
+    summary: str = "Labelyard 9.9.0 is a sample release.",
+    items: int = 5,
+    after: str = "",
+    before_highlights: str = "",
+) -> str:
+    parts = [summary, ""] if summary else []
+    if before_highlights:
+        parts += [before_highlights, ""]
+    parts += ["### Highlights", ""] + [item(n) for n in range(1, items + 1)]
+    if after:
+        parts += ["", after]
+    return "\n".join(parts) + "\n"
+
+
+class ValidateHighlightsTest(unittest.TestCase):
+    def test_template_passes_its_own_validator(self) -> None:
+        text = (ROOT / "release-notes" / "TEMPLATE.md").read_text(encoding="utf-8")
+        self.assertEqual(ri.validate_highlights(text, template=True), [])
+
+    def test_template_fails_as_a_version_file(self) -> None:
+        text = (ROOT / "release-notes" / "TEMPLATE.md").read_text(encoding="utf-8")
+        self.assertEqual(
+            ri.validate_highlights(text, template=False), ["highlights_count (1, expected 4–7)"]
+        )
+
+    def test_released_1_6_0_and_1_7_0_pass(self) -> None:
+        for version in ("1.6.0", "1.7.0"):
+            text = (ROOT / "release-notes" / f"{version}.md").read_text(encoding="utf-8")
+            self.assertEqual(ri.validate_highlights(text), [], version)
+
+    def test_valid_fixture_passes(self) -> None:
+        self.assertEqual(ri.validate_highlights(FIXTURE.read_text(encoding="utf-8")), [])
+
+    def test_refuses_missing_summary(self) -> None:
+        self.assertEqual(ri.validate_highlights(notes(summary="")), ["no_summary"])
+
+    def test_refuses_missing_highlights(self) -> None:
+        text = "A summary.\n\n### Upgrade notes\n\n- **x.** y\n"
+        self.assertEqual(ri.validate_highlights(text), ["highlights_missing"])
+
+    def test_refuses_highlights_not_first(self) -> None:
+        text = notes(before_highlights="### Upgrade notes\n\n- **x.** y")
+        reasons = ri.validate_highlights(text)
+        self.assertIn("highlights_not_first", reasons)
+
+    def test_refuses_three_items(self) -> None:
+        self.assertEqual(
+            ri.validate_highlights(notes(items=3)), ["highlights_count (3, expected 4–7)"]
+        )
+
+    def test_refuses_eight_items(self) -> None:
+        self.assertEqual(
+            ri.validate_highlights(notes(items=8)), ["highlights_count (8, expected 4–7)"]
+        )
+
+    def test_refuses_item_without_issue(self) -> None:
+        text = notes().replace(item(3), "- **Item 3.** No issue named here.")
+        self.assertEqual(ri.validate_highlights(text), ["highlight_without_issue (item 3)"])
+
+    def test_accepts_full_issue_url(self) -> None:
+        text = notes().replace(
+            item(2), item(2, "(https://github.com/strausmann/labelyard/issues/2)")
+        )
+        self.assertEqual(ri.validate_highlights(text), [])
+        other = notes().replace(item(2), item(2, "(https://github.com/other/repo/issues/2)"))
+        self.assertEqual(ri.validate_highlights(other), ["highlight_without_issue (item 2)"])
+
+    def test_image_after_the_list_is_not_an_item(self) -> None:
+        image = "![Sample](https://raw.githubusercontent.com/strausmann/labelyard/main/x.png)"
+        text = notes(items=7).replace(item(7), item(7) + "\n\n" + image)
+        self.assertEqual(ri.validate_highlights(text), [])
+
+    def test_refuses_sections_out_of_order(self) -> None:
+        text = notes(after="### Thanks\n\n- @a for b\n\n### Upgrade notes\n\n- **x.** y")
+        self.assertEqual(ri.validate_highlights(text), ["section_order (### Upgrade notes)"])
+
+    def test_refuses_repeated_section(self) -> None:
+        text = notes(after="### Thanks\n\n- @a for b\n\n### Thanks\n\n- @c for d")
+        self.assertEqual(ri.validate_highlights(text), ["section_repeated (### Thanks)"])
+
+    def test_refuses_unknown_heading(self) -> None:
+        text = notes(after="## Something else\n\nText.")
+        self.assertEqual(ri.validate_highlights(text), ["heading_not_allowed (## Something else)"])
+
+    def test_refuses_heading_with_other_text(self) -> None:
+        text = notes(after="### Upgrade Notes\n\n- **x.** y")
+        self.assertEqual(ri.validate_highlights(text), ["heading_not_allowed (### Upgrade Notes)"])
+
+    def test_accepts_hash_line_in_code_fence(self) -> None:
+        text = notes(after="### Upgrade notes\n\n```bash\n# not a heading\n## nor this\n```")
+        self.assertEqual(ri.validate_highlights(text), [])
+
+    def test_heading_inside_a_comment_is_ignored(self) -> None:
+        text = notes(after="<!--\n## A heading in a comment\n### Highlights\n-->")
+        self.assertEqual(ri.validate_highlights(text), [])
+
+    def test_fenced_list_line_is_not_an_item(self) -> None:
+        text = notes(items=3).replace(item(3), item(3) + "\n\n```text\n- not an item (#9)\n```")
+        self.assertEqual(ri.validate_highlights(text), ["highlights_count (3, expected 4–7)"])
+
+    def test_closing_fence_with_info_string_does_not_close(self) -> None:
+        # CommonMark: a closing fence carries no info string, so "```python" is content.
+        text = notes(after="### Upgrade notes\n\n```bash\n```python\n# y\n```")
+        self.assertEqual(ri.validate_highlights(text), [])
+
+    def test_shorter_fence_does_not_close(self) -> None:
+        text = notes(after="### Upgrade notes\n\n````\n```\n# y\n````")
+        self.assertEqual(ri.validate_highlights(text), [])
+
+    def test_refuses_setext_heading(self) -> None:
+        for underline, heading in (("-----", "## Other"), ("===", "# Other")):
+            text = notes(after=f"Other\n{underline}\n\nText.")
+            self.assertEqual(
+                ri.validate_highlights(text), [f"heading_not_allowed ({heading})"], underline
+            )
+
+    def test_setext_heading_before_highlights_is_not_a_summary(self) -> None:
+        text = "Title\n=====\n\n" + notes(summary="")
+        self.assertEqual(
+            ri.validate_highlights(text),
+            ["no_summary", "highlights_not_first", "heading_not_allowed (# Title)"],
+        )
+
+    def test_thematic_break_is_not_a_heading(self) -> None:
+        for after in (
+            "### Thanks\n\n- @a for b\n\n---\n\nMore text.",
+            "### Thanks\n\n- @a for b\n---",
+            "### Thanks\n\n---",
+            "### Thanks\n\n- @a for b\n  and c\n---",
+            "### Thanks\n\n- @a for b\nand c\n---",
+        ):
+            self.assertEqual(ri.validate_highlights(notes(after=after)), [], after)
+
+    def test_refuses_licence_marker_comment(self) -> None:
+        text = notes(after=ri.LICENCE_MARKER)
+        self.assertEqual(ri.validate_highlights(text), ["licence_marker"])
+
+    def test_refuses_a_licence_marker_split_by_another_comment(self) -> None:
+        """Audit run 31, R31-4: one pass of comment removal turned this into the marker."""
+        split = "<!-<!-- x -->- labelyard:licence-changes -->"
+        self.assertIn("licence_marker", ri.validate_highlights(notes(after=split)))
+        self.assertNotIn(ri.LICENCE_MARKER, ri.strip_comments(notes(after=split)))
+
+    def test_strip_comments_leaves_no_comment_that_nested_ones_build(self) -> None:
+        for text in (
+            "a <!-<!-- x -->- y --> b",
+            "a <!<!-- x -->-- y --> b",
+            "a <!-<!-<!-- x -->- y -->- z --> b",
+        ):
+            self.assertNotIn("<!--", ri.strip_comments(text), text)
+
+    def test_refuses_a_construct_that_swallows_the_text_after_it(self) -> None:
+        """Review of #471: the notes and the licence section follow the highlights, so an
+        unclosed fence, comment or HTML element would turn them into code or hide them."""
+        for after, reason in (
+            ("```\ncode", "unclosed_fence"),
+            ("~~~python\ncode", "unclosed_fence"),
+            ("````\ncode\n```", "unclosed_fence"),  # a shorter fence does not close it
+            ("<!-- open", "unclosed_comment"),
+            ("Text <!-- open\nmore", "unclosed_comment"),
+            ("<div>\n~~~\n<!-- open\n~~~\n</div>", "unclosed_comment"),
+            # A fence inside a list item or quote ends with its container, so the scan cannot
+            # pair fences across it; only fences at the start of a line are allowed.
+            (
+                "### Upgrade notes\n\n- Example:\n  ```\n  code\n\nOutside the list.\n\n```\ntext",
+                "fence_not_at_line_start",
+            ),
+            ("> ```\n> code", "fence_not_at_line_start"),
+            ("- ```\n  code", "fence_not_at_line_start"),
+            ("1. ~~~\n   code", "fence_not_at_line_start"),
+            ("   ```\n   code\n   ```", "fence_not_at_line_start"),
+            # The other HTML blocks that run to their own end marker (CommonMark types 3 to 5).
+            ("<?php open", "raw_html (<?)"),
+            ("<![CDATA[ open", "raw_html (<!)"),
+            ("<!DOCTYPE html", "raw_html (<!)"),
+        ):
+            self.assertTrue(
+                any(
+                    r == reason
+                    or r.startswith(f"{reason} (")
+                    or r.startswith(f"{reason[:-1]}, line")
+                    for r in ri.validate_highlights(notes(after=after))
+                ),
+                after,
+            )
+
+    def test_names_the_line_of_an_unclosed_construct(self) -> None:
+        """Each reason says where, as the 1-based line in the release-note FILE, also when
+        comments above it were removed before the check."""
+        head = notes()  # 9 lines (summary, blank, heading, blank, 5 items); line 10 stays blank
+        cases = (
+            ("```\ncode", "unclosed_fence (line 11)"),
+            ("> ```\n> code", "fence_not_at_line_start (line 11)"),
+            ("<!-- open", "unclosed_comment (line 11)"),
+            (
+                "Text\n\n\nmore <details>",
+                "raw_html (<details>, line 14, write &lt; for a literal <)",
+            ),
+            ("<?php", "raw_html (<?, line 11, write &lt; for a literal <)"),
+            ("<!DOCTYPE html", "raw_html (<!, line 11, write &lt; for a literal <)"),
+            # A comment above the construct shifts the checked text, not the line in the file.
+            ("<!-- one\ntwo\nthree -->\n```\ncode", "unclosed_fence (line 14)"),
+        )
+        for after, reason in cases:
+            self.assertIn(reason, ri.validate_highlights(f"{head}\n{after}"), after)
+
+    def test_raw_html_reason_hints_at_the_entity(self) -> None:
+        reasons = ri.validate_highlights(notes(after="<details>"))
+        self.assertIn("raw_html (<details>, line 11, write &lt; for a literal <)", reasons)
+
+    def test_names_a_tag_once_at_its_first_line(self) -> None:
+        reasons = ri.validate_highlights(notes(after="<br>\n\n<br>"))
+        self.assertEqual(
+            [r for r in reasons if "<br>" in r],
+            ["raw_html (<br>, line 11, write &lt; for a literal <)"],
+        )
+
+    def test_refuses_raw_html(self) -> None:
+        """Review of #474: whether an element stays open depends on HTML blocks, code spans,
+        fences inside HTML and the slash rules of HTML; four review rounds found a way past
+        every reading of them. The highlights are Markdown, so raw HTML is refused outright,
+        wherever it stands. A tag is shown as ``&lt;details&gt;``."""
+        for after, tag in (
+            ("<details>\n<summary>More</summary>\n\nShown on click.\n\n</details>", "<details>"),
+            ("<details>\n\nUse `</details>` as the closing tag.", "<details>"),
+            ("<div>\n```\n</div>\n\n```\ntext", "<div>"),
+            ('<details title="Size < 10">\n\nHidden.', "<details>"),
+            ("<details />", "<details>"),
+            ("Some </details> text.", "</details>"),
+            ("Line one<br>line two.", "<br>"),
+            ('<svg viewBox="0 0 1 1" />', "<svg>"),
+            ("Inline `<details>` too.", "<details>"),
+            ("```\ncode with <details>\n```", "<details>"),
+            ("    <pre>", "<pre>"),
+            # An HTML block starts at "<pre" and whitespace or the line end; no ">" is needed.
+            ("<pre", "<pre>"),
+            ('<pre class="unfinished', "<pre>"),
+            ("</details", "</details>"),
+        ):
+            found = ri.validate_highlights(notes(after=after))
+            self.assertTrue(any(r.startswith(f"raw_html ({tag}, line ") for r in found), after)
+
+    def test_accepts_closed_fences_and_text_that_only_looks_like_html(self) -> None:
+        for after in (
+            "```\nplain code\n```",
+            "~~~\nplain code\n~~~",
+            "````\nA fence ``` inside a longer one\n````",
+            "A sentence that names ``` in passing.",
+            "A link <https://labelyard.app> and an entity &lt;details&gt; stay text.",
+            "Sizes 3 < 5 and 7 > 2, an arrow -> and a heart <3.",
+            "![Screenshot](https://raw.githubusercontent.com/o/r/main/x.png)",
+        ):
+            self.assertEqual(ri.validate_highlights(notes(after=after)), [], after)
+
+    def test_the_template_has_no_unclosed_construct(self) -> None:
+        text = (ri.REPO_ROOT / ri.TEMPLATE_NOTES).read_text(encoding="utf-8")
+        self.assertEqual(ri.validate_highlights(text, template=True), [])
+
+    def test_refuses_licence_changes_heading(self) -> None:
+        text = notes(after="## Licence changes\n\nSomething.")
+        self.assertIn("licence_marker", ri.validate_highlights(text))
+
+    def test_refuses_empty_file(self) -> None:
+        for text in ("", "  \n\t\n"):
+            self.assertEqual(ri.validate_highlights(text), ["empty"])
+
+    def test_reports_several_reasons_at_once(self) -> None:
+        text = notes(summary="", items=3, after="#### Extra\n\n" + ri.LICENCE_MARKER)
+        self.assertEqual(
+            ri.validate_highlights(text),
+            [
+                "no_summary",
+                "highlights_count (3, expected 4–7)",
+                "heading_not_allowed (#### Extra)",
+                "licence_marker",
+            ],
+        )
+
+
+class HighlightsCommandTest(unittest.TestCase):
+    def run_highlights(self, version: str, files: dict[str, str]) -> tuple[int, str, str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "release-notes").mkdir()
+            for name, text in files.items():
+                (root / "release-notes" / name).write_text(text, encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(ri, "REPO_ROOT", root),
+                redirect_stdout(out),
+                mock.patch.object(sys, "stderr", err),
+            ):
+                code = ri.main(["highlights", "--next", version])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_highlights_prints_valid_file_without_comments_then_blank_line(self) -> None:
+        text = "<!-- a comment -->\n" + notes(after="<!--\nmore\n-->\n### Thanks\n\n- @a for b")
+        code, out, err = self.run_highlights("1.8.0", {"1.8.0.md": text})
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("<!--", out)
+        self.assertNotIn("more", out)
+        self.assertTrue(out.startswith("Labelyard 9.9.0 is a sample release.\n\n### Highlights"))
+        self.assertTrue(out.endswith("- @a for b\n\n"), repr(out))
+        self.assertNotIn("\n\n\n", out)
+
+    def test_highlights_prints_nothing_when_missing(self) -> None:
+        self.assertEqual(self.run_highlights("1.8.0", {}), (0, "", ""))
+
+    def test_highlights_exits_1_on_invalid_file(self) -> None:
+        code, out, err = self.run_highlights("1.8.0", {"1.8.0.md": notes(items=3)})
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("release-notes/1.8.0.md: highlights_count (3, expected 4–7)", err)
+
+    def test_highlights_refuses_a_malformed_version(self) -> None:
+        for version in ("1.8", "../1.8.0"):
+            code, out, err = self.run_highlights(version, {"1.8.0.md": notes()})
+            self.assertNotEqual(code, 0, version)
+            self.assertEqual(out, "")
+            self.assertIn("not a release version", err)
+
+
+class HighlightsGuardTest(unittest.TestCase):
+    def decide(self, version: str, highlights: str | None) -> tuple[bool, list[str]]:
+        allowed, errors, _ = ri.guard_decision(
+            version, "1.7.3", [], {"1.8.0", "2.0.0", "1.7.x"}, {}, highlights=highlights
+        )
+        return allowed, errors
+
+    def test_guard_refuses_minor_without_file(self) -> None:
+        self.assertEqual(
+            self.decide("1.8.0", None),
+            (False, ["release blocked: release-notes/1.8.0.md is missing"]),
+        )
+
+    def test_guard_refuses_major_without_file(self) -> None:
+        self.assertEqual(
+            self.decide("2.0.0", None),
+            (False, ["release blocked: release-notes/2.0.0.md is missing"]),
+        )
+
+    def test_guard_refuses_invalid_file_one_line_per_reason(self) -> None:
+        allowed, errors = self.decide("1.8.0", notes(summary="", items=3))
+        self.assertFalse(allowed)
+        self.assertEqual(
+            errors,
+            [
+                "release blocked: release-notes/1.8.0.md: no_summary",
+                "release blocked: release-notes/1.8.0.md: highlights_count (3, expected 4–7)",
+            ],
+        )
+
+    def test_guard_passes_minor_with_valid_file(self) -> None:
+        self.assertEqual(self.decide("1.8.0", notes()), (True, []))
+
+    def test_guard_passes_patch_without_file(self) -> None:
+        self.assertEqual(self.decide("1.7.4", None), (True, []))
+
+    def test_guard_validates_patch_with_file(self) -> None:
+        self.assertEqual(
+            self.decide("1.7.4", notes(items=3)),
+            (
+                False,
+                ["release blocked: release-notes/1.7.4.md: highlights_count (3, expected 4–7)"],
+            ),
+        )
+
+    def test_run_guard_reads_the_file(self) -> None:
+        def fake_request(method: str, url: str, body: Any = None) -> Any:
+            if "/milestones" in url:
+                return [{"title": "1.8.0", "number": 3}]
+            return [] if method == "GET" else {"number": 99}
+
+        for files, expected in (({}, 1), ({"1.8.0.md": notes()}, 0)):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "release-notes").mkdir()
+                for name, text in files.items():
+                    (root / "release-notes" / name).write_text(text, encoding="utf-8")
+                out = io.StringIO()
+                with (
+                    mock.patch.object(ri, "_request", fake_request),
+                    mock.patch.object(ri, "provenance_violation", lambda *a, **k: None),
+                    mock.patch.object(ri, "milestone_merges", lambda *a, **k: []),
+                    mock.patch.object(ri, "REPO_ROOT", root),
+                    mock.patch.dict(os.environ, {"DRY_RUN": "true"}),
+                    redirect_stdout(out),
+                ):
+                    code = ri.main(["guard", "--repo", "o/r", "--next", "1.8.0", "--last", "1.7.3"])
+            self.assertEqual(code, expected, out.getvalue())
+            if expected:
+                self.assertIn("release-notes/1.8.0.md is missing", out.getvalue())
+
+
+class HighlightsCheckTest(TempRepoCase):
+    """``check`` reads the PR's release-notes changes from a real repository."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.git("tag", "v1.7.0")
+        self.base = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", "-b", "milestone/1.8.0")
+        self.commit("feat(ui): a feature")
+
+    def write(self, path: str, text: str) -> None:
+        target = self.repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        self.git("add", path)
+        self.git("commit", "-q", "-m", f"docs: {path}")
+
+    def check(self, head_ref: str, base_ref: str = "main", *extra: str) -> tuple[int, str]:
+        head = self.git("rev-parse", "HEAD")
+        out = io.StringIO()
+        with (
+            mock.patch.object(ri, "REPO_ROOT", self.repo),
+            mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}),
+            redirect_stdout(out),
+        ):
+            code = ri.main(
+                [
+                    "check",
+                    "--highlights-only",
+                    "--repo",
+                    "o/r",
+                    "--title",
+                    "anything",
+                    "--head-ref",
+                    head_ref,
+                    "--head-repo",
+                    "o/r",
+                    "--base-repo",
+                    "o/r",
+                    "--base-ref",
+                    base_ref,
+                    "--base-sha",
+                    self.base,
+                    "--head-sha",
+                    head,
+                    *extra,
+                ]
+            )
+        return code, out.getvalue()
+
+    def test_full_check_leaves_release_notes_to_the_release_notes_job(self) -> None:
+        # Spec 9.8: the version check of PRs into main stays unchanged; only the
+        # release-notes job (--highlights-only) reports a missing or invalid file.
+        head = self.git("rev-parse", "HEAD")
+        out = io.StringIO()
+        with (
+            mock.patch.object(ri, "REPO_ROOT", self.repo),
+            mock.patch.object(ri, "open_milestones", lambda *a, **k: {"1.8.0"}),
+            mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}),
+            redirect_stdout(out),
+        ):
+            code = ri.main(
+                [
+                    "check",
+                    "--repo", "o/r",
+                    "--title", "anything",
+                    "--head-ref", "milestone/1.8.0",
+                    "--head-repo", "o/r",
+                    "--base-repo", "o/r",
+                    "--base-ref", "main",
+                    "--base-sha", self.base,
+                    "--head-sha", head,
+                ]
+            )  # fmt: skip
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertNotIn("release-notes", out.getvalue())
+        self.assertEqual(self.check("milestone/1.8.0")[0], 1)
+
+    def test_check_reports_missing_file_on_milestone_pr(self) -> None:
+        code, out = self.check("milestone/1.8.0")
+        self.assertEqual(code, 1)
+        self.assertIn("::error::release-notes/1.8.0.md is missing", out)
+
+    def test_check_passes_milestone_pr_with_valid_file(self) -> None:
+        self.write("release-notes/1.8.0.md", notes())
+        code, out = self.check("milestone/1.8.0")
+        self.assertEqual(code, 0, out)
+
+    def test_check_validates_changed_release_notes_on_any_pr(self) -> None:
+        self.write("release-notes/1.8.0.md", notes(items=3))
+        code, out = self.check("docs/notes", "milestone/1.8.0")
+        self.assertEqual(code, 1)
+        self.assertIn("::error::release-notes/1.8.0.md: highlights_count (3, expected 4–7)", out)
+
+    def test_check_validates_template_when_changed(self) -> None:
+        self.write("release-notes/TEMPLATE.md", "No highlights here.\n")
+        code, out = self.check("docs/template", "milestone/1.8.0")
+        self.assertEqual(code, 1)
+        self.assertIn("::error::release-notes/TEMPLATE.md: highlights_missing", out)
+        self.write("release-notes/TEMPLATE.md", notes(items=1))
+        self.assertEqual(self.check("docs/template", "milestone/1.8.0")[0], 0)
+
+    def test_check_ignores_prs_without_release_notes_changes(self) -> None:
+        self.write("docs/other.md", "### Not release notes\n")
+        code, out = self.check("docs/other", "milestone/1.8.0")
+        self.assertEqual(code, 0, out)
+
+    def test_check_does_not_validate_release_notes_readme(self) -> None:
+        self.write("release-notes/README.md", "# Release notes\n\nNot a version file.\n")
+        code, out = self.check("docs/readme", "main")
+        self.assertEqual(code, 0, out)
+
+
+class ReleaseImpactWorkflowTest(unittest.TestCase):
+    def test_release_impact_workflow_runs_release_notes_on_milestone_prs(self) -> None:
+        import yaml  # only this test needs PyYAML; the runner's Python ships it
+
+        wf = yaml.safe_load(
+            (ROOT / ".github" / "workflows" / "release-impact.yml").read_text(encoding="utf-8")
+        )
+        on = wf.get("on", wf.get(True))
+        self.assertEqual(on["pull_request"]["branches"], ["main", "milestone/**"])
+        jobs = wf["jobs"]
+        for name in ("tests", "release-impact"):
+            self.assertEqual(jobs[name]["if"], "github.base_ref == 'main'", name)
+        job = jobs["release-notes"]
+        self.assertNotIn("if", job)
+        self.assertEqual(job["permissions"], {"contents": "read"})
+        checkout = job["steps"][0]
+        self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
+        self.assertEqual(checkout["with"], {"fetch-depth": 0, "persist-credentials": False})
+        run = job["steps"][1]
+        self.assertIn("release_impact.py check", run["run"])
+        self.assertIn("--highlights-only", run["run"])
+        self.assertNotIn("${{", run["run"])
+        for key in ("BASE_SHA", "HEAD_SHA", "BASE_REF", "HEAD_REF"):
+            self.assertIn(key, run["env"])
 
 
 if __name__ == "__main__":

@@ -69,9 +69,9 @@ describe("PhoneMenu", () => {
       path: "/",
       info: {
         integrations: [
-          { name: "snipeit", configured: true },
-          { name: "grocy", configured: false },
-          { name: "spoolman", configured: true },
+          { name: "snipeit", configured: true, searchable: false },
+          { name: "grocy", configured: false, searchable: false },
+          { name: "spoolman", configured: true, searchable: false },
         ],
       },
     });

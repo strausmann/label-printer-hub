@@ -5,10 +5,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0025 — Minor and major releases come from milestone branches
 
-- **Status:** Accepted
+- **Status:** Superseded by 0057
 - **Date:** 2026-11-09
 - **Deciders:** maintainer
 - **Amends:** [0008](0008-conventional-commits-and-semantic-release.md) (squash-merge default; release guard before publishing)
+- **Amended:** 2026-12-01 (#408) — every minor and major release needs a valid maintainer-written `release-notes/<version>.md`, printed under the version heading (D38), see "Amendment — 2026-12-01" at the end
 
 ## Context
 
@@ -59,3 +60,15 @@ Two guards enforce the rule, both implemented in `scripts/release_impact.py`, wh
 - [ADR 0007](0007-docker-image-tag-scheme.md) — Docker image tag scheme (previews are `x.y.0-rc.N`, GHCR only)
 - Workflows: [`release-impact.yml`](../../.github/workflows/release-impact.yml), [`milestone-sync.yml`](../../.github/workflows/milestone-sync.yml), [`release.yml`](../../.github/workflows/release.yml)
 - Script: [`scripts/release_impact.py`](../../scripts/release_impact.py)
+
+## Amendment — 2026-12-01 (#408): maintainer-written release highlights (D38)
+
+The decision stands. A minor or major release also carries text the maintainer wrote for users, and the guard enforces it:
+
+- **The file.** Every minor and major release has `release-notes/<version>.md`, committed on the milestone branch and following `release-notes/TEMPLATE.md`. It starts with a summary paragraph and `### Highlights` with 4 to 7 items that each name an issue. After that only `### Upgrade notes`, `### Hardware and compatibility` and `### Thanks` may follow, each at most once and in that order, with no other heading and no licence marker. One validator, `validate_highlights` in `scripts/release_impact.py`, checks these rules everywhere; HTML comments are removed before the rules run, except for the licence-marker check. The template itself must pass in template mode (one example item), so the template and the check cannot drift apart.
+- **The guard.** The release guard refuses a minor or major whose file is missing (`release blocked: release-notes/<v>.md is missing`) or breaks a rule (one line per reason). A patch release needs no file; a file that exists is checked anyway.
+- **The PR check.** The job `release-notes` of `release-impact.yml` runs on pull requests into `main` and `milestone/**`. It checks every changed version file and the template, and on the milestone PR into `main` it requires the file of the computed version for a minor or major. It fails early, because the guard only runs in the release itself.
+- **The position.** The local plugin `.github/release-tools/highlights-notes.mjs` takes the place of `@semantic-release/release-notes-generator` in `.releaserc.json`, with the generator's options unchanged. It calls the generator and inserts the file, without its comments, right under the `## [x.y.z]` version heading and above `### Features`. A second plugin before the generator would have put the text above the heading, so in `CHANGELOG.md` it would have landed under the previous release. The plugin runs `python3 scripts/release_impact.py highlights --next <version>`, which checks the file again and stops the release on a violation. The generator is a direct, pinned dependency of `.github/release-tools`.
+- **The dry run.** `release-tools.yml` proves the position with a sample file (`scripts/fixtures/release-notes-valid.md`), both in the computed release body (`scripts/release_dry_run.sh --notes … --highlights …`) and in `CHANGELOG.md` (`--changelog`, a release into the throw-away repository's local bare remote only).
+
+The file for a release is written in the release task of its milestone. Register label D38. Spec: `docs/superpowers/specs/2026-11-21-milestone-1-8-0-design.md`, section 9.8 and change S13.

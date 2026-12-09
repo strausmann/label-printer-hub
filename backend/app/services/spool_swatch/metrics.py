@@ -17,15 +17,14 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from typing import Final, Literal, NamedTuple
+from typing import Any, Final, Literal, NamedTuple
 
-from app.services.spool_swatch.font import Weight, text_mm
+from app.services.spool_label.font import Weight, text_mm
+from app.services.spool_label.text import SOFT_HYPHEN, clean_text
 from app.services.spool_swatch.text import (
     COLUMN_1_KEYS,
     COLUMN_2_KEYS,
-    SOFT_HYPHEN,
     SWATCH_REFERENCE_VALUES,
-    clean_text,
 )
 
 ELLIPSIS: Final = "…"
@@ -108,6 +107,27 @@ SHEET_METRICS: Final = SwatchMetrics(
     q_min=700,
     test_dpis=(300, 600),
 )
+
+
+_UNSCALED: Final = frozenset(
+    {"name", "vendor_lines", "test_dpis", "run_margin", "lines_two_columns", "lines_first_column"}
+)
+"""Fields that stay as they are when a metric set is scaled: names, counts, resolutions and the
+run margin (one pixel of the coarsest resolution, not a length of the design)."""
+
+
+def scale_metrics(metrics: SwatchMetrics, factor: float) -> SwatchMetrics:
+    """``metrics`` with every length and cap height multiplied by ``factor`` (#503).
+
+    The 102 mm label is the 62 mm label drawn ``factor`` times as large: the same tiers, rows,
+    wraps and shrinks, so the proportions hold. Lengths in hmm are rounded to whole hmm.
+    """
+    scaled: dict[str, Any] = {}
+    for name, value in metrics._asdict().items():
+        if name in _UNSCALED:
+            continue
+        scaled[name] = round(value * factor) if isinstance(value, int) else value * factor
+    return metrics._replace(**scaled)
 
 
 def label_slot(metrics: SwatchMetrics, column: Literal[1, 2]) -> int:

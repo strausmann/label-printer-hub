@@ -22,6 +22,10 @@ jobs:
   python:
     name: Python — lint, type, test
     runs-on: ubuntu-24.04
+    # Twice the normal duration of this job (38–52 min on the runs of 2026-12-01): a hung test
+    # fails the job instead of holding it until GitHub's six-hour limit. The per-test limit is
+    # `timeout` in backend/pyproject.toml.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -104,13 +108,16 @@ jobs:
       # in tests/integration/test_sse_flush.py).  These tests use real asyncio
       # sleep timers and are too slow for every-commit CI.  Run them separately
       # via: pytest -m slow tests/integration/test_sse_flush.py
+      # -n 4: one worker per vCPU of a standard GitHub-hosted runner (4 on a public repository).
+      # A fixed number, not "auto", so the run is the same on a runner with more cores and the
+      # timing of one run compares with the next (#509). pytest-cov combines the workers' data.
       - name: Tests
         if: steps.pyproject.outputs.exists == 'true'
         working-directory: ${{ steps.pyproject.outputs.path }}
         # Required settings are read at import time; obviously fake CI-only values.
         env:
           LABELYARD_PUBLIC_URL: http://localhost:8000
-        run: pytest -m "not slow and not swatch_reference" --cov=app --cov-report=xml --cov-fail-under=80 --junitxml=junit.xml -o junit_family=legacy -v
+        run: pytest -n 4 -m "not slow and not swatch_reference" --cov=app --cov-report=xml --cov-fail-under=80 --junitxml=junit.xml -o junit_family=legacy -v
 
       # Shown on its own so the log proves the image-measured test ran (-rA lists its PASSED line).
       - name: Rendered calibration page test ran
@@ -135,7 +142,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: always() && hashFiles('backend/coverage.xml', 'coverage.xml') != ''
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: backend/coverage.xml,coverage.xml
@@ -144,7 +151,7 @@ jobs:
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && hashFiles('backend/junit.xml', 'junit.xml') != '' }}
-        uses: codecov/test-results-action@v1
+        uses: codecov/test-results-action@0fa95f0e1eeaafde2c782583b36b28ad0d8c77d3 # v1.2.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: backend/junit.xml,junit.xml
@@ -153,8 +160,9 @@ jobs:
         if: steps.pyproject.outputs.exists != 'true'
         run: echo "No pyproject.toml found — skipping Python checks for this branch"
 
-  # The swatch label's text metrics on the oldest and newest supported Pillow (#346): both
-  # files whole, without -m, so the reference widths and every version-independent test run.
+  # The spool labels' text metrics and drawing on the oldest and newest supported Pillow (#346,
+  # #493, #503): the files whole, without -m, so the reference widths and every
+  # version-independent test run.
   swatch-text-metrics:
     name: Swatch text metrics (Pillow ${{ matrix.pillow }})
     runs-on: ubuntu-24.04
@@ -181,11 +189,11 @@ jobs:
       - name: Derive fake test secret key
         run: echo "LABELYARD_SECRET_KEY=$(printf %s test-secret-key-0123456789abcdef | base64 | tr '+/' '-_')" >> "$GITHUB_ENV"
 
-      - name: Swatch metrics and drawing
+      - name: Spool label metrics and drawing
         working-directory: backend
         env:
           LABELYARD_PUBLIC_URL: http://localhost:8000
-        run: pytest tests/unit/services/test_spool_swatch_metrics.py tests/unit/services/test_spool_swatch_drawing.py -v
+        run: pytest tests/unit/services/test_spool_label_font.py tests/unit/services/test_spool_label_classic.py tests/unit/services/test_spool_label_tower.py tests/unit/services/test_spool_swatch_metrics.py tests/unit/services/test_spool_swatch_drawing.py -v
 
   scripts:
     name: Scripts — unit tests
@@ -226,6 +234,36 @@ jobs:
 
       - name: Run the script tests
         run: '"$RUNNER_TEMP/scripttests/bin/python" -m unittest discover -s scripts -p "test_*.py" -v'
+
+      # The sheet-type catalog's index is generated from its documents and meta.json (ADR 0060);
+      # a document edited without regenerating the index fails here.
+      - name: Check the sheet-type catalog index
+        run: python3 scripts/catalog_index.py --check
+
+  usb-bridge:
+    name: USB bridge — tests and lint
+    # examples/usb-bridge/ is a network service that runs on a user's computer (ADR 0036): its
+    # tests and its lint run on every push and pull request, like the code in backend/ and scripts/.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Same ruff version and rules as the backend job (backend/pyproject.toml).
+      - name: Install ruff
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ruff"
+          "$RUNNER_TEMP/ruff/bin/pip" install --quiet "ruff==0.17.6"
+          echo "$RUNNER_TEMP/ruff/bin" >> "$GITHUB_PATH"
+
+      - name: Lint the bridge
+        run: ruff check --config backend/pyproject.toml examples/usb-bridge
+
+      - name: Check the bridge formatting
+        run: ruff format --check --config backend/pyproject.toml examples/usb-bridge
+
+      - name: Run the bridge tests
+        run: python3 -m unittest discover -s examples/usb-bridge -v
 
   brand-guard:
     name: Brand guard — old product name
@@ -318,7 +356,7 @@ jobs:
 
       - name: Keep the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: |
@@ -335,10 +373,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build (no push)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: backend/Dockerfile

@@ -15,9 +15,11 @@ import { defaultContentTypeFor, isLookupApp, useAppName } from "../lookup/apps";
 import { useCart, type LookupApp } from "../lookup/cart";
 import { resolveInput } from "../lookup/labelUrl";
 import { useRecent, type RecentItem, type RecentKind } from "../lookup/recent";
-import { PANEL, SECONDARY_BUTTON, SECTION_HEADING } from "../ui";
+import { PANEL, SECONDARY_BUTTON, SECTION_HEADING, SECTION_WIDTH } from "../ui";
 import { useIntegrationStates, useIsAdmin } from "./api";
+import { ItemList } from "./ItemList";
 import { useKnownBase } from "./useKnownBase";
+import { linkHost } from "../archive/search";
 
 const integrationRoute = getRouteApi("/integrations/$app");
 
@@ -61,9 +63,8 @@ function Start({ app }: { app: LookupApp }) {
   const { _ } = useLingui();
   const appName = useAppName()(app);
   const admin = useIsAdmin();
-  const configured = useIntegrationStates().find((i) => i.app === app)?.configured ?? false;
-  const cart = useCart();
-  const inCart = cart.items.length;
+  const state = useIntegrationStates().find((i) => i.app === app);
+  const configured = state?.configured ?? false;
   const base = useKnownBase(app);
 
   return (
@@ -76,25 +77,26 @@ function Start({ app }: { app: LookupApp }) {
           <h1 className="text-title font-bold">{appName}</h1>
           <StatusBadge state={configured ? "ok" : "idle"} label={configured ? t`Configured` : t`Not set up`} />
           {configured && base && (
-            <a href={base} target="_blank" rel="noopener noreferrer" className={SECONDARY_BUTTON}>
-              {t`Open ${appName}`}&nbsp;<span aria-hidden="true">↗</span>
-            </a>
-          )}
-          {inCart > 0 && (
-            <Link to="/cart" className="press ml-auto inline-flex h-11 items-center text-link underline underline-offset-2">
-              {t`Cart (${inCart})`}
-            </Link>
+            <>
+              <a href={base} target="_blank" rel="noopener noreferrer" className={SECONDARY_BUTTON}>
+                {t`Open ${appName}`}&nbsp;<span aria-hidden="true">↗</span>
+              </a>
+              {linkHost(base) ? <span className="font-mono text-small text-ink-2 [overflow-wrap:anywhere]">{linkHost(base)}</span> : null}
+            </>
           )}
         </header>
       </div>
 
       {configured ? (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <Finder app={app} heading={_(FIND_HEADING[app])} hint={_(HINT[app])} scan={_(SCAN_LABEL[app])} />
-          <Recent app={app} />
-        </div>
+        <>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <Finder app={app} heading={_(FIND_HEADING[app])} hint={_(HINT[app])} scan={_(SCAN_LABEL[app])} />
+            <Recent app={app} />
+          </div>
+          {state?.searchable ? <ItemList key={app} app={app} /> : null}
+        </>
       ) : (
-        <section className={`${PANEL} flex max-w-xl flex-col items-start gap-3`}>
+        <section className={`${PANEL} flex flex-col items-start gap-3 ${SECTION_WIDTH}`}>
           <p>{t`${appName} is not set up yet, so there is nothing to look up.`}</p>
           {admin ? (
             <Link to="/settings/integrations" className="text-link underline underline-offset-2">
@@ -188,7 +190,7 @@ function Recent({ app }: { app: LookupApp }) {
         </ul>
       )}
       <p role="status" className="min-h-5 text-small text-ink">
-        {added !== null && t`Added to the cart: ${added}`}
+        {added !== null && t`Added to the cart: ${added} — open it with the cart button at the top`}
       </p>
       <p className="text-small text-ink-2">{t`Kept only in this browser. Print adds the label to the cart.`}</p>
     </section>

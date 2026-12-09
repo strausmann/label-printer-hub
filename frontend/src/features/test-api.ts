@@ -13,6 +13,7 @@ export const PRINTER_A = {
   connection: { host: "192.0.2.10", port: 9100 },
   enabled: true,
   paused: false,
+  wiring: "wired" as const,
   created_at: "2026-11-01T08:00:00Z",
   updated_at: "2026-11-01T08:00:00Z",
 };
@@ -133,9 +134,11 @@ export const settingsList = (over: Record<string, Partial<SettingFixture>> = {})
     settingView("general.public_url", "url", { value: "https://hub.example.invalid", is_set: true, locked: true }),
     settingView("integrations.snipeit.url", "url", { value: "https://assets.example.invalid", is_set: true }),
     settingView("integrations.snipeit.api_key", "secret", { is_set: true }),
+    settingView("integrations.snipeit.web_url", "url", { value: "" }),
     settingView("integrations.snipeit.timeout", "float", { value: 5 }),
     settingView("integrations.grocy.url", "url", { value: "" }),
     settingView("integrations.grocy.api_key", "secret"),
+    settingView("integrations.grocy.web_url", "url", { value: "" }),
     settingView("integrations.grocy.timeout", "float", { value: 5 }),
     settingView("integrations.grocy.label.enabled", "bool", { value: false }),
     settingView("integrations.grocy.label.printer", "str", { value: "" }),
@@ -149,6 +152,7 @@ export const settingsList = (over: Record<string, Partial<SettingFixture>> = {})
       settingView(`integrations.grocy.label.${type}.sheet_type`, "str", { value: "" }),
     ]),
     settingView("integrations.spoolman.url", "url", { value: "" }),
+    settingView("integrations.spoolman.web_url", "url", { value: "" }),
     settingView("integrations.spoolman.timeout", "float", { value: 5 }),
     settingView("integrations.spoolman.label.nozzle_field", "str", { value: "nozzle_temperature" }),
     settingView("integrations.spoolman.label.pressure_advance_field", "str", { value: "flowdynamics" }),
@@ -195,6 +199,41 @@ export const ADMIN_PRINTER = {
 
 /* Page-printer and sheet fixtures shared by the sheet screens (Plan 4). Typed against the API schema, so a drifting field fails the typecheck. */
 type Schemas = components["schemas"];
+
+const PT_TAPES = { backend: "ptouch", family: "pt", tape_widths_mm: [4, 6, 9, 12, 18, 24], max_tape_mm: 24, has_cutter: true, half_cut_supported: true, two_color: false } satisfies Partial<Schemas["PrinterModelRead"]>;
+/** `GET /api/v1/printer-models` (#413): the drivers the hub has, sorted by model id. */
+export const PRINTER_MODELS: Schemas["PrinterModelRead"][] = [
+  { ...PT_TAPES, model_id: "PT-E550W", untested: true, dpi: { x: 180, y: 180 } },
+  { ...PT_TAPES, model_id: "PT-P750W", untested: false, dpi: { x: 180, y: 180 } },
+  { ...PT_TAPES, model_id: "PT-P900W", untested: true, dpi: { x: 360, y: 360 } },
+  {
+    model_id: "QL-1110NWB",
+    backend: "brother_ql",
+    family: "ql",
+    tape_widths_mm: [12, 29, 38, 50, 54, 62, 102],
+    max_tape_mm: 102,
+    has_cutter: true,
+    half_cut_supported: false,
+    two_color: false,
+    untested: true,
+    dpi: { x: 300, y: 300 },
+  },
+  {
+    model_id: "QL-820NWB",
+    backend: "brother_ql",
+    family: "ql",
+    tape_widths_mm: [12, 29, 38, 50, 54, 62],
+    max_tape_mm: 62,
+    has_cutter: true,
+    half_cut_supported: false,
+    two_color: true,
+    untested: false,
+    dpi: { x: 300, y: 300 },
+  },
+];
+
+/** The PT-D600 (USB through a bridge): a full cutter only. Not in PRINTER_MODELS, which would make it the default model. */
+export const PT_D600_MODEL: Schemas["PrinterModelRead"] = { ...PT_TAPES, model_id: "PT-D600", half_cut_supported: false, untested: false, dpi: { x: 180, y: 180 } };
 
 /** An IPP page printer: the other backend kind next to the tape printers above. */
 export const PAGE_PRINTER = {
@@ -290,6 +329,16 @@ export const SHEET_TYPE: Schemas["SheetTypeRead"] = {
   notes: null,
   product_codes: ["L4736REV-25"],
   sheets_in_use: 1,
+  catalog_key: null,
+  catalog_revision: null,
+  update_available: false,
+  catalog_newer: false,
+  catalog_missing: false,
+  sheets_with_free_cells: 1,
+  free_labels: 48,
+  sheets_total: 1,
+  last_used_at: null,
+  usage_state: "in_use",
   source_name: null,
   source_url: null,
   source_url_shipped: false,
@@ -298,6 +347,11 @@ export const SHEET_TYPE: Schemas["SheetTypeRead"] = {
   id_placement_resolved: "margin",
   id_placement_auto: "margin",
   backing_design: null,
+  id_margin_band: "auto",
+  id_margin_align: "start",
+  id_margin_offset_mm: 0,
+  preprint_zones: [],
+  preprint_preset: null,
 };
 
 /** A sheet with the given cells in the given state; everything else is free. */
@@ -379,6 +433,7 @@ export const sheetPreview = (over: Partial<Schemas["SheetPreview"]> = {}): Schem
         purpose: null,
         is_id: false,
         hw_margin: false,
+        qr_withheld: false,
         mapped: true,
         truncated: false,
       })),
@@ -386,7 +441,9 @@ export const sheetPreview = (over: Partial<Schemas["SheetPreview"]> = {}): Schem
       margin_band: null,
       margin_id: false,
       id_not_printed: false,
+      id_pending: false,
       feed_mark: false,
+      feed_mark_pending: false,
       load_hint: "Print side up",
     },
   ],
@@ -408,6 +465,8 @@ export const PRINTED_PAGE: Schemas["PrintedPage"] = {
   margin_band: null,
   margin_id: false,
   feed_mark: false,
+  feed_mark_pending: false,
+  id_pending: false,
   back_side_pending: false,
 };
 

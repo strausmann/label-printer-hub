@@ -19,6 +19,7 @@ from uuid import UUID, uuid4
 import app.models  # noqa: F401
 import pytest
 import pytest_asyncio
+from app.calibration import history as calibration_history
 from app.calibration import service as calibration_service
 from app.calibration.model import CalibrationIn
 from app.models.job import Job as DbJob
@@ -292,7 +293,7 @@ async def test_pages_use_the_one_snapshot_taken_before_the_reservation(
         actor="t",
     )
     order: list[str] = []
-    original_snapshot = calibration_service.snapshot
+    original_snapshot = calibration_service.snapshot_with_history
     original_reserve = print_service.reserve
 
     async def snapshot(*a: Any, **kw: Any) -> Any:
@@ -305,7 +306,7 @@ async def test_pages_use_the_one_snapshot_taken_before_the_reservation(
         assert kw["margin"].deviation.offset_y_hmm == -80
         return await original_reserve(*a, **kw)
 
-    monkeypatch.setattr(calibration_service, "snapshot", snapshot)
+    monkeypatch.setattr(calibration_service, "snapshot_with_history", snapshot)
     monkeypatch.setattr(print_service, "reserve", reserve)
     queue = FakeQueue()
 
@@ -319,6 +320,10 @@ async def test_pages_use_the_one_snapshot_taken_before_the_reservation(
     assert order == ["snapshot", "reserve"]  # taken once, before the reservation
     assert len(queue.payloads) == 1  # #277: one sheet per run
     assert {p.calibration.dy_hmm for p in queue.payloads if p.calibration} == {-80}
+    # #336: the page names the history entry of that same snapshot.
+    latest = await calibration_history.latest_id(session, printer.id, "auto")
+    assert latest is not None
+    assert {p.calibration_history_id for p in queue.payloads} == {latest}
 
 
 async def test_print_after_type_edit_uses_the_pinned_version(
@@ -1447,10 +1452,11 @@ async def test_stored_row_cancelled_before_the_swap_releases_the_cell(
     assert [r for r in await cell_rows(factory) if r.state == "reserved"] == []
 
 
-async def test_too_small_swatch_cell_reserves_nothing(
+async def test_tower_in_a_cell_too_small_for_its_qr_reserves_nothing(
     factory: async_sessionmaker[AsyncSession], session: AsyncSession
 ) -> None:
-    """#346: below the ``core`` tier (Avery 5167) the swatch is refused before any reservation."""
+    """#493: a Tower in an Avery 5167 cell (41.5 x 9.7 mm) would need a QR module below 0.25 mm:
+    refused before any reservation, by the same arithmetic the drawing uses."""
     from tests.helpers.spool_swatch import SAMPLE_URL, every_row, seed_geometry
 
     await ts.create_type(
@@ -1462,12 +1468,12 @@ async def test_too_small_swatch_cell_reserves_nothing(
     printer = await make_printer(session, record())
     code = await make_sheet(session, key="acme-5167")
     queue = FakeQueue()
-    item = raw(0, ContentType.SPOOL_SWATCH, qr_payload=SAMPLE_URL, swatch=every_row())
+    item = raw(0, ContentType.SPOOL_TOWER, qr_payload=SAMPLE_URL, swatch=every_row())
 
     with pytest.raises(ItemContentMismatchError) as err:
         await run_print(factory, printer, req([item], [on(code)]), queue=queue)
 
-    assert err.value.detail == {"item_index": 0, "missing_fields": ["label_size"]}
+    assert err.value.detail == {"item_index": 0, "missing_fields": ["qr_payload"]}
     assert await cell_rows(factory) == []
     assert queue.submitted == []
 
@@ -1500,3 +1506,87 @@ async def test_raw_swatch_item_prints_into_a_sheet_cell(
     assert cell.label_data["swatch"] == swatch.model_dump(mode="json")
     (_, payload, _) = queue.submitted[0]
     assert render_sheet_page(payload, compress=False).startswith(b"%PDF")
+
+
+# ---------------------------------------------------------------------------- spool fallback (#503)
+
+
+class _NoSpoolData(FakeLookup):
+    """Spoolman answers a spool without spool data (a spool without filament)."""
+
+    async def lookup(self, source_app: str, identifier: str) -> LabelData:
+        return LabelData(
+            source_app=source_app,
+            title="PETG Orange",
+            primary_id=f"#{identifier}",
+            qr_payload=f"https://s.example.invalid/spool/show/{identifier}",
+        )
+
+
+def _spool(ct: ContentType = ContentType.SPOOL_CLASSIC) -> Any:
+    from app.schemas.print_request import PrintLookupRequest
+    from app.schemas.sheet_print import SheetItem
+
+    return SheetItem(content_type=ct, lookup=PrintLookupRequest(app="spoolman", identifier="12"))
+
+
+@pytest.mark.parametrize("ct", [ContentType.SPOOL_CLASSIC, ContentType.SPOOL_SWATCH])
+async def test_a_sheet_print_of_a_spool_without_spool_data_draws_spool_basic(
+    factory: async_sessionmaker[AsyncSession], session: AsyncSession, ct: ContentType
+) -> None:
+    printer = await make_printer(session, record(dpis=[300]))
+    code = await make_sheet(session)
+    queue = FakeQueue()
+    await run_print(
+        factory, printer, req([_spool(ct)], [on(code)]), queue=queue, lookup=_NoSpoolData()
+    )
+    (_, payload, _) = queue.submitted[0]
+    cell = next(c for c in payload.detail["cells"] if c["content_type"] == "spool_basic")
+    assert cell["requested_content_type"] == "spool_basic"
+    assert cell["content_type_fallback"] == {"requested": str(ct), "reason": "no_spool_data"}
+    rows = [r for r in await cell_rows(factory) if r.label and r.label["layout"]]
+    fallbacks = [r.label["layout"].get("content_type_fallback") for r in rows]
+    assert {"requested": str(ct), "reason": "no_spool_data"} in fallbacks
+
+
+async def test_a_sheet_preview_of_a_spool_without_spool_data_is_not_a_422(
+    session: AsyncSession,
+) -> None:
+    printer = await make_printer(session, record())
+    code = await make_sheet(session)
+    out = await run_preview(session, printer, req([_spool()], [on(code)]), lookup=_NoSpoolData())
+    assert [c for c in out.pages[0].cells if c.item_index == 0]
+
+
+async def test_a_sheet_print_of_a_spool_with_spool_data_keeps_its_layout(
+    factory: async_sessionmaker[AsyncSession], session: AsyncSession
+) -> None:
+    from tests.helpers.spool_swatch import SAMPLE_URL, swatch
+
+    class _WithData(FakeLookup):
+        async def lookup(self, source_app: str, identifier: str) -> LabelData:
+            return LabelData(
+                source_app=source_app,
+                title="x",
+                primary_id="#12",
+                qr_payload=SAMPLE_URL,
+                swatch=swatch(),
+            )
+
+    printer = await make_printer(session, record(dpis=[300]))
+    code = await make_sheet(session)
+    queue = FakeQueue()
+    await run_print(factory, printer, req([_spool()], [on(code)]), queue=queue, lookup=_WithData())
+    (_, payload, _) = queue.submitted[0]
+    cell = next(c for c in payload.detail["cells"] if c["content_type"] == "spool_classic")
+    assert cell.get("content_type_fallback") is None
+
+
+async def test_raw_spool_data_without_spool_data_stays_a_422_on_a_sheet(
+    factory: async_sessionmaker[AsyncSession], session: AsyncSession
+) -> None:
+    printer = await make_printer(session, record(dpis=[300]))
+    code = await make_sheet(session)
+    item = raw(1, ContentType.SPOOL_CLASSIC)
+    with pytest.raises(ItemContentMismatchError):
+        await run_print(factory, printer, req([item], [on(code)]))

@@ -34,6 +34,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
+from app.calibration import history as calibration_history
 from app.models.printer import IPP_BACKEND as IPP_BACKEND  # re-export
 from app.models.printer import Printer, PrinterAudit, is_page_backend, is_page_printer
 from app.models.printer_calibration import PrinterCalibration
@@ -60,6 +61,8 @@ from app.schemas.printer_admin import (
     PrinterUpdatePayload,
     TrayIn,
 )
+from app.security.secret_box import SecretBox, UndecryptableSecret
+from app.services import snmp_secret
 from app.services.audit_redaction import redact_secrets
 from app.services.printer_identity import new_printer_id
 from app.sheets.errors import (
@@ -138,6 +141,10 @@ class ConnectionKindMismatchError(Exception):
     """An update's ``connection`` does not fit the stored printer's backend."""
 
 
+class HalfCutNotSupportedError(Exception):
+    """``cut_defaults.half_cut`` was set on a printer whose model has no half cutter."""
+
+
 class TraysNotAllowedError(Exception):
     """``trays`` were sent for a tape printer."""
 
@@ -168,18 +175,10 @@ class SnmpCommunityRequiredError(Exception):
 
 
 # ---------------------------------------------------------------------------
-# SNMP community: write-only (#296, R-296-5)
+# SNMP community: write-only (#296, R-296-5), stored sealed (#412, D36)
 # ---------------------------------------------------------------------------
 
-DEFAULT_SNMP_COMMUNITY = "public"
-
-
-def _stored_community(connection: Mapping[str, Any] | None) -> str | None:
-    snmp = (connection or {}).get("snmp")
-    if not isinstance(snmp, Mapping):
-        return None
-    value = snmp.get("community")
-    return value if isinstance(value, str) else None
+DEFAULT_SNMP_COMMUNITY = snmp_secret.DEFAULT_SNMP_COMMUNITY
 
 
 def _snmp_target(connection: Mapping[str, Any] | None) -> tuple[str, int | None]:
@@ -201,46 +200,102 @@ def _snmp_target(connection: Mapping[str, Any] | None) -> tuple[str, int | None]
     return host, port_number
 
 
-def merge_snmp_community(
-    new_connection: dict[str, Any], stored_connection: Mapping[str, Any] | None
-) -> dict[str, Any]:
-    """Resolve a write-only community: ``None`` keeps the stored one (``public`` without one).
+def _with_sealed(snmp: dict[str, Any], token: str) -> dict[str, Any]:
+    """*snmp* with ``community`` replaced by ``community_sealed`` at the same key position."""
+    out: dict[str, Any] = {}
+    for key, value in snmp.items():
+        if key == snmp_secret.PLAINTEXT_KEY:
+            out[snmp_secret.SEALED_KEY] = token
+        elif key != snmp_secret.SEALED_KEY:
+            out[key] = value
+    if snmp_secret.SEALED_KEY not in out:
+        out[snmp_secret.SEALED_KEY] = token
+    return out
 
-    A non-empty string replaces it. The stored community is kept only for the same SNMP
-    target: when host or port change, a request without a community is refused, because
-    the hub would otherwise send the stored secret to the new host (#296). Raises
-    ``SnmpCommunityRequiredError`` for that, and when discovery is on and the result is
-    empty (an old row that stored ``""``).
+
+def merge_snmp_community(
+    new_connection: dict[str, Any],
+    stored_connection: Mapping[str, Any] | None,
+    *,
+    printer_id: UUID,
+    box: SecretBox,
+) -> dict[str, Any]:
+    """Resolve a write-only community and seal it (D5, D36); the result has no ``community``.
+
+    ``None`` (or no key) keeps the stored one (``public`` without one); a string replaces it.
+    The stored community is kept only for the same SNMP target: when host or port change, a
+    request without a community is refused, because the hub would otherwise send the stored
+    secret to the new host (#296). A write never needs the old token (#412): a new value equal
+    to the stored one keeps the token byte for byte (the wiring key stays), a different value,
+    no token or a token that does not open is sealed fresh. Keeping a token that does not open
+    is refused. Raises ``SnmpCommunityRequiredError`` for those cases, and when discovery is on
+    and the result is empty (an old row that stored ``""``).
     """
     snmp = new_connection.get("snmp")
     if not isinstance(snmp, dict):
         return new_connection
-    if snmp.get("community") is None:
-        stored = _stored_community(stored_connection)
-        if stored is None:
-            snmp["community"] = DEFAULT_SNMP_COMMUNITY
+    requested = snmp.get(snmp_secret.PLAINTEXT_KEY)
+    stored_token = snmp_secret.stored_token(stored_connection)
+    token: str
+    if requested is None:
+        if not snmp_secret.has_stored_community(stored_connection):
+            plaintext = DEFAULT_SNMP_COMMUNITY
+            token = snmp_secret.seal_community(box, printer_id, plaintext)
         elif _snmp_target(new_connection) != _snmp_target(stored_connection):
             raise SnmpCommunityRequiredError()
         else:
-            snmp["community"] = stored
-    if snmp.get("discover") and not snmp["community"]:
+            try:
+                plaintext = snmp_secret.open_community(box, printer_id, stored_connection)
+            except UndecryptableSecret:
+                raise SnmpCommunityRequiredError() from None  # D36: the admin sends it again
+            if stored_token is None:  # unreachable: only a token opens a stored community
+                raise SnmpCommunityRequiredError()
+            token = stored_token
+    else:
+        plaintext = str(requested)
+        token = snmp_secret.seal_community(box, printer_id, plaintext)
+        if stored_token is not None:
+            with contextlib.suppress(UndecryptableSecret):  # unopenable: sealed fresh (D36)
+                if snmp_secret.open_community(box, printer_id, stored_connection) == plaintext:
+                    token = stored_token
+    if snmp.get("discover") and not plaintext:
         raise SnmpCommunityRequiredError()
+    new_connection["snmp"] = _with_sealed(snmp, token)
     return new_connection
 
 
-def snmp_view(connection: Mapping[str, Any]) -> dict[str, Any]:
-    """The ``connection`` as a response shows it: ``snmp.community`` becomes ``community_set``.
+def snmp_view(
+    connection: Mapping[str, Any], *, printer_id: UUID, box: SecretBox | None = None
+) -> dict[str, Any]:
+    """The ``connection`` as a response shows it: the community becomes ``community_set``.
 
-    ``community_set`` is true for a non-empty stored string. Used by every printer response
-    (admin and read routes); the value itself never leaves the hub (#296).
+    ``community_set`` is true for a stored community that opens to a non-empty string; a token
+    that does not open counts as set. Neither the token nor a plaintext value is in the result.
+    Used by every printer response (admin and read routes); the value never leaves the hub
+    (#296, #412).
     """
     view = dict(connection)
     snmp = view.get("snmp")
     if isinstance(snmp, Mapping):
-        snmp_out = {k: v for k, v in snmp.items() if k != "community"}
-        snmp_out["community_set"] = bool(_stored_community(connection))
+        snmp_out = {
+            k: v
+            for k, v in snmp.items()
+            if k not in (snmp_secret.PLAINTEXT_KEY, snmp_secret.SEALED_KEY)
+        }
+        snmp_out["community_set"] = _community_set(connection, printer_id, box)
         view["snmp"] = snmp_out
     return view
+
+
+def _community_set(connection: Mapping[str, Any], printer_id: UUID, box: SecretBox | None) -> bool:
+    if not snmp_secret.has_stored_community(connection):
+        return False
+    try:
+        return bool(
+            snmp_secret.open_community(box or snmp_secret.default_box(), printer_id, connection)
+        )
+    except UndecryptableSecret:
+        return True  # stored, but this key cannot read it
 
 
 # ---------------------------------------------------------------------------
@@ -357,6 +412,8 @@ def _payload_to_row(
     payload: PrinterCreatePayload,
     printer_id: UUID,
     created_at_utc: datetime,
+    *,
+    box: SecretBox | None = None,
 ) -> dict[str, Any]:
     """Mappt Pydantic-Payload auf flache DB-row.
 
@@ -369,7 +426,12 @@ def _payload_to_row(
         "slug": payload.slug,
         "model": payload.model,
         "backend": payload.backend,
-        "connection": merge_snmp_community(payload.connection.model_dump(mode="json"), None),
+        "connection": merge_snmp_community(
+            payload.connection.model_dump(mode="json"),
+            None,
+            printer_id=printer_id,
+            box=box or snmp_secret.default_box(),
+        ),
         "queue_timeout_s": payload.queue.timeout_s,
         # Cut defaults do not apply to page printers (spec 11.1).
         "cut_defaults_half_cut": (
@@ -387,6 +449,8 @@ def _payload_to_row(
 def _apply_update_patch(
     row: dict[str, Any],
     patch: PrinterUpdatePayload,
+    *,
+    box: SecretBox | None = None,
 ) -> dict[str, Any]:
     """Returns dict mit nur geaenderten Spalten fuer SQL-UPDATE.
 
@@ -400,7 +464,10 @@ def _apply_update_patch(
         changes["name"] = patch.name
     if patch.connection is not None:
         changes["connection"] = merge_snmp_community(
-            patch.connection.model_dump(mode="json"), row.get("connection")
+            patch.connection.model_dump(mode="json"),
+            row.get("connection"),
+            printer_id=row["id"],
+            box=box or snmp_secret.default_box(),
         )
     if patch.queue is not None:
         changes["queue_timeout_s"] = patch.queue.timeout_s
@@ -485,10 +552,22 @@ class PrinterAdminService:
         audit_user: str,
         *,
         ipp_transport_factory: IppTransportFactory | None = None,
+        history_actor: str | None = None,
+        secret_box: SecretBox | None = None,
     ) -> None:
         self._session = session
+        self._box = secret_box  # D5: seals the SNMP community (#412); the hub's key by default
         self._audit_user = audit_user
         self._ipp_transport_factory = ipp_transport_factory
+        # Who a calibration history entry names (``sheet_common.actor``, as every other entry):
+        # never the audit string, which carries the caller's address and is not for read keys
+        # (#336, task review F1). ``None`` when the caller does not say.
+        self._history_actor = history_actor
+
+    def _secret_box(self) -> SecretBox:
+        if self._box is None:
+            self._box = snmp_secret.default_box()
+        return self._box
 
     async def _probe_for_save(
         self, connection: IppConnection, timeout_s: int, slug: str
@@ -520,6 +599,21 @@ class PrinterAdminService:
         # *disabled* tray stays in the list and keeps its measurement. Same transaction as the
         # tray delete; a calibration PUT re-checks the tray inside the sheet write lock, so
         # whichever of the two commits second sees the other's result and no orphan survives.
+        # Read after the tray delete, which holds SQLite's write lock from here to the commit:
+        # each removed calibration gets a ``reset`` history entry (#336, review on #442).
+        gone = (
+            (
+                await self._session.execute(
+                    select(PrinterCalibration).where(
+                        col(PrinterCalibration.printer_id) == printer_id,
+                        col(PrinterCalibration.tray_key).not_in([t.key for t in trays]),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        await calibration_history.record_resets(self._session, gone, actor=self._history_actor)
         await self._session.execute(
             delete(PrinterCalibration).where(
                 col(PrinterCalibration.printer_id) == printer_id,
@@ -578,7 +672,7 @@ class PrinterAdminService:
             _check_tape_model(payload.model)
         created_at = datetime.now(UTC)
         printer_id = new_printer_id()
-        row = _payload_to_row(payload, printer_id, created_at)
+        row = _payload_to_row(payload, printer_id, created_at, box=self._secret_box())
         row["model"] = model
         printer = Printer(**row)
         self._session.add(printer)
@@ -629,12 +723,19 @@ class PrinterAdminService:
             raise ConnectionKindMismatchError()
         if patch.trays is not None and not is_ipp:
             raise TraysNotAllowedError()
+        if (
+            patch.cut_defaults is not None
+            and patch.cut_defaults.half_cut
+            and not is_ipp
+            and not ModelRegistry.half_cut_supported(str(printer.model))
+        ):
+            raise HalfCutNotSupportedError()
 
         stored_trays = await self.list_trays(printer.id) if is_ipp else []
         before_view = _row_to_audit_view(
             _printer_to_row_dict(printer), _trays_audit(stored_trays) if is_ipp else None
         )
-        changes = _apply_update_patch(_printer_to_row_dict(printer), patch)
+        changes = _apply_update_patch(_printer_to_row_dict(printer), patch, box=self._secret_box())
         if is_ipp:
             changes.pop("cut_defaults_half_cut", None)  # does not apply to page printers
             changes.pop("layout_defaults", None)  # nor do tape layouts (#258)
@@ -810,14 +911,20 @@ class PrinterAdminService:
                     raise NoIdentityMismatchError
                 raise IdentityChangedError
             if resolution == "replaced":
-                rows = (
-                    await self._session.execute(
-                        select(PrinterCalibration).where(
-                            col(PrinterCalibration.printer_id) == printer_id
+                rows = list(
+                    (
+                        await self._session.execute(
+                            select(PrinterCalibration).where(
+                                col(PrinterCalibration.printer_id) == printer_id
+                            )
                         )
-                    )
-                ).scalars()
-                for row in list(rows):
+                    ).scalars()
+                )
+                # Each removed calibration gets a ``reset`` history entry (#336, review on #442).
+                await calibration_history.record_resets(
+                    self._session, rows, actor=self._history_actor
+                )
+                for row in rows:
                     await self._session.delete(row)
                     removed += 1
                 # Another device takes paper its own way: the loading goes too (R-350-5).

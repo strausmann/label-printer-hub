@@ -20,7 +20,7 @@ Das ist die eigenständige Variante ohne Reverse Proxy, für ein vertrauenswürd
 ```yaml
 services:
   labelyard:
-    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.6.0}
+    image: ghcr.io/strausmann/labelyard:${HUB_VERSION:-1.8.0}
     container_name: labelyard
     user: "1000:1000"
     ports:
@@ -57,18 +57,20 @@ Leg zuerst das Datenverzeichnis an und gib es dem Benutzer, unter dem der Contai
 mkdir -p data && sudo chown 1000:1000 data
 ```
 
-Dann startest du ihn und prüfst, ob er antwortet:
+Dann startest du ihn und wartest, bis er antwortet. Der erste Start dauert bis zu etwa 30 Sekunden, während der Hub seine Datenbank vorbereitet; bis dahin meldet `curl` eine abgewiesene oder zurückgesetzte Verbindung. So wartest du darauf:
 
 ```bash
 docker compose up -d
-curl http://localhost:8000/healthz
+until curl -fsS http://localhost:8000/healthz; do sleep 2; done
 ```
+
+`docker compose ps` zeigt den Container ab dann als `healthy`.
 
 Alle anderen Einstellungen sind optional und stehen in der [Konfigurationsreferenz](/de/reference/configuration/).
 
 ## Erste Anmeldung
 
-Eine frische Installation hat noch keinen API-Schlüssel, und die Weboberfläche meldet sich mit einem an. Du hast zwei Wege:
+Eine frische Installation hat noch keinen API-Schlüssel, und die Weboberfläche meldet sich mit einem an. Solange es keinen Admin-Schlüssel gibt, zeigt die Anmeldeseite, wie du einen bekommst. Du hast zwei Wege:
 
 - **Im Browser.** Setz `LABELYARD_BOOTSTRAP_ADMIN_KEY` auf einen Einmalschlüssel mit mindestens 32 Zeichen (`openssl rand -hex 32`) und starte neu. Melde dich damit an; die Bootstrap-Sitzung kann nur den ersten echten Admin-Schlüssel anlegen. Danach meldest du dich mit dem neuen Schlüssel an und entfernst die Variable.
 - **Im Container.** Leg den Schlüssel auf der Kommandozeile an; er wird einmal ausgegeben:
@@ -78,6 +80,17 @@ Eine frische Installation hat noch keinen API-Schlüssel, und die Weboberfläche
   ```
 
 Danach fügst du deine Drucker unter **Einstellungen > Drucker** hinzu. Ein Neustart ist nicht nötig.
+
+
+## Einen Release Candidate testen
+
+Vor einem Minor- oder Major-Release erscheint ein Release Candidate wie `1.8.0-rc.2` zum Testen. Er hat nur seinen vollen Versions-Tag, nie `latest`, deshalb setzt du den Tag selbst. In `.env`:
+
+```bash
+HUB_VERSION=1.8.0-rc.2
+```
+
+Danach `docker compose pull && docker compose up -d`. Die [Releases](https://github.com/strausmann/labelyard/releases) und die [Paketseite](https://github.com/strausmann/labelyard/pkgs/container/labelyard) nennen den aktuellen Kandidaten. Ein Release Candidate kann sich bis zum Release noch ändern; sichere `./data`, bevor du ihn auf einem Hub ausprobierst, den du benutzt (siehe [Backups](/de/admin/backups/)), und melde, was du findest, in dem Issue, das um den Test gebeten hat.
 
 ## Daten und Aktualisierungen
 

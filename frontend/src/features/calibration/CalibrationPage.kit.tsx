@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Björn Strausmann and Labelyard contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
@@ -43,8 +44,17 @@ export const disabledPrinter = { ...PAGE_PRINTER, id: "55555555-5555-4555-8555-5
 /** The values of backend/app/calibration/scale.py; CalibrationSchematic.scale.test.tsx holds this copy to them. */
 export const SCALE = { half_mm: 2, step_mm: 0.5, line_mm: 0.1, tick_half_mm: 0.8, tick_whole_mm: 1.4, tick_centre_mm: 2 };
 
+/** What the layout summary says by default: four page codes, full margin text, one pass (no notes in the dialog). */
+export const LAYOUT = { page_codes: 4, run_line_slots: 0, passes_total: 1, margin_text: { top: "full", bottom: "full" } };
+/** The open check sheet route answers JSON `null` when there is none. */
+export const noSheet = () => new Response("null", { status: 200, headers: { "Content-Type": "application/json" } });
+
 export function routes(extra: Record<string, unknown> = {}) {
   return {
+    [`GET ${BASE}/main/page/layout`]: LAYOUT,
+    [`GET ${BASE}/main/check-sheets/open`]: noSheet,
+    // No print yet: the readings helper offers no run (a failing list would block the fit, design 7.4).
+    [`GET ${BASE}/main/runs`]: [],
     "GET /api/v1/printers": [PAGE_PRINTER, secondPrinter, PRINTER_A, disabledPrinter],
     [`GET /api/v1/printers/${P}/status`]: pageStatus(P),
     [`GET /api/v1/printers/${secondPrinter.id}/status`]: pageStatus(secondPrinter.id),
@@ -59,9 +69,18 @@ export function routes(extra: Record<string, unknown> = {}) {
   };
 }
 
+/**
+ * A query that fails with a 5xx or a dropped connection is asked again twice (`app/queryClient.ts`), and the default
+ * backoff waits 1 s and 2 s of real time first. The tests here want the outcome of the retries, not the wait: the
+ * retries still happen, at once.
+ */
+function retryAtOnce(queryClient: QueryClient): void {
+  queryClient.setDefaultOptions({ ...queryClient.getDefaultOptions(), queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 } });
+}
+
 export async function open(extra: Record<string, unknown> = {}, session = SIGNED_IN, path = `/calibration?printer=${P}&tray=main`) {
   const api = mockApi(routes(extra));
-  const app = await renderApp({ path, session });
+  const app = await renderApp({ path, session, seed: retryAtOnce });
   await screen.findByRole("heading", { level: 1, name: "Calibration" });
   return { ...api, ...app };
 }
@@ -72,6 +91,12 @@ export const throws = () => {
   throw new TypeError("Failed to fetch");
 };
 export const button = (name: string | RegExp) => screen.findByRole("button", { name });
+
+/** Presses the check print and confirms it in its dialog (pass 1 on a new sheet unless the dialog offers another). */
+export async function printCheck(confirm = "Print the check page") {
+  await userEvent.click(await button("Print the check page (with correction)"));
+  await userEvent.click(within(await screen.findByRole("dialog", { name: "Print the check page" })).getByRole("button", { name: confirm }));
+}
 
 /** Prints the calibration page on a tray that has a correction: the page asks first, and this answers "Measure again anyway". */
 export async function printCalibrationAnyway() {

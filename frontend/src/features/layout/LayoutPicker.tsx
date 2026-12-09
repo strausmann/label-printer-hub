@@ -12,17 +12,20 @@ const SEGMENT =
 const TRACK = "grid auto-cols-fr grid-flow-col gap-0.5 rounded-r2 bg-sunken p-0.5";
 
 /**
- * The two choices of a QL label on 62 mm tape: which way the label runs and, for across, how it is arranged
- * (Compact is the default). Controlled, so the print dialogs and the printer settings share one control.
+ * The two choices of a QL label on 62 mm or 102 mm tape: which way the label runs and, for across, how it is
+ * arranged (Compact is the default). Controlled, so the print dialogs and the printer settings share one control.
  */
 export function LayoutPicker({
   orientation,
   preset,
   onOrientation,
   onPreset,
+  widthMm = 62,
 }: {
   orientation: Orientation;
   preset: Preset;
+  /** The tape width the choice is for (62 or 102 mm). */
+  widthMm?: number;
   onOrientation(next: Orientation): void;
   onPreset(next: Preset): void;
 }) {
@@ -37,7 +40,7 @@ export function LayoutPicker({
           <Radio value="along" className={SEGMENT}>{t`Along`}</Radio>
         </div>
         <Text slot="description" className="text-small text-ink-2">
-          {orientation === "across" ? t`The label runs across the 62 mm width of the tape.` : t`The label runs along the tape.`}
+          {orientation === "across" ? t`The label runs across the ${widthMm} mm width of the tape.` : t`The label runs along the tape.`}
         </Text>
       </RadioGroup>
       {orientation === "across" ? (

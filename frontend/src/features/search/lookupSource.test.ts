@@ -14,9 +14,9 @@ const withIntegrations = (integrations: InfoData["integrations"]) => {
   return { queryClient };
 };
 const all = (snipeit: boolean, grocy: boolean, spoolman: boolean): InfoData["integrations"] => [
-  { name: "snipeit", configured: snipeit },
-  { name: "grocy", configured: grocy },
-  { name: "spoolman", configured: spoolman },
+  { name: "snipeit", configured: snipeit, searchable: false },
+  { name: "grocy", configured: grocy, searchable: false },
+  { name: "spoolman", configured: spoolman, searchable: false },
 ];
 
 describe("lookup search source", () => {

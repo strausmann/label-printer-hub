@@ -15,7 +15,7 @@ Printers have no variables: you add them in the web UI under Settings > Printers
 
 **Required**
 
-Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it, without it stored secrets cannot be read.
+Master key for the secrets stored in the database: base64url text of exactly 32 bytes. Generate it with `openssl rand -base64 32 | tr '+/' '-_'` and keep it: without it stored secrets cannot be read, integrations cannot sign in and tape printers stay "Not wired" (their SNMP community is sealed with it).
 
 Secret: never logged or shown.
 
@@ -39,7 +39,7 @@ Database connection. The default keeps the SQLite file in the `/data` volume; ex
 
 Default: empty
 
-One-time key (32 characters or more) that signs you in while no admin key exists, so you can create the first one. Empty disables it; it is rejected as soon as an enabled admin key exists.
+One-time key (32 characters or more) that signs you in while no admin key exists, so you can create the first one. Empty disables it; it is rejected as soon as an enabled admin key exists. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it.
 
 Secret: never logged or shown.
 
@@ -79,7 +79,7 @@ Also set in the web UI; a value set here wins and locks the field there.
 
 Default: empty
 
-Shared key for the inbound Spoolman and Grocy webhooks, sent as the `X-API-Key` header. At least 32 characters (`openssl rand -hex 32`). Empty answers every webhook call with 503.
+Shared key for the inbound Spoolman and Grocy webhooks, sent as the `X-API-Key` header. At least 32 characters (`openssl rand -hex 32`). Empty answers every webhook call with 503. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it, and the web UI refuses to save it.
 
 Secret: never logged or shown.
 
@@ -96,6 +96,14 @@ Webhook calls per minute and webhook key, Spoolman and Grocy together. Above it 
 Default: empty
 
 Snipe-IT base address.
+
+Also set in the web UI; a value set here wins and locks the field there.
+
+### `LABELYARD_SNIPEIT_WEB_URL`
+
+Default: empty
+
+Public address of Snipe-IT that people open, for example `https://snipeit.example.com`. Links in the web UI and the QR codes printed for Snipe-IT items use it; empty: no link, and printed codes keep the base address. http or https, no user name or password, no query or fragment.
 
 Also set in the web UI; a value set here wins and locks the field there.
 
@@ -125,6 +133,14 @@ Grocy base address.
 
 Also set in the web UI; a value set here wins and locks the field there.
 
+### `LABELYARD_GROCY_WEB_URL`
+
+Default: empty
+
+Public address of Grocy that people open, for example `https://grocy.example.com`. Links in the web UI and the QR codes printed for Grocy items use it; empty: no link, and printed codes keep the base address. http or https, no user name or password, no query or fragment.
+
+Also set in the web UI; a value set here wins and locks the field there.
+
 ### `LABELYARD_GROCY_API_KEY`
 
 Default: empty
@@ -151,6 +167,14 @@ Spoolman base address. Spoolman needs no key.
 
 Also set in the web UI; a value set here wins and locks the field there.
 
+### `LABELYARD_SPOOLMAN_WEB_URL`
+
+Default: empty
+
+Public address of Spoolman that people open, for example `https://spoolman.example.com`. Links in the web UI and the QR codes printed for Spoolman items use it; empty: no link, and printed codes keep the base address. http or https, no user name or password, no query or fragment.
+
+Also set in the web UI; a value set here wins and locks the field there.
+
 ### `LABELYARD_SPOOLMAN_TIMEOUT`
 
 Default: `5.0`
@@ -166,6 +190,14 @@ Default: `material`
 What the black bar of the spool label shows: `material` (default) or the filament `name`. The line under the bar shows the other one.
 
 Also set in the web UI; a value set here wins and locks the field there.
+
+### `LABELYARD_LOOKUP_BATCH_DEADLINE_S`
+
+Default: `30.0`
+
+Seconds the integration lookups of one batch print, sheet print or render check may take together, at most `300` (default `30`). Waiting for the shared lookup bound counts. An item not looked up by then fails with `lookup-timeout` (`504` for a print, a per-item verdict for a render check); an integration error before it keeps its own code.
+
+Also set through the settings API or a settings import (no field in the web UI yet); a value set here wins and locks it there.
 
 ### `LABELYARD_SERVER_PORT`
 
@@ -239,6 +271,14 @@ Default: `20`
 
 Tape runs one API key has at once over all printers, held runs included. Above it a batch answers `429` `too-many-queued-runs`.
 
+### `LABELYARD_RENDER_MAX_CONCURRENT`
+
+Default: `2`
+
+Page renders at once in the whole hub (sheet previews, calibration pages, page jobs), `2` to `16`. Every owner (an API key, a signed-in browser session) keeps all slots but one free; signed-in users and page jobs without a key count as one group. With the default `2` all signed-in users share one slot: the session whose render is stuck gets `429` (`too-many-previews`), the others `503` (`render-unavailable`), API keys keep the other slot. From `3` signed-in users render side by side. A change applies once no render holds a slot.
+
+Also set through the settings API or a settings import (no field in the web UI yet); a value set here wins and locks it there.
+
 ### `LABELYARD_RENDER_TIMEOUT_S`
 
 Default: `60.0`
@@ -279,7 +319,7 @@ Header that carries the trust token from the SSO proxy.
 
 Default: empty
 
-Shared secret the proxy sends in the trust header. Only with it does the user header count, so a neighbouring container cannot pose as a user. Empty disables sign-in through the proxy.
+Shared secret the proxy sends in the trust header. Only with it does the user header count, so a neighbouring container cannot pose as a user. Empty disables sign-in through the proxy. A value that starts with `CHANGE_ME` is a placeholder: the hub refuses to start with it.
 
 ### `LABELYARD_JOB_RETENTION_DAYS`
 

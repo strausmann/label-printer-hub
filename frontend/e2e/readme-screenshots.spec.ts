@@ -23,14 +23,17 @@ import { signInWith } from "./fixtures";
  *   phone-menu      (phone only, no website shot) the menu open as admin
  *   phone-search    (phone only, no website shot) the search dialog with a sheet code typed
  *   sheet-archive   sheet-archive
+ *   sheet-code      (desktop only, no website shot) a type's sheet code: its position in the margin and where it fits per printer (#246)
  *   calibration     calibration
  *   calibration-guide  (phone only) the reading guide of step 2, opened
  *   print-dialog    print-dialog
  *   cart-sheet      cart-sheet
  *   cart-check      cart-check
  *   grocy-labels    grocy-labels
+ *   web-address     (desktop only, no website shot) the integrations with the Public web address callout and the Snipe-IT card (#247)
  *   notifications   notifications
  *   spool-label     (desktop only, no website shot) the spool label of a Spoolman item on the QL with 62 mm tape
+ *   spool-list      (desktop only, no website shot) the Spoolman page's spool list with two spools ticked and the preview (#383)
  *   activate-back-side  (desktop only, no website shot) a 3490 sheet's code on the back: the first step
  *
  * Desktop is 1440 x 900 in light and dark for every view; the phone (390 x 844) shows `overview`, `printer-detail`
@@ -259,10 +262,25 @@ const VIEWS: View[] = [
     },
   },
   {
+    name: "sheet-code",
+    phone: false,
+    only: "desktop",
+    site: false,
+    open: async (page) => {
+      await page.goto("/sheets/archive?type=avery-zweckform-l4736rev");
+      await page.getByRole("tab", { name: "Sheet code" }).click();
+      await expect(page.getByRole("list", { name: "Printers" }).getByRole("listitem").first()).toBeVisible();
+      await expect(page.getByRole("img", { name: /^Sheet front with/ }).locator("[data-id-rect]")).toHaveCount(1);
+      // The new part in the frame: the position, the printers and (sticky beside them) the chosen place.
+      await page.getByRole("heading", { name: "Position in the margin" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
     name: "calibration",
     phone: false,
     open: async (page, text) => {
-      await page.goto(`/calibration?printer=${await id(page, "Office page printer")}&tray=main-tray`);
+      // Step 1 with the schematic; a tray with a stored correction would open on Result.
+      await page.goto(`/calibration?printer=${await id(page, "Office page printer")}&tray=main-tray&view=print`);
       await expect(page.getByRole("heading", { level: 1, name: text.calibration })).toBeVisible();
       await expect(page.getByRole("img", { name: text.calibrationPage })).toBeVisible();
     },
@@ -274,7 +292,8 @@ const VIEWS: View[] = [
     phone: true,
     only: "phone",
     open: async (page, text) => {
-      await page.goto(`/calibration?printer=${await id(page, "Office page printer")}&tray=main-tray`);
+      // The guide sits on the Readings tab (mockups M7, M8).
+      await page.goto(`/calibration?printer=${await id(page, "Office page printer")}&tray=main-tray&view=readings`);
       await expect(page.getByRole("heading", { level: 1, name: text.calibration })).toBeVisible();
       const trigger = page.getByRole("button", { name: text.guide });
       await trigger.click();
@@ -331,6 +350,22 @@ const VIEWS: View[] = [
     },
   },
   {
+    // #247: the Snipe-IT card with the public web address the e2e hub gets from the container (locked), the badge that says
+    // links are shown, and the host they open on.
+    name: "web-address",
+    phone: false,
+    only: "desktop",
+    site: false,
+    open: async (page) => {
+      await page.goto("/settings/integrations");
+      const card = page.getByRole("group", { name: "Snipe-IT" });
+      await expect(card.getByRole("textbox", { name: "Public web address" })).toHaveValue("https://assets.example.invalid");
+      await expect(card.getByText("Links shown")).toBeVisible();
+      // Bring the callout above the cards below the sticky top bar: it and the cards fill the view.
+      await page.getByRole("note").first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 88));
+    },
+  },
+  {
     // The panel open on the seeded jobs and printers: the failed job leads, nothing read yet.
     name: "notifications",
     phone: true,
@@ -377,7 +412,7 @@ const VIEWS: View[] = [
     },
   },
   {
-    // #346: the swatch-style spool label of a fictitious Spoolman spool, previewed for the QL with 62 mm tape.
+    // #346, #493: the Classic spool label of a fictitious Spoolman spool, previewed for the QL with 62 mm tape.
     name: "spool-label",
     phone: false,
     only: "desktop",
@@ -388,7 +423,27 @@ const VIEWS: View[] = [
       await page.evaluate((p) => localStorage.setItem("lph.printer", p), printer);
       await page.goto("/spool/12");
       const preview = page.getByRole("img", { name: text.preview });
-      await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(696);
+      await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1277);
+    },
+  },
+  {
+    // #383: the spool list, newest first, two spools ticked, and the preview of the first ticked one for the P-touch.
+    name: "spool-list",
+    phone: false,
+    only: "desktop",
+    site: false,
+    open: async (page, text) => {
+      await page.goto("/");
+      await page.evaluate((p) => localStorage.setItem("lph.printer", p), await id(page, "Workshop PT-P750W"));
+      await page.goto("/integrations/spoolman");
+      const list = page.getByRole("list", { name: "All spools" });
+      await expect(list.getByRole("listitem")).toHaveCount(7);
+      await list.getByRole("checkbox", { name: "Select TecBears PETG Orange (#31)" }).check();
+      await list.getByRole("checkbox", { name: "Select Polar Filament PLA Silk Gold (#33)" }).check();
+      const preview = page.getByRole("complementary", { name: "Preview" }).getByRole("img", { name: text.preview });
+      await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      // Bring the list's heading below the sticky top bar: the toolbar, the rows and the preview fill the view.
+      await page.getByRole("heading", { level: 2, name: "All spools" }).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 88));
     },
   },
 ];

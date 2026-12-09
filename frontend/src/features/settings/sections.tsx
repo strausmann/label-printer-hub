@@ -3,17 +3,17 @@
 
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { SECTION_HEADING } from "../ui";
+import { SECTION_HEADING, SECTION_WIDTH } from "../ui";
 import { useSettings } from "./api";
 import { SectionForm } from "./SectionForm";
 
 /** A titled block of a settings page. */
 export function Section({ title, intro, children, label }: { title: string; intro?: ReactNode; children: ReactNode; label?: string }) {
   return (
-    <section aria-label={label ?? title} className="flex flex-col gap-4">
+    <section aria-label={label ?? title} className={`flex flex-col gap-4 ${SECTION_WIDTH}`}>
       <div>
         <h2 className={SECTION_HEADING}>{title}</h2>
-        {intro ? <p className="mt-1 max-w-prose text-ink-2">{intro}</p> : null}
+        {intro ? <p className="mt-1 text-ink-2">{intro}</p> : null}
       </div>
       {children}
     </section>

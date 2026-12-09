@@ -23,8 +23,8 @@ from PIL import Image, ImageDraw
 from app.printer_backends.exceptions import QrPayloadTooLongError
 from app.schemas.label_layout import LabelOrientation
 from app.schemas.spool_swatch import SpoolSwatch
-from app.services.spool_swatch import font
-from app.services.spool_swatch.font import Weight, text_mm, to_px
+from app.services.spool_label import font
+from app.services.spool_label.font import Weight, text_mm, to_px
 from app.services.spool_swatch.layout import (
     SwatchLayout,
     SwatchTier,
@@ -38,6 +38,7 @@ from app.services.spool_swatch.metrics import (
     SwatchMetrics,
     fit_text,
     label_slot,
+    scale_metrics,
 )
 from app.services.spool_swatch.text import swatch_text
 
@@ -423,6 +424,8 @@ class TapeSwatch(NamedTuple):
     """Printable dots across the tape at 300 dpi (``printer_models.ql``)."""
     orientation: LabelOrientation
     """``across``: the image is ``dots`` wide; ``along``: ``dots`` high, the backend turns it."""
+    scale: float = 1.0
+    """Where the label is the 62 mm label drawn this many times as large (102 mm, #503)."""
 
 
 SWATCH_TAPES: Final[dict[int, TapeSwatch]] = {
@@ -431,8 +434,10 @@ SWATCH_TAPES: Final[dict[int, TapeSwatch]] = {
     50: TapeSwatch(554, LabelOrientation.ALONG),
     54: TapeSwatch(590, LabelOrientation.ACROSS),
     62: TapeSwatch(696, LabelOrientation.ACROSS),
+    102: TapeSwatch(1164, LabelOrientation.ACROSS, scale=(1164 - 24) / (696 - 24)),
 }
-"""62 full, 54 without the footer, 50 and 38 full along the tape, 29 the core."""
+"""62 full, 54 without the footer, 50 and 38 full along the tape, 29 the core; 102 the 62 mm label
+scaled to the tape (#503)."""
 
 SWATCH_ALONG_MIN_MM: Final = 30.0
 """An along label is as long as its content, but never shorter than this."""
@@ -534,6 +539,14 @@ def tape_swatch_layout(
     if tape_mm == 62:
         box = tape_box_hmm()
         return layout_for_box(*box, m), m, SWATCH_TAPE_PX
+    if tape_mm == 102:
+        # The 62 mm label, every length scaled to the tape: same tier, wraps and shrinks (#503).
+        _, h = SWATCH_TAPE_PX
+        inner_w = tape.dots - 2 * margin
+        inner_h = round((h - 2 * margin) * tape.scale)
+        scaled = scale_metrics(m, tape.scale)
+        layout = layout_for_box(_hmm(inner_w), _hmm(inner_h), scaled)
+        return layout, scaled, (tape.dots, inner_h + 2 * margin)
     across = _hmm(tape.dots - 2 * margin)
     if tape.orientation is LabelOrientation.ACROSS:
         if tape_mm == 29:
@@ -557,7 +570,7 @@ def render_tape_swatch(swatch: SpoolSwatch, qr_payload: str, tape_mm: int = 62) 
     layout, metrics, (w, h) = tape_swatch_layout(swatch, tape_mm)
     margin = SWATCH_TAPE_MARGIN_PX
     box_w_px, box_h_px = w - 2 * margin, to_px(layout.box_h, SWATCH_TAPE_DPI)
-    if tape_mm == 62:
+    if tape_mm in (62, 102):  # a fixed box: the image is the tape's box, not the content's height
         box_h_px = h - 2 * margin
     image, _ = render_swatch(
         swatch,

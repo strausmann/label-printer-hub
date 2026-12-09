@@ -38,17 +38,25 @@ class PrintOptions(BaseModel):
     copies: int = Field(default=1, ge=1, le=10)
     auto_cut: bool = True
     high_resolution: bool = False
-    half_cut: bool = False
-    """Ignored by QL printers (they have a full cut only)."""
+    half_cut: bool | None = Field(
+        default=None,
+        description=(
+            "Half cut between the labels of this print. Omitted: the printer's 'Half cut by "
+            "default' setting (cut_defaults.half_cut) decides, and a single label is cut fully. "
+            "true or false is taken as asked. Never a half cut on a printer without a half "
+            "cutter (QL printers, a PT model with a full cutter only): the value is ignored there."
+        ),
+    )
     last_page: bool = True
     orientation: LabelOrientation | None = None
     """``across`` or ``along`` (#258). Omitted: the printer's stored default for the loaded
-    tape, else the tape default (62 mm across, every other width along). ``across`` on a tape
-    without an across-width layout is refused with 409 ``unsupported_tape``. A batch prints
+    tape, else the tape default (62 and 102 mm across, every other width along). ``across`` on
+    a tape without an across-width layout is refused with 409 ``unsupported_tape``. A batch prints
     with one orientation: items without one follow the item that names one; items naming
     different orientations are refused with 422 ``conflicting_orientation``."""
     layout_preset: QlLayoutPreset | None = None
-    """QL 62 mm across-width preset (#258). Omitted: stored default, else ``compact``.
+    """QL 62 and 102 mm across-width preset (#258, #259). Omitted: stored default, else
+    ``compact``.
     Ignored for ``along``."""
 
 

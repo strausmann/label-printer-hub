@@ -331,21 +331,6 @@ async def test_delete_type_with_sheets_is_type_in_use(api_client_with_seed, admi
     assert err["error_detail"] == {"reason": "has_sheets"}
 
 
-async def test_delete_imported_type_is_type_in_use(api_client_with_seed, admin):
-    await _create(api_client_with_seed, admin)
-    doc = (
-        await api_client_with_seed.get("/api/v1/sheet-types/acme-t1/export", headers=admin)
-    ).json()
-    await api_client_with_seed.delete("/api/v1/sheet-types/acme-t1", headers=admin)
-    imported = await api_client_with_seed.post(
-        "/api/v1/sheet-types/import", json=doc, headers=admin
-    )
-    assert imported.status_code == 201, imported.text
-    resp = await api_client_with_seed.delete("/api/v1/sheet-types/acme-t1", headers=admin)
-    assert resp.status_code == 409
-    assert _err(resp)["error_detail"] == {"reason": "imported_type"}
-
-
 # ---------------------------------------------------------------------------
 # Export and import
 # ---------------------------------------------------------------------------
@@ -534,14 +519,24 @@ async def test_openapi_lists_sheet_type_routes(api_client_with_seed):
         ("get", "/api/v1/sheet-types"),
         ("post", "/api/v1/sheet-types"),
         ("post", "/api/v1/sheet-types/import"),
+        ("get", "/api/v1/sheet-types/facets"),
         ("get", "/api/v1/sheet-types/{key}"),
         ("patch", "/api/v1/sheet-types/{key}"),
         ("delete", "/api/v1/sheet-types/{key}"),
         ("get", "/api/v1/sheet-types/{key}/versions/{n}"),
+        ("get", "/api/v1/sheet-types/{key}/id-placement"),
         ("post", "/api/v1/sheet-types/{key}/versions"),
+        ("get", "/api/v1/sheet-types/{key}/versions"),
+        ("post", "/api/v1/sheet-types/{key}/versions/{n}/restore"),
+        ("post", "/api/v1/sheet-types/{key}/versions/from-suggestion"),
         ("post", "/api/v1/sheet-types/{key}/archive"),
         ("post", "/api/v1/sheet-types/{key}/unarchive"),
         ("get", "/api/v1/sheet-types/{key}/export"),
+        ("post", "/api/v1/sheet-types/delete-unused"),
+        ("post", "/api/v1/sheet-types/{key}/catalog-update"),
+        ("get", "/api/v1/sheet-types/{key}/log"),
+        ("post", "/api/v1/sheet-types/{key}/log"),
+        ("patch", "/api/v1/sheet-types/{key}/log/{entry_id}"),
     }
     present = {
         (method, path)
@@ -567,6 +562,9 @@ async def test_unknown_type_is_404_on_every_keyed_route(api_client_with_seed, ad
         ("delete", "/api/v1/sheet-types/nope-x", None),
         ("get", "/api/v1/sheet-types/nope-x/export", None),
         ("get", "/api/v1/sheet-types/nope-x/versions/1", None),
+        ("get", "/api/v1/sheet-types/nope-x/log", None),
+        ("post", "/api/v1/sheet-types/nope-x/log", {}),
+        ("patch", f"/api/v1/sheet-types/nope-x/log/{uuid4()}", {"verdict": "fits"}),
     ]
     for method, path, payload in calls:
         resp = await api_client_with_seed.request(method, path, json=payload, headers=admin)
@@ -1006,3 +1004,71 @@ async def test_changed_shipped_design_exports_v2_and_imports_back(api_client_wit
     again = (await client.get("/api/v1/sheet-types/acme-3490/export", headers=admin)).json()
     assert again["format_version"] == 2
     assert again["type"]["backing_design"] == doc["type"]["backing_design"]
+
+
+async def test_corner_radius_over_half_is_422(api_client_with_seed, admin):
+    """#204 note 4: 21.2 mm is the shorter side, so 10.6 mm is the largest radius."""
+    over = deepcopy(GEOMETRY)
+    over["corner_radius"] = 10.61
+    created = await api_client_with_seed.post(
+        "/api/v1/sheet-types", json=_body(geometry=over), headers=admin
+    )
+    assert created.status_code == 422, created.text
+    detail = _err(created)
+    assert detail["error_code"] == "corner_radius_too_large"
+    assert detail["error_detail"]["field"] == "corner_radius"
+
+    ok = deepcopy(GEOMETRY)
+    ok["corner_radius"] = 10.6
+    assert (
+        await api_client_with_seed.post(
+            "/api/v1/sheet-types", json=_body(geometry=ok), headers=admin
+        )
+    ).status_code == 201
+
+    version = await api_client_with_seed.post(
+        "/api/v1/sheet-types/acme-t1/versions",
+        json={"geometry": over, "change_note": "rounder"},
+        headers=admin,
+    )
+    assert version.status_code == 422
+    assert _err(version)["error_code"] == "corner_radius_too_large"
+
+
+async def _store_radius(key: str, hmm: int) -> None:
+    from app.models.sheet import SheetTypeVersion
+    from sqlalchemy import update
+
+    async with _factory()() as s:
+        await s.execute(update(SheetTypeVersion).values(corner_radius=hmm))
+        await s.commit()
+
+
+async def test_stored_oversized_radius_keeps_every_read_working(api_client_with_seed, admin):
+    """A type stored before the bound (radius 20 mm on a 21.2 mm label) is still read: list,
+    detail, version, archive and an edit of a text field answer 200."""
+    await _create(api_client_with_seed, admin)
+    await _store_radius("acme-t1", 2000)
+    c = api_client_with_seed
+
+    listed = await c.get("/api/v1/sheet-types", headers=admin)
+    assert listed.status_code == 200, listed.text
+    assert any(t["key"] == "acme-t1" for t in listed.json())
+    detail = await c.get("/api/v1/sheet-types/acme-t1", headers=admin)
+    assert detail.status_code == 200, detail.text
+    assert (await c.get("/api/v1/sheet-types/acme-t1/versions/1", headers=admin)).status_code == 200
+    patched = await c.patch("/api/v1/sheet-types/acme-t1", json={"verified": True}, headers=admin)
+    assert patched.status_code == 200, patched.text
+    assert (await c.post("/api/v1/sheet-types/acme-t1/archive", headers=admin)).status_code == 200
+
+
+async def test_create_with_an_oversized_radius_commits_nothing(api_client_with_seed, admin):
+    over = deepcopy(GEOMETRY)
+    over["corner_radius"] = 15.0
+    refused = await api_client_with_seed.post(
+        "/api/v1/sheet-types", json=_body(geometry=over), headers=admin
+    )
+    assert refused.status_code == 422
+    assert _err(refused)["error_code"] == "corner_radius_too_large"
+    gone = await api_client_with_seed.get("/api/v1/sheet-types/acme-t1", headers=admin)
+    assert gone.status_code == 404

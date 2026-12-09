@@ -22,7 +22,20 @@ const VERSION = {
   sheets: 3,
 };
 const DETAIL = { ...SHEET_TYPE, sheets_in_use: 3, versions: [VERSION] };
-const CUSTOM = { ...SHEET_TYPE, key: "my-custom", origin: "custom" as const, sheets_in_use: 0, verified: false, vendor: null, product_codes: [], description: null };
+const CUSTOM = {
+  ...SHEET_TYPE,
+  key: "my-custom",
+  origin: "custom" as const,
+  sheets_in_use: 0,
+  sheets_total: 0,
+  sheets_with_free_cells: 0,
+  free_labels: 0,
+  usage_state: "unused" as const,
+  verified: false,
+  vendor: null,
+  product_codes: [],
+  description: null,
+};
 const EXPORT_DOC = {
   format: "label-printer-hub.sheet-type",
   format_version: 1,
@@ -32,7 +45,14 @@ const EXPORT_DOC = {
   version: { version: 1, geometry: GEOMETRY_L4736 },
 };
 
-const LIST = { "GET /api/v1/sheet-types": [SHEET_TYPE, CUSTOM], "GET /api/v1/sheet-types/L4736REV": DETAIL };
+const FACETS = {
+  vendors: [
+    { value: "Example Labels", count: 1 },
+    { value: "Other Labels", count: 3 },
+  ],
+  page_sizes: [{ value: "A4", count: 4 }],
+};
+const LIST = { "GET /api/v1/sheet-types": [SHEET_TYPE, CUSTOM], "GET /api/v1/sheet-types/facets": FACETS, "GET /api/v1/sheet-types/L4736REV": DETAIL };
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -90,7 +110,8 @@ describe("archive list and filters", () => {
     const { calls } = mockApi(LIST);
     await renderApp({ path: "/sheets/archive?page=A3&w=-4&h=abc" });
     await screen.findByRole("link", { name: /L4736REV/ });
-    expect(typeCalls(calls).every((c) => c.search === "")).toBe(true);
+    // The tab count asks for every type, archived ones included; the list itself goes without a filter.
+    expect(typeCalls(calls).every((c) => c.search === "" || c.search === "?include_archived=true")).toBe(true);
   });
 
   it("marks types by origin, verification and archive state with words", async () => {
@@ -108,7 +129,8 @@ describe("archive list and filters", () => {
   });
 
   it("says so when nothing matches, and when the list cannot be loaded", async () => {
-    mockApi({ "GET /api/v1/sheet-types": [] });
+    // The hub has types (the unfiltered count), the filter matches none of them.
+    mockApi({ "GET /api/v1/sheet-types": (_init: RequestInit, url: URL) => (url.searchParams.has("q") ? [] : [SHEET_TYPE]) });
     const first = await renderApp({ path: "/sheets/archive?q=zzz" });
     expect(await screen.findByText("No sheet type matches.")).toBeVisible();
     first.unmount();
@@ -132,12 +154,13 @@ describe("type detail", () => {
       },
     });
     await renderApp({ path: "/sheets/archive?type=L4736REV" });
-    expect(await screen.findByRole("heading", { name: "L4736REV" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Example Labels L4736REV-25" })).toBeVisible();
     expect(screen.getByText("Label size")).toBeVisible();
+    expect(screen.getByText(/QR codes on labels: allowed/)).toBeVisible();
+    await userEvent.click(await screen.findByRole("tab", { name: "Versions" }));
     const versions = screen.getByRole("table", { name: "Versions" });
     expect(within(versions).getByText("Measured again")).toBeVisible();
     expect(within(versions).getByText("3")).toBeVisible();
-    expect(screen.getByText(/QR codes on labels: allowed/)).toBeVisible();
     expect(screen.getByRole("link", { name: "Export" })).toHaveAttribute("href", "/api/v1/sheet-types/L4736REV/export");
   });
 
@@ -157,21 +180,47 @@ describe("type detail", () => {
     expect(screen.getByText("javascript:alert(1)")).toBeVisible();
   });
 
-  it("offers delete only for a custom type without sheets", async () => {
-    mockApi({ ...LIST, "GET /api/v1/sheet-types/L4736REV": DETAIL, "GET /api/v1/sheet-types/my-custom": { ...CUSTOM, versions: [VERSION] } });
+  it("stored source link shows its host", async () => {
+    mockApi({ ...LIST, "GET /api/v1/sheet-types/L4736REV": { ...DETAIL, source_name: "Vendor datasheet", source_url: "https://example.invalid:8443/sheet.pdf" } });
     const first = await renderApp({ path: "/sheets/archive?type=L4736REV" });
-    await screen.findByRole("heading", { name: "L4736REV" });
-    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    const link = await screen.findByRole("link", { name: "Vendor datasheet" });
+    expect(link.parentElement).toHaveTextContent("example.invalid:8443");
     first.unmount();
-    await renderApp({ path: "/sheets/archive?type=my-custom" });
-    await screen.findByRole("heading", { name: "my-custom" });
-    expect(screen.getByRole("button", { name: "Delete" })).toBeVisible();
+
+    // A look-alike host is shown the way the browser reads it: punycode, never the picture of a known name.
+    mockApi({ ...LIST, "GET /api/v1/sheet-types/L4736REV": { ...DETAIL, source_name: "Vendor datasheet", source_url: "https://\u0430pple.example.invalid/x" } });
+    await renderApp({ path: "/sheets/archive?type=L4736REV" });
+    const shown = await screen.findByRole("link", { name: "Vendor datasheet" });
+    expect(shown.parentElement).toHaveTextContent("xn--pple-43d.example.invalid");
+  });
+
+  it("does not link a stored address with user info", async () => {
+    mockApi({ ...LIST, "GET /api/v1/sheet-types/L4736REV": { ...DETAIL, source_name: "Vendor datasheet", source_url: "https://user:secret@example.invalid/x" } });
+    await renderApp({ path: "/sheets/archive?type=L4736REV" });
+    expect(await screen.findByText(/Vendor datasheet/)).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Vendor datasheet" })).toBeNull();
+  });
+
+  it("delete waits while the type has sheets, whatever its origin (#335)", async () => {
+    mockApi({
+      ...LIST,
+      "GET /api/v1/sheet-types/L4736REV": DETAIL,
+      "GET /api/v1/sheet-types/seed-unused": { ...CUSTOM, key: "seed-unused", origin: "seed", versions: [VERSION] },
+    });
+    const first = await renderApp({ path: "/sheets/archive?type=L4736REV" });
+    await screen.findByRole("heading", { name: "Example Labels L4736REV-25" });
+    expect(screen.getByRole("button", { name: "Delete type" })).toBeDisabled();
+    first.unmount();
+    // A catalog type without sheets can go too: the server dropped the "own types only" rule (OC-10).
+    await renderApp({ path: "/sheets/archive?type=seed-unused" });
+    await screen.findByRole("heading", { name: "seed-unused" });
+    expect(screen.getByRole("button", { name: "Delete type" })).toBeEnabled();
   });
 
   it("deleting asks first, then deletes and leaves the type", async () => {
     const { calls } = mockApi({ ...LIST, "GET /api/v1/sheet-types/my-custom": { ...CUSTOM, versions: [VERSION] }, "DELETE /api/v1/sheet-types/my-custom": null });
     const { router } = await renderApp({ path: "/sheets/archive?type=my-custom" });
-    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete type" }));
     const dialog = await screen.findByRole("alertdialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete type" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
@@ -344,6 +393,16 @@ describe("edit details and create", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save details" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")!.body!)).toEqual({ vendor: "Other Labels" });
+  });
+
+  it("says why a source address with user info is refused, and does not send it", async () => {
+    const { calls } = mockApi({ ...LIST, "PATCH /api/v1/sheet-types/L4736REV": SHEET_TYPE });
+    await renderApp({ path: "/sheets/archive?type=L4736REV" });
+    await userEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Source address" }), "https://user:pw@example.invalid/x");
+    await userEvent.click(screen.getByRole("button", { name: "Save details" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The source address must not contain a user name or a password.");
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
   it("does not let the prefix change once sheets exist", async () => {
@@ -554,11 +613,12 @@ describe("a session that may only read and print", () => {
   it("non-admin sees no write buttons", async () => {
     mockApi(LIST);
     await renderApp({ path: "/sheets/archive?type=L4736REV", session: PRINT_SESSION });
-    await screen.findByRole("heading", { name: "L4736REV" });
-    for (const name of ["New type", "Import type", "Edit geometry", "Edit details", "Archive", "Unarchive", "Delete"]) {
+    await screen.findByRole("heading", { name: "Example Labels L4736REV-25" });
+    for (const name of ["New type", "Import type", "Remove unused types", "Edit geometry", "Edit details", "Archive", "Unarchive", "Delete type", "Update to catalog version 2"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
     // Reading stays possible: the diagram, the versions and the export download.
+    await userEvent.click(await screen.findByRole("tab", { name: "Versions" }));
     expect(screen.getByRole("table", { name: "Versions" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Export" })).toBeVisible();
   });
@@ -572,6 +632,43 @@ describe("filters, as a person uses them", () => {
     await userEvent.click(screen.getByRole("button", { name: /Vendor/ }));
     await userEvent.click(await screen.findByRole("option", { name: "Example Labels" }));
     await waitFor(() => expect(typeCalls(calls).some((c) => c.search === "?vendor=Example+Labels")).toBe(true));
+  });
+
+  it("vendor options come from the facet query", async () => {
+    mockApi({
+      ...LIST,
+      // The list itself knows only one vendor; the facets know three.
+      "GET /api/v1/sheet-types/facets": { ...FACETS, vendors: [...FACETS.vendors, { value: "Third Labels", count: 2 }] },
+    });
+    await renderApp({ path: "/sheets/archive" });
+    await screen.findByRole("link", { name: /L4736REV/ });
+    await userEvent.click(screen.getByRole("button", { name: /Vendor/ }));
+    for (const name of ["Example Labels", "Other Labels", "Third Labels"]) {
+      expect(await screen.findByRole("option", { name })).toBeVisible();
+    }
+  });
+
+  it("choosing a vendor keeps the other vendors in the list", async () => {
+    const { calls } = mockApi(LIST);
+    await renderApp({ path: "/sheets/archive?q=lab&page=A4" });
+    await screen.findByRole("link", { name: /L4736REV/ });
+    await userEvent.click(screen.getByRole("button", { name: /Vendor/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Example Labels" }));
+    await waitFor(() => expect(typeCalls(calls).some((c) => c.search.includes("vendor=Example+Labels"))).toBe(true));
+    // The facets are asked with the other filters and never with the vendor.
+    const facetCalls = calls.filter((c) => c.path === "/api/v1/sheet-types/facets");
+    expect(facetCalls.length).toBeGreaterThan(0);
+    expect(facetCalls.every((c) => !new URLSearchParams(c.search).has("vendor"))).toBe(true);
+    expect(facetCalls.every((c) => c.search === "?page=A4&q=lab")).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: /Vendor/ }));
+    expect(await screen.findByRole("option", { name: "Other Labels" })).toBeVisible();
+  });
+
+  it("says so when the vendors cannot be loaded, and the list still works", async () => {
+    mockApi({ ...LIST, "GET /api/v1/sheet-types/facets": () => respond(500, { detail: "boom" }) });
+    await renderApp({ path: "/sheets/archive" });
+    await screen.findByRole("link", { name: /L4736REV/ });
+    expect(await screen.findByText("The vendors could not be loaded.")).toBeVisible();
   });
 
   it("typing a label size (with a decimal comma) asks the server for it", async () => {
@@ -668,6 +765,7 @@ describe("versions and imports that touch the open type", () => {
       },
     });
     await renderApp({ path: "/sheets/archive?type=L4736REV" });
+    await userEvent.click(await screen.findByRole("tab", { name: "Versions" }));
     const table = await screen.findByRole("table", { name: "Versions" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getByRole("rowheader").textContent)).toEqual(["3current", "2", "1"]);
@@ -686,6 +784,7 @@ describe("versions and imports that touch the open type", () => {
       },
     });
     await renderApp({ path: "/sheets/archive?type=L4736REV" });
+    await userEvent.click(await screen.findByRole("tab", { name: "Versions" }));
     await screen.findByRole("table", { name: "Versions" });
     await userEvent.click(screen.getByRole("button", { name: "Import type" }));
     await userEvent.click(await screen.findByRole("textbox", { name: "Export file contents" }));
@@ -693,6 +792,7 @@ describe("versions and imports that touch the open type", () => {
     await userEvent.click(screen.getByRole("button", { name: "Import" }));
     await userEvent.click(await screen.findByRole("button", { name: "Add as new version" }));
     await userEvent.click(await screen.findByRole("button", { name: "Show the type" }));
+    if (!screen.queryByRole("table", { name: "Versions" })) await userEvent.click(await screen.findByRole("tab", { name: "Versions" }));
     expect(await screen.findByText("imported geometry")).toBeVisible();
   });
 
@@ -725,5 +825,156 @@ describe("versions and imports that touch the open type", () => {
     await userEvent.click(screen.getByRole("button", { name: "Import with the new key" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The code prefix is 2 to 10 capital letters or digits"));
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(before);
+  });
+});
+
+describe("installed types: usage (#335)", () => {
+  it("the State, Sort by and Not used since filters ask the server for usage_state, sort and unused_since", async () => {
+    const { calls } = mockApi(LIST);
+    await renderApp({ path: "/sheets/archive" });
+    await screen.findByRole("link", { name: /L4736REV/ });
+    await userEvent.click(screen.getByRole("button", { name: /State/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Used before" }));
+    await waitFor(() => expect(typeCalls(calls).some((c) => new URLSearchParams(c.search).get("usage_state") === "used_before")).toBe(true));
+    await userEvent.click(screen.getByRole("button", { name: /Sort by/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Last used" }));
+    await waitFor(() => expect(typeCalls(calls).some((c) => new URLSearchParams(c.search).get("sort") === "last_used")).toBe(true));
+    const since = screen.getByLabelText("Not used since");
+    await userEvent.type(since, "2026-06-01");
+    await waitFor(() => {
+      const last = typeCalls(calls).find((c) => new URLSearchParams(c.search).get("unused_since") === "2026-06-01");
+      expect(last).toBeDefined();
+      const params = new URLSearchParams(last!.search);
+      expect(params.get("usage_state")).toBe("used_before");
+      expect(params.get("sort")).toBe("last_used");
+    });
+    // The vendor facets follow the state filter.
+    expect(calls.some((c) => c.path === "/api/v1/sheet-types/facets" && new URLSearchParams(c.search).get("usage_state") === "used_before")).toBe(true);
+  });
+
+  it("a row shows its usage state and numbers in words", async () => {
+    const used = { ...SHEET_TYPE, sheets_total: 5, sheets_with_free_cells: 2, free_labels: 301, last_used_at: "2026-11-20T09:00:00Z", usage_state: "in_use" as const };
+    const before = { ...CUSTOM, key: "old-type", sheets_total: 3, sheets_with_free_cells: 0, free_labels: 0, last_used_at: "2026-09-02T09:00:00Z", usage_state: "used_before" as const };
+    mockApi({ ...LIST, "GET /api/v1/sheet-types": [used, before, CUSTOM] });
+    await renderApp({ path: "/sheets/archive" });
+    const row = (await screen.findByRole("link", { name: /L4736REV-25/ })).closest("li")!;
+    expect(within(row).getByText("In use")).toBeVisible();
+    expect(within(row).getByText(/^5 sheets · last used/)).toBeVisible();
+    expect(within(row).getByText("2 sheets with free cells · 301 free labels")).toBeVisible();
+    const old = screen.getByRole("link", { name: /old-type/ }).closest("li")!;
+    expect(within(old).getByText("Used before")).toBeVisible();
+    expect(within(old).getByText("No sheet with free cells")).toBeVisible();
+    const fresh = screen.getByRole("link", { name: /my-custom/ }).closest("li")!;
+    expect(within(fresh).getByText("Unused")).toBeVisible();
+    expect(within(fresh).getByText("Never used")).toBeVisible();
+    expect(within(fresh).getByText("0 sheets · last used —")).toBeVisible();
+  });
+
+  it("a fresh hub shows the way to the catalog and no Remove unused types", async () => {
+    mockApi({ "GET /api/v1/sheet-types": [], "GET /api/v1/sheet-catalog": { items: [], total: 39, facets: { vendors: [], page_sizes: [] } } });
+    const { router } = await renderApp({ path: "/sheets/archive" });
+    expect(await screen.findByRole("heading", { name: "No sheet types yet" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Remove unused types" })).toBeNull();
+    const empty = screen.getByRole("region", { name: "No sheet types yet" });
+    expect(within(empty).getByRole("button", { name: "Import type" })).toBeVisible();
+    await userEvent.click(within(empty).getByRole("button", { name: "Open the catalog" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "catalog" }));
+  });
+
+  it("a hub whose only types are archived is not a fresh hub", async () => {
+    const archived = { ...CUSTOM, archived_at: "2026-11-02T00:00:00Z" };
+    mockApi({ "GET /api/v1/sheet-types": (_init: RequestInit, url: URL) => (url.searchParams.get("include_archived") === "true" ? [archived] : []) });
+    await renderApp({ path: "/sheets/archive" });
+    expect(await screen.findByText("No sheet type matches.")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "No sheet types yet" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove unused types" })).toBeVisible();
+  });
+});
+
+describe("from the catalog tab to a new type (Codex P2)", () => {
+  it("an imported type opens on the Installed tab", async () => {
+    mockApi({
+      ...LIST,
+      "GET /api/v1/sheet-catalog": { items: [], total: 39, facets: { vendors: [], page_sizes: [] } },
+      "POST /api/v1/sheet-types/import": respond(201, { key: "L4736REV", version: 1, outcome: "created" }),
+    });
+    const { router } = await renderApp({ path: "/sheets/archive?tab=catalog" });
+    await userEvent.click(await screen.findByRole("button", { name: "Import type" }));
+    await userEvent.click(await screen.findByRole("textbox", { name: "Export file contents" }));
+    await userEvent.paste(JSON.stringify(EXPORT_DOC));
+    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Show the type" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ type: "L4736REV" }));
+    expect((router.state.location.search as { tab?: string }).tab).toBeUndefined();
+    expect(await screen.findByRole("heading", { name: "Example Labels L4736REV-25" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: /Installed/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("a type created while the catalog tab is open opens on the Installed tab", async () => {
+    mockApi({
+      ...LIST,
+      "GET /api/v1/sheet-catalog": { items: [], total: 39, facets: { vendors: [], page_sizes: [] } },
+      "POST /api/v1/sheet-types": CUSTOM,
+      "GET /api/v1/sheet-types/my-custom": { ...CUSTOM, versions: [VERSION] },
+    });
+    const { router } = await renderApp({ path: "/sheets/archive?tab=catalog" });
+    await userEvent.click(await screen.findByRole("button", { name: "New type" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Key" }), "my-custom");
+    await userEvent.type(screen.getByRole("textbox", { name: "Code prefix" }), "mycu");
+    for (const [name, value] of [
+      ["Columns", "3"],
+      ["Rows", "8"],
+      ["Label width (mm)", "63,5"],
+      ["Label height (mm)", "33.9"],
+      ["Horizontal pitch (mm)", "66"],
+      ["Vertical pitch (mm)", "34"],
+      ["Top margin (mm)", "15"],
+      ["Left margin (mm)", "7"],
+    ] as const) {
+      await userEvent.type(screen.getByRole("textbox", { name }), value);
+    }
+    await userEvent.click(screen.getByRole("button", { name: "Create type" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ type: "my-custom" }));
+    expect((router.state.location.search as { tab?: string }).tab).toBeUndefined();
+    expect(await screen.findByRole("heading", { name: "my-custom" })).toBeVisible();
+  }, 30_000);
+});
+
+describe("remove unused types and the open type (Codex P2)", () => {
+  it("removing the open type closes it and refreshes the removed types", async () => {
+    const unused = { ...CUSTOM, key: "gone-type" };
+    const { calls } = mockApi({
+      ...LIST,
+      "GET /api/v1/sheet-types": (_init: RequestInit, url: URL) => (url.searchParams.get("usage_state") === "unused" ? [unused] : [SHEET_TYPE, unused]),
+      "GET /api/v1/sheet-types/gone-type": { ...unused, versions: [VERSION] },
+      "POST /api/v1/sheet-types/delete-unused": { deleted: ["gone-type"] },
+    });
+    const { router, queryClient } = await renderApp({ path: "/sheets/archive?type=gone-type" });
+    await screen.findByRole("heading", { name: "gone-type" });
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    await userEvent.click(screen.getByRole("button", { name: "Remove unused types" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove unused types" });
+    await userEvent.click(await within(dialog).findByRole("checkbox", { name: /gone-type/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove 1 type" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/delete-unused"))).toBe(true));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("type"));
+    expect(invalidate.mock.calls.map((c) => c[0]?.queryKey)).toContainEqual(["sheet-types", "detail", "gone-type"]);
+  });
+
+  it("removing other types keeps the open one", async () => {
+    const unused = { ...CUSTOM, key: "other-type" };
+    mockApi({
+      ...LIST,
+      "GET /api/v1/sheet-types": (_init: RequestInit, url: URL) => (url.searchParams.get("usage_state") === "unused" ? [unused] : [SHEET_TYPE, unused]),
+      "POST /api/v1/sheet-types/delete-unused": { deleted: ["other-type"] },
+    });
+    const { router } = await renderApp({ path: "/sheets/archive?type=L4736REV" });
+    await screen.findByRole("heading", { name: "Example Labels L4736REV-25" });
+    await userEvent.click(screen.getByRole("button", { name: "Remove unused types" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove unused types" });
+    await userEvent.click(await within(dialog).findByRole("checkbox", { name: /other-type/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove 1 type" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Remove unused types" })).toBeNull());
+    expect(router.state.location.search).toMatchObject({ type: "L4736REV" });
   });
 });

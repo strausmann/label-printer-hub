@@ -15,7 +15,7 @@ Drucker haben keine Variablen: Du legst sie in der Weboberfläche unter Einstell
 
 **Pflicht**
 
-Hauptschlüssel für die in der Datenbank gespeicherten Geheimnisse: base64url-Text aus genau 32 Bytes. Erzeuge ihn mit `openssl rand -base64 32 | tr '+/' '-_'` und bewahre ihn auf, ohne ihn lassen sich gespeicherte Geheimnisse nicht mehr lesen.
+Hauptschlüssel für die in der Datenbank gespeicherten Geheimnisse: base64url-Text aus genau 32 Bytes. Erzeuge ihn mit `openssl rand -base64 32 | tr '+/' '-_'` und bewahre ihn auf: ohne ihn lassen sich gespeicherte Geheimnisse nicht mehr lesen, Integrationen können sich nicht anmelden und Banddrucker bleiben „Nicht angebunden“ (ihre SNMP-Community ist damit verschlüsselt).
 
 Geheim: wird nie protokolliert oder angezeigt.
 
@@ -39,7 +39,7 @@ Datenbankverbindung. Der Standard legt die SQLite-Datei im Volume `/data` ab; be
 
 Standard: leer
 
-Einmalschlüssel (mindestens 32 Zeichen), mit dem du dich anmeldest, solange es noch keinen Admin-Schlüssel gibt, um den ersten anzulegen. Leer schaltet ihn ab; sobald ein aktiver Admin-Schlüssel existiert, wird er abgelehnt.
+Einmalschlüssel (mindestens 32 Zeichen), mit dem du dich anmeldest, solange es noch keinen Admin-Schlüssel gibt, um den ersten anzulegen. Leer schaltet ihn ab; sobald ein aktiver Admin-Schlüssel existiert, wird er abgelehnt. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht.
 
 Geheim: wird nie protokolliert oder angezeigt.
 
@@ -79,7 +79,7 @@ Auch in der Weboberfläche einstellbar; ein hier gesetzter Wert gewinnt und sper
 
 Standard: leer
 
-Gemeinsamer Schlüssel für die eingehenden Webhooks von Spoolman und Grocy, gesendet im Header `X-API-Key`. Mindestens 32 Zeichen (`openssl rand -hex 32`). Leer beantwortet jeden Webhook-Aufruf mit 503.
+Gemeinsamer Schlüssel für die eingehenden Webhooks von Spoolman und Grocy, gesendet im Header `X-API-Key`. Mindestens 32 Zeichen (`openssl rand -hex 32`). Leer beantwortet jeden Webhook-Aufruf mit 503. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht, und die Weboberfläche speichert ihn nicht.
 
 Geheim: wird nie protokolliert oder angezeigt.
 
@@ -96,6 +96,14 @@ Webhook-Aufrufe pro Minute und Webhook-Schlüssel, Spoolman und Grocy zusammen. 
 Standard: leer
 
 Basisadresse von Snipe-IT.
+
+Auch in der Weboberfläche einstellbar; ein hier gesetzter Wert gewinnt und sperrt das Feld dort.
+
+### `LABELYARD_SNIPEIT_WEB_URL`
+
+Standard: leer
+
+Öffentliche Adresse von Snipe-IT, die Menschen öffnen, zum Beispiel `https://snipeit.example.com`. Links in der Weboberfläche und die QR-Codes, die für Snipe-IT-Einträge gedruckt werden, nutzen sie; leer: kein Link, gedruckte Codes behalten die Basisadresse. http oder https, ohne Benutzername und Passwort, ohne Abfrage und Fragment.
 
 Auch in der Weboberfläche einstellbar; ein hier gesetzter Wert gewinnt und sperrt das Feld dort.
 
@@ -125,6 +133,14 @@ Basisadresse von Grocy.
 
 Auch in der Weboberfläche einstellbar; ein hier gesetzter Wert gewinnt und sperrt das Feld dort.
 
+### `LABELYARD_GROCY_WEB_URL`
+
+Standard: leer
+
+Öffentliche Adresse von Grocy, die Menschen öffnen, zum Beispiel `https://grocy.example.com`. Links in der Weboberfläche und die QR-Codes, die für Grocy-Einträge gedruckt werden, nutzen sie; leer: kein Link, gedruckte Codes behalten die Basisadresse. http oder https, ohne Benutzername und Passwort, ohne Abfrage und Fragment.
+
+Auch in der Weboberfläche einstellbar; ein hier gesetzter Wert gewinnt und sperrt das Feld dort.
+
 ### `LABELYARD_GROCY_API_KEY`
 
 Standard: leer
@@ -151,6 +167,14 @@ Basisadresse von Spoolman. Spoolman braucht keinen Schlüssel.
 
 Auch in der Weboberfläche einstellbar; ein hier gesetzter Wert gewinnt und sperrt das Feld dort.
 
+### `LABELYARD_SPOOLMAN_WEB_URL`
+
+Standard: leer
+
+Öffentliche Adresse von Spoolman, die Menschen öffnen, zum Beispiel `https://spoolman.example.com`. Links in der Weboberfläche und die QR-Codes, die für Spoolman-Einträge gedruckt werden, nutzen sie; leer: kein Link, gedruckte Codes behalten die Basisadresse. http oder https, ohne Benutzername und Passwort, ohne Abfrage und Fragment.
+
+Auch in der Weboberfläche einstellbar; ein hier gesetzter Wert gewinnt und sperrt das Feld dort.
+
 ### `LABELYARD_SPOOLMAN_TIMEOUT`
 
 Standard: `5.0`
@@ -166,6 +190,14 @@ Standard: `material`
 Was der schwarze Balken des Spulen-Etiketts zeigt: `material` (Standard) oder den Filamentnamen `name`. Die Zeile darunter zeigt jeweils das andere.
 
 Auch in der Weboberfläche einstellbar; ein hier gesetzter Wert gewinnt und sperrt das Feld dort.
+
+### `LABELYARD_LOOKUP_BATCH_DEADLINE_S`
+
+Standard: `30.0`
+
+Sekunden, die die Abfragen bei den Integrationen für einen Stapeldruck, einen Bogendruck oder eine Darstellungsprüfung zusammen brauchen dürfen, höchstens `300` (Standard `30`). Das Warten auf die gemeinsame Abfragegrenze zählt mit. Ein Eintrag, der bis dahin nicht abgefragt ist, scheitert mit `lookup-timeout` (`504` beim Drucken, ein Ergebnis je Eintrag bei der Darstellungsprüfung); ein Fehler der Integration davor behält seinen eigenen Code.
+
+Auch über die Einstellungs-API oder einen Einstellungsimport einstellbar (noch ohne Feld in der Oberfläche); ein hier gesetzter Wert gewinnt und sperrt sie dort.
 
 ### `LABELYARD_SERVER_PORT`
 
@@ -239,6 +271,14 @@ Standard: `20`
 
 Bandläufe, die ein API-Schlüssel gleichzeitig über alle Drucker hat, zurückgehaltene Läufe eingeschlossen. Darüber antwortet ein Stapel mit `429` `too-many-queued-runs`.
 
+### `LABELYARD_RENDER_MAX_CONCURRENT`
+
+Standard: `2`
+
+Wie viele Seiten der Hub gleichzeitig zeichnet (Bogenvorschauen, Kalibrierseiten, Seitenaufträge), `2` bis `16`. Jeder Besitzer (ein API-Schlüssel, eine angemeldete Browsersitzung) lässt alle Plätze bis auf einen frei; angemeldete Nutzer und Seitenaufträge ohne Schlüssel zählen als eine Gruppe. Mit dem Standard `2` teilen sich alle angemeldeten Nutzer einen Platz: Die Sitzung, deren Zeichnen hängt, erhält `429` (`too-many-previews`), die anderen `503` (`render-unavailable`), API-Schlüssel behalten den anderen Platz. Ab `3` zeichnen angemeldete Nutzer nebeneinander. Eine Änderung gilt, sobald kein Zeichenvorgang mehr einen Platz belegt.
+
+Auch über die Einstellungs-API oder einen Einstellungsimport einstellbar (noch ohne Feld in der Oberfläche); ein hier gesetzter Wert gewinnt und sperrt sie dort.
+
 ### `LABELYARD_RENDER_TIMEOUT_S`
 
 Standard: `60.0`
@@ -279,7 +319,7 @@ Header, in dem der SSO-Proxy das Vertrauens-Token mitschickt.
 
 Standard: leer
 
-Gemeinsames Geheimnis, das der Proxy im Vertrauens-Header schickt. Nur damit zählt der Benutzer-Header, sodass sich kein Nachbarcontainer als Benutzer ausgeben kann. Leer schaltet die Anmeldung über den Proxy ab.
+Gemeinsames Geheimnis, das der Proxy im Vertrauens-Header schickt. Nur damit zählt der Benutzer-Header, sodass sich kein Nachbarcontainer als Benutzer ausgeben kann. Leer schaltet die Anmeldung über den Proxy ab. Ein Wert, der mit `CHANGE_ME` beginnt, ist ein Platzhalter: Damit startet der Hub nicht.
 
 ### `LABELYARD_JOB_RETENTION_DAYS`
 

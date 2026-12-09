@@ -86,7 +86,7 @@ async def test_a_label_that_fits_goes_on_to_the_queue() -> None:
 
 
 def test_the_queue_measures_with_the_printer_s_own_backend() -> None:
-    backend = PTouchBackend(host="192.0.2.91")
+    backend = PTouchBackend(host="192.0.2.91", model_id="PT-P750W")
     printer = PTP750WDriver(backend=backend).make_queue_printer(TapeRegistry(), printer_id=uuid4())
     queue = PrintQueue([printer])
     max_mm = TapeRegistry.lookup_pt(12, printer._default_media_type).max_length_mm  # type: ignore[attr-defined]

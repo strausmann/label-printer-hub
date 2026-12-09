@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # 0020 — Page printers are a backend kind (IPP) with the hub's own client
 
-- **Status:** Accepted
+- **Status:** Superseded by 0050
 - **Accepted:** 2026-11-10 (#252) — shipped in 1.2.0–1.4.0
 - **Amended:** 2026-11-09 (#226) — every API route now lives under `/api/v1/`; the paths quoted below are the original ones, the decision is unchanged
 - **Date:** 2026-11-06

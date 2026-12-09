@@ -65,7 +65,8 @@ _PREVIEW_ERRORS: dict[int | str, dict[str, Any]] = {
     422: {
         "description": (
             "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray "
-            "(`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), a "
+            "(`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an "
+            "item whose label is larger than a cell keeps (`cell_label_too_large`), a "
             "plan of more than one sheet (`preview_too_large`), or an unknown integration "
             "(`integration_unknown_app`). Item errors carry `item_index`."
         )
@@ -95,7 +96,8 @@ _PREVIEW_ONLY_ERRORS: dict[int | str, dict[str, Any]] = {
         "description": (
             "A page took longer than `LABELYARD_RENDER_TIMEOUT_S` to draw (`render-timeout`). "
             "The drawing goes on: the key's next preview answers 429 `too-many-previews` until "
-            "it has ended."
+            "it has ended. Or the integration lookups did not finish within "
+            "`integrations.lookup_batch_deadline_s` (`lookup-timeout`, with `item_index`)."
         )
     },
 }
@@ -133,7 +135,12 @@ async def preview_sheet_print(
     # 266-07: one preview per key at a time (a request without a key: per caller and address).
     owner = auth.api_key_id or (auth.source, auth.user, auth.ip)
     try:
-        with print_service.preview_slot(owner, render_slots.owner_of(auth.api_key_id)), mapped():
+        with (
+            print_service.preview_slot(
+                owner, render_slots.owner_of(auth.api_key_id, auth.session_id)
+            ),
+            mapped(),
+        ):
             return await print_service.preview(
                 db_engine.async_session,
                 printer=printer,
@@ -141,6 +148,7 @@ async def preview_sheet_print(
                 lookup=lookup,
                 renderer=DEFAULT_CELL_RENDERER,
                 language=None if language is None else str(language),
+                viewer=auth,  # ADR 0033: read keys see no internal address in the picture
             )
     except print_service.TooManyPreviewsError:
         raise HTTPException(
@@ -177,7 +185,8 @@ _PRINT_ERRORS: dict[int | str, dict[str, Any]] = {
     422: {
         "description": (
             "Invalid request (`invalid_request`, field paths only), an unknown or disabled tray "
-            "(`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), or an "
+            "(`tray_unknown`), an item the cell cannot show (`content_type_data_mismatch`), an "
+            "item whose label is larger than a cell keeps (`cell_label_too_large`, 4 KiB), or an "
             "unknown integration (`integration_unknown_app`). Item errors carry `item_index`."
         )
     },

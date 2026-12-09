@@ -10,6 +10,7 @@ import types
 from importlib.metadata import entry_points
 from typing import ClassVar, cast
 
+from app.models.tape import TapeSpec
 from app.printer_models.base import PrinterModel
 
 log = logging.getLogger(__name__)
@@ -69,30 +70,50 @@ class ModelRegistry:
     def find_by_pjl(cls, pjl_string: str) -> PrinterModel | type[PrinterModel]:
         """Match a plugin by PJL MDL substring.
 
-        Returns the first registered plugin whose signature matches. Registration
-        order determines priority if multiple plugins match.
+        Returns the plugin with the longest matching signature, so a model whose id is part of
+        another's (PT-P900 in PT-P900W) never claims the longer one (#413). Among equally long
+        matches, registration order decides.
 
         Example pjl_string: 'MFG:Brother;CMD:PJL;MDL:PT-P750W;CLS:PRINTER;'
         """
+        best: PrinterModel | type[PrinterModel] | None = None
+        best_len = 0
         for model in cls._models:
             entry_cls: type[PrinterModel] = model if isinstance(model, type) else type(model)
             for sig in entry_cls.pjl_signatures:
-                if sig in pjl_string:
-                    return model
-        raise ModelNotFoundError(f"No plugin matched PJL string: {pjl_string!r}")
+                if sig in pjl_string and len(sig) > best_len:
+                    best, best_len = model, len(sig)
+        if best is None:
+            raise ModelNotFoundError(f"No plugin matched PJL string: {pjl_string!r}")
+        return best
 
     @classmethod
     def find_by_snmp_oid_value(cls, oid_value: str) -> PrinterModel | type[PrinterModel]:
         """Match a plugin by SNMP model-OID value substring.
 
-        Returns the first registered plugin whose signature matches. Registration
-        order determines priority if multiple plugins match.
+        Returns the plugin with the longest matching substring (as ``find_by_pjl``); among
+        equally long matches, registration order decides.
         """
+        best: PrinterModel | type[PrinterModel] | None = None
+        best_len = 0
         for model in cls._models:
             entry_cls: type[PrinterModel] = model if isinstance(model, type) else type(model)
-            if entry_cls.snmp_model_oid_value_substr in oid_value:
-                return model
-        raise ModelNotFoundError(f"No plugin matched SNMP OID value: {oid_value!r}")
+            sig = entry_cls.snmp_model_oid_value_substr
+            if sig in oid_value and len(sig) > best_len:
+                best, best_len = model, len(sig)
+        if best is None:
+            raise ModelNotFoundError(f"No plugin matched SNMP OID value: {oid_value!r}")
+        return best
+
+    @classmethod
+    def half_cut_supported(cls, model_id: str) -> bool:
+        """Whether the driver of *model_id* has a half cutter; ``True`` for an unknown model
+        (the unknown model is refused where it is stored, not here)."""
+        cls.ensure_discovered()
+        try:
+            return bool(cls.find_by_model_id(model_id).half_cut_supported)
+        except ModelNotFoundError:
+            return True
 
     @classmethod
     def find_by_model_id(cls, model_id: str) -> type[PrinterModel]:
@@ -120,6 +141,19 @@ class ModelRegistry:
         )
         available = ", ".join(available_ids) or "<none registered>"
         raise ModelNotFoundError(f"Unknown printer_model {model_id!r}. Available: {available}")
+
+    @classmethod
+    def supported_tapes(cls, model_id: str) -> tuple[TapeSpec, ...]:
+        """The tapes or rolls the driver of *model_id* declares (#259); empty when no driver is
+        registered for it. The one lookup the tape registry, the QL backend and the test label
+        share, so the three cannot drift apart."""
+        cls.ensure_discovered()
+        try:
+            driver = cls.find_by_model_id(model_id)
+        except ModelNotFoundError:
+            return ()
+        tapes: tuple[TapeSpec, ...] = tuple(getattr(driver, "supported_tapes", ()))
+        return tapes
 
     @classmethod
     def ensure_discovered(cls) -> None:

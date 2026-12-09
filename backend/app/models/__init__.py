@@ -10,7 +10,15 @@ required for Alembic autogenerate to detect schema changes.
 from app.models.api_key import ApiKey
 from app.models.app_setting import AppSetting
 from app.models.backing_design import BackingDesign
+from app.models.calibration_run import (
+    CalibrationCheckSheet,
+    CalibrationCheckSheetPass,
+    CalibrationHistory,
+    CalibrationRun,
+    CalibrationRunCounter,
+)
 from app.models.job import Job, JobState
+from app.models.preprint_preset import PreprintPreset
 from app.models.preset import Preset
 from app.models.print_batch import PrintBatch
 from app.models.printer import Printer, PrinterAudit
@@ -29,14 +37,21 @@ from app.models.sheet import (
     SheetTypeVersion,
     SheetWriteLock,
 )
+from app.models.sheet_type_log import SheetTypeLog
 from app.models.ui_session import UiSession
 
 __all__ = [
     "ApiKey",
     "AppSetting",
     "BackingDesign",
+    "CalibrationCheckSheet",
+    "CalibrationCheckSheetPass",
+    "CalibrationHistory",
+    "CalibrationRun",
+    "CalibrationRunCounter",
     "Job",
     "JobState",
+    "PreprintPreset",
     "Preset",
     "PrintBatch",
     "Printer",
@@ -52,6 +67,7 @@ __all__ = [
     "SheetCell",
     "SheetIdCounter",
     "SheetType",
+    "SheetTypeLog",
     "SheetTypeVersion",
     "SheetWriteLock",
     "UiSession",

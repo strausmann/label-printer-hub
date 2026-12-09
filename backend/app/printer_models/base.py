@@ -14,7 +14,7 @@ does not enforce this at registration.
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import ClassVar, Literal, Protocol, runtime_checkable
 
 from PIL import Image
 
@@ -24,13 +24,28 @@ from app.services.status_block import StatusBlock
 
 @runtime_checkable
 class PrinterModel(Protocol):
-    """Per-model-family driver contract."""
+    """Per-model driver contract.
+
+    The class attributes are the model's metadata (#413, ADR 0038): the
+    driver is the only place a model is described, the rest of the hub reads it from here through
+    ``ModelRegistry``. P-touch drivers also carry ``ptouch_class``, the class of the ``ptouch``
+    library the tape backend prints with.
+    """
 
     model_id: str  # canonical, e.g. "PT-P750W"
     pjl_signatures: list[str]  # PJL MDL substrings this plugin handles
     snmp_model_oid_value_substr: str  # substring of the SNMP OID 2435.2.3.9.1.1.7.0 value
     dpi: tuple[int, int]  # (width_dpi, height_dpi)
-    print_head_pins: int  # physical pin count
+    # The head width the hub prints with, in dots: for P-touch the ptouch class's TOTAL_PINS, for QL
+    # the printable dots of the widest roll (QL-820NWB 696 of its 720-pin head; QL-1110NWB 1164)
+    print_head_pins: int
+    backend: ClassVar[Literal["ptouch", "brother_ql"]]  # the raster backend that drives it
+    family: ClassVar[Literal["pt", "ql"]]  # picks the display-name template in the web app
+    supported_tapes: ClassVar[tuple[TapeSpec, ...]]  # the tapes or rolls it takes
+    has_cutter: ClassVar[bool]
+    half_cut_supported: ClassVar[bool]  # False: a full cutter only, a half cut is never sent
+    two_color: ClassVar[bool]
+    untested: ClassVar[bool]  # driven like a tested model, never printed on
 
     async def query_status(
         self,

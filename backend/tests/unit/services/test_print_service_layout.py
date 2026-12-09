@@ -16,6 +16,7 @@ from app.printer_backends.exceptions import (
 )
 from app.printer_backends.snmp_helper import PreflightStatus
 from app.schemas.content_type import ContentType
+from app.schemas.label_data import LabelData
 from app.schemas.label_layout import LabelOrientation, LayoutDefault, QlLayoutPreset
 from app.schemas.print_request import PrintOptions, PrintRequest, RawLabelData
 from app.services.layout_engine import LayoutEngine
@@ -165,7 +166,7 @@ async def test_recovery_rerenders_with_the_stored_orientation_and_preset() -> No
 
 
 # ---------------------------------------------------------------------------
-# #346: the swatch label ignores every orientation; a batch turns it for the backend
+# #346, #493: a spool label ignores every orientation; a batch turns it for the backend
 # ---------------------------------------------------------------------------
 
 
@@ -222,134 +223,132 @@ async def _printed(backend: object, count: int) -> None:
     raise AssertionError("the queue did not print")
 
 
-def _swatch_request(**options: object) -> PrintRequest:
-    from tests.helpers.spool_swatch import SAMPLE_URL, every_row
+def _spool_request(
+    content_type: ContentType = ContentType.SPOOL_CLASSIC, **options: object
+) -> PrintRequest:
+    from tests.helpers.spool_label import SAMPLE_URL, spool
 
     return PrintRequest(
-        content_type=ContentType.SPOOL_SWATCH,
-        data=RawLabelData(qr_payload=SAMPLE_URL, swatch=every_row()),
+        content_type=content_type,
+        data=RawLabelData(qr_payload=SAMPLE_URL, swatch=spool()),
         options=PrintOptions(**options),  # type: ignore[arg-type]
     )
 
 
-def _across() -> object:
-    from app.services.spool_swatch import render_tape_swatch
+def _native(tape_mm: int, content_type: ContentType = ContentType.SPOOL_CLASSIC) -> object:
+    """The image of a spool label on ``tape_mm`` as the engine draws it (upright on QL)."""
+    from tests.helpers.spool_label import SAMPLE_URL, spool
 
-    from tests.helpers.spool_swatch import SAMPLE_URL, every_row
+    return LayoutEngine().render(
+        tape_mm,
+        content_type,
+        LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=spool()),
+    )
 
-    return render_tape_swatch(every_row(), SAMPLE_URL)
 
-
-async def test_single_swatch_job_is_across() -> None:
+@pytest.mark.parametrize("content_type", [ContentType.SPOOL_CLASSIC])
+async def test_single_spool_job_is_along(content_type: ContentType) -> None:
+    """Every QL spool label is the backend's along image, whatever default or request says."""
     from PIL import Image
 
     svc, backend, store, queue = await _live(
-        {62: LayoutDefault(orientation=LabelOrientation.ALONG)}
+        {62: LayoutDefault(orientation=LabelOrientation.ACROSS)}
     )
     try:
-        job_id = await svc.submit_print_job(_swatch_request(orientation=LabelOrientation.ALONG))
-        await _printed(backend, 1)
-        row = await store.get(job_id)  # type: ignore[attr-defined]
-        assert row.payload["options"]["orientation"] == "across"
-        assert backend.printed_orientations[-1] is LabelOrientation.ACROSS  # type: ignore[attr-defined]
-        printed: Image.Image = backend.printed_images[-1]  # type: ignore[attr-defined]
-        assert printed.tobytes() == _across().tobytes()  # type: ignore[attr-defined]
-    finally:
-        await queue.stop()
-
-
-async def test_mixed_batch_with_along_prints_the_swatch_across() -> None:
-    from PIL import Image
-
-    svc, backend, _, queue = await _live()
-    try:
-        await svc.submit_batch_job(
-            [_request(orientation=LabelOrientation.ALONG), _swatch_request()], half_cut=False
+        job_id = await svc.submit_print_job(
+            _spool_request(content_type, orientation=LabelOrientation.ACROSS)
         )
-        await _printed(backend, 2)
-        assert backend.printed_orientations == [LabelOrientation.ALONG, LabelOrientation.ALONG]  # type: ignore[attr-defined]
-        swatch: Image.Image = backend.printed_images[1]  # type: ignore[attr-defined]
-        across = _across()
-        assert swatch.tobytes() == across.transpose(Image.Transpose.ROTATE_90).tobytes()  # type: ignore[attr-defined]
-        # What the QL backend does for ``along`` restores the across image.
-        assert swatch.transpose(Image.Transpose.ROTATE_270).tobytes() == across.tobytes()  # type: ignore[attr-defined]
-    finally:
-        await queue.stop()
-
-
-async def test_all_swatch_batch_is_across() -> None:
-    svc, backend, store, queue = await _live(
-        {62: LayoutDefault(orientation=LabelOrientation.ALONG)}
-    )
-    try:
-        ids = await svc.submit_batch_job([_swatch_request(), _swatch_request()], half_cut=False)
-        await _printed(backend, 2)
-        assert backend.printed_orientations == [LabelOrientation.ACROSS] * 2  # type: ignore[attr-defined]
-        assert backend.printed_images[0].tobytes() == _across().tobytes()  # type: ignore[attr-defined]
-        row = await store.get(ids[0])  # type: ignore[attr-defined]
-        assert row.payload["options"]["orientation"] == "across"
-    finally:
-        await queue.stop()
-
-
-# Other DK widths (maintainer ruling 2026-11-15): 38 and 50 mm print along, 29 and 54 across.
-
-
-def _native(tape_mm: int) -> object:
-    from app.services.spool_swatch import render_tape_swatch
-
-    from tests.helpers.spool_swatch import SAMPLE_URL, every_row
-
-    return render_tape_swatch(every_row(), SAMPLE_URL, tape_mm)
-
-
-async def test_single_swatch_job_on_38mm_is_along() -> None:
-    svc, backend, store, queue = await _live(tape_mm=38)
-    try:
-        job_id = await svc.submit_print_job(_swatch_request(orientation=LabelOrientation.ACROSS))
         await _printed(backend, 1)
         row = await store.get(job_id)  # type: ignore[attr-defined]
         assert row.payload["options"]["orientation"] == "along"
         assert backend.printed_orientations[-1] is LabelOrientation.ALONG  # type: ignore[attr-defined]
-        assert backend.printed_images[-1].tobytes() == _native(38).tobytes()  # type: ignore[attr-defined]
+        printed: Image.Image = backend.printed_images[-1]  # type: ignore[attr-defined]
+        assert printed.tobytes() == _native(62).tobytes()  # type: ignore[attr-defined]
     finally:
         await queue.stop()
 
 
-async def test_all_swatch_batch_on_38mm_is_not_refused() -> None:
-    svc, backend, _, queue = await _live(tape_mm=38)
+async def test_mixed_batch_with_across_turns_the_spool_label() -> None:
+    from PIL import Image
+
+    svc, backend, _, queue = await _live()  # 62 mm: the other label takes the across default
     try:
-        await svc.submit_batch_job([_swatch_request()], half_cut=False)
+        await svc.submit_batch_job([_request(), _spool_request()], half_cut=False)
+        await _printed(backend, 2)
+        assert backend.printed_orientations == [LabelOrientation.ACROSS] * 2  # type: ignore[attr-defined]
+        spool_image: Image.Image = backend.printed_images[1]  # type: ignore[attr-defined]
+        native = _native(62)
+        assert spool_image.tobytes() == native.transpose(Image.Transpose.ROTATE_270).tobytes()  # type: ignore[attr-defined]
+    finally:
+        await queue.stop()
+
+
+async def test_mixed_batch_with_along_leaves_the_spool_label_as_drawn() -> None:
+    svc, backend, _, queue = await _live()
+    try:
+        await svc.submit_batch_job(
+            [_request(orientation=LabelOrientation.ALONG), _spool_request()], half_cut=False
+        )
+        await _printed(backend, 2)
+        assert backend.printed_orientations == [LabelOrientation.ALONG] * 2  # type: ignore[attr-defined]
+        assert backend.printed_images[1].tobytes() == _native(62).tobytes()  # type: ignore[attr-defined]
+    finally:
+        await queue.stop()
+
+
+async def test_batch_orientation_all_spool_and_mixed() -> None:
+    """An all-spool batch takes the spool label's own direction (along), a mixed one the other
+    labels' choice (across on 62 mm), and each spool label prints in its own direction."""
+    svc, backend, store, queue = await _live(
+        {62: LayoutDefault(orientation=LabelOrientation.ACROSS)}
+    )
+    try:
+        ids = await svc.submit_batch_job([_spool_request(), _spool_request()], half_cut=False)
+        await _printed(backend, 2)
+        assert backend.printed_orientations == [LabelOrientation.ALONG] * 2  # type: ignore[attr-defined]
+        assert backend.printed_images[0].tobytes() == _native(62).tobytes()  # type: ignore[attr-defined]
+        row = await store.get(ids[0])  # type: ignore[attr-defined]
+        assert row.payload["options"]["orientation"] == "along"
+    finally:
+        await queue.stop()
+
+
+@pytest.mark.parametrize("tape_mm", [29, 38, 50, 54, 62, 102])
+async def test_all_spool_batch_takes_the_tape_direction(tape_mm: int) -> None:
+    svc, backend, store, queue = await _live(tape_mm=tape_mm)
+    try:
+        ids = await svc.submit_batch_job([_spool_request(), _spool_request()], half_cut=False)
+        await _printed(backend, 2)
+        assert backend.printed_orientations == [LabelOrientation.ALONG] * 2  # type: ignore[attr-defined]
+        assert backend.printed_images[0].tobytes() == _native(tape_mm).tobytes()  # type: ignore[attr-defined]
+        row = await store.get(ids[0])  # type: ignore[attr-defined]
+        assert row.payload["options"]["orientation"] == "along"
+    finally:
+        await queue.stop()
+
+
+@pytest.mark.parametrize("tape_mm", [12, 18, 24])
+async def test_spool_label_batch_on_a_ptouch_tape_is_not_turned(tape_mm: int) -> None:
+    """A P-touch batch is along; the image goes to the backend as drawn."""
+    svc, backend, _, queue = await _live(tape_mm=tape_mm)
+    try:
+        await svc.submit_batch_job([_spool_request()], half_cut=False)
         await _printed(backend, 1)
+        assert backend.printed_orientations == [LabelOrientation.ALONG]  # type: ignore[attr-defined]
+        assert backend.printed_images[0].tobytes() == _native(tape_mm).tobytes()  # type: ignore[attr-defined]
     finally:
         await queue.stop()
 
 
 async def test_mixed_batch_on_38mm_is_refused_for_the_other_label() -> None:
     """Only the spool label has the other DK widths so far (#258): a mixed batch there fails on
-    the other item, as before; the turning of a swatch in a mixed batch is covered on 62 mm and
-    by ``swatch_for_batch`` for every width."""
+    the other item, as before; the turning of a spool label in a mixed batch is covered on
+    62 mm and by ``spool_label_for_batch`` for every width."""
     svc, _, _, queue = await _live(tape_mm=38)
     try:
         with pytest.raises(SpoolLabelOnlyTapeError) as exc:
-            await svc.submit_batch_job([_request(), _swatch_request()], half_cut=False)
+            await svc.submit_batch_job([_request(), _spool_request()], half_cut=False)
         assert exc.value.tape_mm == 38
         assert exc.value.content_types == ("qr_three_lines",)
-    finally:
-        await queue.stop()
-
-
-@pytest.mark.parametrize(
-    ("tape_mm", "orientation"), [(29, "across"), (38, "along"), (50, "along"), (54, "across")]
-)
-async def test_all_swatch_batch_takes_the_tape_direction(tape_mm: int, orientation: str) -> None:
-    svc, backend, store, queue = await _live(tape_mm=tape_mm)
-    try:
-        ids = await svc.submit_batch_job([_swatch_request(), _swatch_request()], half_cut=False)
-        await _printed(backend, 2)
-        assert backend.printed_orientations == [LabelOrientation(orientation)] * 2  # type: ignore[attr-defined]
-        assert backend.printed_images[0].tobytes() == _native(tape_mm).tobytes()  # type: ignore[attr-defined]
-        row = await store.get(ids[0])  # type: ignore[attr-defined]
-        assert row.payload["options"]["orientation"] == orientation
     finally:
         await queue.stop()

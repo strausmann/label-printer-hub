@@ -21,7 +21,8 @@ Environment:
 - ``E2E_BOOTSTRAP=1``: start with no API keys and the one-time bootstrap key instead (D7);
   the file then holds the bootstrap key.
 
-The Grocy URL is set through the environment, so the settings UI has a locked field to test.
+The Grocy URL is set through the environment, so the settings UI has a locked field to test; so are
+the Snipe-IT URL and its public web address (#247).
 
 The module builds the app on import (like ``app.main``), because that is how uvicorn
 loads it. Importing it therefore needs the same settings ``app.main`` needs; they are
@@ -171,12 +172,44 @@ class _FakeGrocy(_FakeIntegration):
         )
 
 
+#: The fictitious spools the fake Spoolman lists (#242, #383): id, name, material, grams left,
+#: colours, location. Their ids are apart from the ones other specs look up, which keep the
+#: generic "Spoolman item".
+_SPOOLS: tuple[tuple[str, str, str, int, tuple[str, ...], str | None], ...] = (
+    ("37", "TecBears PLA Dual Silk Red/Blue", "PLA", 740, ("C62828", "1E4FD8"), "Shelf A"),
+    ("36", "Northern Spool TPU 95A Red", "TPU", 120, ("C62828",), None),
+    ("35", "Northern Spool ABS White", "ABS", 955, ("F5F5F5",), "Dry box"),
+    ("34", "Polar Filament PETG Transparent Blue", "PETG", 312, ("3A7BD5",), None),
+    ("33", "Polar Filament PLA Silk Gold", "PLA", 870, ("C9A227",), "Shelf B"),
+    ("32", "TecBears PLA Matte Black", "PLA", 1000, ("1A1A1A",), "AMS 1 · slot 1"),
+    ("31", "TecBears PETG Orange", "PETG", 640, ("FF5F00",), "AMS 1 · slot 2"),
+)
+
+
 class _FakeSpoolman(_FakeIntegration):
-    """Spoolman with one fictitious spool per id, carrying the swatch label's data (#346)."""
+    """Spoolman with one fictitious spool per id, carrying the swatch label's data (#346).
+
+    It also lists and searches the spools of :data:`_SPOOLS`, newest first: every word must be
+    part of the name, material or location (the plugin's own matching has its unit tests).
+    """
+
+    async def search(self, query: str, *, offset: int, limit: int) -> Any:
+        from app.integrations.base import SearchHits
+        from app.schemas.lookup import LookupHit
+
+        words = query.casefold().split()
+        hits = tuple(
+            LookupHit(id=i, name=n, detail=m, remaining_g=g, colors=list(c), location=loc)
+            for i, n, m, g, c, loc in _SPOOLS
+            if all(w == i or w in f"{n} {m} {loc or ''}".casefold() for w in words)
+        )
+        return SearchHits(hits=hits[offset : offset + limit], total=len(hits))
 
     async def lookup(self, identifier: str) -> Any:
         from app.schemas.label_data import LabelData
         from app.schemas.spool_swatch import SpoolSwatch
+
+        listed = {spool[0]: spool for spool in _SPOOLS}.get(identifier)
 
         url = f"https://spoolman.example.invalid/spool/show/{identifier}"
         swatch = SpoolSwatch(
@@ -197,10 +230,10 @@ class _FakeSpoolman(_FakeIntegration):
         )
         return LabelData(
             source_app=self.name,
-            title=f"{self.display_name} item",
+            title=listed[1] if listed else f"{self.display_name} item",
             primary_id=f"#{identifier}",
             qr_payload=url,
-            secondary=("640g remaining",),
+            secondary=(f"{listed[3]}g remaining",) if listed else ("640g remaining",),
             swatch=swatch,
         )
 
@@ -220,6 +253,11 @@ def _prepare_environment(workdir: Path) -> tuple[bool, Path | None]:
     os.environ.setdefault("LABELYARD_WEB_DIST_DIR", "../frontend/dist")
     # One integration URL comes from the container, so the settings UI has a locked field (D4).
     os.environ["LABELYARD_GROCY_URL"] = "http://grocy.example.invalid"
+    # Snipe-IT has a public web address (#247): the lookup answers a link and the settings
+    # page shows a locked field. The fake's codes lie under ``https://example.invalid``, so
+    # they rebase onto the public address. Spoolman has none: its field is editable and empty.
+    os.environ["LABELYARD_SNIPEIT_URL"] = "https://example.invalid"
+    os.environ["LABELYARD_SNIPEIT_WEB_URL"] = "https://assets.example.invalid"
     if bootstrap:
         # A throw-away bootstrap key: at least 32 characters.
         os.environ["LABELYARD_BOOTSTRAP_ADMIN_KEY"] = "e2e-bootstrap-" + secrets.token_urlsafe(24)
@@ -586,7 +624,8 @@ async def _seed_page_printer_and_sheets(uri: str) -> None:
         # Last, so every list keeps the first three printers where they were.
         await service.create_printer(PrinterCreatePayload.model_validate(E2E_POLLED_TAPE_PRINTER))
 
-    # Idempotent; the lifespan runs it again afterwards.
+    # The 1.7.x seeder: 1.8.0 inserts no types on start (ADR 0060), so the demo hub starts as an
+    # upgraded installation; the lifespan's catalog step then gives these types their provenance.
     await run_sheet_seed(async_session)
 
     def marks(numbers: range, purpose: Any) -> list[MarkedCell]:

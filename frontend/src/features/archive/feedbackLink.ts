@@ -36,6 +36,19 @@ export const FEEDBACK_FIELD_IDS = [
 export type FeedbackFieldId = (typeof FEEDBACK_FIELD_IDS)[number];
 export type FeedbackKind = "wrong" | "confirmed";
 
+/**
+ * A geometry suggestion from a check print (#240, design 7.4), in hundredths of a millimetre as the fit returns
+ * it; `null` keeps a value. The run is named by its number only, never by printer or tray.
+ */
+export interface FeedbackSuggestion {
+  runNo: number;
+  pitch_x_hmm: number | null;
+  pitch_y_hmm: number | null;
+  margin_left_hmm: number | null;
+  margin_top_hmm: number | null;
+  uneven: boolean;
+}
+
 export interface FeedbackInput {
   kind: FeedbackKind;
   sheetType: SheetTypeRead;
@@ -44,6 +57,7 @@ export interface FeedbackInput {
   scheme: "http" | "https";
   printer?: { model: string; tray: string; calibration: "calibrated" | "uncalibrated" };
   browser?: string;
+  suggestion?: FeedbackSuggestion;
 }
 
 export const FEEDBACK_BASE = "https://github.com/strausmann/labelyard/issues/new?template=sheet-type-feedback.yml";
@@ -81,6 +95,31 @@ function geometryText(version: VersionRead): string {
   }).join("\n");
 }
 
+type ZoneMm = { x_mm: number; y_mm: number; w_mm: number; h_mm: number };
+
+const zoneText = (z: ZoneMm) => `x ${z.x_mm} mm, y ${z.y_mm} mm, w ${z.w_mm} mm, h ${z.h_mm} mm`;
+
+/**
+ * The keep-out zones of the type (its own and its preset's) and the position of the margin sheet code, in mm
+ * (#246). Numbers only: a zone's note is typed in by a user and does not travel.
+ */
+function positionText(type: SheetTypeRead): string[] {
+  const lines: string[] = [];
+  const band = type.id_margin_band ?? "auto";
+  const align = type.id_margin_align ?? "start";
+  const offset = type.id_margin_offset_mm ?? 0;
+  if (band !== "auto" || align !== "start" || offset !== 0) {
+    lines.push(`sheet_code_position: ${band}, from the ${align}, offset ${offset} mm`);
+  }
+  for (const zone of type.preprint_zones ?? []) lines.push(`preprint_zone: ${zoneText(zone)}`);
+  const preset = type.preprint_preset;
+  if (preset) {
+    lines.push(`preprint_preset: ${preset.key}`);
+    for (const zone of preset.zones) lines.push(`preprint_preset_zone: ${zoneText(zone)}`);
+  }
+  return lines;
+}
+
 /**
  * The source name always; its URL only while it is the one shipped with the hub (`source_url_shipped`, computed
  * by the server). A `custom` or `imported` type's URL, and a seed type's URL after an admin edited it, was
@@ -105,6 +144,21 @@ export function browserLabel(userAgent: string): string | undefined {
     if (match) return `${name} ${match[1]}`;
   }
   return undefined;
+}
+
+const SUGGESTION_FIELDS = ["pitch_x", "pitch_y", "margin_left", "margin_top"] as const;
+
+/** "pitch_x: 48.2 → 47.55 mm" per proposed value, under a line naming the check print. */
+function suggestionText(suggestion: FeedbackSuggestion, version: VersionRead): string {
+  const stored = version.geometry as Record<string, number | string | null | undefined>;
+  const lines = [`Geometry suggestion from check print run #${suggestion.runNo}:`];
+  for (const name of SUGGESTION_FIELDS) {
+    const proposed = suggestion[`${name}_hmm`];
+    if (proposed !== null) lines.push(`${name}: ${stored[name]} → ${proposed / 100} mm`);
+  }
+  if (lines.length === 1) lines.push("no change to pitch or margins");
+  if (suggestion.uneven) lines.push("uneven: the readings follow no straight line (check the sheet, not the printer)");
+  return lines.join("\n");
 }
 
 const exportPointer = (key: string) => `See the export: /api/v1/sheet-types/${key}/export (paste it here)`;
@@ -147,7 +201,7 @@ export function buildFeedbackUrl(input: FeedbackInput): string {
     version_note: version.change_note ?? undefined,
     vendor: type.vendor ?? undefined,
     product_codes: type.product_codes.join("\n"),
-    geometry: geometryText(version),
+    geometry: [geometryText(version), ...positionText(type)].join("\n"),
     allow_qr: type.allow_qr ? "allowed" : "not allowed",
     verified: type.verified ? "yes" : "no",
     provenance: provenanceText(type),
@@ -157,6 +211,7 @@ export function buildFeedbackUrl(input: FeedbackInput): string {
     hub_version: input.hubVersion,
     scheme: input.scheme,
     browser: input.browser,
+    observed: input.suggestion ? suggestionText(input.suggestion, version) : undefined,
   };
 
   // What gives way first, in this order, until the address fits.

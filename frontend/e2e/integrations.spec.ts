@@ -91,6 +91,46 @@ test.describe("integrations", () => {
 });
 
 
+test.describe("Spoolman spool list (#383)", () => {
+  // A spool offers Classic, Tower and Swatch only (#503). The P-touch fixture (12 mm) carries Classic alone, so the test
+  // runs on the QL fixture, whose status is served with 62 mm loaded (the hub does not poll the mock), as lookup.spec.ts does.
+  test.use({ serviceWorkers: "block" });
+  test("filters, ticks the spools shown and puts them into the cart with the chosen layout", async ({ signedInPage: page }) => {
+    const printers = (await (await page.request.get("/api/v1/printers")).json()) as { id: string; name: string }[];
+    const ql = printers.find((p) => p.name === "Office QL-820NWB")!;
+    await page.route(new RegExp(`/api/v1/printers/${ql.id}/status$`), async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as Record<string, unknown>;
+      Object.assign(body, { online: true, polled: true, stale: false, tape_loaded: "62mm", tape_width_mm: 62, last_probe_age_s: 3, note: null });
+      await route.fulfill({ response, json: body });
+    });
+    await page.evaluate((id) => localStorage.setItem("lph.printer", id), ql.id);
+    await page.goto("/integrations/spoolman");
+    const list = page.getByRole("list", { name: "All spools" });
+    await expect(list.getByRole("listitem")).toHaveCount(7);
+    await page.getByRole("searchbox", { name: "Filter the spools" }).fill("tecbears");
+    await expect(list.getByRole("listitem")).toHaveCount(3);
+    await page.getByRole("checkbox", { name: "Select all shown (3)" }).check();
+    // The list has its own printer picker, and what it picks is the printer the cart opens on (#491).
+    const printer = page.getByRole("combobox", { name: "Printer", exact: true });
+    await expect(printer).toBeVisible();
+    const picked = await printer.inputValue();
+    await page.getByRole("combobox", { name: "Layout", exact: true }).selectOption("spool_swatch");
+    const preview = page.getByRole("complementary", { name: "Preview" });
+    await expect(preview.getByText("Spool label, swatch, for example TecBears PETG Orange.")).toBeVisible();
+    await page.getByRole("button", { name: "Add 3 to the cart" }).click();
+    await page.getByRole("link", { name: "Open the cart" }).click();
+    const cart = page.getByRole("list", { name: "Cart" });
+    await expect(cart.getByRole("listitem")).toHaveCount(3);
+    // In ID order, each with the layout chosen in the list, and each still changeable.
+    await expect(cart.getByRole("link")).toHaveText(["TecBears PETG Orange", "TecBears PLA Matte Black", "TecBears PLA Dual Silk Red/Blue"]);
+    await expect(cart.getByRole("combobox", { name: "Layout of TecBears PETG Orange" })).toHaveValue("spool_swatch");
+    await expect(page.getByRole("combobox", { name: "Printer", exact: true })).toHaveValue(picked);
+    await page.getByRole("button", { name: "Empty the cart" }).click();
+    await page.evaluate(() => localStorage.removeItem("lph.printer"));
+  });
+});
+
 test.describe("Spoolman label fields", () => {
   test("the Spoolman label fields keep a changed key", async ({ signedInPage: page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });

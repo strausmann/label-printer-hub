@@ -21,11 +21,12 @@ import functools
 import logging
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any, Final, cast
 from uuid import UUID, uuid4
 
 from PIL import Image
 
+from app.integrations.links import bound_settings, printed_label
 from app.models.job import Job, JobState
 from app.printer_backends.exceptions import (
     ConflictingOrientationError,
@@ -39,21 +40,55 @@ from app.printer_backends.exceptions import (
     TapeMismatchError,
 )
 from app.printer_backends.snmp_helper import parse_media_kind
-from app.schemas.content_type import ContentType
+from app.schemas.content_type import ContentType, is_spool_label, spool_kind
 from app.schemas.label_data import LabelData
 from app.schemas.label_layout import LabelOrientation, LayoutDefault, QlLayoutPreset
 from app.schemas.print_request import PrintOptions, PrintRequest, RawLabelData
 from app.schemas.tape_geometry import TAPE_GEOMETRY
+from app.services.cut_resolution import backend_half_cut_supported, resolve_half_cut
 from app.services.layout_engine import LayoutEngine
-from app.services.lookup_gate import lookup_gate
+from app.services.lookup_gate import BatchDeadline, lookup_gate
 from app.services.print_error_codes import print_error_code
 from app.services.print_queue import DEFERRED_INTERRUPTED, MAX_LABELS_PER_TAPE_JOB
 from app.services.producers.print_queue_producer import publish_job_state_changed
 from app.services.ql_layout import resolve_layout
-from app.services.spool_swatch import SWATCH_TAPES, swatch_for_batch, swatch_orientation
+from app.services.spool_label.orientation import (
+    SPOOL_QL_DOTS,
+    spool_label_for_batch,
+    spool_label_orientation,
+)
 from app.services.test_label import TapeBand, TapeTestText, render_test_label
 
 _log = logging.getLogger(__name__)
+
+_NEEDS_SPOOL_DATA: Final = frozenset(
+    {
+        ContentType.SPOOL_CLASSIC,
+        ContentType.SPOOL_TOWER,
+        ContentType.SPOOL_SWATCH,
+        ContentType.SPOOL_LINE,
+        ContentType.SPOOL_TWO_LINES,
+    }
+)
+"""The spool layouts drawn from ``LabelData.swatch``."""
+
+
+def content_type_for_data(
+    content_type: ContentType, label_data: LabelData, *, from_lookup: bool
+) -> tuple[ContentType, dict[str, str] | None]:
+    """The layout a label is drawn in, and the note to store when it is not the one asked for.
+
+    A spool layout needs the spool data of the Spoolman lookup. When Spoolman gave none for a
+    looked-up spool (a spool without filament, an unusable id) the label is drawn as
+    ``spool_basic`` (QR code, ``#<id>`` and the name) and the job says so (#503). Data the client
+    sent itself is never replaced: a missing ``swatch`` there stays a 422.
+    """
+    if from_lookup and content_type in _NEEDS_SPOOL_DATA and label_data.swatch is None:
+        return ContentType.SPOOL_BASIC, {
+            "requested": str(content_type),
+            "reason": "no_spool_data",
+        }
+    return content_type, None
 
 
 # #281 R-281-11: the job error of a deferred job whose completion failed. A fixed sentence per
@@ -99,6 +134,7 @@ class PrintService:
         layout_defaults: Mapping[int, LayoutDefault] | None = None,
         event_bus: Any = None,  # optional EventBus: failed deferred jobs are announced on it
         roll_colour: RollColour | None = None,
+        half_cut_default: bool = False,
     ) -> None:
         self._printer_id = printer_id
         self._printer_slug = printer_slug
@@ -111,6 +147,7 @@ class PrintService:
         self._layout_defaults: dict[int, LayoutDefault] = dict(layout_defaults or {})
         self._event_bus = event_bus
         self._roll_colour = roll_colour
+        self._half_cut_default = half_cut_default
         # #281: the completions of deferred jobs that still run (cancelled on a stop/re-wire).
         # Task -> its job id; a job id leaves ``_unhanded`` once its payload is complete.
         self._deferred: dict[asyncio.Task[None], UUID] = {}
@@ -120,6 +157,19 @@ class PrintService:
     def layout_defaults(self) -> dict[int, LayoutDefault]:
         """The stored layout default per tape width (a copy)."""
         return dict(self._layout_defaults)
+
+    def set_half_cut_default(self, value: bool) -> None:
+        """Take over the printer's "Half cut by default" (no re-wire; the next job uses it)."""
+        self._half_cut_default = bool(value)
+
+    def _resolve_half_cut(self, requested: bool | None, *, labels: int = 1) -> bool:
+        """The cut of a print on this printer: the one resolver, with this printer's facts."""
+        return resolve_half_cut(
+            requested,
+            printer_default=self._half_cut_default,
+            backend_supports=backend_half_cut_supported(self._backend),
+            labels=labels,
+        )
 
     def set_layout_defaults(self, defaults: Mapping[int, LayoutDefault]) -> None:
         """Replace the printer's stored layout defaults per tape width (#258).
@@ -143,11 +193,12 @@ class PrintService:
     def _resolve_layout_for(
         self, tape_mm: int, content_type: ContentType, options: PrintOptions
     ) -> tuple[LabelOrientation, QlLayoutPreset | None]:
-        """As ``_resolve_layout``; the swatch label takes its tape's own direction without a
-        preset (#346, ``SWATCH_TAPES``): an orientation it is asked for, sent or stored, is
-        ignored, never refused."""
-        if content_type is ContentType.SPOOL_SWATCH:
-            return swatch_orientation(tape_mm) or LabelOrientation.ACROSS, None
+        """As ``_resolve_layout``; a spool label takes its tape's own direction without a
+        preset (#346, #493, ``SPOOL_QL_DOTS``): an orientation it is asked for, sent or stored,
+        is ignored, never refused."""
+        kind = spool_kind(content_type)
+        if kind is not None:
+            return spool_label_orientation(tape_mm, kind) or LabelOrientation.ALONG, None
         return self._resolve_layout(tape_mm, options)
 
     async def submit_print_job(
@@ -184,6 +235,7 @@ class PrintService:
             template_key=None,
             api_key_id=api_key_id,
             source_ip=source_ip,
+            from_lookup=request.lookup is not None,
         )
 
     async def submit_test_label(
@@ -209,7 +261,7 @@ class PrintService:
         tape_band = band(tape_mm)
         label_text = text(tape_mm)
         image = await asyncio.to_thread(render_test_label, tape_mm, label_text, tape_band)
-        options = PrintOptions(orientation=LabelOrientation.ALONG)
+        options = PrintOptions(orientation=LabelOrientation.ALONG, half_cut=False)
         label_data = LabelData(
             source_app="manual",
             primary_id=label_text.printer,
@@ -234,6 +286,7 @@ class PrintService:
             api_key_id=api_key_id,
             source_ip=source_ip,
             detect_confirmation=True,
+            drawn_dpi=tape_band.dpi,  # M3: drawn at the model's pins, never scaled again
         )
 
     async def _loaded_tape_mm(self) -> tuple[int, dict[str, Any]]:
@@ -286,12 +339,16 @@ class PrintService:
         api_key_id: UUID | None,
         source_ip: str | None,
         detect_confirmation: bool = False,
+        drawn_dpi: int | None = None,
     ) -> UUID:
         """Persist the job, then hand its image to the queue.
 
         *detect_confirmation* (#393, the test print): the backend finds out how the printer
-        confirms a print and stores it with the printer.
+        confirms a print and stores it with the printer. *drawn_dpi* (the test label): the
+        resolution the image was drawn at, when it is not the 180 dpi of the layout engine; a
+        P-touch backend then scales it by that, not by its height (whole-branch review, M3).
         """
+        drawn = {"drawn_dpi": drawn_dpi} if drawn_dpi is not None else {}
         # Audit run 27: a label longer than the tape allows is refused here, before it is
         # stored or queued (422 ``tape_label_too_long``); the send checks again.
         await self._check_label_lengths(
@@ -299,6 +356,7 @@ class PrintService:
             tape_mm=tape_mm,
             high_resolution=options.high_resolution,
             orientation=str(orientation),
+            **drawn,
         )
         job_id = uuid4()
         job = Job(
@@ -317,11 +375,12 @@ class PrintService:
             tape_mm=tape_mm,
             auto_cut=options.auto_cut,
             high_resolution=options.high_resolution,
-            half_cut=options.half_cut,
+            half_cut=bool(options.half_cut),
             last_page=options.last_page,
             # The QL backend rotates on this flag only (#258); PT adapters ignore it.
             orientation=str(orientation),
             **({"detect_confirmation": True} if detect_confirmation else {}),
+            **drawn,
         )
         return job_id
 
@@ -341,14 +400,33 @@ class PrintService:
         template_key: str | None,
         api_key_id: UUID | None = None,
         source_ip: str | None = None,
+        from_lookup: bool = False,
     ) -> UUID:
         """enabled check → one preflight → label data → render → persist → queue."""
         tape_mm, roll = await self._loaded_tape_mm()
+        asked = options
         orientation, preset = self._resolve_layout_for(tape_mm, content_type, options)
         # The job stores what was actually rendered, so a restart re-renders the same label.
-        options = options.model_copy(update={"orientation": orientation, "layout_preset": preset})
+        # The job stores the cut that was resolved now: a retry or a recovery never decides again.
+        options = options.model_copy(
+            update={
+                "orientation": orientation,
+                "layout_preset": preset,
+                "half_cut": self._resolve_half_cut(options.half_cut),
+            }
+        )
 
         label_data = await resolve(tape_mm)
+        content_type, fallback = content_type_for_data(
+            content_type, label_data, from_lookup=from_lookup
+        )
+        if fallback is not None:
+            # #503: the direction follows the layout that is drawn (Swatch is across on 62 mm, the
+            # spool layout without spool data is along), and so do the options the job stores.
+            orientation, preset = self._resolve_layout_for(tape_mm, content_type, asked)
+            options = options.model_copy(
+                update={"orientation": orientation, "layout_preset": preset}
+            )
         # asyncio.to_thread: render() is CPU-bound (QR generation + font rendering).
         # Offloading keeps the event loop responsive for concurrent requests.
         # Matches the pattern already used in submit_batch_job._prepare_one.
@@ -371,6 +449,8 @@ class PrintService:
             "options": options.model_dump(mode="json"),
             "loaded_roll": roll,
         }
+        if fallback is not None:
+            payload["content_type_fallback"] = fallback
         return await self._enqueue(
             image,
             payload,
@@ -538,7 +618,11 @@ class PrintService:
             options = PrintOptions()
             orientation, preset = self._resolve_layout(tape_mm, options)
             options = options.model_copy(
-                update={"orientation": orientation, "layout_preset": preset}
+                update={
+                    "orientation": orientation,
+                    "layout_preset": preset,
+                    "half_cut": self._resolve_half_cut(options.half_cut),
+                }
             )
             content_type = requested
             if content_type is ContentType.QR_THREE_LINES and not label.secondary:
@@ -586,7 +670,7 @@ class PrintService:
                 tape_mm=tape_mm,
                 auto_cut=options.auto_cut,
                 high_resolution=options.high_resolution,
-                half_cut=options.half_cut,
+                half_cut=bool(options.half_cut),
                 last_page=options.last_page,
                 orientation=str(orientation),
             )
@@ -643,13 +727,15 @@ class PrintService:
         if self._lookup_service is None:
             msg = "lookup_service is required for lookup-based PrintRequest"
             raise RuntimeError(msg)
-        return cast(
+        found = cast(
             LabelData,
             await self._lookup_service.lookup(
                 request.lookup.app,
                 request.lookup.identifier,
             ),
         )
+        # ADR 0033: the printed code follows the integration's web address once it is set.
+        return printed_label(request.lookup.app, request.lookup.identifier, found, bound_settings())
 
     async def submit_batch_job(
         self,
@@ -682,21 +768,18 @@ class PrintService:
         # 1. Preflight (1x für alle): one fresh status read for the whole run (#389).
         tape_mm, roll = await self._read_roll()
         others = sorted(
-            {
-                str(r.content_type)
-                for r in requests
-                if r.content_type is not ContentType.SPOOL_SWATCH
-            }
+            {str(r.content_type) for r in requests if not is_spool_label(r.content_type)}
         )
-        if others and tape_mm in SWATCH_TAPES and tape_mm not in TAPE_GEOMETRY:
+        if others and tape_mm in SPOOL_QL_DOTS and tape_mm not in TAPE_GEOMETRY:
             # #346: refused before any lookup, naming the layouts that cannot print here.
             raise SpoolLabelOnlyTapeError(tape_mm=tape_mm, content_types=tuple(others))
         # #258: one orientation for the whole batch; the backend rotates every image on that
         # one flag. Items without an orientation follow the one an item names explicitly;
         # different explicit orientations are refused instead of silently overridden.
-        # #346: a swatch item takes no part in choosing the flag; an all-swatch batch takes the
-        # tape's spool label direction.
-        deciding = [r for r in requests if r.content_type is not ContentType.SPOOL_SWATCH]
+        # #346: a spool label takes no part in choosing the flag; an all-spool-label batch takes
+        # the tape's direction of its first label (Swatch has its own per width, #503; a P-touch
+        # batch is ``along``); every spool label is turned to the batch's direction below.
+        deciding = [r for r in requests if not is_spool_label(r.content_type)]
         explicit = sorted({str(r.options.orientation) for r in deciding if r.options.orientation})
         if len(explicit) > 1:
             raise ConflictingOrientationError(tuple(explicit))
@@ -706,7 +789,9 @@ class PrintService:
             )
             orientation, _ = self._resolve_layout(tape_mm, named)
         else:
-            orientation = swatch_orientation(tape_mm) or LabelOrientation.ACROSS
+            first_kind = spool_kind(requests[0].content_type)
+            assert first_kind is not None  # every request is a spool label: ``deciding`` is empty
+            orientation = spool_label_orientation(tape_mm, first_kind) or LabelOrientation.ALONG
         resolved_options = [
             req.options.model_copy(
                 update={
@@ -726,27 +811,38 @@ class PrintService:
 
         # 2. Resolve LabelData ONCE per item, then render via LayoutEngine
         lookups = lookup_gate()  # shared with every other batch and render check
+        deadline = BatchDeadline()  # one deadline over every lookup of the batch (#405)
+
+        async def _gated(req: PrintRequest) -> LabelData:
+            async with lookups:
+                return await self._resolve_label_data(req)
 
         async def _prepare_one(
             req: PrintRequest, opts: PrintOptions
-        ) -> tuple[Image.Image, dict[str, Any]]:
-            async with lookups:
-                label_data = await self._resolve_label_data(req)
+        ) -> tuple[Image.Image, dict[str, Any], ContentType, dict[str, str] | None]:
+            if req.lookup is None:
+                label_data = await _gated(req)
+            else:
+                label_data = await deadline.run(_gated(req))
+            drawn_as, fallback = content_type_for_data(
+                req.content_type, label_data, from_lookup=req.lookup is not None
+            )
             image = await asyncio.to_thread(
                 functools.partial(
                     self._engine.render,
                     tape_mm,
-                    req.content_type,
+                    drawn_as,
                     label_data,
                     orientation=opts.orientation,
                     preset=opts.layout_preset,
                 )
             )
-            if req.content_type is ContentType.SPOOL_SWATCH:
+            spool = spool_kind(drawn_as)
+            if spool is not None:
                 # The backend turns every image of an along batch and none of an across one; the
-                # swatch is turned so it prints in its own direction either way (#346).
-                image = swatch_for_batch(image, tape_mm, opts.orientation)
-            return image, label_data.model_dump()
+                # spool label is turned so it prints in its own direction either way (#346).
+                image = spool_label_for_batch(image, opts.orientation, tape_mm=tape_mm, kind=spool)
+            return image, label_data.model_dump(), drawn_as, fallback
 
         prepared = await asyncio.gather(
             *[_prepare_one(r, o) for r, o in zip(requests, resolved_options, strict=True)]
@@ -756,7 +852,7 @@ class PrintService:
         # is stored or queued; one label too long refuses the whole batch (422).
         first = requests[0].options
         await self._check_label_lengths(
-            [image for image, _ in prepared],
+            [item[0] for item in prepared],
             tape_mm=tape_mm,
             high_resolution=first.high_resolution,
             orientation=str(orientation),
@@ -779,7 +875,9 @@ class PrintService:
         job_ids: list[UUID] = []  # master IDs, 1 pro request — Hangar-API
         all_job_ids: list[UUID] = []  # alle inkl. Copies — für enqueue_batch
         images: list[Image.Image] = []
-        for request, opts, (img, ld_dump) in zip(requests, resolved_options, prepared, strict=True):
+        for request, opts, (img, ld_dump, drawn_as, fallback) in zip(
+            requests, resolved_options, prepared, strict=True
+        ):
             n = max(1, int(request.options.copies))
             master_id = uuid4()
             job_ids.append(master_id)
@@ -791,7 +889,8 @@ class PrintService:
                     template_key=None,
                     payload={
                         "tape_mm": tape_mm,
-                        "content_type": str(request.content_type),
+                        "content_type": str(drawn_as),
+                        **({"content_type_fallback": fallback} if fallback is not None else {}),
                         "rendered_tape_mm": tape_mm,
                         "options": opts.model_dump(mode="json"),
                         "label_data": ld_dump,

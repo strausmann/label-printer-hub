@@ -187,6 +187,17 @@ Feature, fix and other topic PRs are squash-merged. The squash commit message **
 
 **Side-effects must be in the PR description.** If a PR primarily fixes A but also changes B, list both in the description. Reviewers shouldn't have to discover changes by reading the diff line by line.
 
+## Decisions and ADRs
+
+Architecture decision records (ADRs) and the decision register belong to the project owner. **Do not add or edit files under `docs/decisions/`**, and do not add `D<n>` labels to code; a pull request that does is asked to drop them.
+
+If your change makes a choice between alternatives that code, behaviour, an API, data, security or a process then follows (a rule, a precedence, an accepted risk, a field disclosed on purpose, a validator policy, a deliberately deferred option):
+
+1. In the **Decision** section of the pull request template tick "This PR needs a decision" and fill in the decision in one sentence, the alternatives (one line each), what it affects and whether it replaces an earlier decision. Otherwise tick "No decision needed".
+2. Leave the record to the maintainer. The maintainer sets the label `status:decision-needed` on the PR and removes it only once the ADR (and register row) is committed, as a commit on your branch or in a follow-up PR before the milestone closes. The PR is not merged while the label is set.
+
+Implementation details, bug fixes that add no new rule, and wording need no decision. The mechanics (superseding instead of amending, statuses, numbering, the milestone end check) are for the owner and are in [How we record decisions](docs/decisions/README.md#how-we-record-decisions).
+
 ## Triage
 
 Issues opened from a form get the labels the form names (for example `area:sheets`). People outside the project cannot set labels themselves, so a maintainer sets the rest while triaging: the type label comes from what the reporter chose, not from the reporter. For the *Sheet type dimensions* form it comes from the `kind` field: "Dimensions are wrong" gets `type:bug`, "Dimensions are confirmed" gets `type:feedback`. For the *Printer compatibility report* form (label `printer-report`) the maintainer adds the `hardware:*` label from the "Kind of printer" field; a report that shows a real defect gets its own `type:bug` issue, linked from the report.
@@ -418,7 +429,7 @@ The Markdown form also applies to HTML.
 
 ## Milestones, branches and releases
 
-Patch releases come from `main`. Minor and major releases come from a **milestone**: an integration branch `milestone/x.y.0` that collects the features of version `x.y.0` and is merged into `main` as one pull request. Releases are still made from `main` only — a milestone ships by merging `milestone/x.y.0` into `main`, never from the milestone branch itself. The decision and its reasons are in [ADR 0025](docs/decisions/0025-milestone-branches-for-minor-and-major-releases.md).
+Patch releases come from `main`. Minor and major releases come from a **milestone**: an integration branch `milestone/x.y.0` that collects the features of version `x.y.0` and is merged into `main` as one pull request. Releases are still made from `main` only — a milestone ships by merging `milestone/x.y.0` into `main`, never from the milestone branch itself. The decision and its reasons are in [ADR 0057](docs/decisions/0057-milestone-branches-for-minor-and-major-releases.md).
 
 | Change | Branch from | PR targets | Merge style | Released as |
 |---|---|---|---|---|
@@ -444,6 +455,14 @@ Patch releases come from `main`. Minor and major releases come from a **mileston
 
 **Fixes while a milestone is open.** Fixes go to `main` and ship as nightly patch releases. When `main` moves, the [Milestone sync](.github/workflows/milestone-sync.yml) workflow opens a PR `main` → `milestone/x.y.0` (`chore: sync main into milestone/x.y.0`) for every milestone branch that does not contain `main` yet. Merge it with a merge commit. The workflow opens these PRs with `GITHUB_TOKEN`, and GitHub does not start other workflows for them: close and reopen the PR to run the checks.
 
+**Pull requests from outside into a milestone.** A feature from a contributor targets `milestone/x.y.0` like any other (table above). The maintainer takes it over as far as needed, and the contributor's branch is never rewritten:
+
+1. A maintainer may edit the contributor's branch (the PR allows edits by maintainers) and push commits to it.
+2. To bring the branch up to date, the maintainer **merges the milestone branch into the contributor's branch**. A maintainer never rebases it or force-pushes to it: the contributor's history and any commits they have not pulled yet stay intact.
+3. The PR is merged into the milestone with **squash**, as every other PR (table above).
+4. CI for a PR from a fork waits until the maintainer approves the run.
+5. When Codex cannot review a fork's PR, the maintainer mirrors it: the PR head goes to a branch `review/pr<N>` of this repository, and a PR with the title `chore: review mirror of #N for Codex` is opened against the same milestone branch. Codex reviews the mirror (`@codex review`), the findings are passed on in the original PR, and the mirror is closed without merging. Only the original PR is ever merged.
+
 **Preview images.** Before a milestone is released, a maintainer can build a preview image from the milestone branch with the **Preview image** workflow (Actions → Preview image → Run workflow, branch `milestone/x.y.0`, version `x.y.0`). Each run publishes the next tag `x.y.0-rc.N` to GHCR and Docker Hub (the same tag on both; the rc number is counted from the GHCR tags):
 
 ```bash
@@ -454,6 +473,17 @@ docker pull docker.io/bstrausmann/labelyard:1.7.0-rc.1
 A preview is not a release: it gets no Git tag, no GitHub Release, no changelog entry, no `latest` / `x.y` / `x` tags. Previews are removed from both registries once their release exists.
 
 For a patch milestone `x.y.x` use version `x.y.x`: the workflow builds `x.y.<next free patch>-rc.N`. A weekly **Registry cleanup** run prunes `labelyard` on both registries with one rule: it keeps the releases from 1.4.0, their floating tags, `dev` and open previews. On GHCR it also removes every other tag and untagged images, and never touches anything younger than a day; on Docker Hub it deletes closed previews and only lists tags the rule does not know (untagged images there age out by Docker Hub's own policy). It only deletes when the repository variable `GHCR_CLEANUP_ENABLED` is `true`; a manual run defaults to dry-run. Cleanup and preview runs share one concurrency group, so they never overlap, and a newer queued run replaces an older *pending* one: a skipped cleanup or preview run is expected, so re-dispatch it if needed. The rules live in `scripts/ghcr_rules.py` (tests: `scripts/test_ghcr_rules.py`).
+
+**Docker Hub secrets.** The workflows use four repository secrets for Docker Hub:
+
+| Secret | Holds | Used by |
+|---|---|---|
+| `DOCKERHUB_USERNAME` | The login of the organization access token | Image push (release, preview) |
+| `DOCKERHUB_TOKEN` | An organization access token with push rights on `bstrausmann/labelyard` | Image push (release, preview) |
+| `DOCKERHUB_ADMIN_USERNAME` | The **personal** username of a member of the `bstrausmann` organization | Docker Hub description, registry cleanup |
+| `DOCKERHUB_ADMIN_TOKEN` | A **personal** access token of that account, scope Read, Write, Delete | Docker Hub description, registry cleanup |
+
+An organization access token cannot edit repository metadata (the description answers 403), so the description and the cleanup use the personal pair. The two admin secrets belong together: a username that does not own the token answers 401 at sign-in. The description workflow checks both pairs first and names a failed sign-in in its summary.
 
 **Two guards keep the numbering honest.**
 
@@ -474,6 +504,14 @@ Releases are **scheduled, not on every merge.** Merging to `main` does NOT publi
 | `workflow_dispatch` | Manual button in the Actions tab. Optional `dry-run` input lets a maintainer preview what would be released without publishing |
 
 Every minor and major release must have a maintainer-written `release-notes/<version>.md`, committed on the milestone branch. The file must follow [`release-notes/TEMPLATE.md`](release-notes/TEMPLATE.md). The summary paragraph and `### Highlights` (4 to 7 items, each with an issue link) are required. Optional sections must be the template's, in its order and with its heading texts, and no other headings are allowed. The release prints the file above the generated lists in the GitHub release and in `CHANGELOG.md`. The release guard ([#408](https://github.com/strausmann/labelyard/issues/408)) refuses a release whose file is missing or does not match. The style rules are in [`release-notes/README.md`](release-notes/README.md).
+
+How the file gets into the notes and where it is checked:
+
+- **Position.** The notes plugin [`.github/release-tools/highlights-notes.mjs`](.github/release-tools/highlights-notes.mjs) takes the place of the release notes generator in `.releaserc.json`. It calls the generator, then `python3 scripts/release_impact.py highlights --next <version>`, and puts the file right under the `## [x.y.z]` version heading, above `### Features`. The GitHub release and `CHANGELOG.md` get the same notes, so the text stands at the same place in both. HTML comments are removed before the file is printed.
+- **Rules.** `validate_highlights` in `scripts/release_impact.py` checks the template's rules. A summary paragraph comes first, then `### Highlights` with 4 to 7 top-level items (`- ` or `* `) that each name an issue (`#123` or the issue URL). After it only `### Upgrade notes`, `### Hardware and compatibility` and `### Thanks` may follow, each at most once and in that order. No other heading is allowed (lines in fenced code blocks do not count), nor the licence marker, and the file must not be empty. No code fence or HTML comment may stay open at the end of the file, a fence starts at the beginning of its line (not indented, in a list item or in a quote, `fence_not_at_line_start`), and the file holds no raw HTML at all (`raw_html`), not even in a code span or a fenced block: an open element such as `<details>` would turn the generated lists and the licence section that follow into code or hide them, and no check short of a full HTML parser can tell. Write `&lt;details&gt;` to show a tag; this works in prose only, not inside a code span (Markdown shows `&lt;` literally there), so a tag in a code span cannot be written in the highlights at all. Every reason names the line of the file (`unclosed_fence (line 12)`). Every violated rule is reported. `release-notes/TEMPLATE.md` itself must pass with one example item.
+- **Pull requests.** The `release-notes` job of `release-impact.yml` runs on pull requests into `main` and `milestone/**`. It validates every changed `release-notes/<version>.md` and the template, and on the milestone PR into `main` it also requires the file of the computed version for a minor or major.
+- **Release.** The guard (`verifyReleaseCmd`) refuses a minor or major without a valid file, one line per reason (`release blocked: release-notes/1.8.0.md: highlights_count (3, expected 4–7)`). A patch release needs no file; a file that exists is checked anyway. The `highlights` step checks again before printing, so a refused file never reaches the notes.
+- **Preview.** `scripts/release_dry_run.sh --notes 'feat: x' --highlights release-notes/1.8.0.md` prints the notes the release would compute, and `--changelog` instead of `--notes` prints the `CHANGELOG.md` entry. Both run in a throw-away repository and publish nothing (run `npm ci --ignore-scripts` in `.github/release-tools` first).
 
 The release tooling (semantic-release and its plugins, pinned to exact versions with a lockfile) lives only in `.github/release-tools/`; `release.yml` installs it from there. The root `package.json` holds only commitlint.
 

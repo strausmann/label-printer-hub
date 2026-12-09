@@ -13,6 +13,7 @@ from app.printer_backends.exceptions import (
 from app.schemas.content_type import ContentType
 from app.schemas.label_data import LabelData
 from app.schemas.label_data_item import LabelDataItem
+from app.schemas.tape_geometry import TAPE_GEOMETRY
 from app.services.layout_engine import LayoutEngine
 
 
@@ -104,57 +105,83 @@ class TestLayoutEngineValidation:
 
 
 # ---------------------------------------------------------------------------
-# #346: the swatch label on tape
+# #346, #493: the spool labels on tape (the drawing itself: test_spool_label_classic / _tower)
 # ---------------------------------------------------------------------------
 
 
-def _swatch_data() -> LabelData:
-    from tests.helpers.spool_swatch import SAMPLE_URL, every_row
+def _spool_data() -> LabelData:
+    from tests.helpers.spool_label import SAMPLE_URL, spool
 
-    return LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=every_row())
-
-
-def test_swatch_on_62_is_696_by_425() -> None:
-    from app.services.spool_swatch import render_tape_swatch
-
-    image = LayoutEngine().render(62, ContentType.SPOOL_SWATCH, _swatch_data())
-    assert image.size == (696, 425)
-    data = _swatch_data()
-    assert image.tobytes() == render_tape_swatch(data.swatch, data.qr_payload).tobytes()  # type: ignore[arg-type]
+    return LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=spool())
 
 
-def test_swatch_ignores_orientation_and_preset() -> None:
+@pytest.mark.parametrize("tape_mm", [29, 38, 50, 54, 62, 102])
+def test_spool_label_on_ql_is_an_upright_image_of_the_printable_height(tape_mm: int) -> None:
+    from app.services.spool_label.orientation import SPOOL_QL_DOTS
+
+    image = LayoutEngine().render(tape_mm, ContentType.SPOOL_CLASSIC, _spool_data())
+    assert image.height == SPOOL_QL_DOTS[tape_mm]
+    assert image.width > image.height * 0.8
+
+
+def test_spool_label_ignores_orientation_and_preset() -> None:
     from app.schemas.label_layout import LabelOrientation, QlLayoutPreset
 
     engine = LayoutEngine()
-    plain = engine.render(62, ContentType.SPOOL_SWATCH, _swatch_data())
+    plain = engine.render(62, ContentType.SPOOL_CLASSIC, _spool_data())
     turned = engine.render(
         62,
-        ContentType.SPOOL_SWATCH,
-        _swatch_data(),
-        orientation=LabelOrientation.ALONG,
+        ContentType.SPOOL_CLASSIC,
+        _spool_data(),
+        orientation=LabelOrientation.ACROSS,
         preset=QlLayoutPreset.STANDARD,
     )
     assert turned.tobytes() == plain.tobytes()
 
 
-@pytest.mark.parametrize("tape_mm", [29, 38, 50, 54])
-def test_swatch_on_the_other_dk_widths(tape_mm: int) -> None:
+@pytest.mark.parametrize("tape_mm", [12, 18, 24])
+def test_spool_label_on_ptouch_has_the_printable_height(tape_mm: int) -> None:
+    image = LayoutEngine().render(tape_mm, ContentType.SPOOL_CLASSIC, _spool_data())
+    assert image.height == TAPE_GEOMETRY[tape_mm].printable_px
+
+
+@pytest.mark.parametrize("tape_mm", [4, 6, 9])
+def test_spool_label_on_a_narrow_ptouch_tape_is_unsupported(tape_mm: int) -> None:
+    with pytest.raises(UnsupportedTapeError) as exc:
+        LayoutEngine().render(tape_mm, ContentType.SPOOL_CLASSIC, _spool_data())
+    assert exc.value.tape_mm == tape_mm
+    assert exc.value.layout == "spool_classic"
+
+
+@pytest.mark.parametrize("tape_mm", [4, 6, 9, 12, 18, 24])
+def test_the_swatch_label_is_not_offered_on_ptouch_tape(tape_mm: int) -> None:
+    """Swatch is a QL DK label (#503): refused on every P-touch width with its own layout name."""
+    with pytest.raises(UnsupportedTapeError) as exc:
+        LayoutEngine().render(tape_mm, ContentType.SPOOL_SWATCH, _spool_data())
+    assert exc.value.tape_mm == tape_mm
+    assert exc.value.layout == "spool_swatch"
+
+
+@pytest.mark.parametrize("tape_mm", [29, 38, 50, 54, 62, 102])
+def test_the_swatch_label_is_drawn_on_every_ql_dk_width(tape_mm: int) -> None:
     from app.services.spool_swatch import render_tape_swatch
 
-    data = _swatch_data()
+    data = _spool_data()
+    assert data.swatch is not None and data.qr_payload
     image = LayoutEngine().render(tape_mm, ContentType.SPOOL_SWATCH, data)
-    assert image.tobytes() == render_tape_swatch(data.swatch, data.qr_payload, tape_mm).tobytes()  # type: ignore[arg-type]
+    assert image.tobytes() == render_tape_swatch(data.swatch, data.qr_payload, tape_mm).tobytes()
+    assert (
+        image.tobytes() != LayoutEngine().render(tape_mm, ContentType.SPOOL_CLASSIC, data).tobytes()
+    )
 
 
-def test_swatch_on_12mm_is_unsupported() -> None:
-    with pytest.raises(UnsupportedTapeError) as exc:
-        LayoutEngine().render(12, ContentType.SPOOL_SWATCH, _swatch_data())
-    assert exc.value.tape_mm == 12
-
-
-def test_swatch_without_swatch_data_is_a_mismatch() -> None:
+def test_spool_label_without_swatch_data_is_a_mismatch() -> None:
     data = LabelData(source_app="manual", qr_payload="https://x.example/1", title="t")
-    with pytest.raises(ContentTypeDataMismatchError) as exc:
-        LayoutEngine().render(62, ContentType.SPOOL_SWATCH, data)
-    assert exc.value.missing_fields == ("swatch",)
+    for content_type in (
+        ContentType.SPOOL_SWATCH,
+        ContentType.SPOOL_CLASSIC,
+        ContentType.SPOOL_TOWER,
+    ):
+        with pytest.raises(ContentTypeDataMismatchError) as exc:
+            LayoutEngine().render(62, content_type, data)
+        assert exc.value.missing_fields == ("swatch",)

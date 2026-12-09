@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { ApiError, apiFetch } from "../../api/client";
+import { ApiError, apiFetch, apiFetchWithHeaders, fetchAllPages, nextLink } from "../../api/client";
 import { queuedJobs } from "../../api/errorDetail";
 import { queryString } from "../../api/queryString";
 import type { components } from "../../api/schema.gen";
 import { watchPrint } from "../jobs/printWatch";
 import { statusKey } from "../printers/api";
+import { toDataUrl } from "../lookup/api";
 import {
   capabilitiesKey,
+  cellLabelKey,
+  cellPreviewKey,
   marginCheckKey,
   nextCodeKey,
   SHEET_PREVIEW_KEY,
@@ -44,29 +47,107 @@ export type SheetPrintResponse = Schemas["SheetPrintResponse"];
 export type NextCode = Schemas["NextCode"];
 export type MarginCheck = Schemas["MarginCheckRead"];
 export type MarkedCellIn = Schemas["MarkedCellIn"];
+export type CellLabelRead = Schemas["CellLabelRead"];
 
 export interface SheetFilters {
   type?: string;
   free_at_least?: number;
   state?: "active" | "full" | "discarded" | "all";
   q?: string;
+  back_missing?: boolean;
+  hide_used_up?: boolean;
+}
+
+/** `GET /api/v1/sheets` answers at most this many sheets per request, with `Link` to the next page (D31). */
+export const SHEET_PAGE_SIZE = 500;
+/**
+ * The most pages `useSheets` reads: `sheets.max_active` is at most 10000 active sheets, 500 per page. The setting
+ * itself is admin-only, so the bound is its largest value.
+ */
+export const MAX_SHEET_PAGES = Math.ceil(10000 / SHEET_PAGE_SIZE);
+
+/** The first page of a filtered list and what the server says about the rest (the sheets page). */
+export interface SheetPage {
+  rows: SheetSummary[];
+  /** More sheets match than this page holds (the server sent `Link`). */
+  more: boolean;
+  /** With `hide_used_up`: the used-up sheets it left out, over all pages (`X-Used-Up-Hidden`). */
+  usedUpHidden: number;
 }
 
 const post = <T>(path: string, json?: unknown) => apiFetch<T>(path, { method: "POST", json });
 const encode = encodeURIComponent;
 
+/**
+ * Each page is its own snapshot: a sheet whose free cells change between two requests can move across the page
+ * boundary and come back twice. The first answer for a code wins (OC-34 order: the earlier page is the earlier rank).
+ */
+export function uniqueByCode(rows: SheetSummary[]): SheetSummary[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => !seen.has(row.code) && (seen.add(row.code), true));
+}
+
+/** Every sheet that matches, all pages (the print dialog, the notifications): nothing beyond 500 is lost. */
 export const useSheets = (filters: SheetFilters = {}, enabled = true) =>
   useQuery({
     queryKey: sheetsKey(filters),
-    queryFn: () => apiFetch<SheetSummary[]>(`/api/v1/sheets${queryString({ ...filters })}`),
+    queryFn: async () => uniqueByCode(await fetchAllPages<SheetSummary>(`/api/v1/sheets${queryString({ ...filters })}`, MAX_SHEET_PAGES)),
     enabled,
   });
+
+/** The first page only, with the server's paging headers (the sheets page: "First 500 shown"). */
+export const useSheetsPage = (filters: SheetFilters = {}) =>
+  useQuery({
+    queryKey: sheetsKey({ ...filters, page: "first" }),
+    queryFn: async (): Promise<SheetPage> => {
+      const { data, headers } = await apiFetchWithHeaders<SheetSummary[]>(`/api/v1/sheets${queryString({ ...filters })}`);
+      const hidden = Number(headers.get("X-Used-Up-Hidden") ?? "0");
+      return { rows: data ?? [], more: nextLink(headers) !== null, usedUpHidden: Number.isFinite(hidden) ? hidden : 0 };
+    },
+  });
+
+export type PurgeRequest = Schemas["PurgeRequest"];
+export type PurgeResult = Schemas["PurgeResult"];
+
+/** `POST /api/v1/sheets/purge` (admin): a dry run unless `dry_run` is false. */
+export function usePurgeSheets() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PurgeRequest) => post<PurgeResult>("/api/v1/sheets/purge", body),
+    onSuccess: (result) => {
+      if (!result.dry_run) refreshAfterWrite(client);
+    },
+  });
+}
 
 export const useSheet = (code: string) =>
   useQuery({
     queryKey: sheetKey(code),
     queryFn: () => apiFetch<SheetRead>(`/api/v1/sheets/${encode(code)}`),
     enabled: !!code,
+  });
+
+/** What was printed on one cell (#248). Read only when the cell is opened, never for the grid. */
+export const useCellLabel = (code: string, cell: number, enabled = true) =>
+  useQuery({
+    queryKey: cellLabelKey(code, cell),
+    queryFn: () => apiFetch<CellLabelRead>(`/api/v1/sheets/${encode(code)}/cells/${cell}`),
+    enabled,
+    retry: false,
+  });
+
+/**
+ * The cell's stored label drawn at cell size, as a data URL. Asked for only when the cell is opened: the page never
+ * renders on load (#248). It is not asked again by itself; a failed drawing waits for "Draw it again".
+ */
+export const useCellPreview = (code: string, cell: number, stamp: string | null, enabled = true) =>
+  useQuery({
+    queryKey: cellPreviewKey(code, cell, stamp),
+    queryFn: () => apiFetch<Blob>(`/api/v1/sheets/${encode(code)}/cells/${cell}/preview.png`, { as: "blob" }).then(toDataUrl),
+    enabled,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 
 /** The code the next sheet of this type will get, and a hint for the ID placement. */

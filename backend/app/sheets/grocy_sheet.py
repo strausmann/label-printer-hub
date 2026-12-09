@@ -12,7 +12,7 @@ chooses the sheet and runs the ordinary sheet print with the row's own id
 (``print_sheets(job_id=...)``): the reservation under the sheet write lock, the page payload,
 and the hand-off of the stored row (``PrintQueue.submit_stored_page_job``). Choosing and
 reserving run under one ``asyncio.Lock`` per sheet type, so two labels at once never open two
-new sheets (R-281-17; the hub is one process, ADR 0015).
+new sheets (R-281-17; the hub is one process, ADR 0047).
 
 A stop or a re-wire ends a row that was not handed off yet ``failed`` with
 ``deferred_interrupted`` and frees its cell; after a crash the queue's recovery does.

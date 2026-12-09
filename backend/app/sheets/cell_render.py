@@ -39,12 +39,13 @@ from PIL import Image, ImageDraw, ImageFont
 
 from app.page_render.pdf import resolve_font_path
 from app.printer_backends.exceptions import ContentTypeDataMismatchError
-from app.schemas.content_type import ContentType, has_qr
+from app.schemas.content_type import ContentType, LineSpoolKind, has_qr, spool_kind
 from app.schemas.label_data import LabelData
 from app.services.fonts import load_truetype
 from app.services.layout_engine import REQUIRED_FIELDS
+from app.services.spool_label.draw import render_spool_label
 from app.services.spool_swatch import SHEET_METRICS, layout_for_box, render_swatch
-from app.sheets.geometry import Geometry, cell_origin
+from app.sheets.geometry import Geometry, cell_origin, max_corner_radius
 from app.sheets.text import sanitise_text
 
 __all__ = [
@@ -89,6 +90,11 @@ _MAPPED_WITHOUT_QR: Final[dict[ContentType, ContentType]] = {
     ContentType.QR_THREE_LINES: ContentType.TEXT_TWO_LINES,
     ContentType.QR_WITH_LISTING: ContentType.TEXT_TWO_LINES,
     ContentType.SPOOL_SWATCH: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_CLASSIC: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_TOWER: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_LINE: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_TWO_LINES: ContentType.TEXT_TWO_LINES,
+    ContentType.SPOOL_BASIC: ContentType.TEXT_TWO_LINES,
 }
 
 # Font sizes (em, in px) as fractions of the box height; the cap height is about 0.73 em.
@@ -137,7 +143,8 @@ def content_box(g: Geometry, n: int) -> BoxHmm:
 
     Rectangles are inset by ``1.0 mm + 0.3 x corner_radius`` per side (unknown radius counts as
     2.0 mm, inset 1.6 mm); round cells use the square inscribed in the circle, inset by 1.0 mm,
-    centred in the cell.
+    centred in the cell. A stored radius above half the shorter label side (a type from before
+    the bound of #204) counts as exactly that half.
     """
     ox, oy = cell_origin(g, n)
     if g.shape == "round":
@@ -146,7 +153,7 @@ def content_box(g: Geometry, n: int) -> BoxHmm:
     inset = (
         _UNKNOWN_RADIUS_INSET_HMM
         if g.corner_radius is None
-        else _BASE_INSET_HMM + round(_RADIUS_FACTOR * g.corner_radius)
+        else _BASE_INSET_HMM + round(_RADIUS_FACTOR * min(g.corner_radius, max_corner_radius(g)))
     )
     # A label no larger than twice its inset has no room inside: an empty box, never a negative
     # one (``box_fits_a_line`` then refuses it).
@@ -294,13 +301,14 @@ def build_qr_preview(
     return canvas
 
 
-def _box_px(box_w_mm: float, box_h_mm: float, dpi: int) -> tuple[int, int]:
+def box_px(box_w_mm: float, box_h_mm: float, dpi: int) -> tuple[int, int]:
+    """The pixel size of a content box of ``box_w_mm`` x ``box_h_mm`` at ``dpi``."""
     return max(1, round(box_w_mm / 25.4 * dpi)), max(1, round(box_h_mm / 25.4 * dpi))
 
 
 def qr_edge_px(box_w_mm: float, box_h_mm: float, dpi: int) -> int:
     """Edge of the QR square in a box: the shorter side of the rendered image, in pixels."""
-    return min(_box_px(box_w_mm, box_h_mm, dpi))
+    return min(box_px(box_w_mm, box_h_mm, dpi))
 
 
 def qr_fits(payload: str, box_w_mm: float, box_h_mm: float, dpi: int) -> bool:
@@ -419,9 +427,24 @@ class RasterCellRenderer:
             raise ContentTypeDataMismatchError(
                 content_type=str(content_type), missing_fields=("label_size",)
             )
-        width, height = _box_px(box_w_mm, box_h_mm, dpi)
-        if content_type is ContentType.SPOOL_SWATCH:
+        width, height = box_px(box_w_mm, box_h_mm, dpi)
+        kind = spool_kind(content_type)
+        if kind == "swatch":
             return _swatch_cell(box_w_mm, box_h_mm, width, height, dpi, data, qr_mask)
+        if kind == "classic" or kind == "tower":
+            return _spool_cell(kind, width, height, dpi, data, qr_mask)
+        if kind == "line" or kind == "two_lines":
+            # #503: the narrow tape layouts have no sheet cell
+            raise ContentTypeDataMismatchError(
+                content_type=str(content_type), missing_fields=("label_size",)
+            )
+        if kind == "basic":
+            # #503: the spool without spool data is the QR code with two lines, ``#<id>`` first
+            ident = (data.primary_id or "").strip()
+            data = data.model_copy(
+                update={"primary_id": ident if ident.startswith("#") else f"#{ident}"}
+            )
+            content_type = ContentType.QR_TWO_LINES
         canvas = Image.new("1", (width, height), 1)
         text_x = 0
         if has_qr(content_type):
@@ -522,6 +545,19 @@ class RasterCellRenderer:
         return truncated
 
 
+SHEET_TOWER_TURN: Final = Image.Transpose.ROTATE_90
+"""How a Tower sits in a sheet cell (``png/sheet-light.png``): drawn upright in a box as tall as
+the cell is wide, then turned 90 degrees counter-clockwise, so the QR code is at the left edge and
+the lines read upwards."""
+
+
+def sheet_min_module_px(dpi: int) -> int:
+    """The smallest QR module drawn on a sheet: ``MIN_QR_MODULE_HMM`` (0.25 mm) in whole pixels."""
+    from app.sheets.planner import MIN_QR_MODULE_HMM  # the planner imports this module
+
+    return max(1, math.ceil(MIN_QR_MODULE_HMM * dpi / 2540))
+
+
 def _swatch_cell(
     box_w_mm: float,
     box_h_mm: float,
@@ -531,7 +567,7 @@ def _swatch_cell(
     data: LabelData,
     qr_mask: int | None,
 ) -> CellImage:
-    """The swatch label (#346) with the sheet metrics; the tier comes from the box in hmm.
+    """The Swatch label (#346, #503) with the sheet metrics; the tier comes from the box in hmm.
 
     Raises ``ContentTypeDataMismatchError`` (``label_size``) below the ``core`` tier and
     ``QrDoesNotFitError`` when no QR version fits the tier's QR box at ``dpi``.
@@ -549,6 +585,42 @@ def _swatch_cell(
         qr_mask=qr_mask,
     )
     return CellImage(image, truncated)
+
+
+def _spool_cell(
+    kind: LineSpoolKind, width: int, height: int, dpi: int, data: LabelData, qr_mask: int | None
+) -> CellImage:
+    """The Classic or Tower spool label (#493) filling the cell, drawn by ``spool_label.draw``.
+
+    Raises ``QrDoesNotFitError`` when the symbol needs finer modules than 0.25 mm.
+    """
+    assert data.swatch is not None  # check_required ran first
+    minimum = sheet_min_module_px(dpi)
+    if kind == "classic":
+        image, truncated = render_spool_label(
+            data.swatch,
+            data.qr_payload or "",
+            "classic",
+            width,
+            height,
+            dpi,
+            min_module_px=minimum,
+            qr_mask=qr_mask,
+            sheet=True,
+        )
+        return CellImage(image, truncated)
+    upright, truncated = render_spool_label(
+        data.swatch,
+        data.qr_payload or "",
+        "tower",
+        height,
+        width,
+        dpi,
+        min_module_px=minimum,
+        qr_mask=qr_mask,
+        sheet=True,
+    )
+    return CellImage(upright.transpose(SHEET_TOWER_TURN), truncated)
 
 
 DEFAULT_CELL_RENDERER: CellRenderer = RasterCellRenderer()

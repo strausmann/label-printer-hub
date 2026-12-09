@@ -827,6 +827,65 @@ async def test_removed_tray_loses_its_calibration_and_a_re_added_one_starts_clea
     assert by_tray["auto"]["method"] == "manual"
 
 
+async def _key_actor(headers: dict[str, str]) -> str:
+    from app.auth.ownership import key_actor
+
+    async with _factory()() as s:
+        key = (
+            await s.execute(
+                select(ApiKey).where(ApiKey.key_prefix == headers["X-Label-Hub-Key"][:16])  # type: ignore[arg-type]
+            )
+        ).scalar_one()
+    return key_actor(key.id)
+
+
+async def _tray_history(hub: Hub, headers: dict[str, str], tray: str) -> list[dict[str, Any]]:
+    r = await hub.client.get(
+        f"/api/v1/printers/{await _printer_id()}/calibration/{tray}/history", headers=headers
+    )
+    assert r.status_code == 200, r.text
+    return list(r.json())
+
+
+@pytest.mark.asyncio
+async def test_a_removed_tray_resets_its_history_as_the_key_that_removed_it(hub: Hub) -> None:
+    """#336 task review F1: the reset entry names ``sheet_common.actor`` (``key:<id>``), the form
+    of every other entry, never the admin audit string (``api-key:<id>``)."""
+    headers = await _created(hub)
+    assert (await _calibrate(hub, headers, "tray-2")).status_code == 200
+    resp = await hub.client.put(f"{ADMIN}/office-laser", json={"trays": _trays()}, headers=headers)
+    assert resp.status_code == 200, resp.text
+    reset, save = await _tray_history(hub, headers, "tray-2")
+    assert reset["action"] == "reset"
+    assert reset["actor"] == save["actor"] == await _key_actor(headers)
+
+
+@pytest.mark.asyncio
+async def test_a_tray_removed_by_an_sso_admin_names_the_user_not_the_address(
+    hub: Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#336 task review F1: an SSO admin's reset entry carries the user name; the address in the
+    admin audit string must not reach ``GET …/history``, which read keys may call."""
+    from app.config import get_settings
+
+    monkeypatch.setenv("LABELYARD_SSO_TRUST_TOKEN", "fake-trust-token-for-tests-0123456789abcdef")
+    get_settings.cache_clear()
+    try:
+        sso = {
+            "Remote-User": "alice",
+            "X-Pangolin-Token": "fake-trust-token-for-tests-0123456789abcdef",
+            "Origin": "http://localhost:8000",
+        }
+        headers = await _created(hub)
+        assert (await _calibrate(hub, sso, "tray-2")).status_code == 200
+        resp = await hub.client.put(f"{ADMIN}/office-laser", json={"trays": _trays()}, headers=sso)
+        assert resp.status_code == 200, resp.text
+        reset, save = await _tray_history(hub, headers, "tray-2")
+        assert reset["action"] == "reset" and reset["actor"] == save["actor"] == "alice"
+    finally:
+        get_settings.cache_clear()
+
+
 @pytest.mark.asyncio
 async def test_disabled_tray_keeps_its_calibration(hub: Hub) -> None:
     headers = await _created(hub)
@@ -928,3 +987,33 @@ async def test_probe_log_line_cannot_be_forged_through_the_name(
     message = record.getMessage()
     assert "\n" not in message and "\r" not in message and "\x1b" not in message
     assert "evil2026-01-01 ERROR forged entry[2K" in message
+
+
+@pytest.mark.asyncio
+async def test_half_cut_is_refused_for_a_model_without_a_half_cutter(hub: Hub) -> None:
+    headers = await _created(hub)
+    refused = await hub.client.post(
+        ADMIN,
+        json=_tape_payload(model="PT-D600", cut_defaults={"half_cut": True}),
+        headers=headers,
+    )
+    assert refused.status_code == 422, refused.text
+    ok = await hub.client.post(
+        ADMIN, json=_tape_payload(model="PT-D600", slug="d600"), headers=headers
+    )
+    assert ok.status_code == 201, ok.text
+    patched = await hub.client.put(
+        f"{ADMIN}/d600", json={"cut_defaults": {"half_cut": True}}, headers=headers
+    )
+    assert patched.status_code == 422, patched.text
+    assert _error(patched)["error_code"] == "half_cut_not_supported"
+    unchanged = await _db_printer("d600")
+    assert unchanged is not None
+    assert unchanged.cut_defaults_half_cut is False
+    # A model with a half cutter still takes it.
+    p750 = await hub.client.post(
+        ADMIN,
+        json=_tape_payload(slug="p750", name="P750", cut_defaults={"half_cut": True}),
+        headers=headers,
+    )
+    assert p750.status_code == 201, p750.text

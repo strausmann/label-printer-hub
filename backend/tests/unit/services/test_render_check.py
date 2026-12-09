@@ -223,11 +223,30 @@ async def test_unexpected_render_error_is_that_items_verdict(monkeypatch):
 
 
 def _swatch_lookups() -> _FakeLookups:
-    from tests.helpers.spool_swatch import SAMPLE_URL, every_row
+    from tests.helpers.spool_label import SAMPLE_URL, spool
 
     return _FakeLookups(
-        data=LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=every_row())
+        data=LabelData(source_app="spoolman", qr_payload=SAMPLE_URL, swatch=spool())
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tape_mm", [62, 24, 6])
+async def test_render_check_says_ok_for_a_spool_without_spool_data_as_the_print_draws_it(
+    tape_mm: int,
+):
+    """Classic for a spool whose lookup has no spool data is drawn as spool_basic (#503)."""
+    lookups = _FakeLookups(
+        data=LabelData(
+            source_app="spoolman",
+            qr_payload="https://s.example.org/1",
+            primary_id="#12",
+            title="PETG",
+        )
+    )
+    item = _item(content_type=ContentType.SPOOL_CLASSIC, app="spoolman")
+    out = await check_items(_req(item, tape_mm=tape_mm), lookups)
+    assert [(r.ok, r.error_code) for r in out.results] == [(True, None)]
 
 
 @pytest.mark.asyncio
@@ -238,16 +257,16 @@ async def test_render_check_accepts_a_swatch_on_62mm():
 
 
 @pytest.mark.asyncio
-async def test_render_check_names_unsupported_tape_for_a_swatch_on_12mm(caplog):
+async def test_render_check_names_unsupported_tape_for_a_swatch_on_9mm(caplog):
     import logging
 
     item = _item(content_type=ContentType.SPOOL_SWATCH, app="spoolman")
     with caplog.at_level(logging.ERROR, logger="app.services.render_check"):
-        out = await check_items(_req(item, tape_mm=12), _swatch_lookups())
+        out = await check_items(_req(item, tape_mm=9), _swatch_lookups())
     r = out.results[0]
     assert (r.ok, r.error_code) == (False, "unsupported_tape")
     assert r.error_message == "This layout is not available for this tape."
-    assert r.error_detail == {"tape_mm": 12}
+    assert r.error_detail == {"tape_mm": 9, "layout": "spool_swatch"}
     assert not [rec for rec in caplog.records if rec.levelno >= logging.ERROR]
 
 
@@ -267,10 +286,46 @@ async def test_render_check_flags_the_other_labels_of_a_mixed_cart_on_38mm():
     swatch, other = out.results
     assert (swatch.ok, swatch.error_code) == (True, None)
     assert (other.ok, other.error_code) == (False, "unsupported_tape")
-    assert other.error_detail == {"tape_mm": 38, "spool_label_only": True}
+    assert other.error_detail == {
+        "tape_mm": 38,
+        "spool_label_only": True,
+        "layout": "spool_classic",
+    }
 
 
 @pytest.mark.asyncio
 async def test_render_check_without_spool_labels_on_38mm_is_refused_as_before():
     with pytest.raises(UnsupportedTapeError):
         await check_items(_req(_item("A1"), tape_mm=38), _swatch_lookups())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tape_mm", [12, 18, 24])
+async def test_render_check_refuses_a_swatch_on_ptouch_tape_that_carries_classic(tape_mm: int):
+    """Classic fits P-touch 12 mm and up, the swatch label does not print there (#503)."""
+    swatch = _item(content_type=ContentType.SPOOL_SWATCH, app="spoolman")
+    out = await check_items(_req(swatch, tape_mm=tape_mm), _swatch_lookups())
+    r = out.results[0]
+    assert (r.ok, r.error_code) == (False, "unsupported_tape")
+    assert r.error_detail == {"tape_mm": tape_mm, "layout": "spool_swatch"}
+    classic = _item(content_type=ContentType.SPOOL_CLASSIC, app="spoolman")
+    out = await check_items(_req(classic, tape_mm=tape_mm), _swatch_lookups())
+    assert [(r.ok, r.error_code) for r in out.results] == [(True, None)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tape_mm", [12, 38, 54])
+async def test_render_check_tower_refused_details_layout(tape_mm: int):
+    item = _item(content_type=ContentType.SPOOL_TOWER, app="spoolman")
+    out = await check_items(_req(item, tape_mm=tape_mm), _swatch_lookups())
+    r = out.results[0]
+    assert (r.ok, r.error_code) == (False, "unsupported_tape")
+    assert r.error_detail == {"tape_mm": tape_mm, "layout": "spool_tower"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tape_mm", [18, 24, 62, 102])
+async def test_render_check_accepts_a_tower_where_it_is_offered(tape_mm: int):
+    item = _item(content_type=ContentType.SPOOL_TOWER, app="spoolman")
+    out = await check_items(_req(item, tape_mm=tape_mm), _swatch_lookups())
+    assert [(r.ok, r.error_code) for r in out.results] == [(True, None)]

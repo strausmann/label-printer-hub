@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderApp, SIGNED_IN } from "../../test-utils";
 import { apiErrorBody, mockApi, PRINTER_A, respond, SHEET_TYPE, status } from "../test-api";
-import { BASE, body, button, JOB, only, open, P, printCalibrationAnyway, READ_SESSION, resetBetweenTests, routes, secondPrinter, throws } from "./CalibrationPage.kit";
+import { BASE, body, button, JOB, only, open, P, printCalibrationAnyway, printCheck, READ_SESSION, resetBetweenTests, routes, secondPrinter, throws } from "./CalibrationPage.kit";
 
 vi.setConfig({ testTimeout: 15_000 });
 resetBetweenTests();
@@ -179,21 +179,21 @@ describe("print without a print key", () => {
 describe("step 3: check print with correction", () => {
   it("prints the page with the stored correction", async () => {
     const { calls } = await open({ [`POST ${BASE}/main/page`]: respond(202, { job_id: JOB }) });
-    await userEvent.click(await button("Print the check page (with correction)"));
+    await printCheck();
     expect(await within(await screen.findByRole("status", { name: "Check page status" })).findByText("Queued")).toBeVisible();
-    expect(body(only(calls, "POST", "/page")[0])).toEqual({ type: "L4736REV", version: 1, corrected: true });
+    expect(body(only(calls, "POST", "/page")[0])).toEqual({ type: "L4736REV", version: 1, corrected: true, check_sheet: "new" });
     expect(screen.getByText(/within 0\.5 mm/)).toBeVisible();
   });
 
   it("says in words when the print queue does not know the printer", async () => {
     await open({ [`POST ${BASE}/main/page`]: () => respond(409, { detail: { type: "printer-unavailable", title: "x", status: 409, detail: "y" } }) });
-    await userEvent.click(await button("Print the check page (with correction)"));
+    await printCheck();
     expect(await screen.findByText("The print queue does not know this printer yet. Try again in a moment.")).toBeVisible();
   });
 
   it("says in words when the server cannot be reached", async () => {
     await open({ [`POST ${BASE}/main/page`]: throws });
-    await userEvent.click(await button("Print the check page (with correction)"));
+    await printCheck();
     expect(await screen.findByText("The server cannot be reached.")).toBeVisible();
   });
 
@@ -215,11 +215,11 @@ describe("the German page", () => {
 describe("the reading guide in step 2", () => {
   it("step 2 starts with the reading guide for the chosen type", async () => {
     await open();
-    const step2 = await screen.findByRole("region", { name: "Step 2: Enter the deviation" });
+    const step2 = await screen.findByRole("region", { name: "Readings" });
     const trigger = within(step2).getByRole("button", { name: "How to read the calibration page" });
-    // The first thing in the step, before the readings helper.
-    const heading = await within(step2).findByRole("heading", { name: "Measure with the readings helper" });
-    expect(trigger.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The first thing in the step, before the readings.
+    const readings = await within(step2).findByRole("list", { name: "Readings" });
+    expect(trigger.compareDocumentPosition(readings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(trigger);
     expect(within(step2).getByRole("img", { name: /^The crossings to read on Example Labels L4736REV-25\b.*\(L4736REV\)$/ })).toBeVisible();
@@ -230,5 +230,43 @@ describe("the reading guide in step 2", () => {
     const current = await screen.findByRole("region", { name: "Current values" });
     expect(within(current).getByRole("heading", { name: "Still off after the check print?" })).toBeVisible();
     expect(within(current).getByRole("link", { name: /More in the guide/ })).toHaveAttribute("href", expect.stringContaining("/using/calibration/#printer-or-sheet-type"));
+  });
+});
+
+describe("the sheet-type log on the calibration page (#351, design 7.6)", () => {
+  it("calibration page shows the log filtered to the current printer and tray", async () => {
+    const entry = {
+      id: "log-1",
+      kind: "check_print",
+      type_version: 1,
+      printer: { id: P, name: "Office laser" },
+      tray: "main",
+      tray_label: "Main tray",
+      run: { id: "run-14", run_no: 14, kind: "check_page", pass_no: null },
+      correction: null,
+      readings: null,
+      verdict: "fits",
+      note: "Within ±0.2 mm everywhere.",
+      actor: "admin",
+      created_at: "2026-11-20T19:10:00Z",
+    };
+    const { calls } = await open(
+      { [`GET ${BASE}/main/history`]: [], "GET /api/v1/sheet-types/L4736REV/log": [entry] },
+      SIGNED_IN,
+      `/calibration?printer=${P}&tray=main&view=history`,
+    );
+    const log = await screen.findByRole("list", { name: "Log" });
+    expect(within(log).getByText("Within ±0.2 mm everywhere.")).toBeVisible();
+    expect(within(log).getByText("Fits")).toBeVisible();
+    expect(screen.getByRole("heading", { name: /^Log of .*L4736REV.* for this printer and tray$/ })).toBeVisible();
+    // Fixed to this printer and tray: the request names both, and there is no printer to choose in the log.
+    const asked = calls.filter((c) => c.path === "/api/v1/sheet-types/L4736REV/log");
+    expect(asked.length).toBeGreaterThan(0);
+    for (const c of asked) {
+      const query = new URLSearchParams(c.search);
+      expect(query.get("printer")).toBe(P);
+      expect(query.get("tray")).toBe("main");
+    }
+    expect(screen.queryByRole("button", { name: /^All printers/ })).toBeNull();
   });
 });

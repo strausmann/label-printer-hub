@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class InfoAuth(BaseModel):
@@ -16,6 +16,18 @@ class InfoAuth(BaseModel):
 
     sso_configured: bool
     bootstrap_open: bool
+    first_run: bool = Field(
+        description=(
+            "True while no enabled, unexpired admin key exists. Public: it tells any caller "
+            "whether the hub has a usable admin key (unlike bootstrap_open, which needs a "
+            "bootstrap key to be set)."
+        )
+    )
+    """No enabled, unexpired admin key exists: the sign-in page shows how to create the first
+    one (newcomer walkthrough of 1.8.0-rc.1). One boolean, no count and no names. It is public
+    and does disclose something ``bootstrap_open`` never did: whether the hub currently has a
+    usable admin key, so an anonymous caller can tell that, for example, the last admin key
+    expired. That grants nothing, since acting on it takes shell access to the hub's container."""
 
 
 class InfoIntegration(BaseModel):
@@ -25,6 +37,8 @@ class InfoIntegration(BaseModel):
 
     name: Literal["snipeit", "grocy", "spoolman"]
     configured: bool
+    #: The integration lists and searches its items (``GET /api/v1/lookup/{app}``, #242).
+    searchable: bool = False
 
 
 class Info(BaseModel):

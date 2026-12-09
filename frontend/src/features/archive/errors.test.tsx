@@ -35,7 +35,19 @@ describe("useArchiveErrorText", () => {
     [api(422, "label_too_long", "x"), "A text is too long."],
     [api(422, "some_new_code", "A sentence in English"), "The server did not accept this (some_new_code)."],
     [api(409, "type_in_use", "x", { reason: "has_sheets" }), "This type has sheets. Archive it instead."],
-    [api(409, "type_in_use", "x", { reason: "seed_type" }), "Only your own types can be deleted. Archive this one instead."],
+    [api(409, "type_in_use", "x", { reason: "something_new" }), "This type cannot be deleted. Archive it instead."],
+    [api(409, "type_in_use", "x", { reason: "type_in_settings", setting: "grocy.label_sheet_type", key: "k1" }), "The Grocy label settings use k1. Choose another sheet type there first."],
+    [api(409, "type_in_use", "x", { reason: "type_in_settings", setting: "grocy.label_sheet_type" }), "The Grocy label settings use this type. Choose another sheet type there first."],
+    [api(409, "prefix_taken", "x", { suggested_prefix: "L47362" }), "Another type already uses this code prefix."],
+    [api(409, "not_unused", "x", { keys: ["a", "b"] }), "These types have sheets now: a, b. Nothing was removed."],
+    [api(409, "not_unused", "x"), "Some of these types have sheets now. Nothing was removed."],
+    [api(409, "locally_edited", "x"), "This type was changed here, so the catalog update is not applied. Export it to compare, or delete it and add it again."],
+    [api(409, "no_update", "x"), "The catalog has no newer version of this type."],
+    [api(409, "backing_design_differs", "x", { design: "ultragrip" }), "The backing design of this type was changed here and differs from the catalog's. Nothing was changed."],
+    [api(409, "backing_design_shared", "x", { design: "ultragrip", types: ["t1", "t2"] }), "Other types use the same backing design and cannot take the catalog's change: t1, t2. Nothing was changed."],
+    [api(409, "backing_design_shared", "x", { design: "ultragrip" }), "Other types use the same backing design and cannot take the catalog's change. Nothing was changed."],
+    [api(409, "preprint_preset_differs", "x", { preset: "p", types: [] }), "The preprint preset of this type was changed here and differs from the catalog's. Nothing was changed."],
+    [api(409, "preprint_preset_differs", "x", { preset: "p", types: ["t1"] }), "Other types use the same preprint preset and cannot take the catalog's change: t1. Nothing was changed."],
     [api(409, "prefix_taken", "x", { reason: "sheets_exist" }), "The code prefix cannot change while sheets of this type exist."],
     [api(409, "prefix_taken", "x", { reason: "prefix_in_use" }), "Another type already uses this code prefix."],
   ])("%#: reads the server's code", (error, sentence) => {
@@ -63,5 +75,10 @@ describe("useArchiveErrorText", () => {
     ["no_such_field", "no such reason", "The server did not accept this value. no_such_field (no such reason)."],
   ])("invalid_geometry on %s: %s", (field, reason, sentence) => {
     expect(words(api(422, "invalid_geometry", "x", { field, reason }))).toBe(sentence);
+  });
+
+  it("corner_radius_too_large says what the limit is", () => {
+    const detail = { field: "corner_radius", reason: "larger than half the shorter label side (500)" };
+    expect(words(api(422, "corner_radius_too_large", "x", detail))).toBe("The corner radius can be at most half the shorter side of a label.");
   });
 });

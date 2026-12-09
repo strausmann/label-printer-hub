@@ -16,6 +16,7 @@ import itertools
 import pytest
 from app.printer_backends.exceptions import QrPayloadTooLongError
 from app.schemas.label_layout import LabelOrientation
+from app.services.spool_label.font import text_mm, to_px
 from app.services.spool_swatch import (
     SWATCH_ALONG_MIN_MM,
     SWATCH_TAPES,
@@ -26,7 +27,6 @@ from app.services.spool_swatch import (
     swatch_symbol,
     tape_swatch_layout,
 )
-from app.services.spool_swatch.font import text_mm, to_px
 from app.sheets.planner import MIN_QR_MODULE_HMM
 from PIL import Image
 
@@ -34,13 +34,14 @@ from tests.helpers.spool_swatch import SAMPLE_URL, every_row, ink_bbox, swatch
 
 ACROSS, ALONG = LabelOrientation.ACROSS, LabelOrientation.ALONG
 DPI = 300
-WIDTHS = (29, 38, 50, 54, 62)
+WIDTHS = (29, 38, 50, 54, 62, 102)
 EXPECTED = {
     29: (ACROSS, SwatchTier.CORE),
     38: (ALONG, SwatchTier.FULL),
     50: (ALONG, SwatchTier.FULL),
     54: (ACROSS, SwatchTier.NO_FOOTER),
     62: (ACROSS, SwatchTier.FULL),
+    102: (ACROSS, SwatchTier.FULL),
 }
 SPOOLS = {
     "every_row": every_row,
@@ -80,7 +81,7 @@ def test_image_spans_the_tape_in_its_direction(tape_mm: int, spool: str) -> None
 
 @pytest.mark.parametrize(
     ("tape_mm", "length_px"),
-    [(29, 238), (54, 350), (62, 425)],
+    [(29, 238), (54, 350), (62, 425), (102, 704)],
 )
 def test_across_length_is_the_tier_height(tape_mm: int, length_px: int) -> None:
     assert render_tape_swatch(every_row(), SAMPLE_URL, tape_mm).height == length_px
@@ -172,7 +173,9 @@ def test_nothing_overlaps(tape_mm: int, spool: str) -> None:
         assert _disjoint(a, b), (ra.text, rb.text)
 
 
-@pytest.mark.parametrize(("tape_mm", "module_px"), [(29, 4), (38, 4), (50, 4), (54, 3), (62, 5)])
+@pytest.mark.parametrize(
+    ("tape_mm", "module_px"), [(29, 4), (38, 4), (50, 4), (54, 3), (62, 5), (102, 9)]
+)
 def test_qr_modules_reach_the_minimum(tape_mm: int, module_px: int) -> None:
     """The planner's 0.25 mm module minimum (``MIN_QR_MODULE_HMM``), the one the spool label
     already meets on sheets; 54 mm sits at 3 px (0.254 mm), the others at 4 px or more."""
@@ -259,7 +262,7 @@ def test_every_printed_qr_keeps_modules_of_at_least_025_mm(tape_mm: int) -> None
 
 
 @pytest.mark.parametrize(
-    ("tape_mm", "longest"), [(29, 84), (38, 122), (50, 122), (54, 62), (62, 213)]
+    ("tape_mm", "longest"), [(29, 84), (38, 122), (50, 122), (54, 62), (62, 213), (102, 666)]
 )
 def test_longest_qr_payload_per_width(tape_mm: int, longest: int) -> None:
     """The per-width limit the docs name (bytes, error correction M)."""

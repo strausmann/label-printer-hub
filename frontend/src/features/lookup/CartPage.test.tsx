@@ -115,6 +115,47 @@ describe("CartPage", () => {
     expect(screen.getByRole("button", { name: "Print 2 labels" })).toBeVisible();
   });
 
+  it("changes the layout of one line, with the layouts its app offers (#383)", async () => {
+    mockApi(routes());
+    await renderApp({ path: "/cart" });
+    const drill = await screen.findByRole("combobox", { name: "Layout of Cordless drill" });
+    const spool = screen.getByRole("combobox", { name: "Layout of PLA red" });
+    // A Spoolman spool offers the spool layouts and no generic one, and can always go back to the layout without spool
+    // data; other apps offer no spool label.
+    expect(within(spool).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["spool_classic", "spool_tower", "spool_swatch", "spool_line", "spool_two_lines", "spool_basic"]); // a P-touch whose tape is not known yet may carry any
+    expect(within(drill).queryByRole("option", { name: /^Spool label/ })).toBeNull();
+    await userEvent.selectOptions(spool, "spool_swatch");
+    const stored = JSON.parse(localStorage.getItem(CART_KEY)!) as { id: string; content_type: string }[];
+    expect(stored.map((i) => [i.id, i.content_type])).toEqual([
+      ["42", "qr_two_lines"],
+      ["7", "spool_swatch"],
+    ]);
+  });
+
+  it("a stored narrow layout is shown, and Two lines and Basic can be picked on 9 mm tape (#503)", async () => {
+    localStorage.setItem(CART_KEY, JSON.stringify([{ app: "spoolman", id: "7", name: "PLA red", content_type: "spool_line", copies: 1 }]));
+    reloadCart();
+    mockApi(routes({ [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id, { tape_loaded: "9mm", tape_width_mm: 9 }) }));
+    await renderApp({ path: "/cart" });
+    const spool = await screen.findByRole("combobox", { name: "Layout of PLA red" });
+    await waitFor(() => expect(within(spool).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["spool_line", "spool_two_lines", "spool_basic"]));
+    expect(spool).toHaveValue("spool_line"); // what the preview and the print use
+    await userEvent.selectOptions(spool, "spool_two_lines");
+    await userEvent.selectOptions(spool, "spool_basic");
+    expect(JSON.parse(localStorage.getItem(CART_KEY)!)).toMatchObject([{ id: "7", content_type: "spool_basic" }]);
+    // and back: the layout without spool data does not strand the line
+    await waitFor(() => expect(within(spool).getAllByRole("option").map((o) => o.getAttribute("value"))).toContain("spool_line"));
+  });
+
+  it("the stored layout is always an option, whatever the medium", async () => {
+    localStorage.setItem(CART_KEY, JSON.stringify([{ app: "spoolman", id: "7", name: "PLA red", content_type: "spool_two_lines", copies: 1 }]));
+    reloadCart();
+    mockApi(routes());
+    await renderApp({ path: "/cart" });
+    const spool = await screen.findByRole("combobox", { name: "Layout of PLA red" });
+    expect(spool).toHaveValue("spool_two_lines");
+  });
+
   it("an empty cart says so and offers no print button", async () => {
     localStorage.setItem(CART_KEY, "[]");
     reloadCart();
@@ -154,6 +195,25 @@ describe("CartPage checks and previews", () => {
     expect(screen.getByRole("region", { name: "Preview of Item one" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Preview of Item three" })).toBeVisible();
     expect(screen.queryByRole("region", { name: "Preview of Item two" })).toBeNull();
+  });
+
+  it("a P-touch shows the previews too, without the QL direction choice (#383)", async () => {
+    localStorage.setItem(CART_KEY, JSON.stringify([line("1", "qr_two_lines"), line("3", "qr_only")]));
+    localStorage.setItem("lph.printer", PRINTER_A.id);
+    reloadCart();
+    const { calls } = mockApi({
+      "GET /api/v1/printers": [PRINTER_A],
+      [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id),
+      "GET /api/v1/lookup/snipeit/1": lookup("snipeit", "1", "Item one"),
+      "GET /api/v1/lookup/snipeit/3": lookup("snipeit", "3", "Item three"),
+      "POST /api/v1/render/preview": () => pngResponse(),
+      "POST /api/v1/render/check": pass(2),
+    });
+    await renderApp({ path: "/cart" });
+    await vi.waitFor(() => expect(screen.getAllByRole("img", { name: "Label preview" })).toHaveLength(2), APP_WAIT);
+    expect(screen.queryByRole("radiogroup", { name: "Direction" })).toBeNull();
+    const asked = calls.filter((c) => c.path === "/api/v1/render/preview").map((c) => JSON.parse(c.body!) as Record<string, unknown>);
+    expect(asked.every((b) => b.tape_mm === 12 && !("orientation" in b))).toBe(true);
   });
 
   it("says how many layouts are not shown", async () => {
@@ -233,9 +293,33 @@ describe("CartPage checks and previews", () => {
   });
 });
 
+describe("previews on a tape printer that reports no tape", () => {
+  const cartRoutes = (tape: Record<string, unknown>) => ({
+    "GET /api/v1/printers": [PRINTER_A],
+    [`GET /api/v1/printers/${PRINTER_A.id}/status`]: status(PRINTER_A.id, tape),
+    "GET /api/v1/lookup/snipeit/42": { app: "snipeit", id: "42", name: "Cordless drill", url: null, extra: {} },
+    "GET /api/v1/lookup/spoolman/7": { app: "spoolman", id: "7", name: "PLA red", url: null, extra: {} },
+    "POST /api/v1/render/preview": () => pngResponse(),
+    "POST /api/v1/render/check": { results: [] },
+  });
+
+  it("says the width of the preview is assumed", async () => {
+    mockApi(cartRoutes({ tape_loaded: null, tape_width_mm: null }));
+    await renderApp({ path: "/cart" });
+    expect(await screen.findByText("Workshop PT-P750W reports no tape: previews are drawn for 12 mm tape.")).toBeVisible();
+  });
+
+  it("says nothing of the kind when the tape is known", async () => {
+    mockApi(cartRoutes({ tape_loaded: "12mm", tape_width_mm: 12 }));
+    await renderApp({ path: "/cart" });
+    await screen.findByRole("img", { name: "Label preview" });
+    expect(screen.queryByText(/reports no tape/)).toBeNull();
+  });
+});
+
 describe("spool labels in the cart (#346)", () => {
   const SWATCH = { spool_id: 7, language: "en", vendor: "TecBears", title: "PETG", color_name: "Orange", color_hexes: ["FF5F00"] };
-  const spoolLine = (id: string) => ({ app: "spoolman", id, name: `Spool ${id}`, content_type: "spool_swatch", copies: 1 });
+  const spoolLine = (id: string) => ({ app: "spoolman", id, name: `Spool ${id}`, content_type: "spool_classic", copies: 1 });
   const otherLine = { app: "snipeit", id: "1", name: "Item one", content_type: "qr_two_lines", copies: 1 };
   const cartRoutes = (cart: unknown[]) => {
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
@@ -259,7 +343,7 @@ describe("spool labels in the cart (#346)", () => {
     await screen.findByRole("img", { name: "Label preview" });
     expect(screen.queryByRole("radiogroup", { name: "Direction" })).toBeNull();
     const preview = JSON.parse(calls.filter((c) => c.path === "/api/v1/render/preview").at(-1)!.body!);
-    expect(preview).toMatchObject({ content_type: "spool_swatch", data: { swatch: SWATCH } });
+    expect(preview).toMatchObject({ content_type: "spool_classic", data: { swatch: SWATCH } });
     expect(preview).not.toHaveProperty("orientation");
   });
 
@@ -269,7 +353,7 @@ describe("spool labels in the cart (#346)", () => {
     expect(await screen.findByRole("radiogroup", { name: "Direction" })).toBeVisible();
     await waitFor(() => expect(calls.filter((c) => c.path === "/api/v1/render/preview").length).toBeGreaterThanOrEqual(2));
     const previews = calls.filter((c) => c.path === "/api/v1/render/preview").map((c) => JSON.parse(c.body!));
-    const swatchPreview = previews.find((p) => p.content_type === "spool_swatch");
+    const swatchPreview = previews.find((p) => p.content_type === "spool_classic");
     expect(swatchPreview).toBeDefined();
     expect(swatchPreview).not.toHaveProperty("orientation");
     await userEvent.click(screen.getByRole("radio", { name: "Along" }));
@@ -279,7 +363,7 @@ describe("spool labels in the cart (#346)", () => {
     const sent = JSON.parse(post.body!).items as { content_type: string; options: Record<string, unknown> }[];
     expect(sent).toEqual([
       { content_type: "qr_two_lines", options: { copies: 1, orientation: "along" }, lookup: { app: "snipeit", identifier: "1" } },
-      { content_type: "spool_swatch", options: { copies: 1 }, lookup: { app: "spoolman", identifier: "7" } },
+      { content_type: "spool_classic", options: { copies: 1 }, lookup: { app: "spoolman", identifier: "7" } },
     ]);
   });
 

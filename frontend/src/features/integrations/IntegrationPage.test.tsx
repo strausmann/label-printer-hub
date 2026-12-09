@@ -21,9 +21,9 @@ const READ = { ...SIGNED_IN, scope: "read" as const };
 /** The page itself: the sidebar and top bar carry their own "Scan" and "Not set up". */
 const page = () => within(screen.getByRole("main"));
 const NOT_SET_UP = [
-  { name: "snipeit" as const, configured: false },
-  { name: "grocy" as const, configured: true },
-  { name: "spoolman" as const, configured: true },
+  { name: "snipeit" as const, configured: false, searchable: false },
+  { name: "grocy" as const, configured: true, searchable: false },
+  { name: "spoolman" as const, configured: true, searchable: false },
 ];
 
 describe("integration start page", () => {
@@ -146,18 +146,39 @@ describe("recently opened", () => {
     expect(JSON.parse(localStorage.getItem(CART_KEY) ?? "[]")).toEqual([
       { app: "snipeit", id: "HH-AK0042", name: "Tool chest", content_type: "qr_two_lines", copies: 1 },
     ]);
-    expect(await screen.findByText("Added to the cart: Tool chest")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Cart (1)" })).toBeVisible();
+    expect(await screen.findByText(/Added to the cart: Tool chest/)).toBeVisible();
+  });
+
+  // #407: the top-bar cart button is the only way to the cart; the page carries no second link.
+  it("integration page has no cart text link", async () => {
+    recordRecent("snipeit", { id: "HH-AK0042", name: "Tool chest" });
+    mockApi({});
+    await renderApp({ path: "/integrations/snipeit" });
+    await userEvent.click(screen.getByRole("button", { name: "Print Tool chest" }));
+    await screen.findByText(/Added to the cart: Tool chest/);
+    const main = screen.getByRole("main");
+    expect(within(main).queryByRole("link", { name: /^Cart/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Cart, 1 item" })).toHaveAttribute("href", "/cart");
+  });
+
+  it("added confirmation points to the cart button", async () => {
+    recordRecent("snipeit", { id: "HH-AK0042", name: "Tool chest" });
+    mockApi({});
+    await renderApp({ path: "/integrations/snipeit" });
+    await userEvent.click(screen.getByRole("button", { name: "Print Tool chest" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Added to the cart: Tool chest — open it with the cart button at the top",
+    );
   });
 
   // A recent entry carries no swatch data and the page has no printer: it starts on the default (#346).
-  it("adding a recent Spoolman item starts on the default layout", async () => {
+  it("adding a recent Spoolman item starts on Classic, never on a generic layout", async () => {
     recordRecent("spoolman", { id: "7", name: "TecBears Orange" });
     mockApi({});
     await renderApp({ path: "/integrations/spoolman" });
     await userEvent.click(screen.getByRole("button", { name: "Print TecBears Orange" }));
     expect(JSON.parse(localStorage.getItem(CART_KEY) ?? "[]")).toEqual([
-      { app: "spoolman", id: "7", name: "TecBears Orange", content_type: "qr_two_lines", copies: 1 },
+      { app: "spoolman", id: "7", name: "TecBears Orange", content_type: "spool_classic", copies: 1 },
     ]);
   });
 
@@ -186,6 +207,7 @@ describe("link to the app itself", () => {
     const link = await page().findByRole("link", { name: /Open Snipe-IT/ });
     expect(link).toHaveAttribute("href", "https://assets.example.invalid");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link.parentElement).toHaveTextContent("assets.example.invalid"); // the host stands next to the link (#204)
   });
 
   it("is left out when the deep link is not a web link in a known shape", async () => {

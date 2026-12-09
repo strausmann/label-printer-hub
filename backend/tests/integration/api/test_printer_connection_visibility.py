@@ -16,7 +16,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 from unittest.mock import AsyncMock
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import app.models  # noqa: F401
 import ptouch
@@ -24,6 +24,7 @@ import pytest
 import pytest_asyncio
 from app.models.printer import Printer
 from app.printer_backends.exceptions import PrinterOfflineError, StatusQueryFailedError
+from app.services.snmp_secret import default_box, seal_community
 from httpx import ASGITransport, AsyncClient
 from pysnmp.error import PySnmpError
 
@@ -78,7 +79,9 @@ async def hub(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Hub]:
         AsyncMock(side_effect=PROBE_ERROR),
     )
     async with _factory()() as s:
+        tape_id = uuid4()
         printer = Printer(
+            id=tape_id,
             name="Tape",
             slug="tape-visibility",
             model="PT-P750W",
@@ -86,7 +89,10 @@ async def hub(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Hub]:
             connection={
                 "host": HOST,
                 "port": 9100,
-                "snmp": {"discover": True, "community": "fake-community"},
+                "snmp": {  # stored sealed, as 1.8.0 stores it (#412)
+                    "discover": True,
+                    "community_sealed": seal_community(default_box(), tape_id, "fake-community"),
+                },
             },
         )
         s.add(printer)

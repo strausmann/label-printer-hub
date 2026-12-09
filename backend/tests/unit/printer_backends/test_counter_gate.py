@@ -24,8 +24,14 @@ pytestmark = pytest.mark.anyio
 
 _AT = datetime(2026, 11, 18, 9, 0, tzinfo=UTC)
 _BACKENDS: list[tuple[str, Callable[[], Any]]] = [
-    ("app.printer_backends.brother_ql_backend", lambda: BrotherQLBackend(host="192.0.2.31")),
-    ("app.printer_backends.ptouch_backend", lambda: PTouchBackend(host="192.0.2.32")),
+    (
+        "app.printer_backends.brother_ql_backend",
+        lambda: BrotherQLBackend(host="192.0.2.31", model_id="QL-820NWB"),
+    ),
+    (
+        "app.printer_backends.ptouch_backend",
+        lambda: PTouchBackend(host="192.0.2.32", model_id="PT-P750W"),
+    ),
 ]
 
 
@@ -197,13 +203,17 @@ async def test_a_test_print_asks_for_the_counter_in_its_own_read_before_sending(
     monkeypatch.setattr(f"{module}.query_preflight", _with_media(agent, module))
     if module.endswith("ptouch_backend"):
         monkeypatch.setattr(f"{module}._ptouch_print", lambda *a, **k: None)
-        backend = PTouchBackend(host="192.0.2.33", ipp_transport=_refusing_ipp())
+        backend = PTouchBackend(
+            host="192.0.2.33", model_id="PT-P750W", ipp_transport=_refusing_ipp()
+        )
         spec = TapeRegistry.lookup_pt(12, MediaType.LAMINATED)
         image = Image.new("1", (300, 76), 1)
     else:
         monkeypatch.setattr(f"{module}._helpers_send", lambda *a, **k: {"outcome": "sent"})
-        backend = BrotherQLBackend(host="192.0.2.34", ipp_transport=_refusing_ipp())
-        spec = TapeRegistry.lookup_ql(12, MediaType.CONTINUOUS_LENGTH_TAPE)
+        backend = BrotherQLBackend(
+            host="192.0.2.34", model_id="QL-820NWB", ipp_transport=_refusing_ipp()
+        )
+        spec = TapeRegistry.lookup_ql("QL-820NWB", 12, MediaType.CONTINUOUS_LENGTH_TAPE)
         image = Image.new("1", (300, 106), 1)
     await _reads(backend, COUNTER_REFUSALS_TO_STOP)
     assert agent.asked[-1] is True and not backend.send_state.ask_counter()

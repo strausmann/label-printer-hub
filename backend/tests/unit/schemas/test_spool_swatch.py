@@ -20,9 +20,14 @@ def _swatch(**kw: object) -> SpoolSwatch:
     return SpoolSwatch.model_validate(base)
 
 
+def test_swatch_accepts_material_and_defaults_none() -> None:
+    assert _swatch().material is None
+    assert _swatch(material="PETG").material == "PETG"
+
+
 def test_text_over_64_characters_is_refused() -> None:
     _swatch(vendor="x" * 64)
-    for name in ("vendor", "title", "color_name", "location", "lot"):
+    for name in ("vendor", "title", "color_name", "material", "location", "lot"):
         with pytest.raises(ValidationError):
             _swatch(**{name: "x" * 65})
 
@@ -105,3 +110,23 @@ def test_opened_must_be_a_real_date() -> None:
 def test_spool_id_is_at_least_one() -> None:
     with pytest.raises(ValidationError):
         _swatch(spool_id=0)
+
+
+def test_an_empty_material_is_left_out_of_every_dump() -> None:
+    """1.7.1's swatch refuses a ``material`` key (ADR 0034): ``None`` is omitted, a value stays."""
+    without = _swatch()
+    assert "material" not in without.model_dump()
+    assert "material" not in without.model_dump(mode="json")
+    assert "material" not in json.loads(without.model_dump_json())
+    assert "material" not in LabelData(source_app="manual", swatch=without).model_dump()["swatch"]
+    assert _swatch(material="PETG").model_dump()["material"] == "PETG"
+    assert SpoolSwatch.model_validate(without.model_dump()) == without  # the round trip holds
+
+
+def test_spool_id_is_bounded_like_a_spoolman_id() -> None:
+    """R2-1: Spoolman's ids are ``[0-9]{1,20}``; a 4299-digit id made the ``#<id>`` line cost
+    seconds to cut. The largest id is 20 digits, one more or a bare 0 is refused."""
+    assert _swatch(spool_id=10**20 - 1).spool_id == 10**20 - 1
+    for bad in (10**20, 10**4000, 0):
+        with pytest.raises(ValidationError):
+            _swatch(spool_id=bad)

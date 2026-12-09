@@ -30,7 +30,7 @@ export function SectionForm({ views, fields }: { views: SettingView[]; fields: F
 
   return (
     <form
-      className="flex max-w-xl flex-col gap-5"
+      className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         setSaved(false);
@@ -42,6 +42,7 @@ export function SectionForm({ views, fields }: { views: SettingView[]; fields: F
         });
       }}
     >
+      <div className="grid items-start gap-5 md:grid-cols-2">
       {fields.map((field) => {
         const view = views.find((v) => v.key === field.key);
         if (!view) return null;
@@ -60,6 +61,7 @@ export function SectionForm({ views, fields }: { views: SettingView[]; fields: F
           />
         );
       })}
+      </div>
       <div className="flex flex-col gap-2">
         <div>
           <Button type="submit" isDisabled={!dirty || invalid.length > 0 || save.isPending} className={PRIMARY_BUTTON}>

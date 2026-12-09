@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.print_errors import print_error_http, print_error_responses
+from app.api.tape_guard import require_tape_printer_http
 from app.auth.dependencies import (
     AuthContext,
     charge_lookup_fan_out,
@@ -22,7 +23,6 @@ from app.auth.dependencies import (
 from app.auth.scope_deps import require_print
 from app.db.session import get_session
 from app.models.print_batch import PrintBatch
-from app.models.printer import is_page_printer
 from app.printer_backends.exceptions import (
     ConflictingOrientationError,
     NoTapeLoadedError,
@@ -35,13 +35,13 @@ from app.repositories import print_batches as batches_repo
 from app.repositories import printers as printers_repo
 from app.schemas.print_batch import BatchRequest, BatchResponse
 from app.services.batch_dispatch import dispatch_batch
+from app.services.cut_resolution import backend_half_cut_supported, resolve_half_cut
 from app.services.print_error_codes import KNOWN_PRINT_ERROR_TYPES
 from app.services.print_queue import (
     MAX_LABELS_PER_TAPE_JOB,
     QUEUED_RUN_RETRY_AFTER_S,
     TooManyQueuedRunsError,
 )
-from app.sheets.errors import MediaKindMismatchError
 
 # SessionDep locally — Hub has no central app/api/deps.py module.
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -131,8 +131,7 @@ async def create_batch(
     check_printer_access(auth, printer.id)
 
     # 3b. Tape jobs only: a page printer (IPP) prints sheets, not tape labels.
-    if is_page_printer(printer):
-        raise MediaKindMismatchError().to_http()
+    require_tape_printer_http(printer)
 
     # 4. R3-Drift #10: backend_router direkt aus app.state — KEIN get_app_state.
     backend_router = getattr(http.app.state, "backend_router", None)
@@ -161,12 +160,14 @@ async def create_batch(
             },
         ) from err
 
-    # 6. Dispatch (half_cut: override takes precedence over backend capability)
-    backend_supports_half_cut: bool = getattr(backend, "half_cut_supported", False)
-    if body.half_cut_override is not None:
-        use_half_cut = body.half_cut_override and backend_supports_half_cut
-    else:
-        use_half_cut = backend_supports_half_cut
+    # 6. Dispatch. The one resolver decides the cut between the labels (D39): the override,
+    # else the printer's "Half cut by default", never on a backend without a half cutter.
+    use_half_cut = resolve_half_cut(
+        body.half_cut_override,
+        printer_default=bool(printer.cut_defaults_half_cut),
+        backend_supports=backend_half_cut_supported(backend),
+        labels=sum(max(1, int(item.options.copies)) for item in body.items),
+    )
 
     # Every item with a lookup is one integration call; the request's token pays for the first.
     # 429 here, before the printer is asked and before any lookup.

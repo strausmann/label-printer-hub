@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.models.printer import is_page_backend
 from app.printer_backends.ipp.client import validate_ipp_uri
+from app.printer_models.registry import ModelRegistry
 from app.schemas.label_layout import LayoutDefault, check_layout_defaults
 from app.sheets.text import sanitise_text
 
@@ -131,7 +132,8 @@ def check_trays(trays: list[TrayIn]) -> list[TrayIn]:
 _LAYOUT_DEFAULTS_DOC = (
     "Stored label layout per tape width in mm (#258), used when a print job names none: "
     '{"62": {"orientation": "across", "preset": "compact"}}. ``across`` and presets exist '
-    "for 62 mm only; a missing width uses the tape default (62 mm across/compact, else along). "
+    "for 62 and 102 mm only; a missing width uses the tape default (62 and 102 mm "
+    "across/compact, else along). "
     "Ignored for page printers."
 )
 
@@ -193,6 +195,10 @@ class PrinterCreatePayload(BaseModel):
                 raise ValueError("trays are only allowed for an ipp printer")
             if self.model is None:
                 raise ValueError("model is required for a tape printer")
+            if self.cut_defaults.half_cut and not ModelRegistry.half_cut_supported(self.model):
+                raise ValueError(
+                    f"{self.model} has no half cutter: cut_defaults.half_cut must be false"
+                )
         return self
 
 

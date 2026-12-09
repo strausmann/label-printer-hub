@@ -4,7 +4,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { PrinterStatus } from "./api";
 
-/** A roll in the printer that the hub cannot print on yet (#391: die-cut labels come in 1.8.0). */
+/** A roll in the printer that the hub cannot print on yet (#391; die-cut labels: #155, 1.10.0). */
 export interface UnsupportedRoll {
   kind: "die_cut";
   widthMm: number | null;

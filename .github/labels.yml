@@ -112,6 +112,10 @@
   color: "fbca04"
   description: "Waiting for more information from reporter"
 
+- name: "status:decision-needed"
+  color: "5319e7"
+  description: "Needs a decision record (ADR) by the maintainer before it is merged"
+
 - name: "status:in-progress"
   color: "0e8a16"
   description: "Someone is actively working on this"

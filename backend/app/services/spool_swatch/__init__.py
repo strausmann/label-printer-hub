@@ -15,7 +15,19 @@ One package, split by concern; this module re-exports the public names, so calle
 
 from __future__ import annotations
 
-from app.services.spool_swatch import font
+from app.services.spool_label import font
+from app.services.spool_label.font import (
+    ATKINSON_CAP_RATIO,
+    SWATCH_FONT_PATH,
+    draw_glyphs,
+    font_size,
+    glyph_advances_mm,
+    run_span_px,
+    swatch_font,
+    text_mm,
+    to_px,
+)
+from app.services.spool_label.text import clean_text
 from app.services.spool_swatch.draw import (
     SWATCH_ALONG_MIN_MM,
     SWATCH_TAPE_MARGIN_PX,
@@ -34,17 +46,6 @@ from app.services.spool_swatch.draw import (
     swatch_symbol,
     tape_box_hmm,
     tape_swatch_layout,
-)
-from app.services.spool_swatch.font import (
-    ATKINSON_CAP_RATIO,
-    SWATCH_FONT_PATH,
-    draw_glyphs,
-    font_size,
-    glyph_advances_mm,
-    run_span_px,
-    swatch_font,
-    text_mm,
-    to_px,
 )
 from app.services.spool_swatch.layout import (
     SwatchLayout,
@@ -70,7 +71,6 @@ from app.services.spool_swatch.text import (
     SWATCH_REFERENCE_VALUES,
     SWATCH_TEXTS,
     SwatchText,
-    clean_text,
     swatch_text,
 )
 

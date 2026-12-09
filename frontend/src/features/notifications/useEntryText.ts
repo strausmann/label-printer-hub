@@ -6,6 +6,8 @@ import { useLingui } from "@lingui/react/macro";
 import { useStoredJobErrorText } from "../jobs/jobErrorText";
 import { useFlagText } from "../printers/flags";
 import { useKindLabel, type PrinterKind } from "../printers/model";
+import { offlineDetailText } from "../printers/offlineDetail";
+import { useWiringWords } from "../printers/wiring";
 import { useReasonWord } from "../printers/reasons";
 import { useRollWords } from "../printers/roll";
 import type { Notification } from "./derive";
@@ -25,12 +27,13 @@ function detailOf(json: string | undefined): Record<string, unknown> | null {
 }
 
 export function useEntryText(): (entry: Pick<Notification, "textKey" | "values">) => string {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const kinds = useKindLabel();
   const reasonWord = useReasonWord();
   const flagText = useFlagText();
   const storedError = useStoredJobErrorText();
   const rollWords = useRollWords();
+  const wiringWords = useWiringWords();
 
   return ({ textKey, values }) => {
     const title = values.title || t`Label`;
@@ -87,6 +90,8 @@ export function useEntryText(): (entry: Pick<Notification, "textKey" | "values">
         const code = values.code ?? "";
         return t`${code} dimensions updated (verified)`;
       }
+      case "sheet_type.catalog_step_failed":
+        return t`Sheet types could not be linked to the catalog. The hub tries again on its next start.`;
       case "sheet_type.verified": {
         const code = values.code ?? "";
         return t`${code} marked as verified`;
@@ -95,11 +100,17 @@ export function useEntryText(): (entry: Pick<Notification, "textKey" | "values">
         const version = values.version ?? "";
         return version ? t`New version ${version} available` : t`New version available`;
       }
+      case "printer.not_wired": {
+        // The reason code in words ("the printer did not answer ..."); never the code itself.
+        const reason = wiringWords(values.wiring);
+        return t`${printer}: Not wired: ${reason}`;
+      }
       default: {
         if (textKey.startsWith("printer.")) {
           const kind = kinds[textKey.slice("printer.".length) as PrinterKind];
           if (kind) {
-            const more = [values.detail, ...(values.reasons ? values.reasons.split(",").map(reasonWord) : [])].filter(Boolean).join(" · ");
+            const detail = textKey === "printer.offline" ? offlineDetailText(values.detail ?? null, (d) => i18n._(d)) : values.detail;
+            const more = [detail, ...(values.reasons ? values.reasons.split(",").map(reasonWord) : [])].filter(Boolean).join(" · ");
             return more ? t`${printer}: ${kind} (${more})` : t`${printer}: ${kind}`;
           }
         }

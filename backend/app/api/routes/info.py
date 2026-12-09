@@ -21,6 +21,7 @@ from app.auth.scope_deps import require_admin
 from app.build_info import PROJECT_LICENSE, source_url
 from app.config import get_settings
 from app.db.session import get_session
+from app.integrations.base import SearchablePlugin
 from app.integrations.registry import IntegrationRegistry
 from app.observability.log_buffer import LOG_BUFFER, LOG_BUFFER_CAPACITY
 from app.schemas.info import Info, InfoAuth, InfoIntegration, LogEntry
@@ -51,7 +52,9 @@ def _integration_status() -> list[InfoIntegration]:
     plugins = IntegrationRegistry.all()
     return [
         InfoIntegration(
-            name=name, configured=bool(name in plugins and plugins[name].is_configured())
+            name=name,
+            configured=bool(name in plugins and plugins[name].is_configured()),
+            searchable=name in plugins and isinstance(plugins[name], SearchablePlugin),
         )
         for name in INTEGRATIONS
     ]
@@ -65,10 +68,8 @@ async def get_info(request: Request, db: SessionDep) -> Info:
     settings = get_settings()
     store = request.app.state.settings_store
     language = str(store.get("general.language"))
-    bootstrap_open = bool(
-        settings.bootstrap_admin_key.get_secret_value()
-        and not await ui_sessions.admin_key_exists(db)
-    )
+    first_run = not await ui_sessions.admin_key_exists(db)
+    bootstrap_open = bool(settings.bootstrap_admin_key.get_secret_value() and first_run)
     return Info(
         version=HUB_VERSION,
         revision=HUB_REVISION,
@@ -80,6 +81,7 @@ async def get_info(request: Request, db: SessionDep) -> Info:
         auth=InfoAuth(
             sso_configured=bool(settings.sso_trust_token),
             bootstrap_open=bootstrap_open,
+            first_run=first_run,
         ),
         features=dict(FEATURES),
         integrations=_integration_status(),

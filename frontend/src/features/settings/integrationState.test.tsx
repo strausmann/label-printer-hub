@@ -11,9 +11,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 const TEST_PATH = "POST /api/v1/settings/integrations/grocy/test";
 const CONFIGURED = [
-  { name: "snipeit" as const, configured: false },
-  { name: "grocy" as const, configured: true },
-  { name: "spoolman" as const, configured: false },
+  { name: "snipeit" as const, configured: false, searchable: false },
+  { name: "grocy" as const, configured: true, searchable: false },
+  { name: "spoolman" as const, configured: false, searchable: false },
 ];
 
 async function openGrocy(testResult: unknown, language: "en" | "de" = "en") {
@@ -81,18 +81,26 @@ describe("integration card state (#176)", () => {
     expect(await within(de).findByText("Verbindung fehlgeschlagen")).toBeVisible();
   });
 
+  it("a failed test says in words what to check, not the exception class (newcomer walkthrough)", async () => {
+    const card = await openGrocy({ ok: false, status: null, detail: "connection failed (ConnectError)" });
+    await userEvent.click(testButton(card));
+    const line = await resultLine(card);
+    expect(line).toHaveTextContent("The hub cannot connect to this address. Check the host name and the port, and that the hub's container can reach it.");
+    expect(line).not.toHaveTextContent("ConnectError");
+  });
+
   it("editing a field after a test drops the result: the header falls back to 'Configured'", async () => {
     const card = await openGrocy({ ok: false, status: null, detail: "timeout" });
     await userEvent.click(testButton(card));
     await within(card).findByText("Connection failed");
-    await userEvent.type(within(card).getByRole("textbox", { name: "URL" }), "x");
+    await userEvent.type(within(card).getByRole("textbox", { name: "Address the hub uses" }), "x");
     expect(within(card).queryByText("Connection failed")).toBeNull();
     expect(within(card).getByText("Configured")).toBeVisible();
   });
 
   it("a result for unsaved values does not claim the saved integration is connected", async () => {
     const card = await openGrocy({ ok: true, status: 200, detail: "ok" });
-    await userEvent.type(within(card).getByRole("textbox", { name: "URL" }), "https://grocy.example.invalid");
+    await userEvent.type(within(card).getByRole("textbox", { name: "Address the hub uses" }), "https://grocy.example.invalid");
     await userEvent.click(testButton(card));
     await resultLine(card);
     expect(within(card).queryByText("Connected")).toBeNull();

@@ -111,7 +111,8 @@ def _text(value: object) -> str | None:
     return cleaned or None
 
 
-def _hexes(filament: Mapping[str, Any]) -> tuple[str, ...]:
+def color_hexes(filament: Mapping[str, Any]) -> tuple[str, ...]:
+    """The filament's colours as upper-case ``RRGGBB`` codes (several: a multi-colour one)."""
     multi = filament.get("multi_color_hexes")
     raw = multi if isinstance(multi, str) and multi.strip() else filament.get("color_hex")
     if not isinstance(raw, str):
@@ -242,14 +243,18 @@ def _build(
     put("vendor", vendor)
     material = _guard(r, "material", lambda: _text(fil.get("material")))
     name = _guard(r, "name", lambda: _text(fil.get("name")))
-    bar, line = (material, name) if title_source == "material" else (name, material)
+    bar = material if title_source == "material" else name
     if bar is not None:
         fields["title"] = bar
-    if line is not None and line != bar:
-        fields["color_name"] = line
+    # The printed labels read the material and the filament name, whatever ``title_source`` says;
+    # ``title`` stays what the setting selects, for old clients and stored jobs.
+    if material is not None:
+        fields["material"] = material
+    if name is not None:
+        fields["color_name"] = name
     put("location", lambda: _text(payload.get("location")))
     put("lot", lambda: _text(payload.get("lot_nr")))
-    put("color_hexes", lambda: _hexes(fil) or None)
+    put("color_hexes", lambda: color_hexes(fil) or None)
 
     def nozzle() -> Any:
         if keys.nozzle and keys.nozzle in _obj(fil.get("extra")):

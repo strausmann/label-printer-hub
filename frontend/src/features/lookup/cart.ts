@@ -7,6 +7,7 @@ import { apiFetch } from "../../api/client";
 import type { components } from "../../api/schema.gen";
 import { watchBatch } from "../jobs/printWatch";
 import type { LayoutOptions } from "../layout/ql";
+import { isSpoolLabel, spoolLineContentType } from "./apps";
 
 export type BatchRead = components["schemas"]["BatchRead"];
 export type BatchResponse = components["schemas"]["BatchResponse"];
@@ -49,7 +50,7 @@ function isItem(value: unknown): value is CartItem {
 function readStored(): CartItem[] | null {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(CART_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter(isItem).map((i) => ({ ...i, copies: clampCopies(i.copies) })) : null;
+    return Array.isArray(parsed) ? parsed.filter(isItem).map((i) => ({ ...i, content_type: spoolLineContentType(i.app, i.content_type), copies: clampCopies(i.copies) })) : null;
   } catch {
     return null;
   }
@@ -133,12 +134,14 @@ const removeItems = (list: readonly SubmittedLine[]): void =>
 const clear = (): void => commit([]);
 const setCopies = (key: CartKey, copies: number): void =>
   mutate((stored) => stored.map((i) => (sameItem(i, key) ? { ...i, copies: clampCopies(copies) } : i)));
+const setContentType = (key: CartKey, contentType: ContentType): void =>
+  mutate((stored) => stored.map((i) => (sameItem(i, key) ? { ...i, content_type: contentType } : i)));
 
 /** The body item the batch endpoint takes: the server looks the item up again when it prints. */
 export const toBatchItem = (item: CartItem, layout?: LayoutOptions) => ({
   content_type: item.content_type,
   // The spool label ignores every direction; it is sent without one, so a mixed batch never conflicts (#346).
-  options: { copies: item.copies, ...(item.content_type === "spool_swatch" ? {} : layout) },
+  options: { copies: item.copies, ...(isSpoolLabel(item.content_type) ? {} : layout) },
   lookup: { app: item.app, identifier: item.id },
 });
 
@@ -167,6 +170,8 @@ export interface Cart {
   /** Takes out the copies a print took; copies or lines added meanwhile stay. */
   removeItems(list: readonly SubmittedLine[]): void;
   setCopies(key: CartKey, copies: number): void;
+  /** What one line prints (#383): its layout, as the item view picks it. */
+  setContentType(key: CartKey, contentType: ContentType): void;
   clear(): void;
   /** Sends every item as ONE batch to the printer. The cart empties only once the server accepted it. */
   print(printerKey: string, layout?: LayoutOptions): Promise<BatchRead>;
@@ -192,5 +197,5 @@ export function useCart(): Cart {
     },
     [client],
   );
-  return { items: shown, add, remove, removeItems, setCopies, clear, print };
+  return { items: shown, add, remove, removeItems, setCopies, setContentType, clear, print };
 }

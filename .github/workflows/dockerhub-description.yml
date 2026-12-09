@@ -5,7 +5,8 @@
 # repository docker.io/bstrausmann/labelyard.
 #
 # Runs when the README changes on main, or by hand. The action needs a personal
-# access token with Read, Write, Delete (DOCKERHUB_ADMIN_TOKEN); the push token
+# access token with Read, Write, Delete (DOCKERHUB_ADMIN_TOKEN) and the personal
+# username that owns it (DOCKERHUB_ADMIN_USERNAME); the organization push token
 # DOCKERHUB_TOKEN cannot edit repository metadata. Limits (from the action):
 # README 25,000 bytes, short description 100 bytes.
 
@@ -43,10 +44,86 @@ jobs:
           sparse-checkout: .github/dockerhub
           persist-credentials: false
 
+      # Checks sign-in, read and write one by one and names the cause of a
+      # failure (#444), the same check as Tesserarr's copy of this workflow. The
+      # push pair is only signed in, for the report. Request bodies reach curl on
+      # stdin or from a 0600 file (`--data-binary`), never inside a curl config;
+      # the config read with `curl -K -` carries only the Authorization header. No
+      # secret is an argument of any process, the session token is masked, and
+      # every response and body file lands in RUNNER_TEMP and is removed.
+      - name: Check the Docker Hub credentials
+        env:
+          PUSH_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          PUSH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          ADMIN_USERNAME: ${{ secrets.DOCKERHUB_ADMIN_USERNAME }}
+          ADMIN_TOKEN: ${{ secrets.DOCKERHUB_ADMIN_TOKEN }}
+          REPOSITORY: ${{ env.DOCKERHUB_NAMESPACE }}/labelyard
+        run: |
+          set -euo pipefail
+          if [ -z "$ADMIN_USERNAME" ] || [ -z "$ADMIN_TOKEN" ]; then
+            echo "::error::DOCKERHUB_ADMIN_USERNAME or DOCKERHUB_ADMIN_TOKEN is not set"
+            exit 1
+          fi
+          out="$RUNNER_TEMP/dockerhub-check.json"
+          patch="$RUNNER_TEMP/dockerhub-patch.json"
+          trap 'rm -f "$out" "$patch"' EXIT
+          # 0. The push pair, signed in for the report only.
+          push=$(jq -nc '{identifier: env.PUSH_USERNAME, secret: env.PUSH_TOKEN}' \
+            | curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+                --data-binary @- https://hub.docker.com/v2/auth/token || :)
+          echo "push pair sign-in: HTTP $push" | tee -a "$GITHUB_STEP_SUMMARY"
+          # 1. Login of the admin pair: jq reads identifier and secret from the
+          #    environment; the body reaches curl on stdin.
+          code=$(jq -nc '{identifier: env.ADMIN_USERNAME, secret: env.ADMIN_TOKEN}' \
+            | curl -sS -o "$out" -w '%{http_code}' -H 'Content-Type: application/json' \
+                --data-binary @- https://hub.docker.com/v2/auth/token || :)
+          if [ "$code" != "200" ]; then
+            echo "::error::login rejected (HTTP $code): DOCKERHUB_ADMIN_USERNAME must be the personal account that owns the personal access token in DOCKERHUB_ADMIN_TOKEN, not the organization $DOCKERHUB_NAMESPACE. Check that the token is active and not expired."
+            exit 1
+          fi
+          token=$(jq -r '.access_token // empty' "$out")
+          if [ -z "$token" ]; then
+            echo "::error::login answered 200 without a session token"
+            exit 1
+          fi
+          echo "::add-mask::$token"
+          echo "login: ok" | tee -a "$GITHUB_STEP_SUMMARY"
+          # 2. Read the repository; the Authorization header comes from stdin.
+          code=$(printf 'header = "Authorization: Bearer %s"\n' "$token" \
+            | curl -sS -o "$out" -w '%{http_code}' -K - "https://hub.docker.com/v2/repositories/$REPOSITORY/" || :)
+          case "$code" in
+            200) echo "read: ok" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            404)
+              echo "::error::repository $REPOSITORY not found (HTTP 404): create it on Docker Hub, or DOCKERHUB_ADMIN_USERNAME is not a member of the organization $DOCKERHUB_NAMESPACE"
+              exit 1 ;;
+            401|403)
+              echo "::error::repository $REPOSITORY not readable (HTTP $code): the personal access token needs the permission Read, Write, Delete, and its account access to $REPOSITORY"
+              exit 1 ;;
+            *)
+              echo "::error::reading $REPOSITORY failed (HTTP $code)"
+              exit 1 ;;
+          esac
+          # 3. Write: a PATCH that sets the short description to its current
+          #    value. The body is a 0600 file, stdin carries the header.
+          ( umask 077; jq -c '{description: (.description // "")}' "$out" > "$patch" )
+          code=$(printf 'header = "Authorization: Bearer %s"\n' "$token" \
+            | curl -sS -o "$out" -w '%{http_code}' -K - -X PATCH -H 'Content-Type: application/json' \
+                --data-binary @"$patch" "https://hub.docker.com/v2/repositories/$REPOSITORY/" || :)
+          unset token
+          case "$code" in
+            200) echo "write: ok" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            401|403)
+              echo "::error::repository $REPOSITORY not writable (HTTP $code). Organization access tokens cannot edit repository metadata (peter-evans/dockerhub-description#294); use a personal access token of an org member. The token needs the permission Read, Write, Delete, and its account the role Owner or a team with Admin on $REPOSITORY."
+              exit 1 ;;
+            *)
+              echo "::error::writing $REPOSITORY failed (HTTP $code)"
+              exit 1 ;;
+          esac
+
       - name: Update the description
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          username: ${{ secrets.DOCKERHUB_ADMIN_USERNAME }}
           password: ${{ secrets.DOCKERHUB_ADMIN_TOKEN }}
           repository: ${{ env.DOCKERHUB_NAMESPACE }}/labelyard
           short-description: "Labelyard — the self-hosted Label Printer Hub for all your labels"
