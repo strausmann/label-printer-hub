@@ -54,6 +54,12 @@ SCAN_TTL_S = 30.0
 #: ``LOOKUP_DEADLINE_S`` (15 s), so a slow Spoolman with a big collection still gets an answer.
 SCAN_BUDGET_S = 10.0
 
+#: Characters of each text field (vendor, filament, material, location, lot) a query is matched
+#: against. A hostile Spoolman can answer fields of megabytes; folding them again for every word of
+#: every search held the event loop for over a second (audit 1.8.0 run 1, R1-4). Real names are
+#: far shorter; what lies beyond the cap is not searched.
+SEARCH_FIELD_CHARS = 512
+
 #: The clock of the scan cache (seam for tests).
 _clock = time.monotonic
 
@@ -141,7 +147,9 @@ def _texts(spool: Mapping[str, Any]) -> str:
         spool.get("location"),
         spool.get("lot_nr"),
     )
-    return "\n".join(v for v in values if isinstance(v, str)).casefold()
+    # Each field is cut before it is joined and folded, so the work is bounded whatever Spoolman
+    # sends (:data:`SEARCH_FIELD_CHARS`).
+    return "\n".join(v[:SEARCH_FIELD_CHARS] for v in values if isinstance(v, str)).casefold()
 
 
 def _title(spool: Mapping[str, Any]) -> str:
@@ -260,11 +268,14 @@ class SpoolmanPlugin(StoreBoundPlugin):
             return SearchHits(hits=hits, total=total)
 
         scan = await self._scanned()
-        matched = [
-            (spool, spool_id)
-            for spool, spool_id in scan.spools
-            if all(term.matches(spool_id, _texts(spool)) for term in terms)
-        ]
+        # A spool's text is folded once, not once per word, and only when a word looks at it
+        # (an id range or ``#id`` does not).
+        reads_text = any(t.low is None and not t.id_only for t in terms)
+        matched = []
+        for spool, spool_id in scan.spools:
+            texts = _texts(spool) if reads_text else ""
+            if all(term.matches(spool_id, texts) for term in terms):
+                matched.append((spool, spool_id))
 
         named = {t.spool_id for t in terms if t.spool_id is not None}
         matched.sort(key=lambda found: (found[1] not in named, -found[1]))

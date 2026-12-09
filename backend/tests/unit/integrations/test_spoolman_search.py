@@ -498,3 +498,61 @@ async def test_a_full_blank_page_without_a_total_offers_more() -> None:
     assert found.total == 13  # the full page may be followed by more: one beyond what is read
     short = await bound(SpoolmanPlugin).search("", offset=10, limit=3)
     assert short.total == 12  # a short page is the end
+
+
+# -- audit 1.8.0 run 1, R1-4: the text of a spool is folded once, and bounded ------------------
+
+
+def _count_texts(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Spool ids whose search text was built, in order."""
+    built: list[int] = []
+    real = spoolman_plugin._texts
+
+    def counting(spool_data: Any) -> str:
+        built.append(spool_data["id"])
+        return real(spool_data)
+
+    monkeypatch.setattr(spoolman_plugin, "_texts", counting)
+    return built
+
+
+@respx.mock
+async def test_the_text_of_a_spool_is_built_once_however_many_words_the_query_has(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It was built again for every word (and a hostile Spoolman made each build slow)."""
+    serve(SPOOLS)
+    built = _count_texts(monkeypatch)
+    found = await bound(SpoolmanPlugin).search("bambu pla red basic", offset=0, limit=50)
+    assert ids(found) == ["12"]  # the answer is the one it always was
+    assert sorted(built) == sorted(s["id"] for s in SPOOLS)  # one build per spool, not per word
+
+
+@respx.mock
+async def test_a_query_of_ids_never_builds_the_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    serve(SPOOLS)
+    built = _count_texts(monkeypatch)
+    plugin = bound(SpoolmanPlugin)
+    assert ids(await plugin.search("10-12", offset=0, limit=50)) == ["12", "11", "10"]
+    assert ids(await plugin.search("#13", offset=0, limit=50)) == ["13"]
+    assert built == []  # ranges and ``#id`` words do not look at the text
+
+
+def test_the_text_of_a_spool_is_bounded_per_field_before_it_is_folded() -> None:
+    huge = "Zebra " + "a" * 1_000_000
+    texts = spoolman_plugin._texts(
+        spool(1, vendor=huge, name=huge, material=huge, location=huge, lot_nr=huge)
+    )
+    # Five fields, each cut to the cap, plus the four separators.
+    assert len(texts) == 5 * spoolman_plugin.SEARCH_FIELD_CHARS + 4
+    assert texts.startswith("zebra ")  # the part kept is the start, folded
+
+
+@respx.mock
+async def test_an_oversized_text_still_matches_a_word_in_its_first_part() -> None:
+    big = spool(7, "Acme", "Zebra " + "a" * 100_000 + " needle", "PLA")
+    serve([big, spool(6)])
+    plugin = bound(SpoolmanPlugin)
+    assert ids(await plugin.search("zebra", offset=0, limit=50)) == ["7"]
+    # What lies beyond the cap is not searched: the price of bounding the work.
+    assert ids(await plugin.search("needle", offset=0, limit=50)) == []
