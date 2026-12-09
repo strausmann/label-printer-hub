@@ -272,6 +272,27 @@ def test_basic_on_a_spool_only_width_needs_a_spool_number() -> None:
     assert exc.value.missing_fields == ("primary_id",)
 
 
+@pytest.mark.parametrize("tape", [38, 50, 54, 6, 12])
+@pytest.mark.parametrize("primary", ["\u00b2", "#\u0663", "\uff11\uff12", "9" * 21])
+def test_basic_refuses_an_id_that_is_no_ascii_spool_number(tape: int, primary: str) -> None:
+    """R2-2: ``"\u00b2".isdigit()`` is true and ``int()`` refuses it, so the answer was a 500; an
+    id past the 20 digits of a Spoolman id is no spool number either (``SpoolSwatch`` bound)."""
+    if tape in TAPE_GEOMETRY:
+        # P-touch: the id only decides the short QR code; it never raised, it must still draw
+        LayoutEngine().render(tape, BASIC, _basic(primary))
+        return
+    with pytest.raises(ContentTypeDataMismatchError) as exc:
+        LayoutEngine().render(tape, BASIC, _basic(primary))
+    assert exc.value.missing_fields == ("primary_id",)
+
+
+@pytest.mark.parametrize("tape", [38, 62])
+def test_basic_draws_a_title_whose_normal_form_is_longer_than_64_characters(tape: int) -> None:
+    """R2-2: 33 x U+0344 are 33 characters and 66 after NFC; cut before it, the swatch refused its
+    own color_name and the answer was a 500. The title is normalised first, then cut."""
+    LayoutEngine().render(tape, BASIC, _basic("12", "\u0344" * 33))
+
+
 def test_basic_refuses_a_tape_with_no_layout() -> None:
     with pytest.raises(UnsupportedTapeError) as exc:
         LayoutEngine().render(99, BASIC, _basic())
