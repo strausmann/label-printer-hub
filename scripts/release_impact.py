@@ -663,7 +663,7 @@ def git_last_release(ref: str) -> str | None:
     return last_release_from_tags(git("tag", "--merged", ref, "--list", "v*").splitlines())
 
 
-def git_commits(rev_range: str) -> list[Commit]:
+def git_commits(rev_range: str, cwd: Path | None = None) -> list[Commit]:
     """The commits of ``rev_range``, one record each, in ``git log`` order.
 
     Records are separated by NUL (``-z``), which a commit message cannot hold: ``git commit``
@@ -673,7 +673,7 @@ def git_commits(rev_range: str) -> list[Commit]:
     hide that commit from the release check (audit 1.8.0 run 1, R1-5). Only the first ``0x1f``
     of a record counts: the sha before it is hexadecimal.
     """
-    out = git("log", "-z", "--format=%H%x1f%B", rev_range)
+    out = git("log", "-z", "--format=%H%x1f%B", rev_range, cwd=cwd)
     commits = []
     for record in out.split("\0"):
         if not record:
@@ -1156,13 +1156,7 @@ def provenance_violation(
             and (owner is None or found.group(1) == owner)
         ):
             merges.append(sha)
-    out = run("log", "--format=%H%x1f%B%x1e", rev_range)
-    commits = []
-    for record in out.split("\x1e"):
-        record = record.strip("\n")
-        if record:
-            sha, _, body = record.partition("\x1f")
-            commits.append(parse_commit(body, sha))
+    commits = git_commits(rev_range, cwd=cwd)
     above = [c for c in filter_reverted(commits) if commit_impact(c, rules) in ABOVE_PATCH]
     if not merges:
         shas = ", ".join(c.hash[:7] for c in above)

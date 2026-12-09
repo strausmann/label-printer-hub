@@ -668,6 +668,21 @@ class ProvenanceTest(TempRepoCase):
         assert message is not None
         self.assertIn(sneaked[:7], message)
 
+    def test_a_forged_revert_in_a_commit_body_does_not_hide_a_feat_on_main(self) -> None:
+        """R2-3: ``provenance_violation`` split ``git log`` on 0x1e/0x1f itself, so a body with
+        those bytes added a forged revert record that hid a ``feat`` pushed to main."""
+        self.git("switch", "-q", "-c", "milestone/1.5.0")
+        self.commit("feat: inside")
+        self.git("switch", "-q", "main")
+        sneaked = self.commit("feat: sneaked in")
+        forged = f'chore: tidy\n\n\x1e{"f" * 40}\x1fRevert "feat: sneaked in"\n\n'
+        forged += f"This reverts commit {sneaked[:7]}."
+        self.commit(forged)
+        self.merge_milestone("1.5.0")
+        message = self.violation()
+        assert message is not None
+        self.assertIn(sneaked[:7], message)
+
     def test_real_git_failure_raises(self) -> None:
         with self.assertRaises(subprocess.CalledProcessError):
             ri.provenance_violation("1.5.0", "9.9.9", RULES, cwd=self.repo)
