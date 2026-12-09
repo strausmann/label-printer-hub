@@ -386,6 +386,7 @@ async def print_calibration_page(
         version = await ts.get_version(
             session, payload.detail["type_key"], payload.detail["version"]
         )
+        version_id = version.id  # read before the session's transaction ends
         choice: runs.CheckSheetChoice | None = None
         if body.check_sheet is not None:
             g = ts.version_geometry(version)
@@ -394,9 +395,7 @@ async def print_calibration_page(
             if passes:
                 payload.detail["passes_total"] = len(passes)
 
-        def page_codes(pass_no: int | None) -> list[dict[str, Any]]:
-            if pass_no is not None and pass_no > 1:
-                return []  # passes 2 and 3 draw no codes
+        def lay_out_page_codes(pass_no: int | None) -> list[dict[str, Any]]:
             drawn = payload
             if choice is not None and pass_no == 1 and choice.passes:
                 # Pass 1 is laid out with its crosses, not the full grid: its codes sit there.
@@ -412,13 +411,38 @@ async def print_calibration_page(
                 )
             return page.payload_layout(drawn).page_code_records()
 
+        # The layout measures every text of the page: it runs in a render slot, after the read
+        # transaction ended and before the run takes its write lock (ADR 0069; audit 1.8.0 run 1,
+        # R1-1). The only pass that draws codes is the first one: ``None`` without a check sheet,
+        # pass 1 of a new sheet; ``next`` prints pass 2 or 3, which draw none.
+        drawn_pass: int | None = None if choice is None else 1
+        codes_drawn: list[dict[str, Any]] = []
+        if choice is None or choice.mode == "new":
+            await session.commit()
+            codes_drawn = await _render_download(
+                lay_out_page_codes, drawn_pass, label=f"page-codes:{printer_id}", auth=auth
+            )
+
+        def page_codes(pass_no: int | None) -> list[dict[str, Any]]:
+            return codes_drawn if pass_no == drawn_pass else []  # passes 2 and 3 draw no codes
+
         async def submit(stamped: PagePayload, job_id: UUID) -> UUID:
             # The run number is known now: a page code that no longer fits is refused, never cut.
             page.check_run_codes(stamped)
             if isinstance(stamped.detail.get("pass_no"), int) and stamped.detail["pass_no"] > 1:
                 # The run line goes where pass 1 left room, under pass 1's correction (#449).
                 first = await first_pass_payload(session, UUID(stamped.detail["check_sheet_id"]))
-                box = page.later_run_line_box(stamped, first) if first is not None else None
+                box = (
+                    await _render_download(
+                        page.later_run_line_box,
+                        stamped,
+                        first,
+                        label=f"check-sheet-run-line:{printer_id}",
+                        auth=auth,
+                    )
+                    if first is not None
+                    else None
+                )
                 if box is not None:
                     stamped.detail["run_line_box"] = box
             new_id: UUID = await queue.submit_page_job(
@@ -434,7 +458,7 @@ async def print_calibration_page(
                 payload,
                 printer_id=printer_id,
                 kind="check_page" if body.corrected else "calibration_page",
-                type_version_id=version.id,
+                type_version_id=version_id,
                 actor=actor(auth),
                 submit=submit,
                 time_zone=time_zone,
@@ -627,17 +651,21 @@ async def get_open_check_sheet(
         # The slots pass 1 reserved, in the layout it was printed with.
         first = await first_pass_payload(session, sheet.check_sheet_id)
         # Each later pass as it would print now, with the tray's current correction: does the
-        # slot pass 1 reserved still land inside its printable area (review on #449)?
+        # slot pass 1 reserved still land inside its printable area (review on #449)? Pass 1 is
+        # laid out once for all of them, in a render slot after the read transaction ended
+        # (#405, ADR 0069; audit 1.8.0 run 1, R1-1).
         printed = {p.pass_no for p in sheet.passes}
-        fits: dict[int, bool] = {}
-        for pass_no in range(2, sheet.passes_total + 1):
-            later = payload.model_copy(
-                update={
-                    "detail": {**payload.detail, "passes_total": sheet.passes_total,
-                               "pass_no": pass_no}
-                }
-            )  # fmt: skip
-            fits[pass_no] = first is not None and page.later_run_line_box(later, first) is not None
+        fits: dict[int, bool] = dict.fromkeys(range(2, sheet.passes_total + 1), False)
+        if first is not None and fits:
+            await session.commit()
+            fits = await _render_download(
+                page.later_passes_fit,
+                payload,
+                first,
+                sheet.passes_total,
+                label=f"check-sheet-open:{printer_id}",
+                auth=auth,
+            )
         return sheet.model_copy(
             update={
                 "run_line_slots": sum(fits.values()),
@@ -1031,14 +1059,15 @@ async def download_probe_page(
 
 
 async def _render_download[T](
-    render: Callable[[PagePayload], T], payload: PagePayload, *, label: str, auth: AuthContext
+    render: Callable[..., T], *args: Any, label: str, auth: AuthContext
 ) -> T:
-    """Draw ``payload`` under the render slots (#358) and map their refusals to the answers the
-    download routes (and the page layout summary) document (504, 503, 429)."""
+    """Run ``render(*args)`` (it draws or lays a page out) under the render slots (#358) and map
+    their refusals to the answers the download routes, the page layout summary and the check-sheet
+    routes document (504, 503, 429)."""
     try:
         pdf: T = await render_slots.render_bounded(
             render,
-            payload,
+            *args,
             label=label,
             owner=render_slots.owner_of(auth.api_key_id, auth.session_id),
         )

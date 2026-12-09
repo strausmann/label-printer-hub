@@ -528,3 +528,65 @@ def redact_job_payload(
         if isinstance(id_cell, dict):
             _redact_label(id_cell.get("label_data"), ctx)
     return out
+
+
+def _rebase_label(label: Any, ctx: _Context) -> None:
+    """Move the codes of one stored label of a looked-up item onto its web address, in place.
+
+    The label's own ``qr_payload`` and every ``items[i].qr_payload`` follow the same rule as the
+    redaction (:func:`_longest_prefix`): a code under the integration's **internal** base is
+    rebased; a code already under its web address (also when that lies below the internal base)
+    and any other code stay. A label that is no looked-up item (``manual``, ``hub``) is not
+    touched: its code is the client's own.
+    """
+    if not isinstance(label, dict):
+        return
+    app = label.get("source_app")
+    if not isinstance(app, str) or app not in _lookup_apps():
+        return
+
+    def one(value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        match = _longest_prefix(value, [app], ctx)
+        if match is None:
+            return value
+        kind, name, rest = match
+        web = ctx.bases[name][1]
+        return web + rest if kind == "internal" and web else value
+
+    if "qr_payload" in label:
+        label["qr_payload"] = one(label["qr_payload"])
+    items = label.get("items")
+    if isinstance(items, list):
+        for row in items:
+            if isinstance(row, dict) and "qr_payload" in row:
+                row["qr_payload"] = one(row["qr_payload"])
+
+
+def rebased_job_payload(payload: dict[str, Any], settings: SettingsLike | None) -> dict[str, Any]:
+    """A copy of a stored job ``payload`` with the codes of its looked-up items on the web address.
+
+    A retry prints the stored label again. A job stored before the integration's ``web_url`` was
+    set holds the internal code (ADR 0033: what a first print prints follows the web address once
+    it is set), so a retry moves it onto the address the way a first print would
+    (audit 1.8.0 run 1, R1-3). The same walk as :func:`redact_job_payload`: the tape
+    ``label_data``, ``detail.cells[].label_data`` and ``detail.id_cell.label_data``. Without
+    settings or a web address the copy equals the payload; the stored payload is never changed.
+    """
+    out = copy.deepcopy(payload)
+    if settings is None:
+        return out
+    ctx = _build_context(settings)  # once for every code
+    _rebase_label(out.get("label_data"), ctx)
+    detail = out.get("detail")
+    if isinstance(detail, dict):
+        cells = detail.get("cells")
+        if isinstance(cells, list):
+            for cell in cells:
+                if isinstance(cell, dict):
+                    _rebase_label(cell.get("label_data"), ctx)
+        id_cell = detail.get("id_cell")
+        if isinstance(id_cell, dict):
+            _rebase_label(id_cell.get("label_data"), ctx)
+    return out

@@ -664,14 +664,22 @@ def git_last_release(ref: str) -> str | None:
 
 
 def git_commits(rev_range: str) -> list[Commit]:
-    out = git("log", "--format=%H%x1f%B%x1e", rev_range)
+    """The commits of ``rev_range``, one record each, in ``git log`` order.
+
+    Records are separated by NUL (``-z``), which a commit message cannot hold: ``git commit``
+    refuses it, and for an object written by hand ``git log`` ends the message at the NUL. The
+    record separators of an earlier reader (``0x1e`` and ``0x1f``) are ordinary bytes a body may
+    contain, so a body could add a forged record, such as a revert of a real ``feat`` commit, and
+    hide that commit from the release check (audit 1.8.0 run 1, R1-5). Only the first ``0x1f``
+    of a record counts: the sha before it is hexadecimal.
+    """
+    out = git("log", "-z", "--format=%H%x1f%B", rev_range)
     commits = []
-    for record in out.split("\x1e"):
-        record = record.strip("\n")
+    for record in out.split("\0"):
         if not record:
             continue
         sha, _, body = record.partition("\x1f")
-        commits.append(parse_commit(body, sha))
+        commits.append(parse_commit(body.rstrip("\n"), sha))
     return commits
 
 
