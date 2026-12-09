@@ -235,12 +235,19 @@ def _ellipsize(line: SpoolLine, cap_mm: float, width_mm: float) -> SpoolLine:
     weight = _weight(line)
     if text_mm(line.text, weight, cap_mm) <= width_mm:
         return line
+    # The longest prefix that fits with the ellipsis, by bisection: a prefix is never wider than a
+    # longer one, so "fits" is monotone and O(log n) measurements find the cut. A character-by-
+    # character loop measured the whole shrinking line each time, O(n^2) (audit 1.8.0 run 2, R2-1).
     text = line.text
-    while text:
-        text = text[:-1].rstrip()
-        if text_mm(text + ELLIPSIS, weight, cap_mm) <= width_mm:
-            return SpoolLine(text + ELLIPSIS, line.bold)
-    return SpoolLine(ELLIPSIS, line.bold)
+    low, high = 0, len(text) - 1  # prefix lengths; low is known to fit as a bare ellipsis
+    while low < high:
+        mid = (low + high + 1) // 2
+        if text_mm(text[:mid].rstrip() + ELLIPSIS, weight, cap_mm) <= width_mm:
+            low = mid
+        else:
+            high = mid - 1
+    cut = text[:low].rstrip()
+    return SpoolLine(cut + ELLIPSIS, line.bold)
 
 
 def render_spool_label(
