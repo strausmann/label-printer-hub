@@ -41,10 +41,10 @@ A QR code of version *v* is `17 + 4v` modules wide. Every module needs at least 
 | P-touch 12 mm TZe | QR drawn on a 300 dpi canvas (106 px high) and scaled down | **Printed, failed** — the top 2–3 modules were cut off, not scannable | 2026-06-03; fixed by rendering at the printer's 180 dpi (70 dots) |
 | P-touch 18 mm and 24 mm TZe | `qr_two_lines` | **Calculated** — geometry scaled from 12 mm by dot ratio, not smoke-tested yet | `TAPE_GEOMETRY`, [#101](https://github.com/strausmann/labelyard/issues/101) |
 | QL 12 mm DK roll | Text and QR with two lines | **Open** — not printed yet | [#381](https://github.com/strausmann/labelyard/issues/381) |
-| P-touch 9 mm TZe | Full Spoolman link | **Decided**, not printed yet | ADR 0071 (milestone 1.8.0) |
-| P-touch 6 mm TZe | Spoolman short code `WEB+SPOOLMAN:S-<id>` (QR version 1) | **Decided**, decodes in the render test, not printed yet | ADR 0071 |
-| P-touch 6 mm TZe | Full URL | **Not feasible (calculated)** — fewer than one dot per module | ADR 0071, rejected alternatives |
-| P-touch 3.5 mm TZe | — | No QR code | ADR 0071 |
+| P-touch 9 mm TZe | Full Spoolman link | **Decided**, not printed yet | [ADR 0071](../decisions/0071-spool-labels-offer-only-spool-layouts.md) |
+| P-touch 6 mm TZe | Spoolman short code `WEB+SPOOLMAN:S-<id>` (QR version 1) | **Decided**, decoded from the rendered bitmap by `test_on_6_mm_the_qr_code_holds_the_short_code_and_decodes` in `backend/tests/unit/services/test_spool_label_narrow.py`; not printed yet | [ADR 0071](../decisions/0071-spool-labels-offer-only-spool-layouts.md) |
+| P-touch 6 mm TZe | Full URL | **Not feasible (calculated)** — fewer than one dot per module | [ADR 0071](../decisions/0071-spool-labels-offer-only-spool-layouts.md), rejected alternatives |
+| P-touch 3.5 mm TZe | — | No QR code | [ADR 0071](../decisions/0071-spool-labels-offer-only-spool-layouts.md); `test_on_3_5_mm_there_is_no_qr_code_and_the_text_starts_at_the_front` |
 
 ## Text
 
