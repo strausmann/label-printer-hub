@@ -169,3 +169,66 @@ def test_qr_mask_is_passed_through() -> None:
     assert a.size == b.size
     assert a.tobytes() != b.tobytes()
     assert decode(a) == decode(b) == [SAMPLE_URL]
+
+
+# --- _ellipsize: the cut costs O(log n) measurements, not O(n) (audit 1.8.0 run 2, R2-1) ----------
+
+
+def _linear_ellipsize(text: str, width_mm: float, measure) -> str:  # type: ignore[no-untyped-def]
+    """The reference cut: drop one character at a time (what the old loop did)."""
+    from app.services.spool_label.draw import ELLIPSIS
+
+    if measure(text) <= width_mm:
+        return text
+    while text:
+        text = text[:-1].rstrip()
+        if measure(text + ELLIPSIS) <= width_mm:
+            return text + ELLIPSIS
+    return ELLIPSIS
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "#" + "7" * 40,
+        "Prusament PETG Carbon Fibre  Black  Edition",
+        "i" * 60,
+        "W" * 60,
+        "a b " * 15,
+    ],
+)
+@pytest.mark.parametrize("width_mm", [3.0, 8.0, 20.0, 45.0])
+def test_ellipsize_cuts_where_the_character_by_character_cut_did(
+    text: str, width_mm: float
+) -> None:
+    from app.services.spool_label import draw, font
+    from app.services.spool_label.lines import SpoolLine
+
+    cap = 2.0
+    line = SpoolLine(text, True)
+    expected = _linear_ellipsize(text, width_mm, lambda t: font.text_mm(t, 700, cap))
+    assert draw._ellipsize(line, cap, width_mm).text == expected
+
+
+def test_ellipsize_measures_a_very_long_line_a_logarithmic_number_of_times(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R2-1: a 4299-digit id took ~21 s, because every dropped character was measured again. The
+    test counts measurements (no clock): about two dozen for 4000 characters, not 4000."""
+    from app.services.spool_label import draw, font
+    from app.services.spool_label.lines import SpoolLine
+
+    real = font.text_mm
+    calls = 0
+
+    def counting(text: str, weight: object, cap_mm: float) -> float:
+        nonlocal calls
+        calls += 1
+        return real(text, weight, cap_mm)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(draw, "text_mm", counting)
+    out = draw._ellipsize(SpoolLine("#" + "9" * 4000, True), 2.0, 30.0)
+
+    assert out.text.endswith(draw.ELLIPSIS)
+    assert real(out.text, 700, 2.0) <= 30.0
+    assert calls <= 2 * 13 + 4  # 2 * ceil(log2 4001) + the first fit test and slack

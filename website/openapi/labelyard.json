@@ -10505,6 +10505,7 @@
             "title": "Pressure Advance"
           },
           "spool_id": {
+            "maximum": 1e+20,
             "minimum": 1.0,
             "title": "Spool Id",
             "type": "integer"
@@ -16860,11 +16861,17 @@
           "422": {
             "description": "Data missing required fields, or QR payload too long"
           },
+          "429": {
+            "description": "A render of this key is in progress (`too-many-previews`)"
+          },
           "502": {
             "description": "``item``: the integration failed or could not be reached"
           },
           "503": {
-            "description": "``item``: the integration is not configured"
+            "description": "``item``: the integration is not configured, or no render slot is free (`render-unavailable`)"
+          },
+          "504": {
+            "description": "The preview took too long to draw (`render-timeout`)"
           }
         },
         "security": [

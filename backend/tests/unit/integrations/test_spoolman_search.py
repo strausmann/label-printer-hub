@@ -10,6 +10,7 @@ over the spools Spoolman lists, word by word. All hosts are fake.
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 import httpx
@@ -556,3 +557,51 @@ async def test_an_oversized_text_still_matches_a_word_in_its_first_part() -> Non
     assert ids(await plugin.search("zebra", offset=0, limit=50)) == ["7"]
     # What lies beyond the cap is not searched: the price of bounding the work.
     assert ids(await plugin.search("needle", offset=0, limit=50)) == []
+
+
+# -- audit 1.8.0 run 2, R2-4: the text is folded once per scan, off the event loop --------------
+
+
+@respx.mock
+async def test_the_text_of_a_spool_is_built_once_per_scan_not_once_per_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every search folded the 2000 spools of the scan again: with a hostile Spoolman 0.15 to
+    0.65 s each. Counted by builds, not by time: three searches on one scan build N texts."""
+    serve(SPOOLS)
+    built = _count_texts(monkeypatch)
+    plugin = bound(SpoolmanPlugin)
+    for query in ("bambu", "pla red", "zzz-no-match"):
+        await plugin.search(query, offset=0, limit=50)
+    assert sorted(built) == sorted(s["id"] for s in SPOOLS)
+
+
+@respx.mock
+async def test_a_new_scan_folds_its_own_spools(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The folded text belongs to the scan: a scan read again (TTL) builds from its own spools."""
+    serve(SPOOLS)
+    built = _count_texts(monkeypatch)
+    plugin = bound(SpoolmanPlugin)
+    await plugin.search("bambu", offset=0, limit=50)
+    monkeypatch.setattr(spoolman_plugin, "_clock", lambda: time.monotonic() + 3600)
+    await plugin.search("bambu", offset=0, limit=50)
+    assert len(built) == 2 * len(SPOOLS)
+
+
+@respx.mock
+async def test_the_text_is_folded_off_the_event_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+
+    serve(SPOOLS)
+    main = threading.get_ident()
+    where: list[int] = []
+    real = spoolman_plugin._texts
+
+    def noting(spool_data: Any) -> str:
+        where.append(threading.get_ident())
+        return real(spool_data)
+
+    monkeypatch.setattr(spoolman_plugin, "_texts", noting)
+    await bound(SpoolmanPlugin).search("bambu", offset=0, limit=50)
+    assert where
+    assert main not in where

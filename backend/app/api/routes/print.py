@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import logging
 from typing import Annotated, Any
@@ -31,6 +30,7 @@ from app.schemas.label_layout import LabelOrientation, QlLayoutPreset
 from app.schemas.print_request import LOOKUP_IDENTIFIER_MAX, PrintRequest, RawLabelData
 from app.schemas.print_response import PrintJobResponse
 from app.schemas.render_check import RenderCheckRequest, RenderCheckResponse
+from app.services import render_slots
 from app.services.layout_engine import LayoutEngine
 from app.services.lookup_service import AppLookupService
 from app.services.print_error_codes import KNOWN_PRINT_ERROR_TYPES
@@ -207,6 +207,13 @@ class _PreviewRequest(BaseModel):
     print of it carries; ``data.qr_payload`` is then ignored. Omitted: ``data`` as sent."""
 
 
+def _render_refused(status_code: int, code: str, message: str) -> JSONResponse:
+    """The answer when no render slot serves the preview (the envelope of this route)."""
+    return JSONResponse(
+        status_code=status_code, content={"error_code": code, "error_message": message}
+    )
+
+
 @render_router.post(
     "/render/preview",
     tags=["print"],
@@ -254,8 +261,15 @@ class _PreviewRequest(BaseModel):
         404: {"description": "``item`` names an item the integration does not have"},
         409: {"description": "Unsupported tape width or orientation"},
         422: {"description": "Data missing required fields, or QR payload too long"},
+        429: {"description": "A render of this key is in progress (`too-many-previews`)"},
         502: {"description": "``item``: the integration failed or could not be reached"},
-        503: {"description": "``item``: the integration is not configured"},
+        503: {
+            "description": (
+                "``item``: the integration is not configured, or no render slot is free "
+                "(`render-unavailable`)"
+            )
+        },
+        504: {"description": "The preview took too long to draw (`render-timeout`)"},
     },
 )
 async def render_preview(
@@ -313,17 +327,33 @@ async def render_preview(
         image.save(buf, format="PNG")
         return buf.getvalue()
 
-    # asyncio.to_thread: render() + image.save() are CPU-bound (QR generation,
-    # font rendering, PNG encoding). Offloading to a thread pool prevents blocking
-    # the event loop during heavy rendering.
+    # The draw is CPU-bound (QR generation, font rendering, PNG encoding), so it runs in a thread
+    # under a render slot (``render_slots``): a preview of a hostile label can no longer fill the
+    # shared thread pool, and a key with a stuck render is refused (audit 1.8.0 run 2, R2-1).
     # Errors are raised from the thread and re-raised here for structured handling.
     # NOTE: We do NOT expose str(exc) directly to the client — CodeQL CWE-209:
     # raw exception strings may contain stack trace fragments or internal paths.
     try:
-        png_bytes = await asyncio.to_thread(_render)
+        png_bytes: bytes = await render_slots.render_bounded(
+            _render,
+            label="tape preview",
+            owner=render_slots.owner_of(_auth.api_key_id, _auth.session_id),
+        )
     except KNOWN_PRINT_ERROR_TYPES as exc:
         # The shared table (#378): fixed texts, structured detail in ``error_detail``.
         return print_error_response(exc, http)
+    except render_slots.RenderTimeoutError:
+        return _render_refused(504, "render-timeout", "The preview took too long to draw.")
+    except render_slots.RenderUnavailableError:
+        return _render_refused(
+            503, "render-unavailable", "The hub cannot draw a preview right now. Try again later."
+        )
+    except render_slots.OwnerRenderStuckError:
+        return _render_refused(
+            429,
+            "too-many-previews",
+            "A render of this key is in progress. Try again later.",
+        )
 
     headers = {QR_WITHHELD_HEADER: "withheld"} if withheld else {}
     if fallback is not None:

@@ -217,25 +217,32 @@ def test_box_check_matches_drawing(key: str, ct: ContentType, dpi: int, payload_
     assert accepted == drew
 
 
+_NAMES = {"primary_id": "#49", "title": "PETG-CF"}
+
+
 def test_preview_cache_key_separates_classic_and_tower() -> None:
     from app.sheets.cell_render import BoxHmm
 
     box = BoxHmm(0, 0, 6150, 3610)
-    classic = print_service.spool_cell_key(spool(), SAMPLE_URL, "classic", box, 300)
-    tower = print_service.spool_cell_key(spool(), SAMPLE_URL, "tower", box, 300)
+    classic = print_service.spool_cell_key(spool(), SAMPLE_URL, "classic", box, 300, **_NAMES)
+    tower = print_service.spool_cell_key(spool(), SAMPLE_URL, "tower", box, 300, **_NAMES)
     assert classic != tower
-    assert classic == print_service.spool_cell_key(spool(), SAMPLE_URL, "classic", box, 300)
+    assert classic == print_service.spool_cell_key(
+        spool(), SAMPLE_URL, "classic", box, 300, **_NAMES
+    )
 
 
 def test_preview_cache_misses_after_version_bump(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.sheets.cell_render import BoxHmm
 
     box = BoxHmm(0, 0, 6150, 3610)
-    before = print_service.spool_cell_key(spool(), SAMPLE_URL, "classic", box, 300)
+    before = print_service.spool_cell_key(spool(), SAMPLE_URL, "classic", box, 300, **_NAMES)
     monkeypatch.setattr(
         print_service, "SPOOL_LABEL_LAYOUT_VERSION", print_service.SPOOL_LABEL_LAYOUT_VERSION + 1
     )
-    assert print_service.spool_cell_key(spool(), SAMPLE_URL, "classic", box, 300) != before
+    assert (
+        print_service.spool_cell_key(spool(), SAMPLE_URL, "classic", box, 300, **_NAMES) != before
+    )
     assert print_service.SPOOL_LABEL_LAYOUT_VERSION >= 2
 
 
@@ -247,4 +254,43 @@ def test_swatch_and_classic_have_one_preview_entry_each() -> None:
     for ct in (ContentType.SPOOL_SWATCH, ContentType.SPOOL_CLASSIC):
         job = print_service._CellJob(1, ct, _label(), 0)
         print_service._render_cell(DEFAULT_CELL_RENDERER, box, job, 300)
+    assert len(print_service.SPOOL_PREVIEW_CACHE) == 2
+
+
+def test_preview_cache_key_separates_the_id_and_the_title() -> None:
+    """The key named only the swatch; a cell that reads the id or the title of the label data would
+    have been served from another label's entry."""
+    from app.sheets.cell_render import BoxHmm
+
+    box = BoxHmm(0, 0, 6150, 3610)
+
+    def key(**names: str | None) -> str:
+        return print_service.spool_cell_key(spool(), SAMPLE_URL, "classic", box, 300, **names)
+
+    base = key(primary_id="#49", title="PETG-CF")
+    assert key(primary_id="#49", title="PETG-CF") == base
+    assert key(primary_id="#50", title="PETG-CF") != base
+    assert key(primary_id="#49", title="PLA Basic") != base
+    assert key(primary_id=None, title="PETG-CF") != base
+
+
+def test_two_requests_with_one_swatch_and_another_title_get_their_own_cell() -> None:
+    """Through the cache itself: a renderer that draws the title, the same swatch twice."""
+    from app.sheets.cell_render import BoxHmm, CellImage
+    from PIL import ImageDraw
+
+    class TitleRenderer:
+        def render(self, *, box_w_mm, box_h_mm, dpi, content_type, data):  # type: ignore[no-untyped-def]
+            image = Image.new("L", (60, 40), 255)
+            ImageDraw.Draw(image).text((2, 2), data.title or "", fill=0)
+            return CellImage(image, False)
+
+    print_service.SPOOL_PREVIEW_CACHE.clear()
+    box = BoxHmm(0, 0, 6150, 3610)
+    cells = []
+    for title in ("PETG-CF", "PLA Basic"):
+        data = _label().model_copy(update={"title": title})
+        job = print_service._CellJob(1, ContentType.SPOOL_CLASSIC, data, 0)
+        cells.append(print_service._render_cell(TitleRenderer(), box, job, 300))  # type: ignore[arg-type]
+    assert cells[0].image.tobytes() != cells[1].image.tobytes()
     assert len(print_service.SPOOL_PREVIEW_CACHE) == 2

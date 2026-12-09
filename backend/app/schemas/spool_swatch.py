@@ -30,6 +30,9 @@ from app.sheets.text import sanitise_text
 
 SWATCH_TEXT_MAX = 64
 SWATCH_HEXES_MAX = 16
+SPOOL_ID_MAX = 10**20 - 1
+"""The largest spool id: Spoolman's ids are ``[0-9]{1,20}`` (the plugin's id pattern). A longer
+one would only make the ``#<id>`` line expensive to cut (audit 1.8.0 run 2, R2-1)."""
 
 _HEX = re.compile(r"[0-9A-F]{6}")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -68,7 +71,7 @@ class SpoolSwatch(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
 
-    spool_id: int = Field(ge=1)
+    spool_id: int = Field(ge=1, le=SPOOL_ID_MAX)
     language: Literal["en", "de"] = "en"
     vendor: _Text | None = None
     title: _Text | None = None

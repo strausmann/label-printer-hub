@@ -10649,6 +10649,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description A render of this key is in progress (`too-many-previews`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description ``item``: the integration failed or could not be reached */
             502: {
                 headers: {
@@ -10656,8 +10663,15 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description ``item``: the integration is not configured */
+            /** @description ``item``: the integration is not configured, or no render slot is free (`render-unavailable`) */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The preview took too long to draw (`render-timeout`) */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

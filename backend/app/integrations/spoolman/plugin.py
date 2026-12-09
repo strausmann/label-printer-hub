@@ -68,7 +68,7 @@ class _ConfigChangedError(Exception):
     """The Spoolman address changed while a scan was reading its pages."""
 
 
-@dataclass(frozen=True)
+@dataclass
 class _Scan:
     """The newest spools of one Spoolman address, read at one moment."""
 
@@ -77,6 +77,9 @@ class _Scan:
     spools: tuple[tuple[Mapping[str, Any], int], ...]
     #: Spoolman has more spools than were read (the cap stopped the scan).
     truncated: bool
+    #: The folded search text of each spool, in the order of ``spools``; built by the first search
+    #: that looks at the text, and kept as long as the scan is (audit 1.8.0 run 2, R2-4).
+    texts: tuple[str, ...] | None = None
 
 
 #: ``41-50``, ``#41-#50``, ``41..50`` or with an en dash, standing alone: the spools with these ids.
@@ -204,6 +207,7 @@ class SpoolmanPlugin(StoreBoundPlugin):
         self._scan: _Scan | None = None
         # One scan at a time: searches arriving together wait for it and then share it.
         self._scan_lock = asyncio.Lock()
+        self._fold_lock = asyncio.Lock()
 
     async def lookup(self, spool_id: str) -> LabelData:
         """Return LabelData for `spool_id`, or raise SpoolmanNotFoundError."""
@@ -268,12 +272,13 @@ class SpoolmanPlugin(StoreBoundPlugin):
             return SearchHits(hits=hits, total=total)
 
         scan = await self._scanned()
-        # A spool's text is folded once, not once per word, and only when a word looks at it
-        # (an id range or ``#id`` does not).
+        # A spool's text is folded once per scan, not once per search or per word, and only when a
+        # word looks at it (an id range or ``#id`` does not).
         reads_text = any(t.low is None and not t.id_only for t in terms)
+        folded = await self._folded(scan) if reads_text else None
         matched = []
-        for spool, spool_id in scan.spools:
-            texts = _texts(spool) if reads_text else ""
+        for index, (spool, spool_id) in enumerate(scan.spools):
+            texts = folded[index] if folded is not None else ""
             if all(term.matches(spool_id, texts) for term in terms):
                 matched.append((spool, spool_id))
 
@@ -284,6 +289,20 @@ class SpoolmanPlugin(StoreBoundPlugin):
             total=len(matched),
             truncated=scan.truncated,
         )
+
+    async def _folded(self, scan: _Scan) -> tuple[str, ...]:
+        """The search text of every spool of ``scan``, folded once and then kept with the scan.
+
+        The folding runs in a worker thread: a hostile Spoolman's 2000 spools of 2500 characters
+        held the event loop for up to 0.65 s per search (audit 1.8.0 run 2, R2-4). The lock makes
+        searches that arrive together wait for the one that folds.
+        """
+        async with self._fold_lock:
+            if scan.texts is None:
+                scan.texts = await asyncio.to_thread(
+                    lambda: tuple(_texts(spool) for spool, _ in scan.spools)
+                )
+            return scan.texts
 
     async def _scanned(self) -> _Scan:
         """The newest spools, from the scan of the last :data:`SCAN_TTL_S` seconds if there is one.

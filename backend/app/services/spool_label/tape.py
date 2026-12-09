@@ -21,6 +21,7 @@ the tape; a P-touch Tower is drawn upright and turned 90 degrees counter-clockwi
 from __future__ import annotations
 
 import math
+import unicodedata
 from typing import Final
 
 from PIL import Image
@@ -28,7 +29,7 @@ from PIL import Image
 from app.printer_backends.exceptions import ContentTypeDataMismatchError, UnsupportedTapeError
 from app.schemas.content_type import ContentType, SpoolKind
 from app.schemas.label_data import LabelData
-from app.schemas.spool_swatch import SpoolSwatch
+from app.schemas.spool_swatch import SPOOL_ID_MAX, SpoolSwatch
 from app.schemas.tape_geometry import GEOMETRY_DPI, TAPE_GEOMETRY
 from app.services.spool_label.draw import (
     QR_MIN_MODULE_PX_PTOUCH,
@@ -141,6 +142,15 @@ def render_tape_spool_label(
     return upright.transpose(Image.Transpose.ROTATE_90)
 
 
+def _spool_number(digits: str) -> int | None:
+    """``digits`` as a spool id, or ``None`` if it is none: ASCII digits only (``"\u00b2"`` passes
+    ``isdigit()`` and then breaks ``int()``), one or more, and no more than ``SPOOL_ID_MAX``."""
+    if not (digits.isascii() and digits.isdigit()):
+        return None
+    number = int(digits)
+    return number if 1 <= number <= SPOOL_ID_MAX else None
+
+
 def render_tape_spool_basic(data: LabelData, tape_mm: int) -> Image.Image:
     """``spool_basic`` (#503): the QR code, ``#<id>`` and the spool's name on ``tape_mm``.
 
@@ -165,15 +175,19 @@ def render_tape_spool_basic(data: LabelData, tape_mm: int) -> Image.Image:
     digits = shown.lstrip("#")
     if tape_mm in TAPE_GEOMETRY:
         # P-touch: 3.5 mm without a QR code, 6 mm with Spoolman's short code (#503)
-        spool_id = int(digits) if digits.isdigit() and int(digits) >= 1 else None
+        spool_id = _spool_number(digits)
         wanted = tape_qr_payload(mapped.qr_payload or "", spool_id, tape_mm)
         if wanted is None:
             return LayoutEngine()._render_text_two_lines(TAPE_GEOMETRY[tape_mm], mapped)
         mapped = mapped.model_copy(update={"qr_payload": wanted})
         return LayoutEngine()._render_qr_two_lines(TAPE_GEOMETRY[tape_mm], mapped)
-    if not digits.isdigit() or int(digits) < 1:
+    number = _spool_number(digits)
+    if number is None:
         raise ContentTypeDataMismatchError(
             content_type="spool_basic", missing_fields=("primary_id",)
         )
-    swatch = SpoolSwatch(spool_id=int(digits), color_name=(data.title or "")[:64] or None)
+    # Normalised before it is cut: the swatch normalises last, and a character such as U+0344
+    # grows by it, so a title cut at 64 first can be longer than 64 once the swatch has it.
+    title = unicodedata.normalize("NFC", data.title or "")[:64]
+    swatch = SpoolSwatch(spool_id=number, color_name=title or None)
     return render_tape_spool_label(swatch, data.qr_payload or "", tape_mm, "classic")

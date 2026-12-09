@@ -121,3 +121,12 @@ def test_an_empty_material_is_left_out_of_every_dump() -> None:
     assert "material" not in LabelData(source_app="manual", swatch=without).model_dump()["swatch"]
     assert _swatch(material="PETG").model_dump()["material"] == "PETG"
     assert SpoolSwatch.model_validate(without.model_dump()) == without  # the round trip holds
+
+
+def test_spool_id_is_bounded_like_a_spoolman_id() -> None:
+    """R2-1: Spoolman's ids are ``[0-9]{1,20}``; a 4299-digit id made the ``#<id>`` line cost
+    seconds to cut. The largest id is 20 digits, one more or a bare 0 is refused."""
+    assert _swatch(spool_id=10**20 - 1).spool_id == 10**20 - 1
+    for bad in (10**20, 10**4000, 0):
+        with pytest.raises(ValidationError):
+            _swatch(spool_id=bad)
