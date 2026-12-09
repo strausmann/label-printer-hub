@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -33,17 +32,18 @@ from app.models.printer import Printer
 from app.observability.access_log import ACCESS_LOGGER_NAME
 from app.printer_backends.exceptions import PrinterOfflineError
 from app.printer_backends.mock_backend import MockPrinterBackend
-from app.schemas.grocy_label import GROCY_LABEL_BUDGET_S, MAX_GROCY_LABEL_BODY
+from app.schemas.grocy_label import MAX_GROCY_LABEL_BODY
 from app.services.backend_router import BackendRouter
 from app.services.event_bus import BusEvent
 from app.services.rate_limiter import _rate_limiter
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import func, select
 
 pytestmark = pytest.mark.asyncio
 
 URL = "/api/v1/webhook/grocy/label"
 WAIT_S = 6.0
+GATE_BOUND_S = 30.0
 TERMINAL = frozenset({"done", "failed", "failed_restart", "cancelled"})
 PRODUCT = {"product": "Oat milk", "grocycode": "grcy:p:12"}
 STOCK_ENTRY = {
@@ -125,6 +125,25 @@ class Hub:
             return await original()
 
         self.backend.preflight_check = slow  # type: ignore[method-assign]
+
+    def gated_preflight(self, *, error: Exception | None = None) -> asyncio.Event:
+        """A preflight that returns only when the test sets the returned event.
+
+        For "the answer does not wait for the preflight": the proof is the order of events (the
+        answer arrived while the gate was still shut), not a stopwatch, so a slow runner or
+        coverage tracing cannot flake it (#509).
+        """
+        release = asyncio.Event()
+        original = self.backend.preflight_check
+
+        async def gated() -> Any:
+            await release.wait()
+            if error is not None:
+                raise error
+            return await original()
+
+        self.backend.preflight_check = gated  # type: ignore[method-assign]
+        return release
 
 
 @pytest.fixture
@@ -251,28 +270,47 @@ async def test_header_key_is_accepted(hub: Hub) -> None:
         await _ends(r.json()["job_id"], "done")
 
 
+async def _answered_while_gated(client: AsyncClient, release: asyncio.Event) -> Response:
+    """POST the label and return its answer, which must arrive while the preflight gate is shut.
+
+    The gate stays shut on success: the caller inspects the state the answer left behind and then
+    opens it.
+
+    The bound only limits how long a defect (the route awaiting the preflight inline, so the
+    answer never comes) holds the run; a healthy route answers within milliseconds of any runner.
+    """
+    post = asyncio.create_task(_post(client))
+    try:
+        done, _pending = await asyncio.wait({post}, timeout=GATE_BOUND_S)
+        assert post in done, "the answer waited for the preflight"
+        assert not release.is_set()
+        return post.result()
+    except BaseException:
+        release.set()  # a failing test must not leave the preflight blocked
+        if not post.done():
+            post.cancel()
+            await asyncio.wait({post})
+        raise
+
+
 async def test_slow_preflight_does_not_delay_the_response(hub: Hub) -> None:
-    hub.slow_preflight(3.0)
+    release = hub.gated_preflight()
     async with hub.running() as (client, _app):
-        started = time.monotonic()
-        r = await _post(client)
-        elapsed = time.monotonic() - started
+        r = await _answered_while_gated(client, release)
         assert r.status_code == 202, r.text
-        assert elapsed < GROCY_LABEL_BUDGET_S
-        assert (await _row(r.json()["job_id"])).state == "queued"
+        assert (await _row(r.json()["job_id"])).state == "queued"  # gate still shut
+        release.set()
         await _ends(r.json()["job_id"], "done")
     assert len(hub.backend.printed_images) == 1
 
 
 async def test_offline_printer_is_202_then_failed(hub: Hub) -> None:
-    hub.slow_preflight(3.0, error=PrinterOfflineError("198.51.100.10 refused the connection"))
+    release = hub.gated_preflight(error=PrinterOfflineError("198.51.100.10 refused the connection"))
     async with hub.running() as (client, _app):
-        started = time.monotonic()
-        r = await _post(client)
-        elapsed = time.monotonic() - started
+        r = await _answered_while_gated(client, release)
         assert r.status_code == 202, r.text
-        assert elapsed < GROCY_LABEL_BUDGET_S
         job_id = r.json()["job_id"]
+        release.set()
         row = await _ends(job_id, "failed")
         await asyncio.sleep(0.05)  # let the drain task take the event
     assert row.error is not None

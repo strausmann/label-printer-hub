@@ -108,13 +108,16 @@ jobs:
       # in tests/integration/test_sse_flush.py).  These tests use real asyncio
       # sleep timers and are too slow for every-commit CI.  Run them separately
       # via: pytest -m slow tests/integration/test_sse_flush.py
+      # -n 4: one worker per vCPU of a standard GitHub-hosted runner (4 on a public repository).
+      # A fixed number, not "auto", so the run is the same on a runner with more cores and the
+      # timing of one run compares with the next (#509). pytest-cov combines the workers' data.
       - name: Tests
         if: steps.pyproject.outputs.exists == 'true'
         working-directory: ${{ steps.pyproject.outputs.path }}
         # Required settings are read at import time; obviously fake CI-only values.
         env:
           LABELYARD_PUBLIC_URL: http://localhost:8000
-        run: pytest -m "not slow and not swatch_reference" --cov=app --cov-report=xml --cov-fail-under=80 --junitxml=junit.xml -o junit_family=legacy -v
+        run: pytest -n 4 -m "not slow and not swatch_reference" --cov=app --cov-report=xml --cov-fail-under=80 --junitxml=junit.xml -o junit_family=legacy -v
 
       # Shown on its own so the log proves the image-measured test ran (-rA lists its PASSED line).
       - name: Rendered calibration page test ran
