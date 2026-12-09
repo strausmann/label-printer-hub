@@ -52,10 +52,10 @@ Rules (prefix or exact match; rules add up, a path can match several):
 |---|---|
 | `.github/workflows/**`, `.github/actions/**`, `scripts/ci_changes.py`, `codecov.yml`, `backend/pyproject.toml`, `frontend/package.json`, `frontend/pnpm-lock.yaml`, `frontend/.nvmrc`, `package.json`, `Makefile`, `licence-policy.yml` | all |
 | `backend/**` | backend, docker |
-| `frontend/**` | web, docker |
+| `frontend/**`, `docs/brand/labelyard/**` (byte-compared by `frontend/src/pwa.test.ts`), `docs/licence-test-vectors.json` (read by `frontend/src/licences/build.test.ts`) | web, docker |
 | `.dockerignore`, `licences/**`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `scripts/licence_snapshot.py` | docker |
 | `examples/usb-bridge/**` | usb_bridge |
-| **No area** (read only by always-running jobs or by none): `docs/**`, `website/**`, `examples/**` (other than usb-bridge), `release-notes/**`, `dev/**`, `scripts/**` (other than the two above), `LICENSES/**`, `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `CLA.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CLAUDE.md`, `REUSE.toml`, `.releaserc.json`, `commitlint.config.cjs`, `.vale.ini`, `.vale/**`, `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/copilot-instructions.md`, `.github/labels.yml`, `.github/CODEOWNERS`, `.github/dependabot.yml`, `.github/dockerhub/**`, `.github/release-tools/**` | none |
+| **No area** (read only by always-running jobs or by none): `docs/**` (except the two `docs/` entries above), `website/**`, `examples/**` (other than usb-bridge), `release-notes/**`, `dev/**`, `scripts/**` (other than the two above), `LICENSES/**`, `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `CLA.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CLAUDE.md`, `REUSE.toml`, `.releaserc.json`, `commitlint.config.cjs`, `.vale.ini`, `.vale/**`, `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/copilot-instructions.md`, `.github/labels.yml`, `.github/CODEOWNERS`, `.github/dependabot.yml`, `.github/dockerhub/**`, `.github/release-tools/**`, `.gemini/**`, `.well-known/**` | none |
 | anything else | all (fail-safe) |
 
 - [ ] **Step 1: Write the failing tests** (`unittest`, stdlib only)
@@ -77,6 +77,9 @@ class AreasFor(unittest.TestCase):
     def test_licence_files_run_docker(self):
         for p in ("licences/snapshot.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/licence_snapshot.py"):
             self.assertIn("docker", areas_for([p]), p)
+    def test_brand_and_licence_vectors_run_web(self):
+        for p in ("docs/brand/labelyard/logo.svg", "docs/licence-test-vectors.json"):
+            self.assertEqual(areas_for([p]), {"web", "docker"}, p)
     def test_usb_bridge(self):
         self.assertEqual(areas_for(["examples/usb-bridge/bridge.py"]), {"usb_bridge"})
     def test_path_with_space_and_umlaut(self):
@@ -154,10 +157,10 @@ Which modules get the marker: every test module under `backend/tests/` that open
   - `test_no_expression_inside_the_changes_script` — the `run:` text of `changes` contains no `${{`.
   - `test_web_split_keeps_every_former_step_and_action` — the union of `web` and `web-e2e` contains every step name and every `uses:` action of the former `web` job (both as literal sets in the test); `API types are up to date`, `End-to-end tests`, `Keep the Playwright report` only in `web-e2e`; `Unit tests (coverage threshold 70)` only in `web`; `setup-python` only in `web-e2e`; both have `defaults.run.working-directory == "frontend"`; `REQUIRE_DIST` on `Built output checks` in `web`.
   - `test_repo_guards_runs_the_marked_tests` — the job runs `pytest -m repo_guard`.
-- [ ] **Step 2: Write the failing marker test** `backend/tests/unit/test_repo_guard_marker.py::test_every_module_reading_outside_backend_is_marked` — scans `backend/tests/**/test_*.py` source for `parents[N]` reaching above `backend/`, `REPO_ROOT` or `git ls-files`, and asserts those modules set `pytestmark` with `repo_guard`. Its docstring states what it cannot see (paths built another way, strings in comments) and why no behavioural test is possible; its failure message names file and line.
+- [ ] **Step 2: Write the failing marker test** `backend/tests/unit/test_repo_guard_marker.py::test_every_module_reading_outside_backend_is_marked` — scans `backend/tests/**/test_*.py` source for `REPO_ROOT`, `git ls-files`, and `Path(__file__)…parents[N]` where N is evaluated **per file**: it reaches above `backend/` when N ≥ the file's depth below `backend/` (e.g. `tests/unit/x.py` → `parents[3]` is the repository root, `tests/integration/api/x.py` → `parents[3]` is still `backend/`). It asserts those modules set `pytestmark` with `repo_guard`. Its docstring states what it cannot see (paths built from strings such as `"../frontend/dist"`, `conftest.py` and `tests/helpers/` are not scanned, strings in comments) and why no behavioural test is possible; its failure message names file and line. Pin the depth rule with two cases in the same file: a module under `tests/integration/api/` using `parents[3]` is **not** flagged, `tests/unit/scripts/test_licence_report.py` (`parents[4]`) **is**.
 - [ ] **Step 3: Run and see them fail** — `python3 -m unittest scripts/test_ci_workflow_areas.py -v` → FAIL; in `backend/`: `pytest tests/unit/test_repo_guard_marker.py -q` → FAIL.
 - [ ] **Step 4: Edit `ci.yml`, `pyproject.toml` and the test modules** as specified; a comment above `changes` names #510 and the fail-open reason.
-- [ ] **Step 5: Run** — the two test files above → OK; in `backend/`: `pytest -m repo_guard -q --no-cov -x` (small, local, sequential) → passes; `ruff check scripts/ backend/tests/unit/test_repo_guard_marker.py`.
+- [ ] **Step 5: Run** — the two test files above → OK; in `backend/`: only the test modules whose marker you changed, `pytest <those files> -q --no-cov -x` (local, sequential; the full `-m repo_guard` set runs in CI) → passes; `ruff check scripts/ backend/tests/unit/test_repo_guard_marker.py`.
 - [ ] **Step 6: Counter-tests**, reverted after: `&&` instead of `||` in `web`'s `if` → exact-condition test red; remove the marker from `test_adr_index.py` → marker test red; move `Unit tests (coverage threshold 70)` into `web-e2e` → split test red.
 - [ ] **Step 7: Commit** — `ci: run only the heavy jobs for the areas a pull request touches (#510)`
 
