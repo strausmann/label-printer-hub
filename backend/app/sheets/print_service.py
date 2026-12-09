@@ -810,14 +810,25 @@ def downscale_to_preview(
 
 
 def spool_cell_key(
-    swatch: SpoolSwatch, payload: str, kind: SpoolKind, box: BoxHmm, render_dpi: int
+    swatch: SpoolSwatch,
+    payload: str,
+    kind: SpoolKind,
+    box: BoxHmm,
+    render_dpi: int,
+    *,
+    primary_id: str | None,
+    title: str | None,
 ) -> str:
     """SHA-256 over everything a spool label preview cell depends on (canonical JSON).
 
-    ``kind`` is part of the key: Classic, Tower and Swatch draw different cells."""
+    ``kind`` is part of the key: Classic, Tower and Swatch draw different cells. So are the id
+    and the title of the label data: the swatch is not all the cell reads of it, and a key that
+    left them out would show one label's cell for another's (audit 1.8.0 run 2, hardening)."""
     canonical = json.dumps(
         {
             "swatch": swatch.model_dump(mode="json"),
+            "primary_id": primary_id,
+            "title": title,
             "payload": payload,
             "kind": kind,
             "box": [box.w, box.h],
@@ -883,7 +894,15 @@ def _spool_preview_cell(
     kind = spool_kind(job.content_type)
     key = None
     if swatch is not None and kind is not None:
-        key = spool_cell_key(swatch, job.data.qr_payload or "", kind, box, render_dpi)
+        key = spool_cell_key(
+            swatch,
+            job.data.qr_payload or "",
+            kind,
+            box,
+            render_dpi,
+            primary_id=job.data.primary_id,
+            title=job.data.title,
+        )
         cached = SPOOL_PREVIEW_CACHE.get(key)
         if cached is not None:
             return CellImage(cached[0].copy(), cached[1])
