@@ -20,6 +20,8 @@ The full project rules live in [CLAUDE.md](../CLAUDE.md). This file is a working
 
 Before suggesting code, skim [`docs/learnings/code-review-patterns.md`](../docs/learnings/code-review-patterns.md). It collects findings from previous AI reviews so we don't keep re-suggesting things this codebase has explicitly rejected (e.g. `list[Flag]` instead of `IntFlag`, hyphenated `workflow_dispatch` inputs, broad `except Exception` in tests).
 
+Before suggesting a layout, a QR payload or a font size for a medium, check [`docs/learnings/print-feasibility.md`](../docs/learnings/print-feasibility.md). It records what has been printed and scanned on which tape or roll.
+
 ## Mandatory conventions
 
 1. **Conventional Commits.** Every commit message: `<type>(<scope>): <subject>`. semantic-release depends on this.
