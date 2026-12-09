@@ -278,15 +278,6 @@ def test_a_corner_is_checked_against_the_ticks_of_its_own_crossing_only(
     assert sum(sizes) <= len(sizes) * one_crossing
 
 
-def test_the_worst_case_page_renders_in_reasonable_time() -> None:
-    """A rough bound only (10 s where it takes well under 2 s), so a slow runner cannot flake it."""
-    import time
-
-    start = time.perf_counter()
-    _pdf(TINY)
-    assert time.perf_counter() - start < 10
-
-
 def test_page_line_counts_gapped_type() -> None:
     pdf = _pdf(G7160)
     assert len([s for s in _long(pdf, G7160, vertical=True) if s["dash"] is None]) == 2

@@ -36,6 +36,9 @@ from tests.integration.api.test_auth_session import (
 
 STREAM_PATH = "/api/v1/events"
 FRAME_TIMEOUT_S = 3.0
+# For the one test that opens many streams at once: it fails on a pinned connection, never on
+# elapsed time, so the bound only limits how long a defect can hold the run (#509).
+LOAD_BOUND_S = 60.0
 
 
 @pytest_asyncio.fixture
@@ -113,8 +116,8 @@ class Stream:
 
         self._task = asyncio.create_task(app(scope, receive, send))
 
-    async def wait_started(self) -> int:
-        await asyncio.wait_for(self._started.wait(), FRAME_TIMEOUT_S)
+    async def wait_started(self, timeout: float = FRAME_TIMEOUT_S) -> int:
+        await asyncio.wait_for(self._started.wait(), timeout)
         assert self.status is not None
         return self.status
 
@@ -190,11 +193,11 @@ def _job_event(
     )
 
 
-async def _connected(stream: Stream) -> None:
-    assert await stream.wait_started() == 200
-    assert await stream.frame() == ": connected"
+async def _connected(stream: Stream, timeout: float = FRAME_TIMEOUT_S) -> None:
+    assert await stream.wait_started(timeout) == 200
+    assert await stream.frame(timeout) == ": connected"
     # The version greeting follows at once; test_stream_greets_with_the_version checks its content.
-    hello = await stream.frame()
+    hello = await stream.frame(timeout)
     assert hello is not None and hello.startswith("event: hello\n")
 
 
@@ -653,16 +656,19 @@ async def test_open_streams_do_not_pin_db_connections(hub_app):
     streams = [await _open(app, _key_header(key)) for _ in range(20)]
     try:
         for stream in streams:
-            await _connected(stream)
-        # Snapshot reads are short-lived; once they are done nothing may stay checked out.
+            await _connected(stream, LOAD_BOUND_S)
+        # Snapshot reads are short-lived; once they are done nothing may stay checked out. The
+        # loop waits for that state, not for a time: a stream that pins its connection never
+        # reaches it and the bound ends the wait.
         pool = _engine_module.engine.pool  # type: ignore[attr-defined]
-        for _ in range(100):
-            if pool.checkedout() == 0:
-                break
+        deadline = asyncio.get_running_loop().time() + LOAD_BOUND_S
+        while pool.checkedout() != 0 and asyncio.get_running_loop().time() < deadline:
             await asyncio.sleep(0.05)
         assert pool.checkedout() == 0
+        # With every stream open, a new request still gets a connection (a pinned pool would
+        # hold it until the pool's own timeout).
         resp = await asyncio.wait_for(
-            client.get("/api/v1/printers", headers=_key_header(key)), timeout=3.0
+            client.get("/api/v1/printers", headers=_key_header(key)), timeout=LOAD_BOUND_S
         )
         assert resp.status_code == 200
     finally:
