@@ -60,6 +60,8 @@ dev = [
     # Per-test time limit, so a test that waits for an event that never comes fails with a stack
     # trace instead of holding the CI job; MIT.
     "pytest-timeout>=2.3",
+    # Local only: reruns just the tests that touch changed code (``pytest --testmon``); MIT.
+    "pytest-testmon>=2.1",
     "respx>=0.21",
     "ruff>=0.8",
     "mypy>=1.13",
@@ -162,6 +164,7 @@ markers = [
     "slow: flush-timing integration tests; excluded from fast CI run (opt in with -m slow)",
     "swatch_reference: drawn ink widths of the swatch label against the committed reference; run only in the swatch-text-metrics CI job (#346)",
     "fresh_install: an integration test that starts on an empty database, without the 1.7.x seed the other integration tests start from (#335)",
+    "repo_guard: reads files outside backend/; runs in the always-on repo-guards CI job (#510)",
 ]
 
 [tool.coverage.run]

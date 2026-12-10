@@ -19,8 +19,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which areas a pull request touches (#510). The heavy jobs below run only for those areas.
+  # They fail open: if this job fails or is skipped, `needs.changes.result != 'success'` makes
+  # every heavy job run, so a broken selection can never skip a check. A job skipped by the
+  # selection counts as passed for branch protection, which is why that fallback matters.
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      web: ${{ steps.areas.outputs.web }}
+      docker: ${{ steps.areas.outputs.docker }}
+      usb_bridge: ${{ steps.areas.outputs.usb_bridge }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Map the changed paths to areas
+        id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci_changes.py --event "$EVENT" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" --base "$BASE_SHA" --head "$HEAD_SHA"
+
   python:
     name: Python — lint, type, test
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-24.04
     # Twice the normal duration of this job (38–52 min on the runs of 2026-12-01): a hung test
     # fails the job instead of holding it until GitHub's six-hour limit. The per-test limit is
@@ -165,6 +196,8 @@ jobs:
   # version-independent test run.
   swatch-text-metrics:
     name: Swatch text metrics (Pillow ${{ matrix.pillow }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -242,6 +275,8 @@ jobs:
 
   usb-bridge:
     name: USB bridge — tests and lint
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.usb_bridge == 'true') }}
     # examples/usb-bridge/ is a network service that runs on a user's computer (ADR 0036): its
     # tests and its lint run on every push and pull request, like the code in backend/ and scripts/.
     runs-on: ubuntu-24.04
@@ -285,6 +320,8 @@ jobs:
 
   web:
     name: Web — typecheck, lint, test, build
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -317,6 +354,40 @@ jobs:
       - name: Unit tests of the build scripts
         run: node --test 'scripts/*.test.mjs'
 
+      - name: Build
+        run: pnpm build
+
+      - name: Built output checks (external font URLs, licence gate)
+        env:
+          REQUIRE_DIST: "1"
+        run: pnpm exec vitest run src/build.test.ts src/licences/build-gate.test.ts
+
+  # The jobs that need the backend as well as the frontend: the generated API types and the
+  # browser tests against the real backend. They run when either area changes.
+  web-e2e:
+    name: Web — API types and end-to-end
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.web == 'true') }}
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       # The API types are generated from the backend's OpenAPI; a stale file fails here.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -333,15 +404,8 @@ jobs:
           pnpm gen:api
           git diff --exit-code src/api/schema.gen.ts
 
-      - name: Build
-        run: pnpm build
-
-      - name: Built output checks (external font URLs, licence gate)
-        env:
-          REQUIRE_DIST: "1"
-        run: pnpm exec vitest run src/build.test.ts src/licences/build-gate.test.ts
-
       # Browser tests against the real backend serving the build (backend/tests/e2e_app.py).
+      # No separate build step: frontend/playwright.config.ts builds before it serves.
       - name: Install the browser
         run: pnpm exec playwright install --with-deps chromium
 
@@ -364,8 +428,40 @@ jobs:
             frontend/test-results
           retention-days: 7
 
+  # The backend tests that read files outside backend/ (workflows, licences, ADRs, examples), marked
+  # `repo_guard`. A change outside backend/ can break them while the path-selected python job is
+  # skipped, so this job always runs (#510). The python job runs them too, so coverage is unchanged.
+  repo-guards:
+    name: Repo guards — tests that read files outside backend/
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python (with cache)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Install dependencies
+        working-directory: backend
+        run: pip install -e ".[dev]"
+
+      - name: Derive fake test secret key
+        run: echo "LABELYARD_SECRET_KEY=$(printf %s test-secret-key-0123456789abcdef | base64 | tr '+/' '-_')" >> "$GITHUB_ENV"
+
+      - name: Repo guard tests
+        working-directory: backend
+        env:
+          LABELYARD_PUBLIC_URL: http://localhost:8000
+        run: pytest -m "repo_guard and not slow and not swatch_reference" -n 4 -p no:cacheprovider --no-cov -q
+
   docker-build:
     name: Docker — build smoke test
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docker == 'true') }}
     runs-on: ubuntu-24.04
     env:
       IMAGE: labelyard:ci

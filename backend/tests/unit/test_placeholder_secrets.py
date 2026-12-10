@@ -17,6 +17,8 @@ from app.config import Settings, get_settings, is_placeholder_secret
 from app.security.secret_box import SecretBox
 from app.settings_store import InvalidSettingValueError, SettingsStore
 
+pytestmark = pytest.mark.repo_guard
+
 ENV_EXAMPLE_WEBHOOK = "CHANGE_ME_GENERATE_WITH_OPENSSL_RAND_HEX_32"
 REAL_KEY = "0123456789abcdef0123456789abcdef"
 

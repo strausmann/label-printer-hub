@@ -85,3 +85,6 @@ website/.npm-cache/
 .vale/styles/write-good/
 .vale/styles/MDX/
 .vale/styles/.vale-config/
+
+# pytest-testmon cache (local selective test runs)
+.testmondata*

@@ -25,6 +25,10 @@ import tomllib
 from functools import cache
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.repo_guard
+
 REPO = Path(__file__).resolve().parents[3]
 REUSE_TOML = REPO / "REUSE.toml"
 

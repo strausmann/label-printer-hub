@@ -20,6 +20,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+pytestmark = pytest.mark.repo_guard
+
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 COMPOSE_FILES = sorted(EXAMPLES.glob("compose*.yml"))
 

@@ -19,6 +19,8 @@ from app.main import create_app
 
 from tests.helpers.routes import iter_routes
 
+pytestmark = pytest.mark.repo_guard
+
 BACKEND = Path(__file__).resolve().parents[2]
 
 

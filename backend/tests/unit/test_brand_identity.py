@@ -23,6 +23,8 @@ import pytest
 from app.build_info import CANONICAL_REPO_URL
 from app.config import Settings
 
+pytestmark = pytest.mark.repo_guard
+
 BACKEND = Path(__file__).resolve().parents[2]
 REPO_URL = "https://github.com/strausmann/labelyard"
 # The deprecated prefix, spelled in pieces: these tests exercise its fallback on purpose and the

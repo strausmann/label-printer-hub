@@ -38,6 +38,8 @@ from app.sheets.geometry import geometry_hash
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+pytestmark = pytest.mark.repo_guard
+
 REPO = Path(__file__).resolve().parents[4]
 CATALOG = REPO / "backend" / "app" / "catalog"
 SCRIPT = REPO / "scripts" / "catalog_index.py"

@@ -20,6 +20,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.repo_guard
+
 ROOT = Path(__file__).resolve().parents[3]
 DOCS = ROOT / "website" / "src" / "content" / "docs"
 

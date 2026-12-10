@@ -40,6 +40,15 @@ coverage:
         if_ci_failed: error
         only_pulls: true
 
+# The backend upload carries the flag `backend`. A pull request that changes nothing the backend
+# job covers skips that job (#510) and uploads nothing, so that commit gets no coverage status.
+# Carry-forward only fills the flag into a commit that uploads coverage under another flag; no
+# such upload exists yet, so it has no effect today.
+flag_management:
+  individual_flags:
+    - name: backend
+      carryforward: true
+
 # Components mirror the on-disk module split so the dashboard tracks
 # coverage per architectural layer. Spec/ADR layout drove these names.
 component_management:
