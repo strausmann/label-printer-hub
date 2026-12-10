@@ -17,8 +17,12 @@ milestone merge additionally delivers the milestone's closed issues, but no pull
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
+import time
+import urllib.error
 import urllib.parse
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -29,8 +33,11 @@ from release_impact import (  # noqa: E402,F401  (re-exported for the API layer)
     MILESTONE_MERGE_RE,
     VERSION_RE,
     _all_pages,
+    _request,
+    annotation,
     api_url,
     git,
+    git_commits,
     milestone_matches,
     milestone_merges,
 )
@@ -136,5 +143,124 @@ def release_targets(
     return targets
 
 
+def release_subjects_excluded(subject: str) -> bool:
+    """Subjects whose bodies and pull numbers say nothing about what a release delivered."""
+    subject = subject.strip()
+    return bool(
+        _RELEASE_COMMIT_RE.match(subject)
+        or MILESTONE_MERGE_RE.match(subject)
+        or MILESTONE_LOCAL_MERGE_RE.match(subject)
+    )
+
+
 def label_path(name: str) -> str:
     return urllib.parse.quote(name, safe="")
+
+
+# --------------------------------------------------------------------------- GitHub API
+
+WRITE_GAP_SECONDS = 1.0
+MAX_RETRIES = 3
+MAX_RETRY_WAIT_SECONDS = 60.0
+
+Request = Callable[[str, str, dict[str, Any] | None], Any]
+
+
+def _retry_wait(error: urllib.error.HTTPError) -> float | None:
+    """Seconds to wait before retrying, or None when the error is not a rate limit."""
+    headers = error.headers
+    header = headers.get("Retry-After") if headers is not None else None
+    if error.code == 429 or (error.code == 403 and header is not None):
+        try:
+            return min(max(float(header), 0.0), MAX_RETRY_WAIT_SECONDS)
+        except (TypeError, ValueError):
+            return MAX_RETRY_WAIT_SECONDS
+    return None
+
+
+class Api:
+    """The GitHub calls of one repository, with write spacing and bounded rate-limit retry.
+
+    ``release_impact._request`` is a bare single request; it neither spaces writes nor retries
+    a secondary rate limit, which a release that comments on dozens of issues runs into.
+    """
+
+    def __init__(
+        self,
+        repo: str,
+        request: Request | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self.repo = repo
+        self._request = request or _request
+        self._sleep = sleep
+        self._writes = 0
+
+    def _url(self, path: str, **query: str | int) -> str:
+        return api_url(f"/repos/{self.repo}/{path}", **query)
+
+    def _send(self, method: str, url: str, body: dict[str, Any] | None = None) -> Any:
+        attempt = 0
+        while True:
+            try:
+                return self._request(method, url, body)
+            except urllib.error.HTTPError as error:
+                wait = _retry_wait(error)
+                if wait is None or attempt >= MAX_RETRIES:
+                    raise
+                attempt += 1
+                self._sleep(wait)
+
+    def _write(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+        if self._writes:
+            self._sleep(WRITE_GAP_SECONDS)
+        self._writes += 1
+        return self._send(method, self._url(path), body)
+
+    def get(self, path: str, **query: str | int) -> Any:
+        return self._send("GET", self._url(path, **query))
+
+    def get_all(self, path: str, **query: str | int) -> list[Any]:
+        return _all_pages(lambda url: self._send("GET", url), f"/repos/{self.repo}/{path}", **query)
+
+    def post(self, path: str, body: dict[str, Any]) -> Any:
+        return self._write("POST", path, body)
+
+    def delete(self, path: str) -> bool:
+        """True when deleted, False when there was nothing to delete (404)."""
+        try:
+            self._write("DELETE", path)
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return False
+            raise
+        return True
+
+
+def release_url(api: Api, version: str) -> str | None:
+    """``html_url`` of the published release ``v<version>``, or None while it is a draft.
+
+    ``releases/tags/<tag>`` lists published releases only: a draft answers 404. The ``draft``
+    flag is a second guard.
+    """
+    try:
+        release = api.get(f"releases/tags/v{version}")
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+    if not release or release.get("draft"):
+        return None
+    return str(release["html_url"])
+
+
+def previous_tag(version: str, cwd: Path | None = None) -> str:
+    """The tag before ``v<version>``; without one the caller would walk the whole history."""
+    try:
+        out = git("describe", "--tags", "--abbrev=0", f"v{version}^", cwd=cwd)
+    except subprocess.CalledProcessError:
+        print(
+            annotation("error", f"no release tag before v{version}; refusing to scan all history")
+        )
+        raise SystemExit(1) from None
+    return out.strip()

@@ -3,10 +3,16 @@
 
 """Tests for scripts/release_comments.py (pure logic, no network, no git)."""
 
+import io
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
+import unittest.mock
+import urllib.error
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -109,6 +115,172 @@ class LabelsManagedTest(unittest.TestCase):
         managed = set(re.findall(r'^- name: "([^"]+)"', LABELS_FILE.read_text(), re.M))
         for label in (release_comments.RELEASED_LABEL, release_comments.IMPLEMENTED_LABEL):
             self.assertIn(label, managed)
+
+
+def http_error(code: int, headers: dict[str, str] | None = None) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError("https://example.invalid/x", code, "x", headers or {}, None)  # type: ignore[arg-type]
+
+
+class ScriptedRequest:
+    """A fake ``request(method, url, body)``: answers from a queue, records every call."""
+
+    def __init__(self, *answers: Any) -> None:
+        self.answers = list(answers)
+        self.calls: list[tuple[str, str, Any]] = []
+
+    def __call__(self, method: str, url: str, body: Any = None) -> Any:
+        self.calls.append((method, url, body))
+        answer = self.answers.pop(0) if self.answers else None
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+
+def make_api(*answers: Any) -> tuple[release_comments.Api, ScriptedRequest, list[float]]:
+    request = ScriptedRequest(*answers)
+    sleeps: list[float] = []
+    return release_comments.Api("o/r", request=request, sleep=sleeps.append), request, sleeps
+
+
+class ApiTest(unittest.TestCase):
+    def test_get_builds_a_repo_url_with_the_query(self) -> None:
+        api, request, _ = make_api({"ok": 1})
+        self.assertEqual({"ok": 1}, api.get("issues/3", state="all"))
+        method, url, _ = request.calls[0]
+        self.assertEqual("GET", method)
+        self.assertTrue(url.endswith("/repos/o/r/issues/3?state=all"), url)
+
+    def test_get_all_follows_pages_until_a_short_one(self) -> None:
+        full = [{"n": i} for i in range(100)]
+        api, request, _ = make_api(full, [{"n": 100}])
+        self.assertEqual(101, len(api.get_all("issues", state="closed")))
+        self.assertIn("page=2", request.calls[1][1])
+
+    def test_post_sends_the_body_and_returns_the_answer(self) -> None:
+        api, request, _ = make_api({"id": 9})
+        self.assertEqual({"id": 9}, api.post("issues/1/comments", {"body": "b"}))
+        self.assertEqual(("POST", {"body": "b"}), (request.calls[0][0], request.calls[0][2]))
+
+    def test_delete_is_false_on_404_and_true_otherwise(self) -> None:
+        api, _, _ = make_api(http_error(404), [])
+        self.assertFalse(api.delete("issues/1/labels/x"))
+        self.assertTrue(api.delete("issues/1/labels/x"))
+
+    def test_backend_errors_are_raised_not_swallowed(self) -> None:
+        for code in (400, 422, 500, 502):
+            api, request, sleeps = make_api(http_error(code))
+            with self.assertRaises(urllib.error.HTTPError):
+                api.post("issues/1/comments", {"body": "b"})
+            self.assertEqual(1, len(request.calls), code)
+            self.assertEqual([], sleeps)
+
+    def test_delete_still_raises_on_other_errors(self) -> None:
+        api, _, _ = make_api(http_error(500))
+        with self.assertRaises(urllib.error.HTTPError):
+            api.delete("issues/1/labels/x")
+
+    def test_network_errors_are_raised_and_not_retried(self) -> None:
+        api, request, _ = make_api(urllib.error.URLError("down"))
+        with self.assertRaises(urllib.error.URLError):
+            api.get("issues/1")
+        self.assertEqual(1, len(request.calls))
+
+    def test_secondary_rate_limit_waits_and_retries(self) -> None:
+        api, request, sleeps = make_api(http_error(403, {"Retry-After": "2"}), {"id": 1})
+        self.assertEqual({"id": 1}, api.post("issues/1/comments", {"body": "b"}))
+        self.assertEqual([2.0], sleeps)
+        self.assertEqual(2, len(request.calls))
+
+    def test_429_is_retried_and_the_wait_is_capped(self) -> None:
+        api, _, sleeps = make_api(http_error(429, {"Retry-After": "600"}), {"id": 1})
+        api.post("issues/1/comments", {"body": "b"})
+        self.assertEqual([60.0], sleeps)
+
+    def test_the_fourth_consecutive_403_raises(self) -> None:
+        api, request, sleeps = make_api(*[http_error(403, {"Retry-After": "1"}) for _ in range(4)])
+        with self.assertRaises(urllib.error.HTTPError):
+            api.post("issues/1/comments", {"body": "b"})
+        self.assertEqual(4, len(request.calls))
+        self.assertEqual([1.0, 1.0, 1.0], sleeps)
+
+    def test_a_403_without_retry_after_is_a_permission_error(self) -> None:
+        api, request, sleeps = make_api(http_error(403))
+        with self.assertRaises(urllib.error.HTTPError):
+            api.post("issues/1/comments", {"body": "b"})
+        self.assertEqual(([], 1), (sleeps, len(request.calls)))
+
+    def test_writes_are_spaced_one_second(self) -> None:
+        api, _, sleeps = make_api({"id": 1}, {"id": 2}, {"id": 3})
+        api.post("issues/1/comments", {"body": "a"})
+        self.assertEqual([], sleeps)
+        api.post("issues/2/comments", {"body": "b"})
+        api.delete("issues/2/labels/x")
+        self.assertEqual([release_comments.WRITE_GAP_SECONDS] * 2, sleeps)
+        self.assertGreaterEqual(release_comments.WRITE_GAP_SECONDS, 1.0)
+
+    def test_reads_are_not_spaced(self) -> None:
+        api, _, sleeps = make_api({}, {})
+        api.get("issues/1")
+        api.get("issues/2")
+        self.assertEqual([], sleeps)
+
+
+class ReleaseUrlTest(unittest.TestCase):
+    def test_published_release_returns_its_html_url(self) -> None:
+        api, request, _ = make_api({"html_url": "https://example.invalid/r", "draft": False})
+        self.assertEqual("https://example.invalid/r", release_comments.release_url(api, "1.9.0"))
+        self.assertIn("/releases/tags/v1.9.0", request.calls[0][1])
+
+    def test_a_404_means_not_published(self) -> None:
+        api, _, _ = make_api(http_error(404))
+        self.assertIsNone(release_comments.release_url(api, "1.9.0"))
+
+    def test_a_payload_marked_draft_is_not_published(self) -> None:
+        api, _, _ = make_api({"html_url": "https://example.invalid/r", "draft": True})
+        self.assertIsNone(release_comments.release_url(api, "1.9.0"))
+
+    def test_other_errors_are_raised(self) -> None:
+        for error in (http_error(500), urllib.error.URLError("down")):
+            api, _, _ = make_api(error)
+            with self.assertRaises(urllib.error.URLError):
+                release_comments.release_url(api, "1.9.0")
+
+
+class PreviousTagTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.repo = Path(self._tmp.name)
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.invalid")
+        self.git("config", "commit.gpgsign", "false")
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=self.repo, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    def commit(self, message: str) -> None:
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+
+    def test_returns_the_tag_before_the_release_tag(self) -> None:
+        self.commit("chore: seed")
+        self.git("tag", "v1.8.0")
+        self.commit("fix: a")
+        self.git("tag", "v1.8.1")
+        self.commit("feat: b")
+        self.git("tag", "v1.9.0")
+        self.assertEqual("v1.8.1", release_comments.previous_tag("1.9.0", cwd=self.repo))
+
+    def test_no_earlier_tag_fails_with_an_error_line(self) -> None:
+        self.commit("chore: seed")
+        self.git("tag", "v1.0.0")
+        err = io.StringIO()
+        with self.assertRaises(SystemExit) as caught, unittest.mock.patch("sys.stdout", err):
+            release_comments.previous_tag("1.0.0", cwd=self.repo)
+        self.assertNotEqual(0, caught.exception.code)
+        self.assertTrue(err.getvalue().startswith("::error::"))
 
 
 if __name__ == "__main__":
