@@ -63,3 +63,5 @@ def source_url(repo_url: str, version: str, revision: str) -> str:  # D20
     if _COMMIT.fullmatch(revision):
         return f"{base}/tree/{revision}"
     return base
+
+# probe for #510 — do not merge
