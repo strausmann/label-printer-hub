@@ -112,7 +112,7 @@ From then on the same command runs only the tests that touch code you changed, a
 and the coverage figure stay the job of CI. Notes:
 
 - Do not combine it with `--cov`: the deselected tests do not count, so the coverage figure is meaningless and
-  `--cov-fail-under` fails.
+  the 80 % coverage floor fails (`fail_under` in `backend/pyproject.toml` applies to every `--cov` run).
 - The map lives in `backend/.testmondata` (git-ignored). Delete it after switching to a branch with many changes, so
   the next run starts from a clean map.
 
@@ -239,7 +239,7 @@ CI on a pull request runs only the areas the pull request touches:
 |---|---|---|
 | Backend | `backend/` | Python — lint, type, test; Swatch text metrics; Web — API types and end-to-end |
 | Web | `frontend/`, `docs/brand/labelyard/`, `docs/licence-test-vectors.json` | Web — typecheck, lint, test, build; Web — API types and end-to-end |
-| Docker | `backend/`, `frontend/`, `.dockerignore`, `licences/`, `LICENSE`, `THIRD_PARTY_NOTICES.md` | Docker — build smoke test |
+| Docker | `backend/`, `frontend/`, `docs/brand/labelyard/`, `docs/licence-test-vectors.json`, `.dockerignore`, `licences/`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `scripts/licence_snapshot.py` | Docker — build smoke test |
 | USB bridge | `examples/usb-bridge/` | USB bridge — tests and lint |
 
 These jobs always run: Scripts — unit tests, Brand guard, Privacy / secret scan, REUSE, and Repo guards.
@@ -259,10 +259,11 @@ Preview the areas for your branch:
 python3 scripts/ci_changes.py --event pull_request --base-ref main --head-ref x --base origin/main --head HEAD
 ```
 
-When the backend is skipped, nothing is uploaded to Codecov, so Codecov posts no status and no comment for that pull
-request. That is expected: it is not a failure and not a required check. When the backend runs, its coverage is
-uploaded with the flag `backend`; Codecov carries that flag forward, so a later commit of the same pull request that
-skips the backend keeps the last backend coverage.
+When the backend is skipped, nothing is uploaded to Codecov, so Codecov posts no coverage status and no comment for
+that commit. That is expected: it is not a failure and not a required check. When the backend runs, its coverage is
+uploaded with the flag `backend`. The flag is set to carry forward, which only takes effect on a commit that uploads
+coverage under another flag; the backend is the only coverage upload today, so a commit that skips it simply has no
+coverage status.
 
 ## Local CI checks
 
