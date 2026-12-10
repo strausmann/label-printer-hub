@@ -229,6 +229,23 @@ def test_oci_title_matches_dockerfile() -> None:
     assert labels["source"] == "https://github.com/strausmann/labelyard"
 
 
+def test_vendor_label_is_strausmann_and_not_overridden() -> None:
+    """The Dockerfile is the only source of the vendor label (#516).
+
+    docker/metadata-action generates none, so a ``labels:``/``annotations:`` line in the
+    workflow would override it; if one appears it must agree with the Dockerfile.
+    """
+    dockerfile = (REPO_ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+    labels = dict(re.findall(r'org\.opencontainers\.image\.([a-z.]+)="([^"]*)"', dockerfile))
+    assert labels["vendor"] == "strausmann"
+    assert "Brother" not in labels["vendor"]
+    wf = _load("docker-publish.yml")
+    build_meta = next(s for s in wf["jobs"]["build"]["steps"] if s.get("id") == "meta")
+    merge_meta = next(s for s in wf["jobs"]["merge"]["steps"] if s.get("id") == "meta")
+    for block in (build_meta["with"]["labels"], merge_meta["with"]["annotations"]):
+        assert _oci_values(block).get("vendor", "strausmann") == "strausmann"
+
+
 def test_dockerhub_description_workflow() -> None:
     wf = _load("dockerhub-description.yml")
     # Forks skip the job instead of failing on missing secrets.
