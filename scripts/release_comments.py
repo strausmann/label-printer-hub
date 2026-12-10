@@ -16,6 +16,8 @@ milestone merge additionally delivers the milestone's closed issues, but no pull
 
 from __future__ import annotations
 
+import argparse
+import os
 import re
 import subprocess
 import sys
@@ -23,6 +25,7 @@ import time
 import urllib.error
 import urllib.parse
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -264,3 +267,199 @@ def previous_tag(version: str, cwd: Path | None = None) -> str:
         )
         raise SystemExit(1) from None
     return out.strip()
+
+
+# --------------------------------------------------------------------------- delivery
+
+
+def _fail(message: str) -> SystemExit:
+    print(annotation("error", message))
+    return SystemExit(1)
+
+
+def _row_or_none(api: Api, path: str) -> dict[str, Any] | None:
+    try:
+        return api.get(path)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+
+
+def delivered(
+    api: Api, version: str, rev_range: str, cwd: Path | None = None
+) -> list[tuple[Kind, int]]:
+    """The issues and pull requests release ``version`` (the commits of ``rev_range``) delivered."""
+    commits = git_commits(rev_range, cwd=cwd)
+    subjects = [c.message.split("\n", 1)[0] for c in commits]
+    merged = [t for t in milestone_merges(rev_range, cwd=cwd) if milestone_matches(t, version)]
+    milestone_issue_numbers: set[int] = set()
+    if merged:
+        number = next(
+            (
+                m["number"]
+                for m in api.get_all("milestones", state="all")
+                if str(m.get("title", "")).strip() in merged
+            ),
+            None,
+        )
+        if number is None:
+            raise _fail(f"milestone {merged[0]} of release {version} not found")
+        rows = api.get_all("issues", milestone=number, state="closed")
+        milestone_issue_numbers = {int(r["number"]) for r in rows if is_delivered(r)}
+
+    direct = [
+        c.message for c in commits if not release_subjects_excluded(c.message.split("\n", 1)[0])
+    ]
+    pulls = pull_numbers([s for s in subjects if not release_subjects_excluded(s)])
+    referenced = direct_closures(direct)
+    for pull in pulls:
+        body = _row_or_none(api, f"pulls/{pull}")
+        if body:
+            referenced |= closing_references(body.get("body") or "")
+
+    closed_by_direct: set[int] = set()
+    for number in sorted(referenced):
+        row = _row_or_none(api, f"issues/{number}")
+        if row and row.get("state") == "closed" and is_delivered(row):
+            closed_by_direct.add(number)
+
+    targets = release_targets(milestone_issue_numbers, closed_by_direct, pulls, bool(merged))
+    if len(targets) > MAX_TARGETS:
+        raise _fail(
+            f"{len(targets)} targets exceed the limit of {MAX_TARGETS}; refusing to comment"
+        )
+    return targets
+
+
+@dataclass
+class Result:
+    commented: list[int] = field(default_factory=list)
+    skipped: list[int] = field(default_factory=list)
+    labelled: list[int] = field(default_factory=list)
+    errors: list[tuple[int, str]] = field(default_factory=list)
+
+
+def _say(verb: str, number: int) -> None:
+    print(f"release_comments: {verb} #{number}")
+
+
+def _reason(error: Exception) -> str:
+    if isinstance(error, urllib.error.HTTPError):
+        return f"HTTP {error.code}"
+    return type(error).__name__
+
+
+def _label_available(api: Api) -> bool:
+    """Whether ``status:released`` exists; it is never created here (labels-sync owns the set)."""
+    if _row_or_none(api, f"labels/{label_path(RELEASED_LABEL)}") is not None:
+        return True
+    print(annotation("warning", f"label {RELEASED_LABEL} does not exist; skipping label changes"))
+    return False
+
+
+def apply(
+    api: Api,
+    version: str,
+    url: str,
+    targets: list[tuple[Kind, int]],
+    *,
+    dry_run: bool,
+) -> Result:
+    """Comment on each target once and mark it released; safe to run again after a failure."""
+    result = Result()
+    labels_ok = _label_available(api)
+    for kind, number in targets:
+        try:
+            comments = api.get_all(f"issues/{number}/comments")
+            if already_commented(comments, kind, version):
+                result.skipped.append(number)
+                _say("already-commented", number)
+            elif dry_run:
+                result.commented.append(number)
+                _say("would-comment", number)
+            else:
+                api.post(f"issues/{number}/comments", {"body": comment_body(kind, version, url)})
+                result.commented.append(number)
+                _say("commented", number)
+            if not labels_ok:
+                continue
+            names = {
+                str(label.get("name")) for label in (api.get(f"issues/{number}")["labels"] or [])
+            }
+            if RELEASED_LABEL not in names:
+                if not dry_run:
+                    api.post(f"issues/{number}/labels", {"labels": [RELEASED_LABEL]})
+                result.labelled.append(number)
+                _say("would-label" if dry_run else "labelled", number)
+            if kind == "issue" and IMPLEMENTED_LABEL in names and not dry_run:
+                api.delete(f"issues/{number}/labels/{label_path(IMPLEMENTED_LABEL)}")
+        except (OSError, ValueError, KeyError) as error:
+            result.errors.append((number, _reason(error)))
+            _say("failed", number)
+    return result
+
+
+# --------------------------------------------------------------------------- CLI
+
+_REPO_RE = re.compile(r"^[\w.-]+/[\w.-]+$")
+
+
+def _write_summary(version: str, targets: list[tuple[Kind, int]], result: Result) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    failed = {number for number, _ in result.errors}
+    lines = [
+        f"### Release comments for {version}",
+        "",
+        "| Target | Kind | Outcome |",
+        "| --- | --- | --- |",
+    ]
+    for kind, number in targets:
+        outcome = (
+            "failed"
+            if number in failed
+            else "commented"
+            if number in result.commented
+            else "already commented"
+        )
+        lines.append(f"| #{number} | {kind} | {outcome} |")
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+
+
+def main(argv: list[str] | None = None, api: Api | None = None, cwd: Path | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    if "-" in args.version:
+        print(annotation("notice", f"{args.version} is a pre-release; no comments"))
+        return 0
+    if not VERSION_RE.match(args.version):
+        parser.error("--version must be X.Y.Z")
+    if not _REPO_RE.match(args.repo):
+        parser.error("--repo must be OWNER/NAME")
+    api = api or Api(args.repo)
+    url = release_url(api, args.version)
+    if url is None:
+        print(annotation("notice", f"release v{args.version} is not published; no comments"))
+        return 0
+    tag = previous_tag(args.version, cwd=cwd)
+    targets = delivered(api, args.version, f"{tag}..v{args.version}", cwd=cwd)
+    if not targets:
+        print(annotation("notice", f"release {args.version} delivered no issue or pull request"))
+        return 0
+    result = apply(api, args.version, url, targets, dry_run=args.dry_run)
+    _write_summary(args.version, targets, result)
+    if result.errors:
+        numbers = ", ".join(f"#{number}" for number, _ in result.errors)
+        print(annotation("error", f"release comments failed for {numbers}"))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
