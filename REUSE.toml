@@ -107,6 +107,7 @@ path = [
   "website/src/assets/spoolman/*.png",
   "website/src/assets/printers/*.png",
   "backend/tests/fixtures/ql_layout/*.png",
+  "docs/learnings/img/*.png",
 ]
 SPDX-FileCopyrightText = "2026 Björn Strausmann and Labelyard contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"

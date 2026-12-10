@@ -10,8 +10,8 @@ Two orientations exist on 62 mm DK endless tape (and, the same way, on 102 mm, s
   ``brother_ql.convert`` expects, so it never resizes). A QR code of fixed size sits on the
   left, the text block beside it; the label length (image height) follows the content.
   The three presets are the layouts printed and approved on a QL-820NWB on 2026-11-09
-  (``docs/design/ql-layout-presets`` on branch ``docs/ql-layout-presets``); their output for
-  the reference content is pinned pixel-exact by the golden tests.
+  (``docs/learnings/print-feasibility.md``, section "QL 62 mm across the tape width");
+  their output for the reference content is pinned pixel-exact by the golden tests.
 - **along** — the content runs along the tape (the 1.4.1 output). The image is landscape: its
   height is the 696 px band across the tape, its width the label length. The QR takes the
   full printable width minus its quiet zone. The backend rotates it on the ``along`` flag.

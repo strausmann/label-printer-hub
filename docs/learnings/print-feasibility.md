@@ -40,11 +40,37 @@ A QR code of version *v* is `17 + 4v` modules wide. Every module needs at least 
 | P-touch 12 mm TZe | Full URL, code over the tape height next to two text lines | **Printed** — a phone read it on the first try | 2026-12-09, [#503 comment](https://github.com/strausmann/labelyard/issues/503#issuecomment-7546639905) |
 | P-touch 12 mm TZe | QR drawn on a 300 dpi canvas (106 px high) and scaled down | **Printed, failed** — the top 2–3 modules were cut off, not scannable | 2026-06-03; fixed by rendering at the printer's 180 dpi (70 dots) |
 | P-touch 18 mm and 24 mm TZe | `qr_two_lines` | **Calculated** — geometry scaled from 12 mm by dot ratio, not smoke-tested yet | `TAPE_GEOMETRY`, [#101](https://github.com/strausmann/labelyard/issues/101) |
+| QL 62 mm DK roll | Three across-width presets, QR 18.8 or 21.9 mm | **Printed** — scanned reliably, see [below](#ql-62-mm-across-the-tape-width) | 2026-11-09, [#258](https://github.com/strausmann/labelyard/issues/258) |
 | QL 12 mm DK roll | Text and QR with two lines | **Open** — not printed yet | [#381](https://github.com/strausmann/labelyard/issues/381) |
 | P-touch 9 mm TZe | Full Spoolman link | **Decided**, not printed yet | [ADR 0071](../decisions/0071-spool-labels-offer-only-spool-layouts.md) |
 | P-touch 6 mm TZe | Spoolman short code `WEB+SPOOLMAN:S-<id>` (QR version 1) | **Decided**, decoded from the rendered bitmap by `test_on_6_mm_the_qr_code_holds_the_short_code_and_decodes` in `backend/tests/unit/services/test_spool_label_narrow.py`; not printed yet | [ADR 0071](../decisions/0071-spool-labels-offer-only-spool-layouts.md) |
 | P-touch 6 mm TZe | Full URL | **Not feasible (calculated)** — fewer than one dot per module | [ADR 0071](../decisions/0071-spool-labels-offer-only-spool-layouts.md), rejected alternatives |
 | P-touch 3.5 mm TZe | — | No QR code | [ADR 0071](../decisions/0071-spool-labels-offer-only-spool-layouts.md); `test_on_3_5_mm_there_is_no_qr_code_and_the_text_starts_at_the_front` |
+
+## QL 62 mm across the tape width
+
+Status: **Printed** on a QL-820NWB with 62 mm DK endless tape on 2026-11-09 ([#258](https://github.com/strausmann/labelyard/issues/258)). The text runs across the tape and the label length follows the content. The maintainer chose Compact as the preferred layout (a saved layout with a preview); the other two stay available as templates.
+
+| Preset | Preview | QR code | QR quiet zone along the feed | Layout margin along the feed | Feed margin sent | Content length |
+|---|---|---|---|---|---|---|
+| Compact (preferred) | ![Compact preview](img/ql62-across-compact.png) | 18.8 mm (6 px modules, QR version 3) | 2 modules | 0 mm | 0 dots | 16.8 mm |
+| Small QR | ![Small QR preview](img/ql62-across-small-qr.png) | 18.8 mm | 4 modules | 0.5 mm | 12 dots | 19.8 mm |
+| Standard | ![Standard preview](img/ql62-across-standard.png) | 21.9 mm (42 % of the width) | 4 modules | 2 mm | 35 dots (`brother_ql` default) | 26.0 mm |
+
+Common to all three:
+
+- The width across the tape is exactly `dots_printable[0]` = 696 px at 300 dpi, so `brother_ql` never resizes the image.
+- The QR code is on the left. Every module is a whole number of device pixels. The quiet zone across the width is 4 modules.
+- The text block sits to the right of the QR code: the code (asset tag) in IBM Plex Mono Bold, largest; the title in Atkinson Hyperlegible Next Bold; the model in Atkinson Hyperlegible Next Regular; the serial in IBM Plex Mono.
+- Text is rendered in greyscale and then thresholded at about 55 % ink.
+- Within a preset the QR size is fixed per tape width. More text makes the label longer and never makes the QR smaller (maintainer decision).
+
+Findings (both resolved by four prints in a row on 2026-11-09):
+
+- **Feed:** the QL-820NWB keeps about 3 mm of feed at each end whatever feed margin is sent (35, 12 or 0 dots). The labels only got shorter by the layout margin removed in the image. Keep the `brother_ql` default feed margin, since sending less has no effect, and minimise only the layout margin and the quiet zone along the feed. Minimum label length is the content plus about 2 × 3 mm.
+- **Scanning:** all four printed QR codes scanned reliably with a phone, including Compact with its 2-module quiet zone along the feed. Compact keeps 2 modules along the feed and 4 across the width.
+
+The preview images are the approved spike output. The golden images in `backend/tests/fixtures/ql_layout/` share their dimensions (696 × 198, 234 and 307 px) but differ in the text area, so they are not a substitute.
 
 ## Text
 
