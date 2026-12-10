@@ -58,6 +58,20 @@ _RULES: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = (
             "docs/brand/labelyard/",
             # Read by frontend/src/licences/build.test.ts.
             "docs/licence-test-vectors.json",
+            # Files outside frontend/ that frontend tests read; scripts/test_frontend_reads_map_to_web.py
+            # fails when a test reads one that is not listed here.
+            # StillOff.test.tsx: link anchors against the headings of the docs page.
+            "website/src/content/docs/using/calibration.mdx",
+            "website/src/content/docs/de/using/calibration.mdx",
+            # export.test.tsx: the generated figures.
+            "website/src/assets/guide/",
+            # feedbackLink.test.ts: the form fields of the template.
+            ".github/ISSUE_TEMPLATE/sheet-type-feedback.yml",
+            # build.test.ts (Content-Security-Policy) and CalibrationSchematic.scale.test.tsx (scale).
+            "backend/app/web/spa.py",
+            "backend/app/calibration/scale.py",
+            # e2e/about.spec.ts copies it into the built licences.
+            "LICENSE",
         ),
         frozenset({"web", "docker"}),
     ),

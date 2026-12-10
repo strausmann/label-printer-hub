@@ -64,6 +64,26 @@ class AreasFor(unittest.TestCase):
         for p in ("docs/brand/labelyard/logo.svg", "docs/licence-test-vectors.json"):
             self.assertEqual(areas_for([p]), {"web", "docker"}, p)
 
+    def test_files_read_by_frontend_tests_run_web(self):
+        for p in (
+            "website/src/content/docs/using/calibration.mdx",
+            "website/src/content/docs/de/using/calibration.mdx",
+            "website/src/assets/guide/crossing.svg",
+            ".github/ISSUE_TEMPLATE/sheet-type-feedback.yml",
+            "backend/app/web/spa.py",
+            "backend/app/calibration/scale.py",
+            "LICENSE",
+        ):
+            self.assertIn("web", areas_for([p]), p)
+
+    def test_other_website_and_template_files_still_touch_nothing(self):
+        for p in (
+            "website/src/content/docs/using/other.mdx",
+            "website/src/assets/screens/x.webp",
+            ".github/ISSUE_TEMPLATE/bug.yml",
+        ):
+            self.assertEqual(areas_for([p]), set(), p)
+
     def test_usb_bridge(self):
         self.assertEqual(areas_for(["examples/usb-bridge/bridge.py"]), {"usb_bridge"})
 
