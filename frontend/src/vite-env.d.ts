@@ -3,3 +3,5 @@
 
 /// <reference types="vite/client" />
 /// <reference types="vite-plugin-pwa/client" />
+
+// probe for #510 — do not merge
