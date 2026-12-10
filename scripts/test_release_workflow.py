@@ -478,5 +478,86 @@ class ReleaseSbomTest(_FakeGhCase):
         self.assertFalse(any(c.startswith("release upload") for c in self.calls()))
 
 
+class CommentReleaseTest(_FakeGhCase):
+    """The `comment-release` job: runs only for a published release, with minimal rights."""
+
+    JOB = "comment-release"
+    STEP = "Comment on the delivered issues"
+
+    def _spec(self) -> dict:
+        return _release_jobs()[self.JOB]
+
+    def _runs(self, ctx: dict[str, object]) -> bool:
+        spec = self._spec()
+        needs = spec["needs"] if isinstance(spec["needs"], list) else [spec["needs"]]
+        return evaluate_if(str(spec["if"]), ctx, needs)
+
+    def test_comment_job_runs_only_after_a_successful_publish(self) -> None:
+        spec = self._spec()
+        self.assertIn("publish-release", spec["needs"])
+        condition = str(spec["if"])
+        for status_function in ("always()", "failure()", "cancelled()"):
+            self.assertNotIn(status_function, condition)
+        self.assertIn("!inputs.dry_run", condition)
+        self.assertTrue(self._runs(_ctx()))
+        self.assertFalse(self._runs(_ctx(publish="failure")))
+        self.assertFalse(self._runs(_ctx(publish="skipped")))
+        self.assertFalse(self._runs(_ctx(dry_run=True)))
+        self.assertFalse(self._runs(_ctx(published="false")))
+
+    def test_comment_job_has_minimal_permissions(self) -> None:
+        jobs = _release_jobs()
+        self.assertEqual(
+            jobs[self.JOB]["permissions"],
+            {"contents": "read", "issues": "write", "pull-requests": "read"},
+        )
+        self.assertEqual(jobs["publish-release"]["permissions"], {"contents": "write"})
+
+    def test_comment_job_pins_actions_by_sha_and_adds_no_new_action(self) -> None:
+        uses = [s["uses"] for s in self._spec()["steps"] if "uses" in s]
+        self.assertTrue(uses)
+        for ref in uses:
+            self.assertRegex(ref, r"^actions/checkout@[0-9a-f]{40}$")
+
+    def test_comment_job_passes_values_through_env(self) -> None:
+        for step in self._spec()["steps"]:
+            self.assertNotIn("${{", step.get("run", ""))
+
+    def test_comment_job_failure_does_not_trigger_the_unpublished_report(self) -> None:
+        self.assertNotIn(self.JOB, _release_jobs()["release-unfinished"]["needs"])
+
+    def test_comment_job_checks_out_the_tag_with_exactly_two_files(self) -> None:
+        with_ = self._spec()["steps"][0]["with"]
+        self.assertEqual(with_["ref"], "v${{ needs.release.outputs.new-release-version }}")
+        self.assertEqual(with_["persist-credentials"], False)
+        self.assertEqual(
+            sorted(with_["sparse-checkout"].split()),
+            ["scripts/release_comments.py", "scripts/release_impact.py"],
+        )
+
+    def _run_step(self, version: str) -> subprocess.CompletedProcess[str]:
+        python = self.tmp / "bin" / "python3"
+        python.write_text(
+            '#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "$GH_FAKE_LOG"\n', encoding="utf-8"
+        )
+        python.chmod(python.stat().st_mode | stat.S_IXUSR)
+        return self.run_script(
+            _step_script(self.JOB, self.STEP), draft=False, assets=[], version=version
+        )
+
+    def test_comment_step_refuses_a_malformed_version(self) -> None:
+        result = self._run_step("1.2.3; echo x")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.calls(), [])
+
+    def test_comment_step_strips_a_leading_v_and_calls_the_script(self) -> None:
+        result = self._run_step("v1.9.0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.calls(),
+            ["scripts/release_comments.py --repo owner/repo --version 1.9.0"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

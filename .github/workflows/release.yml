@@ -35,6 +35,12 @@ name: Release
 # publish-release publish it. A failed image or SBOM job leaves a draft, never a
 # published release with missing assets. See CONTRIBUTING.md, "Releases".
 #
+# Comments run after publishing, in their own job: comment-release comments on
+# every delivered issue and marks it `status:released`, but only once
+# publish-release has succeeded. A comment step inside publish-release would
+# make release-unfinished report a published release as unpublished when it
+# failed, and a draft must never leave a "resolved in version" comment behind.
+#
 # When a scheduled run skips publishing:
 #   semantic-release evaluates the ENTIRE history since the last tag, not
 #   just commits made since the previous run. A scheduled release only
@@ -72,7 +78,7 @@ jobs:
     permissions:
       contents: write       # create tags + the draft GitHub Release
       issues: write         # release guard opens a blocking issue (semantic-release itself comments nowhere)
-      pull-requests: write  # kept alongside issues: write for the GitHub plugin's API calls
+      pull-requests: write  # unchanged; no longer needed for comments (the comment-release job posts them)
     outputs:
       new-release-published: ${{ steps.semantic.outputs.version != '' }}
       new-release-version: ${{ steps.semantic.outputs.version }}
@@ -415,3 +421,44 @@ jobs:
           published=$(gh api "repos/${GH_REPO}/releases/tags/v${VERSION}" --jq '"\(.draft) \(.immutable)"')
           echo "published release: draft and immutable = ${published}"
           test "${published%% *}" = "false"
+
+  # Runs only after publish-release succeeded (implicit success(): no status
+  # function on purpose), so a draft never gets a comment. It is not part of
+  # release-unfinished: a failed comment run must not read as an unpublished
+  # release. Finish it with `gh run rerun <run-id> --failed`; the script is
+  # idempotent. Only the two script files are checked out, at the release tag.
+  comment-release:
+    name: Comment on delivered issues
+    needs: [release, publish-release]
+    if: needs.release.outputs.new-release-published == 'true' && !inputs.dry_run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ needs.release.outputs.new-release-version }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release_comments.py
+            scripts/release_impact.py
+          sparse-checkout-cone-mode: false
+
+      - name: Comment on the delivered issues
+        env:
+          VERSION: ${{ needs.release.outputs.new-release-version }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          semver='^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          if ! [[ "$VERSION" =~ $semver ]]; then
+            echo "::error::Invalid release version: not a semantic version"
+            exit 1
+          fi
+          VERSION="${VERSION#v}"
+          python3 scripts/release_comments.py --repo "$GH_REPO" --version "$VERSION"
