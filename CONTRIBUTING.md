@@ -247,11 +247,19 @@ These jobs always run: Scripts — unit tests, Brand guard, Privacy / secret sca
 A pull request that only changes documentation, the website, release notes or the other files that no heavy job reads
 (see `scripts/ci_changes.py` for the full list) runs the always-on jobs only. Everything runs when:
 
-- the pull request changes a workflow, a lockfile, `backend/pyproject.toml`, `codecov.yml`, the `Makefile` or
+- the pull request changes a workflow or a composite action (`.github/workflows/`, `.github/actions/`), the change
+  detection itself (`scripts/ci_changes.py`), a dependency or build file (`backend/pyproject.toml`, `package.json`,
+  `frontend/package.json`, `frontend/pnpm-lock.yaml`, `frontend/.nvmrc`, `Makefile`), `codecov.yml` or
   `licence-policy.yml`,
 - it changes a path the rules do not know (an unknown path is never skipped),
 - it is a milestone pull request into `main`, or the change is a push to `main` or a milestone branch,
 - the change-detection job itself fails.
+
+A few files outside `frontend/` are read by frontend tests, so changing them runs the web jobs even though they sit in
+skipped folders: the two calibration pages under `website/src/content/docs/` (`using/calibration.mdx` and
+`de/using/calibration.mdx`), the figures in `website/src/assets/guide/`, and the sheet-type feedback form
+`.github/ISSUE_TEMPLATE/sheet-type-feedback.yml`. `scripts/test_frontend_reads_map_to_web.py` fails when a frontend test
+reads another file outside `frontend/` that no rule maps to web.
 
 Preview the areas for your branch:
 

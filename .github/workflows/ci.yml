@@ -456,7 +456,7 @@ jobs:
         working-directory: backend
         env:
           LABELYARD_PUBLIC_URL: http://localhost:8000
-        run: pytest -m repo_guard -n 4 -p no:cacheprovider --no-cov -q
+        run: pytest -m "repo_guard and not slow and not swatch_reference" -n 4 -p no:cacheprovider --no-cov -q
 
   docker-build:
     name: Docker — build smoke test

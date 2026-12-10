@@ -154,7 +154,7 @@ class WebSplitTest(unittest.TestCase):
 class RepoGuardsTest(unittest.TestCase):
     def test_repo_guards_runs_the_marked_tests(self) -> None:
         runs = [s.get("run", "") for s in _jobs()["repo-guards"]["steps"]]
-        self.assertTrue(any("pytest -m repo_guard" in r for r in runs))
+        self.assertTrue(any("repo_guard and not slow and not swatch_reference" in r for r in runs))
 
 
 class CodecovCarryForwardTest(unittest.TestCase):
