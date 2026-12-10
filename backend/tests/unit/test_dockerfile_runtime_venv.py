@@ -46,3 +46,20 @@ def test_runtime_stage_removes_the_base_image_pip_before_the_user_switch() -> No
     assert match, "the runtime stage must uninstall the base image's pip"
     assert {"pip", "setuptools", "wheel"} <= set(match.group(1).split())
     assert runtime.index("pip uninstall") < runtime.index("\nUSER hub")
+
+
+def test_runtime_stage_applies_debian_security_updates() -> None:
+    """The runtime apt step upgrades the base image's packages before installing ours.
+
+    The pinned base tag lags behind ``bookworm-security`` (util-linux, glibc, pam, zstd were
+    reported as fixable). ``apt-get upgrade`` picks the fixes up at build time; the install keeps
+    ``--no-install-recommends`` and the apt lists are removed afterwards.
+    """
+    runtime = TEXT.split("AS runtime", 1)[1]
+    step = re.search(r"^RUN apt-get update .*?apt-get clean$", runtime, re.MULTILINE | re.DOTALL)
+    assert step, "the runtime stage must have one apt-get RUN step"
+    text = step.group(0)
+    assert "apt-get upgrade -y" in text, "the runtime apt step must upgrade installed packages"
+    assert text.index("apt-get update") < text.index("apt-get upgrade") < text.index("apt-get install")
+    assert "--no-install-recommends" in text
+    assert text.index("apt-get install") < text.index("rm -rf /var/lib/apt/lists/*")

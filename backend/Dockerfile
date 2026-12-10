@@ -177,6 +177,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     # single address via the FORWARDED_ALLOW_IPS env var; no subnet.
     FORWARDED_ALLOW_IPS=127.0.0.1
 
+# Debian security updates: the pinned base tag lags behind bookworm-security, so the step
+# upgrades the already installed packages (util-linux, glibc, pam, ...) before adding ours.
 # Minimal runtime deps:
 # - libjpeg62-turbo, zlib1g: Pillow runtime
 # - curl: HEALTHCHECK
@@ -188,6 +190,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 #   render identically large text regardless of font_size. Installs to:
 #   /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         libjpeg62-turbo \
         zlib1g \
