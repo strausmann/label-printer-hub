@@ -14,7 +14,10 @@ How a module is recognised, per file, from its source text:
 * it climbs from ``Path(__file__)`` with ``parents[N]`` or a chain of ``.parent`` and reaches
   above ``backend/``. N is evaluated per file: ``tests/unit/x.py`` has three path parts below
   ``backend/``, so ``parents[3]`` is the repository root; ``tests/integration/api/x.py`` has four,
-  so ``parents[3]`` is still ``backend/``.
+  so ``parents[3]`` is still ``backend/``; or
+* a name bound to a ``parents[N]`` that is exactly ``backend/`` and then used with ``.parent``
+  (``BACKEND = Path(__file__).resolve().parents[2]`` then ``REPO = BACKEND.parent``), or
+  ``parents[N].parent`` on one line.
 
 What this cannot see, and why no behavioural test is possible (a test would have to run every
 module with a spy on ``open`` and know which paths count as "outside"; that is the CI job itself):
@@ -37,6 +40,10 @@ TESTS = BACKEND / "tests"
 _NAME_PATTERNS = (re.compile(r"\bREPO_ROOT\b"), re.compile(r"git ls-files"))
 _PARENTS_INDEX = re.compile(r"\bparents\[(\d+)\]")
 _PARENT_CHAIN = re.compile(r"Path\(__file__\)(?:\.resolve\(\))?((?:\.parent)+)")
+_PARENTS_ASSIGN = re.compile(
+    r"^\s*(\w+)\s*=\s*Path\(__file__\)(?:\.resolve\(\))?\.parents\[(\d+)\]\s*$"
+)
+_PARENTS_THEN_PARENT = re.compile(r"\bparents\[(\d+)\]\.parent\b")
 _MARKED = re.compile(r"^pytestmark\s*=\s*(?:\[[^\]]*)?pytest\.mark\.repo_guard", re.MULTILINE)
 
 
@@ -46,7 +53,15 @@ def reads_outside_backend(rel: Path, source: str) -> int | None:
     ``rel`` is the module's path relative to ``backend/``. Returns None when it shows none.
     """
     depth = len(rel.parts)  # parents[depth] is the repository root (rel includes the file name)
+    backend_names: set[str] = set()  # names bound to parents[N] that is exactly backend/
     for number, line in enumerate(source.splitlines(), start=1):
+        assign = _PARENTS_ASSIGN.match(line)
+        if assign and int(assign.group(2)) == depth - 1:
+            backend_names.add(assign.group(1))
+        if any(re.search(rf"\b{re.escape(n)}\.parent\b", line) for n in backend_names):
+            return number
+        if any(int(m.group(1)) == depth - 1 for m in _PARENTS_THEN_PARENT.finditer(line)):
+            return number
         if any(p.search(line) for p in _NAME_PATTERNS):
             return number
         for match in _PARENTS_INDEX.finditer(line):
@@ -112,3 +127,16 @@ def test_marker_detection() -> None:
     assert is_marked("pytestmark = [pytest.mark.asyncio, pytest.mark.repo_guard]\n")
     assert not is_marked("pytestmark = pytest.mark.asyncio\n")
     assert not is_marked("# pytestmark = pytest.mark.repo_guard\n")
+
+
+def test_parent_of_the_backend_directory_is_recognised() -> None:
+    rel = Path("tests/unit/x.py")  # parents[2] is backend/
+    bound = "BACKEND = Path(__file__).resolve().parents[2]\nREPO = BACKEND.parent\n"
+    assert reads_outside_backend(rel, bound) == 2
+    assert reads_outside_backend(rel, "r = Path(__file__).resolve().parents[2].parent\n") == 1
+    # backend/ itself is fine, and so is another name's .parent
+    assert reads_outside_backend(rel, "BACKEND = Path(__file__).resolve().parents[2]\n") is None
+    assert reads_outside_backend(rel, "B = Path(__file__).parents[1]\nX = B.parent\n") is None
+    # tests/integration/api/x.py: backend/ is parents[3]
+    deep = Path("tests/integration/api/x.py")
+    assert reads_outside_backend(deep, "B = Path(__file__).parents[3]\nR = B.parent\n") == 2
