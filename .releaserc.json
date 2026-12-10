@@ -52,10 +52,9 @@
       "@semantic-release/github",
       {
         "draftRelease": true,
-        "successComment": false,
-        "failComment": false,
-        "labels": ["release-note"],
-        "releasedLabels": ["status:released"]
+        "successCommentCondition": false,
+        "failCommentCondition": false,
+        "labels": ["release-note"]
       }
     ],
     [

@@ -143,6 +143,23 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(len(github), 1)
         self.assertIs(github[0][1].get("draftRelease"), True)
 
+    def test_github_plugin_comments_are_off_without_deprecated_false(self) -> None:
+        cfg = json.loads(RELEASERC.read_text(encoding="utf-8"))
+        options = [
+            p for p in cfg["plugins"] if isinstance(p, list) and p[0] == "@semantic-release/github"
+        ][0][1]
+        self.assertIs(options.get("successCommentCondition"), False)
+        self.assertIs(options.get("failCommentCondition"), False)
+        for deprecated in ("successComment", "failComment", "failTitle", "releasedLabels"):
+            self.assertNotIn(deprecated, options)
+        self.assertIs(options.get("draftRelease"), True)
+
+    def test_status_released_label_is_managed(self) -> None:
+        labels = yaml.safe_load((REPO_ROOT / ".github" / "labels.yml").read_text(encoding="utf-8"))
+        names = {label["name"] for label in labels}
+        self.assertIn("status:released", names)
+        self.assertIn("status:implemented", names)
+
     def test_publish_runs_after_images_and_sbom_without_always(self) -> None:
         job = _release_jobs()["publish-release"]
         self.assertEqual(set(job["needs"]), {"release", "images", "release-sbom"})

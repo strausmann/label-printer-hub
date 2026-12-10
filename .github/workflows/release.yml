@@ -71,8 +71,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write       # create tags + the draft GitHub Release
-      issues: write         # post comments on closed issues; release guard opens a blocking issue
-      pull-requests: write  # comment on PRs
+      issues: write         # release guard opens a blocking issue (semantic-release itself comments nowhere)
+      pull-requests: write  # kept alongside issues: write for the GitHub plugin's API calls
     outputs:
       new-release-published: ${{ steps.semantic.outputs.version != '' }}
       new-release-version: ${{ steps.semantic.outputs.version }}

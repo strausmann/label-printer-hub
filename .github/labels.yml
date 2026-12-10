@@ -128,6 +128,10 @@
   color: "0e8a16"
   description: "Done on the milestone branch, ships with the release"
 
+- name: "status:released"
+  color: "0e8a16"
+  description: "Shipped in a published release"
+
 - name: "status:ready-for-review"
   color: "0e8a16"
   description: "Ready for review"
