@@ -157,5 +157,14 @@ class RepoGuardsTest(unittest.TestCase):
         self.assertTrue(any("pytest -m repo_guard" in r for r in runs))
 
 
+class CodecovCarryForwardTest(unittest.TestCase):
+    def test_backend_coverage_is_carried_forward(self) -> None:
+        config = yaml.safe_load((REPO_ROOT / "codecov.yml").read_text(encoding="utf-8"))
+        flags = config["flag_management"]["individual_flags"]
+        self.assertIn({"name": "backend", "carryforward": True}, flags)
+        upload = _step(_jobs()["python"], "Upload coverage to Codecov")
+        self.assertEqual(upload["with"]["flags"], "backend")
+
+
 if __name__ == "__main__":
     unittest.main()

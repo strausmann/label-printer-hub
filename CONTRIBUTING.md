@@ -100,6 +100,22 @@ pytest tests/integration -v     # integration
 pytest tests/hardware -v -m hw  # hardware-in-the-loop (skipped by default)
 ```
 
+#### Running only the tests your change touches
+
+`pytest-testmon` is part of the `dev` extra. Run it once to build its map of which test uses which code:
+
+```bash
+pytest --testmon
+```
+
+From then on the same command runs only the tests that touch code you changed, and deselects the rest. The full suite
+and the coverage figure stay the job of CI. Notes:
+
+- Do not combine it with `--cov`: the deselected tests do not count, so the coverage figure is meaningless and
+  `--cov-fail-under` fails.
+- The map lives in `backend/.testmondata` (git-ignored). Delete it after switching to a branch with many changes, so
+  the next run starts from a clean map.
+
 ### 5. Commit messages — Conventional Commits
 
 This is **mandatory**. We use [semantic-release](https://github.com/semantic-release/semantic-release) which generates version numbers and changelogs automatically from commit messages.
@@ -214,6 +230,39 @@ Want to add support for a new Brother model (or even a non-Brother printer)? Exc
 6. Open a PR — title `feat(printer-models): add <Model> plugin`
 
 We try to verify each plugin against real hardware before merging when feasible. If you're contributing a plugin for hardware we don't have access to, we'll merge based on tests + your hardware confirmation.
+
+### Which CI jobs run
+
+CI on a pull request runs only the areas the pull request touches:
+
+| Area | Changed paths | Jobs |
+|---|---|---|
+| Backend | `backend/` | Python — lint, type, test; Swatch text metrics; Web — API types and end-to-end |
+| Web | `frontend/`, `docs/brand/labelyard/`, `docs/licence-test-vectors.json` | Web — typecheck, lint, test, build; Web — API types and end-to-end |
+| Docker | `backend/`, `frontend/`, `.dockerignore`, `licences/`, `LICENSE`, `THIRD_PARTY_NOTICES.md` | Docker — build smoke test |
+| USB bridge | `examples/usb-bridge/` | USB bridge — tests and lint |
+
+These jobs always run: Scripts — unit tests, Brand guard, Privacy / secret scan, REUSE, and Repo guards.
+
+A pull request that only changes documentation, the website, release notes or the other files that no heavy job reads
+(see `scripts/ci_changes.py` for the full list) runs the always-on jobs only. Everything runs when:
+
+- the pull request changes a workflow, a lockfile, `backend/pyproject.toml`, `codecov.yml`, the `Makefile` or
+  `licence-policy.yml`,
+- it changes a path the rules do not know (an unknown path is never skipped),
+- it is a milestone pull request into `main`, or the change is a push to `main` or a milestone branch,
+- the change-detection job itself fails.
+
+Preview the areas for your branch:
+
+```bash
+python3 scripts/ci_changes.py --event pull_request --base-ref main --head-ref x --base origin/main --head HEAD
+```
+
+When the backend is skipped, nothing is uploaded to Codecov, so Codecov posts no status and no comment for that pull
+request. That is expected: it is not a failure and not a required check. When the backend runs, its coverage is
+uploaded with the flag `backend`; Codecov carries that flag forward, so a later commit of the same pull request that
+skips the backend keeps the last backend coverage.
 
 ## Local CI checks
 
