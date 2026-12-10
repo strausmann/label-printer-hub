@@ -55,6 +55,13 @@ class CommentTextTest(unittest.TestCase):
         )
         self.assertFalse(release_comments.already_commented([], "issue", "1.9.0"))
 
+    def test_already_commented_ignores_leading_blank_lines_and_crlf(self) -> None:
+        first = release_comments.first_line("issue", "1.9.0")
+        for body in ("\n" + first, "\n\n  " + first + "\n\nmore", first + "\r\n\r\nmore"):
+            self.assertTrue(
+                release_comments.already_commented([{"body": body}], "issue", "1.9.0"), repr(body)
+            )
+
 
 class DeliveredTest(unittest.TestCase):
     def test_not_planned_duplicate_and_wontfix_are_not_delivered(self) -> None:
@@ -76,7 +83,7 @@ class ReferencesTest(unittest.TestCase):
         self.assertEqual(
             {12, 7, 3}, release_comments.closing_references("Closes #12, fixes: #7 and resolved #3")
         )
-        for text in ("see #9", "Closes strausmann/other#5", "disclose #4"):
+        for text in ("see #9", "Closes strausmann/other#5", "disclose #4", "Fix\n#12", "Closes:#7"):
             self.assertEqual(set(), release_comments.closing_references(text), text)
 
     def test_pull_numbers_from_squash_and_merge_subjects(self) -> None:

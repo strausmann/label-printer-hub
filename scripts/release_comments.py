@@ -58,7 +58,7 @@ _BOT_LINE = (
     " bot :package::rocket:"
 )
 # Left word boundary so "disclose" does not read as "close"; "#N" only, never "owner/repo#N".
-_CLOSING_RE = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)\b", re.I)
+_CLOSING_RE = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)[ \t]*:?[ \t]+#(\d+)\b", re.I)
 _PULL_RE = re.compile(r"\(#(\d+)\)\s*$|^Merge pull request #(\d+) from ")
 _RELEASE_COMMIT_RE = re.compile(r"^chore\(release\): \d+\.\d+\.\d+")
 
@@ -84,7 +84,7 @@ def already_commented(comments: list[dict[str, Any]], kind: Kind, version: str) 
     """True when any comment, by anyone, opens with this release's first line."""
     wanted = first_line(kind, version)
     for comment in comments:
-        body = comment.get("body") or ""
+        body = (comment.get("body") or "").lstrip()
         if body.split("\n", 1)[0].strip() == wanted:
             return True
     return False
