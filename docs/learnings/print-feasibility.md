@@ -85,6 +85,7 @@ The preview images are the approved spike output. The golden images in `backend/
 |---|---|---|
 | One print call per label (PT-P750W) | about 22.5 mm before every label | **Printed** — 2026-06-04 |
 | All labels of a batch in one print call, half-cut between them | about 5 mm between labels | **Printed** with the Brother iOS app as reference — 2026-06-04 |
+| QL-820NWB, 62 mm DK endless tape, any feed margin sent (35, 12 or 0 dots) | about 3 mm at each end, so the minimum label length is the content plus about 2 × 3 mm | **Printed** — four prints in a row, 2026-11-09, see [QL 62 mm across the tape width](#ql-62-mm-across-the-tape-width) |
 
 ## Open checks
 

@@ -37,6 +37,23 @@ def test_print_feasibility_records_the_ql62_measurements() -> None:
         "Atkinson Hyperlegible Next",
     ):
         assert needle in text, needle
+    rows = {
+        line.split("|")[1].strip().split(" (")[0]: line
+        for line in text.splitlines()
+        if line.startswith(("| Compact", "| Small QR", "| Standard"))
+    }
+    expected = {
+        "Compact": ("18.8 mm", "16.8 mm", "2 modules"),
+        "Small QR": ("18.8 mm", "19.8 mm"),
+        "Standard": ("21.9 mm", "26.0 mm"),
+    }
+    for preset, values in expected.items():
+        for value in values:
+            assert value in rows[preset], (preset, value)
+    feed = text.split("## Feed between labels", 1)[1]
+    assert any(
+        "QL-820NWB" in r and "about 3 mm" in r for r in feed.splitlines() if r.startswith("|")
+    )
     for name in ("compact", "small-qr", "standard"):
         assert (IMG / f"ql62-across-{name}.png").is_file(), name
 
