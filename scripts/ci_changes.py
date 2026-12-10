@@ -164,7 +164,10 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    if run_all(args.event, args.base_ref, args.head_ref):
+    # Fail-safe: only an explicit pull_request with both SHAs may select areas. Any other event
+    # or an empty SHA would make git diff compare HEAD with itself and select nothing.
+    selective = args.event == "pull_request" and bool(args.base) and bool(args.head)
+    if not selective or run_all(args.event, args.base_ref, args.head_ref):
         selected = _ALL
     else:
         try:

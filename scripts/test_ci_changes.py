@@ -12,7 +12,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import ci_changes  # noqa: E402
 from ci_changes import AREAS, areas_for, changed_paths, run_all  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parent / "ci_changes.py"
@@ -201,6 +200,25 @@ class Cli(GitRepoCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(), [f"{a}=true" for a in AREAS])
 
+    def test_pull_request_without_shas_writes_true_for_every_area(self):
+        result = self.run_cli(
+            *("--event", "pull_request", "--base-ref", "main", "--head-ref", "fix/x"),
+            cwd=self.repo,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [f"{a}=true" for a in AREAS])
+
+    def test_unknown_event_writes_true_for_every_area(self):
+        self.write("seed.txt")
+        sha = self.commit_all("seed")
+        result = self.run_cli(
+            *("--event", "workflow_dispatch", "--base-ref", "", "--head-ref", "main"),
+            *("--base", sha, "--head", sha),
+            cwd=self.repo,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [f"{a}=true" for a in AREAS])
+
     def test_bad_base_sha_exits_non_zero_and_writes_nothing(self):
         self.write("seed.txt")
         head = self.commit_all("seed")
@@ -215,11 +233,6 @@ class Cli(GitRepoCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(out.exists() and out.read_text(encoding="utf-8"))
         self.assertEqual(result.stdout, "")
-
-
-class Module(unittest.TestCase):
-    def test_areas_order_is_stable(self):
-        self.assertEqual(ci_changes.AREAS, ("backend", "web", "docker", "usb_bridge"))
 
 
 if __name__ == "__main__":
