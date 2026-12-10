@@ -68,3 +68,4 @@ Print these when the hardware is at hand, then move the row above to **Printed**
 - 6 mm TZe with the short code — do Spoolman and a scanner read it?
 - 18 mm and 24 mm TZe with `qr_two_lines` — do the scaled values hold?
 - QL 12 mm DK roll ([#381](https://github.com/strausmann/labelyard/issues/381)).
+
