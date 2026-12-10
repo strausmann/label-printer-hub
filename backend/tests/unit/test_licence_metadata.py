@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.repo_guard
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SPDX = "AGPL-3.0-or-later"
 # The verbatim https://www.gnu.org/licenses/agpl-3.0.txt, 661 lines.

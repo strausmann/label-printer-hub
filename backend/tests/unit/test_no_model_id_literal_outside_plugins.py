@@ -43,6 +43,10 @@ import re
 import tokenize
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.repo_guard
+
 REPO = Path(__file__).resolve().parents[3]
 APP = REPO / "backend" / "app"
 PLUGINS = APP / "printer_models"

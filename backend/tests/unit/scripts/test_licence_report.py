@@ -29,6 +29,8 @@ from scripts.licence_report import (
     to_records,
 )
 
+pytestmark = pytest.mark.repo_guard
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 VECTORS = json.loads((REPO_ROOT / "docs" / "licence-test-vectors.json").read_text("utf-8"))
 ALLOWED = frozenset({"MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"})

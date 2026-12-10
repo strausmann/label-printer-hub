@@ -17,6 +17,8 @@ from app.sheets.exchange import ExportDoc, geometry_from_doc
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+pytestmark = pytest.mark.repo_guard
+
 Factory = async_sessionmaker[AsyncSession]
 
 

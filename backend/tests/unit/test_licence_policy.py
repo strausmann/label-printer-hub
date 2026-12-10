@@ -10,7 +10,10 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
 from scripts.licence_report import expression_allowed, normalise_purl
+
+pytestmark = pytest.mark.repo_guard
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 POLICY_PATH = REPO_ROOT / "licence-policy.yml"

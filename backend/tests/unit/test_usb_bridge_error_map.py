@@ -23,6 +23,8 @@ from app.printer_backends.post_send import HARD_ERROR_FLAGS
 from app.printer_backends.snmp_helper import decode_error_flags
 from app.services.status_block import PrinterError
 
+pytestmark = pytest.mark.repo_guard
+
 _BRIDGE = Path(__file__).resolve().parents[3] / "examples" / "usb-bridge" / "ptouch_bridge.py"
 # Not an error of the printer the hub could act on: a warning, and a transient busy state.
 _NOT_BLOCKING = {PrinterError.WEAK_BATTERIES, PrinterError.PRINTER_IN_USE}
