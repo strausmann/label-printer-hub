@@ -258,9 +258,19 @@ def release_url(api: Api, version: str) -> str | None:
 
 
 def previous_tag(version: str, cwd: Path | None = None) -> str:
-    """The tag before ``v<version>``; without one the caller would walk the whole history."""
+    """The stable tag before ``v<version>`` (release candidates are skipped); without one the caller would walk the whole history."""
     try:
-        out = git("describe", "--tags", "--abbrev=0", f"v{version}^", cwd=cwd)
+        out = git(
+            "describe",
+            "--tags",
+            "--abbrev=0",
+            "--match",
+            "v[0-9]*.[0-9]*.[0-9]*",
+            "--exclude",
+            "*-*",
+            f"v{version}^",
+            cwd=cwd,
+        )
     except subprocess.CalledProcessError:
         print(
             annotation("error", f"no release tag before v{version}; refusing to scan all history")
@@ -337,6 +347,8 @@ class Result:
     commented: list[int] = field(default_factory=list)
     skipped: list[int] = field(default_factory=list)
     labelled: list[int] = field(default_factory=list)
+    planned_comments: list[int] = field(default_factory=list)  # dry run only
+    planned_labels: list[int] = field(default_factory=list)  # dry run only
     errors: list[tuple[int, str]] = field(default_factory=list)
 
 
@@ -376,7 +388,7 @@ def apply(
                 result.skipped.append(number)
                 _say("already-commented", number)
             elif dry_run:
-                result.commented.append(number)
+                result.planned_comments.append(number)
                 _say("would-comment", number)
             else:
                 api.post(f"issues/{number}/comments", {"body": comment_body(kind, version, url)})
@@ -388,10 +400,13 @@ def apply(
                 str(label.get("name")) for label in (api.get(f"issues/{number}")["labels"] or [])
             }
             if RELEASED_LABEL not in names:
-                if not dry_run:
+                if dry_run:
+                    result.planned_labels.append(number)
+                    _say("would-label", number)
+                else:
                     api.post(f"issues/{number}/labels", {"labels": [RELEASED_LABEL]})
-                result.labelled.append(number)
-                _say("would-label" if dry_run else "labelled", number)
+                    result.labelled.append(number)
+                    _say("labelled", number)
             if kind == "issue" and IMPLEMENTED_LABEL in names and not dry_run:
                 api.delete(f"issues/{number}/labels/{label_path(IMPLEMENTED_LABEL)}")
         except (OSError, ValueError, KeyError) as error:
@@ -420,6 +435,8 @@ def _write_summary(version: str, targets: list[tuple[Kind, int]], result: Result
         outcome = (
             "failed"
             if number in failed
+            else "would comment (dry run)"
+            if number in result.planned_comments
             else "commented"
             if number in result.commented
             else "already commented"
@@ -440,7 +457,7 @@ def main(argv: list[str] | None = None, api: Api | None = None, cwd: Path | None
         return 0
     if not VERSION_RE.match(args.version):
         parser.error("--version must be X.Y.Z")
-    if not _REPO_RE.match(args.repo):
+    if not _REPO_RE.fullmatch(args.repo):
         parser.error("--repo must be OWNER/NAME")
     api = api or Api(args.repo)
     url = release_url(api, args.version)

@@ -226,6 +226,14 @@ class ApiTest(unittest.TestCase):
         self.assertEqual([release_comments.WRITE_GAP_SECONDS] * 2, sleeps)
         self.assertGreaterEqual(release_comments.WRITE_GAP_SECONDS, 1.0)
 
+    def test_network_errors_on_label_add_and_delete_are_raised(self) -> None:
+        api, _, _ = make_api(urllib.error.URLError("down"))
+        with self.assertRaises(urllib.error.URLError):
+            api.post("issues/1/labels", {"labels": ["status:released"]})
+        api, _, _ = make_api(urllib.error.URLError("down"))
+        with self.assertRaises(urllib.error.URLError):
+            api.delete("issues/1/labels/status%3Aimplemented")
+
     def test_reads_are_not_spaced(self) -> None:
         api, _, sleeps = make_api({}, {})
         api.get("issues/1")
@@ -280,6 +288,16 @@ class PreviousTagTest(unittest.TestCase):
         self.commit("feat: b")
         self.git("tag", "v1.9.0")
         self.assertEqual("v1.8.1", release_comments.previous_tag("1.9.0", cwd=self.repo))
+
+    def test_release_candidate_tags_are_skipped(self) -> None:
+        self.commit("chore: seed")
+        self.git("tag", "v1.8.0")
+        self.commit("fix: a (#1)")
+        self.commit("feat: b")
+        self.git("tag", "v1.9.0-rc.1")
+        self.commit("fix: c")
+        self.git("tag", "v1.9.0")
+        self.assertEqual("v1.8.0", release_comments.previous_tag("1.9.0", cwd=self.repo))
 
     def test_no_earlier_tag_fails_with_an_error_line(self) -> None:
         self.commit("chore: seed")
@@ -493,13 +511,45 @@ class ApplyTest(unittest.TestCase):
             self.api.add_issue(n, labels=("status:implemented",))
         result = self.apply([("issue", 1), ("issue", 2)], dry_run=True)
         self.assertEqual([], self.api.writes)
-        self.assertEqual([1, 2], result.commented)
+        self.assertEqual(([], []), (result.commented, result.labelled))
+        self.assertEqual(([1, 2], [1, 2]), (result.planned_comments, result.planned_labels))
 
     def test_dry_run_reports_an_existing_comment_as_skipped(self) -> None:
         self.api.add_issue(1, labels=("status:released",))
         self.api.comments[1] = [release_comments.comment_body("issue", "1.9.0", URL)]
         result = self.apply([("issue", 1)], dry_run=True)
-        self.assertEqual(([], [1]), (result.commented, result.skipped))
+        self.assertEqual(([], [], [1]), (result.commented, result.planned_comments, result.skipped))
+
+    def test_network_error_on_label_add_is_recorded_and_the_loop_continues(self) -> None:
+        for n in (1, 2):
+            self.api.add_issue(n)
+        original = self.api.post
+
+        def flaky(path: str, body: dict[str, Any]) -> Any:
+            if path == "issues/1/labels":
+                raise urllib.error.URLError("down")
+            return original(path, body)
+
+        self.api.post = flaky  # type: ignore[method-assign]
+        result = self.apply([("issue", 1), ("issue", 2)])
+        self.assertEqual([(1, "URLError")], result.errors)
+        self.assertEqual([2], result.labelled)
+
+    def test_network_error_on_label_delete_is_recorded_and_the_loop_continues(self) -> None:
+        for n in (1, 2):
+            self.api.add_issue(n, labels=("status:implemented",))
+        original = self.api.delete
+
+        def flaky(path: str) -> bool:
+            if path.startswith("issues/1/"):
+                raise urllib.error.URLError("down")
+            return original(path)
+
+        self.api.delete = flaky  # type: ignore[method-assign]
+        result = self.apply([("issue", 1), ("issue", 2)])
+        self.assertEqual([(1, "URLError")], result.errors)
+        self.assertEqual([1, 2], result.commented)
+        self.assertEqual(["status:released"], self.api.issues[2]["labels"])
 
     def test_one_failing_target_does_not_stop_the_loop(self) -> None:
         for n in (1, 2):
@@ -755,6 +805,7 @@ class MainTest(RepoCase):
         for argv in (
             ["--repo", "no-slash", "--version", "1.9.0"],
             ["--repo", "o/r;x", "--version", "1.9.0"],
+            ["--repo", "o/r\n", "--version", "1.9.0"],
             ["--repo", "o/r", "--version", "v1.9.0"],
             ["--repo", "o/r", "--version", "1.9"],
         ):
@@ -775,6 +826,19 @@ class MainTest(RepoCase):
         text = summary.read_text()
         self.assertIn("#90", text)
         self.assertIn("#101", text)
+
+    def test_dry_run_summary_says_planned_not_done(self) -> None:
+        self.commit("fix: x (#101)")
+        self.git("tag", "v1.8.1")
+        self.api.add_issue(90)
+        self.api.add_issue(101, pull=True)
+        self.api.pulls[101] = "Closes #90"
+        summary = self.repo / "summary.md"
+        with unittest.mock.patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(summary)}):
+            self.run_main("--dry-run", version="1.8.1")
+        text = summary.read_text()
+        self.assertIn("would comment (dry run)", text)
+        self.assertNotRegex(text, r"\| commented \|")
 
     def test_output_never_contains_an_issue_title(self) -> None:
         self.milestone_merge()
