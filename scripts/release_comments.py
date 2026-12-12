@@ -346,6 +346,7 @@ def delivered(
 class Result:
     commented: list[int] = field(default_factory=list)
     skipped: list[int] = field(default_factory=list)
+    released_earlier: list[int] = field(default_factory=list)  # released by an earlier version
     labelled: list[int] = field(default_factory=list)
     planned_comments: list[int] = field(default_factory=list)  # dry run only
     planned_labels: list[int] = field(default_factory=list)  # dry run only
@@ -384,9 +385,21 @@ def apply(
     for kind, number in targets:
         try:
             comments = api.get_all(f"issues/{number}/comments")
+            names: set[str] = set()
+            if labels_ok:
+                names = {
+                    str(label.get("name"))
+                    for label in (api.get(f"issues/{number}")["labels"] or [])
+                }
             if already_commented(comments, kind, version):
                 result.skipped.append(number)
                 _say("already-commented", number)
+            elif RELEASED_LABEL in names:
+                # Labelled only after a comment, so an earlier version already announced it
+                # (a single fix on main before the patch milestone merge): no false second claim.
+                result.released_earlier.append(number)
+                _say("already-released-earlier", number)
+                continue
             elif dry_run:
                 result.planned_comments.append(number)
                 _say("would-comment", number)
@@ -396,9 +409,6 @@ def apply(
                 _say("commented", number)
             if not labels_ok:
                 continue
-            names = {
-                str(label.get("name")) for label in (api.get(f"issues/{number}")["labels"] or [])
-            }
             if RELEASED_LABEL not in names:
                 if dry_run:
                     result.planned_labels.append(number)
@@ -439,6 +449,8 @@ def _write_summary(version: str, targets: list[tuple[Kind, int]], result: Result
             if number in result.planned_comments
             else "commented"
             if number in result.commented
+            else "already released earlier, skipped"
+            if number in result.released_earlier
             else "already commented"
         )
         lines.append(f"| #{number} | {kind} | {outcome} |")

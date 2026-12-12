@@ -476,6 +476,25 @@ class ApplyTest(unittest.TestCase):
         label_posts = [c[1] for c in self.api.writes if c[1].endswith("/labels")]
         self.assertEqual(["issues/2/labels"], label_posts)
 
+    def test_issue_released_earlier_is_not_commented_again(self) -> None:
+        # Fixed by a single fix on main and announced in 1.9.1; the 1.9.x milestone merge
+        # (release 1.9.3) lists it again and must not claim it was resolved in 1.9.3.
+        self.api.add_issue(6, labels=("status:released",))
+        self.api.comments[6] = [release_comments.comment_body("issue", "1.9.1", URL)]
+        result = self.apply([("issue", 6)])
+        self.assertEqual([], self.comment_posts())
+        self.assertEqual([], self.api.writes)
+        self.assertEqual([6], result.released_earlier)
+        self.assertEqual(([], [], []), (result.commented, result.skipped, result.labelled))
+
+    def test_dry_run_reports_an_issue_released_earlier_as_skipped(self) -> None:
+        self.api.add_issue(6, labels=("status:released",))
+        result = self.apply([("issue", 6)], dry_run=True)
+        self.assertEqual(
+            ([], [], [6]),
+            (result.planned_comments, result.planned_labels, result.released_earlier),
+        )
+
     def test_comment_exists_but_label_call_failed_adds_the_label_without_a_comment(self) -> None:
         self.api.add_issue(4, labels=("status:implemented",))
         self.api.fail_label.add(4)

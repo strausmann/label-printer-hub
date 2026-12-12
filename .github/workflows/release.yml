@@ -78,7 +78,6 @@ jobs:
     permissions:
       contents: write       # create tags + the draft GitHub Release
       issues: write         # release guard opens a blocking issue (semantic-release itself comments nowhere)
-      pull-requests: write  # unchanged; no longer needed for comments (the comment-release job posts them)
     outputs:
       new-release-published: ${{ steps.semantic.outputs.version != '' }}
       new-release-version: ${{ steps.semantic.outputs.version }}
@@ -436,7 +435,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-      pull-requests: read
+      pull-requests: write  # comments and labels on pull requests go through the issues endpoints
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -509,7 +509,7 @@ class CommentReleaseTest(_FakeGhCase):
         jobs = _release_jobs()
         self.assertEqual(
             jobs[self.JOB]["permissions"],
-            {"contents": "read", "issues": "write", "pull-requests": "read"},
+            {"contents": "read", "issues": "write", "pull-requests": "write"},
         )
         self.assertEqual(jobs["publish-release"]["permissions"], {"contents": "write"})
 
