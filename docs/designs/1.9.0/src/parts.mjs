@@ -83,7 +83,7 @@ export function connectionPanel(app, { locked = false, webSet = true, extra = ""
 
 /** Test and Save. Sticks to the bottom edge while the on-screen keyboard is open. */
 export function actionBar({ dirty = false } = {}) {
-  return `<div class="row g8 wrap-row stickybar">${btn("Test connection")}${btn("Save", "primary")}${dirty ? badge("Unsaved changes", "warn", "pencil") : ""}</div>`;
+  return `<div class="row g8 wrap-row stickybar">${btn("Test connection")}${btn("Save", "primary")}${dirty ? badge("Unsaved", "warn", "pencil") : ""}</div>`;
 }
 
 export const leaveDialog = (what) => `<div class="scrim" role="alertdialog" aria-modal="true" aria-labelledby="lv-h" aria-describedby="lv-d"><div class="dialog">

@@ -53,7 +53,7 @@ for (const f of files) {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 500 }, colorScheme: "light", deviceScaleFactor: 2 });
       const p = await ctx.newPage();
       await p.goto(url("light").replace("view=" + v.id, "view=" + v.id));
-      await p.evaluate(() => { const r = document.documentElement; r.style.setProperty("--vvh", "500px"); r.classList.add("kbd"); const f = document.querySelector("[data-kbfocus]"); if (f) { f.classList.add("is-focus"); f.scrollIntoView({ block: "center" }); } return document.fonts.ready; });
+      await p.evaluate(() => { const r = document.documentElement; r.style.setProperty("--vvh", "500px"); r.classList.add("kbd"); const f = [...document.querySelectorAll("[data-kbfocus]")].find((e) => e.offsetParent !== null); if (f) { f.classList.add("is-focus"); f.scrollIntoView({ block: "center" }); } return document.fonts.ready; });
       await p.screenshot({ path: join(png, `${page.file}${suffix}-390x500-light.png`) });
       await ctx.close();
     }
