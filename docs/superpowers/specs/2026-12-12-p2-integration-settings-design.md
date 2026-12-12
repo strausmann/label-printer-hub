@@ -128,8 +128,7 @@ Rules:
    Only the fields of the chosen mode are used; the others are kept but ignored.
 3. `header_name` must be an HTTP token (RFC 9110 `tchar`), at most 64 characters, and not one of `Host`,
    `Content-Length`, `Transfer-Encoding`, `Connection`, `Cookie`; otherwise 422.
-4. Every request to Spoolman uses the credentials: the connection probe, the plugin's lookups and the swatch
-   fetch. One helper builds the headers; nothing else reads the secrets. The plugin reads them through
+4. Every request to Spoolman uses the credentials: the connection probe and the plugin's lookups and search. One helper builds the headers; nothing else reads the secrets. The plugin reads them through
    `live_config` like the URL (it subscribes to settings changes), so a change applies without a restart.
 5. **Both secrets are URL-bound** like every integration secret today (`store.py`: a secret goes only to the
    URL it was saved with). The single-secret helper `integration_secret_key(name)` becomes
