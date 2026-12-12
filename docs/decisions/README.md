@@ -92,6 +92,7 @@ Each ADR follows the [Nygard format](https://cognitect.com/blog/2011/11/15/docum
 | [0069](0069-work-a-caller-can-start-is-bounded.md) | Work that a caller can start is bounded in size, time and share | Accepted |
 | [0070](0070-free-text-and-links-are-cleaned-on-write.md) | Free text and links are cleaned and checked when they are stored | Accepted |
 | [0071](0071-spool-labels-offer-only-spool-layouts.md) | A Spoolman spool offers only spool layouts: Classic, Tower, Swatch, and narrow-tape and fallback layouts | Accepted |
+| [0072](0072-release-comments-are-posted-after-the-release-is-published.md) | Release comments are posted after the release is published, in their own job, not by semantic-release | Accepted |
 The [decision register](register.md) lists the short `D<n>` labels cited in code.
 
 ## How we record decisions
