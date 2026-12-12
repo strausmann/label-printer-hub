@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 - **Milestone:** 1.9.0, package P2 of the [milestone design](2026-12-09-milestone-1.9.0-design.md)
 - **Issues:** #388, #172, #243 (rest), #470
-- **Status:** draft, 2026-12-12
+- **Status:** draft, 2026-12-12; builder check done 2026-12-12 (nine questions, all settled in the text, marked *builder's call*)
 - **Mockups:** `docs/designs/1.9.0/` (P2-1 … P2-6); an approved mockup gates the UI tasks (D25)
 
 ## Intent
@@ -84,6 +84,10 @@ jobs show when they ran (#470).
 - **Links:** the integration work page (`/integrations/{app}`, `IntegrationPage.tsx:103`) links to
   `/settings/integrations/{app}/connection`; the settings page links back to the work page.
 - **Mobile:** the tab bar scrolls horizontally, the active tab scrolls into view.
+- **Drafts** *(builder's call)*: each tab owns its draft. *Stay* keeps the edits on the tab; *Discard* drops
+  them and navigates. No draft survives leaving a tab.
+- **Old address:** `/settings/integrations` stays valid (it becomes the overview); the old page had no
+  per-integration anchors that in-app links use, so no redirect is needed.
 
 ### 2. Overview state (backend + frontend)
 
@@ -95,6 +99,12 @@ jobs show when they ran (#470).
   bypasses the cache. `checked_at` is the probe time.
 - Outcome mapping, shared with the connection test: 2xx → `connected`; 401/403 → `access_denied`;
   timeout or connection error → `not_reachable`; anything else → `error` (with `http_status`).
+- Admin-only like every settings route *(builder's call)*. Saving any setting of an integration drops that
+  integration's cache entry, so the tile reflects the save on the next load.
+- Paperless has no `web_url` setting; its tile omits the web-address line *(builder's call; no new setting)*.
+- `probe_integration` returns a structured outcome alongside `(ok, status, detail)` instead of the callers
+  parsing `detail`; the compressed-body refusal maps to `error` *(builder's call)*. Existing probe tests are
+  adapted, not removed.
 - `IntegrationTestResult` gains an additive field `outcome` with the same values; `ok`, `status`, `detail`
   stay as they are.
 
@@ -118,17 +128,25 @@ Rules:
 3. `header_name` must be an HTTP token (RFC 9110 `tchar`), at most 64 characters, and not one of `Host`,
    `Content-Length`, `Transfer-Encoding`, `Connection`, `Cookie`; otherwise 422.
 4. Every request to Spoolman uses the credentials: the connection probe, the plugin's lookups and the swatch
-   fetch. One helper builds the headers; nothing else reads the secrets.
-5. Secrets are sealed like the other integration secrets: answers show only "set", never the value; error
+   fetch. One helper builds the headers; nothing else reads the secrets. The plugin reads them through
+   `live_config` like the URL (it subscribes to settings changes), so a change applies without a restart.
+5. **Both secrets are URL-bound** like every integration secret today (`store.py`: a secret goes only to the
+   URL it was saved with). The single-secret helper `integration_secret_key(name)` becomes
+   `integration_secret_keys(name) -> tuple[str, ...]` and the binding, sealing and probe paths iterate it
+   *(builder's call: generalize, not a Spoolman special case, so the binding protection cannot be skipped)*.
+   Changing the Spoolman URL without re-entering a set secret is refused, as for the others.
+6. Secrets are sealed like the other integration secrets: answers show only "set", never the value; error
    texts and logs never contain them (redaction test on the 401 path and on an httpx error).
-6. The public address in printed QR codes stays `integrations.spoolman.web_url` (D14).
-7. An ADR records the two auth modes, the header-name rule and the sealing (written in the implementing PR).
+7. The public address in printed QR codes stays `integrations.spoolman.web_url` (D14).
+8. An ADR records the two auth modes, the header-name rule and the sealing (written in the implementing PR).
 
 ### 4. Item list links (#243 rest)
 
-- `ItemList` rows get "Open in <App>" when the row's integration has a `web_url`; the link comes from the same
-  source as `ItemView.tsx:178` (`web_link_for`/`cell_link_for` in `backend/app/integrations/links.py`), no
-  new pattern. Without `web_url` the row shows no link.
+- `ItemList` rows get "Open in <App>" from the item's existing `url` field (lookup schema: the deep link built
+  by `web_link_for` from `web_url`, already redacted for non-admins per ADR 0033). If the list route does not
+  fill `url` yet, it fills it the same way the item route does *(builder's call: backend builds the link; the
+  frontend never combines `web_url` with an id, and the API URL never leaves the server)*. Without a `url` the
+  row shows no link.
 - Tests: a non-admin (`read` key) JSON test on the integration and lookup routes asserts `web_url` is present
   and the API URL and keys are absent; an e2e test checks `href`, `target="_blank"` and
   `rel="noopener noreferrer"`.
