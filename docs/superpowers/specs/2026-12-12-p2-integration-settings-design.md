@@ -77,8 +77,9 @@ jobs show when they ran (#470).
 - A small **tab registry** (`frontend/src/features/settings/integrations/tabs.ts`): per app an ordered list of
   `{ id, label, component }`. P2 fills it per goal 3; later packages append entries. Tab ids are stable
   English slugs (`connection`, `labels`); they are part of the address.
-- **Single tab:** an integration with one tab still renders the page with its tab bar (mockup P2-4 fixes the
-  look); the reason is that the page shape stays the same when a later package adds a tab.
+- **Single tab** *(mockup call, P2-4)*: an integration with only one tab hides the tab bar; a lone tab does
+  nothing and hints at tabs that do not exist. The breadcrumb still ends in the tab name and the route keeps
+  `/connection`, so a later tab breaks no link.
 - **Unsaved changes:** leaving a tab or the page with edited, unsaved fields asks in-page (TanStack Router
   blocker; no browser `confirm()`), with *Stay* and *Discard*.
 - **Links:** the integration work page (`/integrations/{app}`, `IntegrationPage.tsx:103`) links to
