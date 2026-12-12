@@ -51,7 +51,7 @@ def test_runtime_stage_removes_the_base_image_pip_before_the_user_switch() -> No
 def test_runtime_stage_applies_debian_security_updates() -> None:
     """The runtime apt step upgrades the base image's packages before installing ours.
 
-    The pinned base tag lags behind ``bookworm-security`` (util-linux, glibc, pam, zstd were
+    The floating base tag lags behind ``bookworm-security`` (util-linux, glibc, pam, zstd were
     reported as fixable). ``apt-get upgrade`` picks the fixes up at build time; the install keeps
     ``--no-install-recommends`` and the apt lists are removed afterwards.
     """

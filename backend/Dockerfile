@@ -177,8 +177,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     # single address via the FORWARDED_ALLOW_IPS env var; no subnet.
     FORWARDED_ALLOW_IPS=127.0.0.1
 
-# Debian security updates: the pinned base tag lags behind bookworm-security, so the step
+# Debian security updates: the floating base tag lags behind bookworm-security, so the step
 # upgrades the already installed packages (util-linux, glibc, pam, ...) before adding ours.
+# The ENV above sets HUB_BUILD_DATE from the BUILD_DATE build arg, which changes on every
+# release build; that busts the layer cache, so the upgrade re-runs and each release image
+# picks up the current Debian security updates.
 # Minimal runtime deps:
 # - libjpeg62-turbo, zlib1g: Pillow runtime
 # - curl: HEALTHCHECK
