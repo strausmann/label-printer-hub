@@ -7,7 +7,7 @@ import { APPS, settingsFrame, stateBadge } from "../parts.mjs";
 
 const tile = (app, { state, checked, web, lockedBy = "", fresh = false }) => {
   const a = APPS[app];
-  const webRow = a.web === null ? "Not needed" : web ? `<span class="mono">${a.web}</span>` : "Not set. No links are shown";
+  const webRow = a.web === null ? "Not needed" : web ? `<span class="mono trunc" title="https://${a.web}">${a.web}</span>` : "Not set. No links are shown";
   return `<li class="itile"><div class="row between wrap-row g8"><h3 class="section">${a.name}</h3>${stateBadge(state)}</div>
     <dl class="kv"><dt>Last check</dt><dd>${fresh ? "None yet" : checked}</dd><dt>Public web address</dt><dd>${webRow}</dd></dl>
     ${lockedBy ? `<p class="lockline">${icon("lock", 16)}Address set by ${lockedBy}</p>` : ""}

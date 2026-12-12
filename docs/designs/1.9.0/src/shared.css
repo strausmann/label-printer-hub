@@ -325,3 +325,4 @@ time { font-variant-numeric: tabular-nums; }
 .kv .mono { font-size: 13px; }
 .mock-notes { overflow-wrap: anywhere; }
 .row svg { flex: none; }
+.kv dd .trunc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
