@@ -60,6 +60,8 @@ def test_runtime_stage_applies_debian_security_updates() -> None:
     assert step, "the runtime stage must have one apt-get RUN step"
     text = step.group(0)
     assert "apt-get upgrade -y" in text, "the runtime apt step must upgrade installed packages"
-    assert text.index("apt-get update") < text.index("apt-get upgrade") < text.index("apt-get install")
+    assert (
+        text.index("apt-get update") < text.index("apt-get upgrade") < text.index("apt-get install")
+    )
     assert "--no-install-recommends" in text
     assert text.index("apt-get install") < text.index("rm -rf /var/lib/apt/lists/*")
