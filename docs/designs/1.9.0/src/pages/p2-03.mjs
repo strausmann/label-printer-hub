@@ -21,9 +21,10 @@ const labels = `<section class="panel col g24" aria-label="Labels">
   <div class="row g8 wrap-row">${btn("Save", "primary")}</div>
   <div class="col g12"><h4 class="bold">In Grocy's config.php</h4>
     <p>Add these lines to Grocy's <code>data/config.php</code> and replace <code>&lt;print-key&gt;</code> with an API key of this hub.</p>
-    <pre class="cfg" tabindex="0" role="region" aria-label="Lines for Grocy's config.php"><code>Setting('LABEL_PRINTER_WEBHOOK', 'https://labels.example.invalid/api/v1/grocy/label?key=&lt;print-key&gt;');
+    <pre class="cfg" tabindex="0" role="region" aria-label="Lines for Grocy's config.php"><code>Setting('FEATURE_FLAG_LABEL_PRINTER', true);
+Setting('LABEL_PRINTER_WEBHOOK', 'https://labels.example.invalid/api/v1/webhook/grocy/label?token=&lt;print-key&gt;');
 Setting('LABEL_PRINTER_RUN_SERVER', true);
-Setting('LABEL_PRINTER_PARAMS', ['font_family' =&gt; 'Atkinson Hyperlegible']);</code></pre>
+Setting('LABEL_PRINTER_HOOK_JSON', true);</code></pre>
     <div>${btn("Copy lines")}</div>
     <div class="note info" style="flex-direction:column">${badge("About the key", "warn", "warn")}<span>Use a key with the print scope, restricted to the label printer. Grocy writes the address with the key to its own log, and shows it to the Grocy user when the hub refuses a label or does not answer within 2 seconds.</span><span>Create the key under <a href="#">Access and keys</a>.</span></div></div>
 </section>`;

@@ -334,6 +334,8 @@ time { font-variant-numeric: tabular-nums; }
 .kv .mono { font-size: 13px; }
 .mock-notes { overflow-wrap: anywhere; }
 .row svg { flex: none; }
+.kv dd .trunc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kv dd .trunc { font-size: 12px; letter-spacing: -0.01em; }
 </style>
 <style>.note.info .badge{align-self:flex-start}.cfg{margin:0;max-width:100%;overflow-x:auto;border-radius:var(--r-2);background:var(--sunken);padding:12px;font-size:13px}.cfg code{font-family:"Atkinson Hyperlegible Mono",monospace}
   @media(max-width:639px){.gl .grid2{grid-template-columns:minmax(0,1fr)!important}.gl .row.bold{min-height:0!important}}</style>
@@ -378,9 +380,10 @@ var b=document.querySelector(".mock-bar");if(b){var s=location.pathname;b.innerH
   <div class="row g8 wrap-row"><a class="btn primary" href="#">Save</a></div>
   <div class="col g12"><h4 class="bold">In Grocy's config.php</h4>
     <p>Add these lines to Grocy's <code>data/config.php</code> and replace <code>&lt;print-key&gt;</code> with an API key of this hub.</p>
-    <pre class="cfg" tabindex="0" role="region" aria-label="Lines for Grocy's config.php"><code>Setting('LABEL_PRINTER_WEBHOOK', 'https://labels.example.invalid/api/v1/grocy/label?key=&lt;print-key&gt;');
+    <pre class="cfg" tabindex="0" role="region" aria-label="Lines for Grocy's config.php"><code>Setting('FEATURE_FLAG_LABEL_PRINTER', true);
+Setting('LABEL_PRINTER_WEBHOOK', 'https://labels.example.invalid/api/v1/webhook/grocy/label?token=&lt;print-key&gt;');
 Setting('LABEL_PRINTER_RUN_SERVER', true);
-Setting('LABEL_PRINTER_PARAMS', ['font_family' =&gt; 'Atkinson Hyperlegible']);</code></pre>
+Setting('LABEL_PRINTER_HOOK_JSON', true);</code></pre>
     <div><a class="btn " href="#">Copy lines</a></div>
     <div class="note info" style="flex-direction:column"><span class="badge warn"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class=""><path d="M12 4 21 19.5H3L12 4Z"/><path d="M12 10v4.5M12 17h.01"/></svg>About the key</span><span>Use a key with the print scope, restricted to the label printer. Grocy writes the address with the key to its own log, and shows it to the Grocy user when the hub refuses a label or does not answer within 2 seconds.</span><span>Create the key under <a href="#">Access and keys</a>.</span></div></div>
 </section></div></div></div></div></main>
