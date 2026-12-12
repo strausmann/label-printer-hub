@@ -147,10 +147,13 @@ def test_image_ref_is_explicit() -> None:
         assert "github.repository" not in blob, job_name
         assert "REPO" not in blob, job_name
         assert ",," not in run, job_name
-    # No image address anywhere is derived from the repository name.
+    # No image address anywhere is derived from the repository name. The one legitimate use is the
+    # build step's Git context, which is where the source lives, not an image address (it is
+    # pinned by test_build_uses_the_git_context_at_the_resolved_commit).
     for line in _text("docker-publish.yml").splitlines():
-        if not line.lstrip().startswith("#"):
-            assert "github.repository" not in line, line
+        if line.lstrip().startswith("#") or line.lstrip().startswith("context: "):
+            continue
+        assert "github.repository" not in line, line
 
 
 def test_preview_passes_docker_hub_secrets() -> None:
@@ -227,6 +230,23 @@ def test_oci_title_matches_dockerfile() -> None:
     assert labels["url"] == "https://labelyard.app"
     assert labels["documentation"] == "https://labelyard.app/"
     assert labels["source"] == "https://github.com/strausmann/labelyard"
+
+
+def test_vendor_label_is_strausmann_and_not_overridden() -> None:
+    """The Dockerfile is the only source of the vendor label (#516).
+
+    docker/metadata-action generates none, so a ``labels:``/``annotations:`` line in the
+    workflow would override it; if one appears it must agree with the Dockerfile.
+    """
+    dockerfile = (REPO_ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+    labels = dict(re.findall(r'org\.opencontainers\.image\.([a-z.]+)="([^"]*)"', dockerfile))
+    assert labels["vendor"] == "strausmann"
+    assert "Brother" not in labels["vendor"]
+    wf = _load("docker-publish.yml")
+    build_meta = next(s for s in wf["jobs"]["build"]["steps"] if s.get("id") == "meta")
+    merge_meta = next(s for s in wf["jobs"]["merge"]["steps"] if s.get("id") == "meta")
+    for block in (build_meta["with"]["labels"], merge_meta["with"]["annotations"]):
+        assert _oci_values(block).get("vendor", "strausmann") == "strausmann"
 
 
 def test_dockerhub_description_workflow() -> None:
@@ -591,7 +611,6 @@ def test_release_jobs_declare_minimal_permissions() -> None:
     assert wf["jobs"]["release"]["permissions"] == {
         "contents": "write",
         "issues": "write",
-        "pull-requests": "write",
     }
     # The called workflow only reads the repository; the asset upload is release-sbom's.
     assert wf["jobs"]["images"]["permissions"] == {
@@ -701,6 +720,37 @@ def test_provenance_max() -> None:
     # VERSION, REVISION and BUILD_DATE.
     assert with_["provenance"] == "mode=max"
     assert with_["sbom"] is True
+
+
+def test_build_uses_the_git_context_at_the_resolved_commit() -> None:
+    with_ = _publish_build_step()["with"]
+    # A Git context puts `uri` and `digest.sha1` into the provenance `configSource`, which is what
+    # Docker Hub's Specifications tab reads for the Git commit and Dockerfile fields. The commit is
+    # the one the `rev` step resolved (the tag's commit for a release), not `github.sha`.
+    assert with_["context"] == (
+        "${{ github.server_url }}/${{ github.repository }}.git#${{ steps.rev.outputs.sha }}"
+    )
+    assert with_["file"] == "backend/Dockerfile"
+    assert with_["provenance"] == "mode=max"
+
+
+def test_no_secret_reaches_build_args_or_provenance_inputs() -> None:
+    with_ = _publish_build_step()["with"]
+    # The action adds a GIT_AUTH_TOKEN secret for the default Git context unless the token is
+    # blanked; the repository is public, so no flavour needs one. The empty string is the point:
+    # a missing key would fall back to `github.token`.
+    assert "github-token" in with_
+    assert with_["github-token"] == ""
+    for key in ("build-args", "secrets", "context"):
+        value = str(with_.get(key, ""))
+        assert "secrets." not in value, key
+        assert "github.token" not in value, key
+    names = [
+        line.split("=", 1)[0].strip()
+        for line in str(with_["build-args"]).splitlines()
+        if line.strip()
+    ]
+    assert names == ["VERSION", "REVISION", "BUILD_DATE"]
 
 
 def test_ci_image_check() -> None:

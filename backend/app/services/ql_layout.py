@@ -10,8 +10,8 @@ Two orientations exist on 62 mm DK endless tape (and, the same way, on 102 mm, s
   ``brother_ql.convert`` expects, so it never resizes). A QR code of fixed size sits on the
   left, the text block beside it; the label length (image height) follows the content.
   The three presets are the layouts printed and approved on a QL-820NWB on 2026-11-09
-  (``docs/design/ql-layout-presets`` on branch ``docs/ql-layout-presets``); their output for
-  the reference content is pinned pixel-exact by the golden tests.
+  (``docs/learnings/print-feasibility.md``, section "QL 62 mm across the tape width");
+  their output for the reference content is pinned pixel-exact by the golden tests.
 - **along** — the content runs along the tape (the 1.4.1 output). The image is landscape: its
   height is the 696 px band across the tape, its width the label length. The QR takes the
   full printable width minus its quiet zone. The backend rotates it on the ``along`` flag.
@@ -41,9 +41,10 @@ Not printed on hardware yet; the 62 mm values and goldens are untouched.
 
 Feed margin: every preset keeps the brother_ql default feed margin. Four prints in a row
 showed that the QL-820NWB keeps about 3 mm of feed at each end whatever feed margin is sent
-(35, 12 or 0 dots), so sending less has no effect (README "Resolved"; controller ruling for
-Task 21a). The "feed margin sent" column of the README records what the spike sent, not a
-requirement. Only the layout margin and the quiet zone along the feed shorten the label.
+(35, 12 or 0 dots), so sending less has no effect (see docs/learnings/print-feasibility.md,
+"QL 62 mm across the tape width"; controller ruling for Task 21a). The feed margin a preset
+sends is what the spike sent, not a requirement. Only the layout margin and the quiet zone
+along the feed shorten the label.
 """
 
 from __future__ import annotations

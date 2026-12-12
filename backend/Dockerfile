@@ -152,7 +152,7 @@ LABEL org.opencontainers.image.title="Labelyard" \
       org.opencontainers.image.source="https://github.com/strausmann/labelyard" \
       org.opencontainers.image.documentation="https://labelyard.app/" \
       org.opencontainers.image.authors="Björn Strausmann <projects@strausmann.ch>" \
-      org.opencontainers.image.vendor="strausmann (independent open-source project; not affiliated with Brother Industries, Ltd.)" \
+      org.opencontainers.image.vendor="strausmann" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
@@ -177,6 +177,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     # single address via the FORWARDED_ALLOW_IPS env var; no subnet.
     FORWARDED_ALLOW_IPS=127.0.0.1
 
+# Debian security updates: the floating base tag lags behind bookworm-security, so the step
+# upgrades the already installed packages (util-linux, glibc, pam, ...) before adding ours.
+# The ENV above sets HUB_BUILD_DATE from the BUILD_DATE build arg, which changes on every
+# release build; that busts the layer cache, so the upgrade re-runs and each release image
+# picks up the current Debian security updates.
 # Minimal runtime deps:
 # - libjpeg62-turbo, zlib1g: Pillow runtime
 # - curl: HEALTHCHECK
@@ -188,6 +193,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 #   render identically large text regardless of font_size. Installs to:
 #   /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         libjpeg62-turbo \
         zlib1g \

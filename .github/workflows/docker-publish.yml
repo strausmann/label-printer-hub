@@ -277,9 +277,15 @@ jobs:
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          # Repo root as context: the image also builds the web app from frontend/ (D1).
-          context: .
+          # Git context at the resolved commit, so the provenance `configSource` records the
+          # source URI and commit (Docker Hub's Specifications tab reads them). The repo root is
+          # the context: the image also builds the web app from frontend/ (D1). The commit is the
+          # one the `rev` step resolved (the tag's commit for a release), not `github.sha`.
+          context: ${{ github.server_url }}/${{ github.repository }}.git#${{ steps.rev.outputs.sha }}
           file: backend/Dockerfile
+          # The repository is public: no token for the Git fetch. Left at the default, the action
+          # adds a GIT_AUTH_TOKEN secret for some flavours and the provenance would list its id.
+          github-token: ''
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           # `push-by-digest=true` skips the tag write and returns digest in

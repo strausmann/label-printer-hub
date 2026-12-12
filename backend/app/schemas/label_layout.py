@@ -33,7 +33,7 @@ class LabelOrientation(StrEnum):
 
 
 class QlLayoutPreset(StrEnum):
-    """The built-in QL across-width layouts (``docs/design/ql-layout-presets``) for 62 mm; on
+    """The built-in QL across-width layouts (``docs/learnings/print-feasibility.md``) for 62 mm; on
     102 mm the same layouts are scaled to the roll's 1164 px (#259)."""
 
     COMPACT = "compact"

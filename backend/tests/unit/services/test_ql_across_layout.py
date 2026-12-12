@@ -5,7 +5,7 @@
 
 These tests use only ``LayoutEngine.render(62, ...)`` without any layout option: the default
 for 62 mm DK endless tape is the across-width "compact" preset. The golden images are the
-references printed and approved on a QL-820NWB (branch ``docs/ql-layout-presets``).
+references printed and approved on a QL-820NWB (``docs/learnings/print-feasibility.md``).
 """
 
 from __future__ import annotations
