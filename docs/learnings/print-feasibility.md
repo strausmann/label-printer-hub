@@ -55,7 +55,7 @@ Status: **Printed** on a QL-820NWB with 62 mm DK endless tape on 2026-11-09 ([#2
 |---|---|---|---|---|---|---|
 | Compact (preferred) | ![Compact preview](img/ql62-across-compact.png) | 18.8 mm (6 px modules, QR version 3) | 2 modules | 0 mm | 0 dots | 16.8 mm |
 | Small QR | ![Small QR preview](img/ql62-across-small-qr.png) | 18.8 mm | 4 modules | 0.5 mm | 12 dots | 19.8 mm |
-| Standard | ![Standard preview](img/ql62-across-standard.png) | 21.9 mm (42 % of the width) | 4 modules | 2 mm | 35 dots (`brother_ql` default) | 26.0 mm |
+| Standard | ![Standard preview](img/ql62-across-standard.png) | 21.9 mm (QR budget 42 % of the width; the 7 px modules x 37 = 259 px come to 37 %) | 4 modules | 2 mm | 35 dots (`brother_ql` default) | 26.0 mm |
 
 Common to all three:
 

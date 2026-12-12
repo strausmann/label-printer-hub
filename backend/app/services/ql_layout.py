@@ -41,9 +41,10 @@ Not printed on hardware yet; the 62 mm values and goldens are untouched.
 
 Feed margin: every preset keeps the brother_ql default feed margin. Four prints in a row
 showed that the QL-820NWB keeps about 3 mm of feed at each end whatever feed margin is sent
-(35, 12 or 0 dots), so sending less has no effect (README "Resolved"; controller ruling for
-Task 21a). The "feed margin sent" column of the README records what the spike sent, not a
-requirement. Only the layout margin and the quiet zone along the feed shorten the label.
+(35, 12 or 0 dots), so sending less has no effect (see docs/learnings/print-feasibility.md,
+"QL 62 mm across the tape width"; controller ruling for Task 21a). The feed margin a preset
+sends is what the spike sent, not a requirement. Only the layout margin and the quiet zone
+along the feed shorten the label.
 """
 
 from __future__ import annotations
