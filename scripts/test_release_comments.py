@@ -724,6 +724,20 @@ class DeliveredMainTest(RepoCase):
             release_comments.delivered(self.api, "1.8.1", "v1.8.0..v1.8.1", self.repo),  # type: ignore[arg-type]
         )
 
+    def test_reverted_fix_is_not_delivered(self) -> None:
+        self.commit("fix: a (#101)\n\nCloses #90")
+        sha = self.git("rev-parse", "HEAD")
+        self.commit(f'Revert "fix: a (#101)"\n\nThis reverts commit {sha}.')
+        self.commit("fix: b (#102)")
+        self.git("tag", "v1.8.1")
+        self.api.add_issue(90)
+        self.api.add_issue(101, pull=True)
+        self.api.add_issue(102, pull=True)
+        self.assertEqual(
+            [("pr", 102)],
+            release_comments.delivered(self.api, "1.8.1", "v1.8.0..v1.8.1", self.repo),  # type: ignore[arg-type]
+        )
+
     def test_the_release_commit_body_is_not_scanned(self) -> None:
         self.commit("chore(release): 1.8.1 [skip ci]\n\nCloses #77")
         self.git("tag", "v1.8.1")

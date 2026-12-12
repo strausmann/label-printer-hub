@@ -39,6 +39,7 @@ from release_impact import (  # noqa: E402,F401  (re-exported for the API layer)
     _request,
     annotation,
     api_url,
+    filter_reverted,
     git,
     git_commits,
     milestone_matches,
@@ -300,7 +301,7 @@ def delivered(
     api: Api, version: str, rev_range: str, cwd: Path | None = None
 ) -> list[tuple[Kind, int]]:
     """The issues and pull requests release ``version`` (the commits of ``rev_range``) delivered."""
-    commits = git_commits(rev_range, cwd=cwd)
+    commits = filter_reverted(git_commits(rev_range, cwd=cwd))
     subjects = [c.message.split("\n", 1)[0] for c in commits]
     merged = [t for t in milestone_merges(rev_range, cwd=cwd) if milestone_matches(t, version)]
     milestone_issue_numbers: set[int] = set()
