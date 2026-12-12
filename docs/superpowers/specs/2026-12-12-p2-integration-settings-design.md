@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 - **Milestone:** 1.9.0, package P2 of the [milestone design](2026-12-09-milestone-1.9.0-design.md)
 - **Issues:** #388, #172, #243 (rest), #470
-- **Status:** draft, 2026-12-12; builder check done 2026-12-12 (nine questions, all settled in the text, marked *builder's call*)
+- **Status:** approved 2026-12-12 (design and mockups); builder check done 2026-12-12 (nine questions, all settled in the text, marked *builder's call*)
 - **Mockups:** `docs/designs/1.9.0/` (P2-1 … P2-6); an approved mockup gates the UI tasks (D25)
 
 ## Intent
@@ -157,8 +157,9 @@ Rules:
 - Today and yesterday relative ("5 min ago", "yesterday 14:02"); older as date and time ("28.11. 09:15"), with
   the year once it is not the current year; hub time zone and language; the full timestamp in `datetime` and
   `title`.
-- One formatter shared by the Jobs list and the overview, so both agree (extracted from the Jobs list code if
-  it differs). Vitest: today, yesterday, older, other year, time zone.
+- One formatter shared by the Jobs list and the overview, so both agree: **both use the relative format** (operator
+  decision 2026-12-12); the Jobs list changes with it. Job detail history and printer wiring keep the absolute time.
+  The hub time zone reaches the frontend through `/api/v1/info`. Vitest: today, yesterday, older, other year, time zone.
 
 ## Order and gates
 
