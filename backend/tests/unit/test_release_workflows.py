@@ -147,10 +147,13 @@ def test_image_ref_is_explicit() -> None:
         assert "github.repository" not in blob, job_name
         assert "REPO" not in blob, job_name
         assert ",," not in run, job_name
-    # No image address anywhere is derived from the repository name.
+    # No image address anywhere is derived from the repository name. The one legitimate use is the
+    # build step's Git context, which is where the source lives, not an image address (it is
+    # pinned by test_build_uses_the_git_context_at_the_resolved_commit).
     for line in _text("docker-publish.yml").splitlines():
-        if not line.lstrip().startswith("#"):
-            assert "github.repository" not in line, line
+        if line.lstrip().startswith("#") or line.lstrip().startswith("context: "):
+            continue
+        assert "github.repository" not in line, line
 
 
 def test_preview_passes_docker_hub_secrets() -> None:
@@ -718,6 +721,37 @@ def test_provenance_max() -> None:
     # VERSION, REVISION and BUILD_DATE.
     assert with_["provenance"] == "mode=max"
     assert with_["sbom"] is True
+
+
+def test_build_uses_the_git_context_at_the_resolved_commit() -> None:
+    with_ = _publish_build_step()["with"]
+    # A Git context puts `uri` and `digest.sha1` into the provenance `configSource`, which is what
+    # Docker Hub's Specifications tab reads for the Git commit and Dockerfile fields. The commit is
+    # the one the `rev` step resolved (the tag's commit for a release), not `github.sha`.
+    assert with_["context"] == (
+        "${{ github.server_url }}/${{ github.repository }}.git#${{ steps.rev.outputs.sha }}"
+    )
+    assert with_["file"] == "backend/Dockerfile"
+    assert with_["provenance"] == "mode=max"
+
+
+def test_no_secret_reaches_build_args_or_provenance_inputs() -> None:
+    with_ = _publish_build_step()["with"]
+    # The action adds a GIT_AUTH_TOKEN secret for the default Git context unless the token is
+    # blanked; the repository is public, so no flavour needs one. The empty string is the point:
+    # a missing key would fall back to `github.token`.
+    assert "github-token" in with_
+    assert with_["github-token"] == ""
+    for key in ("build-args", "secrets", "context"):
+        value = str(with_.get(key, ""))
+        assert "secrets." not in value, key
+        assert "github.token" not in value, key
+    names = [
+        line.split("=", 1)[0].strip()
+        for line in str(with_["build-args"]).splitlines()
+        if line.strip()
+    ]
+    assert names == ["VERSION", "REVISION", "BUILD_DATE"]
 
 
 def test_ci_image_check() -> None:
